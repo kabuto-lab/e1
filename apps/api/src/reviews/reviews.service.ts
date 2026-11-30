@@ -10,7 +10,7 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { Inject } from '@nestjs/common';
-import { eq, desc, and, getTableColumns } from 'drizzle-orm';
+import { eq, desc, and, or, getTableColumns } from 'drizzle-orm';
 import {
   reviews,
   modelProfiles,
@@ -27,19 +27,44 @@ export type ModelReviewsResponse =
 
 /** Подпись агентского отзыва; дописывается сервером к имени, которое ввёл сотрудник. */
 const AGENCY_NAME_MAX = 60;
+export const AGENCY_REVIEW_SIGNATURE = 'MyMuse · от агентства';
+const AGENCY_REVIEW_SUFFIX = ` · ${AGENCY_REVIEW_SIGNATURE}`;
+
+type CatalogReview = {
+  id: string;
+  rating: number;
+  comment: string | null;
+  characteristics: string[];
+  isVerified: boolean;
+  isAgent: boolean;
+  createdAt: Date;
+  clientLabel: string;
+  moderationStatus?: 'pending' | 'approved' | 'rejected' | null;
+};
+
+type CatalogReviewsResponse = {
+  averageRating: string;
+  totalReviews: number;
+  reviews: CatalogReview[];
+  canManageAgencyReviews?: boolean;
+};
 
 /**
- * "<имя>. Если сотрудник сам ввёл имя с подписью — она не дублируется.
+ * Подпись обязательна и не дублируется при повторном сохранении формы.
  */
 export function buildAgencyAuthorName(name: string): string {
   let base = (name ?? '').trim();
+  while (base.toLowerCase().endsWith(AGENCY_REVIEW_SUFFIX.toLowerCase())) {
+    base = base.slice(0, -AGENCY_REVIEW_SUFFIX.length).trim();
+  }
+  if (base.replace(/^[·\s]+/u, '').toLowerCase() === AGENCY_REVIEW_SIGNATURE.toLowerCase()) base = '';
   if (!base) {
     throw new BadRequestException('Укажите имя автора отзыва');
   }
   if (base.length > AGENCY_NAME_MAX) {
     throw new BadRequestException(`Имя автора — не длиннее ${AGENCY_NAME_MAX} символов`);
   }
-  return base;
+  return `${base}${AGENCY_REVIEW_SUFFIX}`;
 }
 
 /**
@@ -234,9 +259,9 @@ export class ReviewsService {
 
     const patch: Partial<NewReview> = {
       moderationStatus: agencyModerationStatus(data.editorRole),
+      authorName: buildAgencyAuthorName(data.authorName ?? existing.authorName ?? ''),
       updatedAt: new Date(),
     };
-    if (data.authorName !== undefined) patch.authorName = buildAgencyAuthorName(data.authorName);
     if (data.rating !== undefined) {
       if (data.rating < 1 || data.rating > 5) {
         throw new BadRequestException('Rating must be between 1 and 5');
@@ -312,20 +337,7 @@ export class ReviewsService {
   async listPublicCatalogReviews(
     modelId: string,
     limit: number,
-  ): Promise<{
-    averageRating: string;
-    totalReviews: number;
-    reviews: Array<{
-      id: string;
-      rating: number;
-      comment: string | null;
-      characteristics: string[];
-      isVerified: boolean;
-      isAgent: boolean;
-      createdAt: Date;
-      clientLabel: string;
-    }>;
-  }> {
+  ): Promise<CatalogReviewsResponse> {
     const [mp] = await this.db
       .select()
       .from(modelProfiles)
@@ -366,8 +378,63 @@ export class ReviewsService {
         comment: r.isPublic ? (r.comment?.trim() || null) : null,
         characteristics: r.characteristics ?? [],
         isVerified: !!r.isVerified,
+        isAgent: !!r.isAgent,
         createdAt: r.createdAt,
         // Агентский отзыв — имя с подписью как есть; клиентский — маскированное имя из профиля.
+        clientLabel: r.isAgent && r.authorName ? r.authorName : this.maskClientName(r.clientFullName),
+      })),
+    };
+  }
+
+  /**
+   * Управление отзывами агентства в пределах той же области, что у записи.
+   * Клиентские отзывы остаются только одобренными и с публичной проекцией:
+   * непубличный текст и идентификаторы клиента здесь не раскрываются.
+   */
+  async listStaffCatalogReviews(
+    modelId: string,
+    limit: number,
+    userId: string,
+    role: string,
+  ): Promise<CatalogReviewsResponse> {
+    const managerId = await this.findModelManagerId(modelId);
+    await this.assertCanManageAgencyReview(role, userId, managerId);
+    const cap = Number.isFinite(limit) ? Math.min(Math.max(limit, 1), 100) : 50;
+    const summary = await this.getApprovedSummary(modelId);
+    const rows = await this.db
+      .select({
+        id: reviews.id,
+        rating: reviews.rating,
+        comment: reviews.comment,
+        isPublic: reviews.isPublic,
+        isVerified: reviews.isVerified,
+        isAgent: reviews.isAgent,
+        authorName: reviews.authorName,
+        characteristics: reviews.characteristics,
+        moderationStatus: reviews.moderationStatus,
+        createdAt: reviews.createdAt,
+        clientFullName: users.fullName,
+      })
+      .from(reviews)
+      .innerJoin(users, eq(users.id, reviews.clientId))
+      .where(and(
+        eq(reviews.modelId, modelId),
+        or(eq(reviews.moderationStatus, 'approved'), eq(reviews.isAgent, true)),
+      ))
+      .orderBy(desc(reviews.createdAt))
+      .limit(cap);
+    return {
+      ...summary,
+      canManageAgencyReviews: true,
+      reviews: rows.map((r: any) => ({
+        id: r.id,
+        rating: r.rating,
+        comment: r.isPublic ? (r.comment?.trim() || null) : null,
+        characteristics: r.characteristics ?? [],
+        isVerified: !!r.isVerified,
+        isAgent: !!r.isAgent,
+        createdAt: r.createdAt,
+        moderationStatus: r.moderationStatus,
         clientLabel: r.isAgent && r.authorName ? r.authorName : this.maskClientName(r.clientFullName),
       })),
     };

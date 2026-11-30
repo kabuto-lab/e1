@@ -189,6 +189,24 @@ export class ReviewsController {
     });
   }
 
+  @Get('staff/model/:modelId')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN, Role.MODERATOR, Role.MANAGER, Role.EMPLOYEE)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Одобренные отзывы и отзывы агентства своей анкеты, включая ожидающие модерации' })
+  async listStaffCatalog(
+    @Param('modelId') modelId: string,
+    @Query('limit') limit: string | undefined,
+    @Request() req: { user: { userId: string; role: string } },
+  ) {
+    return this.reviewsService.listStaffCatalogReviews(
+      modelId,
+      limit ? parseInt(limit, 10) : 50,
+      req.user.userId,
+      req.user.role,
+    );
+  }
+
   @Patch('staff/:id')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.ADMIN, Role.MODERATOR, Role.MANAGER, Role.EMPLOYEE)

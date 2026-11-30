@@ -7,6 +7,8 @@ import { useRouter } from 'next/navigation';
 import { Header } from '@/components/Header';
 import { apiUrl } from '@/lib/api-url';
 import api from '@/lib/api-client';
+import { agencyReviewsApi } from '@/lib/agency-reviews-api';
+import { isConfirmedBookingReview, loadProfileReviewCatalog, stripAgencySuffix } from '@/lib/agency-reviews';
 import { useAuth } from '@/components/AuthProvider';
 import { ModelFavoriteButton } from '@/components/ModelFavoriteButton';
 import { BookingTonModal } from '@/components/BookingTonModal';
@@ -75,6 +77,7 @@ interface ModelReviewsApi {
   averageRating: string;
   totalReviews: number;
   reviews: ApiReview[];
+  canManageAgencyReviews?: boolean;
 }
 
 const BODY_TYPE_RU: Record<string, string> = {
@@ -390,16 +393,18 @@ export function ModelProfilePageClient({
     }
   };
 
-  /** Публичные одобренные отзывы — доступны всем, гостям тоже (см. «Логика отзывов в MVP»). */
+  const reviewsRequest = useRef(0);
+  /** Гостям только одобренные; сотрудникам — ещё свои ожидающие агентские отзывы. */
   const reloadReviews = useCallback(async () => {
     if (!profile?.id) return;
+    const request = ++reviewsRequest.current;
     try {
-      const data = await api.getPublicModelReviews(profile.id, 50);
-      setReviewPayload(data);
+      const data = await loadProfileReviewCatalog(profile.id, viewerRole, agencyReviewsApi);
+      if (request === reviewsRequest.current) setReviewPayload(data);
     } catch {
-      setReviewPayload(null);
+      if (request === reviewsRequest.current) setReviewPayload(null);
     }
-  }, [profile?.id]);
+  }, [profile?.id, viewerRole]);
 
   useEffect(() => {
     reloadReviews();
@@ -428,13 +433,14 @@ export function ModelProfilePageClient({
     }
   }, []);
 
-  const staffReviewer = viewerRole !== null && AGENCY_REVIEW_ROLES.has(viewerRole);
+  const staffReviewer = viewerRole !== null && AGENCY_REVIEW_ROLES.has(viewerRole)
+    && reviewPayload?.canManageAgencyReviews === true;
 
   const handleDeleteReview = useCallback(
     async (review: ApiReview) => {
       if (!window.confirm('Удалить отзыв?')) return;
       try {
-        await api.deleteReview(review.id);
+        await agencyReviewsApi.deleteReview(review.id);
         if (editingReview?.id === review.id) setEditingReview(null);
         await reloadReviews();
       } catch (e: unknown) {
@@ -1507,7 +1513,7 @@ function PublicReviewsSection({
                   ))}
                 </span>
                 {/* У отзывов агентства брони нет — бейдж бронирования не показываем. */}
-                {r.isVerified ? (
+                {isConfirmedBookingReview(r) ? (
                   <span className="rounded-full bg-emerald-400/10 px-1.5 py-0.5 font-body text-[8px] font-medium uppercase tracking-wide text-emerald-300">
                     Подтверждённое бронирование
                   </span>
@@ -1650,12 +1656,6 @@ function localTodayIso(): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
-/** Имя автора без подписи «MyMuse · от агентства» — для префилла формы правки. */
-function stripAgencySuffix(label: string | undefined): string {
-  const value = (label ?? '').trim();
-  return  value;
-}
-
 /**
  * Форма отзыва агентства: создание и правка. Подпись «MyMuse · от агентства» к имени
  * добавляет сервер; admin/moderator публикуют сразу, manager/employee — через модерацию.
@@ -1714,9 +1714,9 @@ function StaffReviewComposer({
     };
     try {
       if (editing) {
-        await api.updateStaffReview(editing.id, payload);
+        await agencyReviewsApi.updateStaffReview(editing.id, payload);
       } else {
-        await api.createStaffReview({ ...payload, modelId });
+        await agencyReviewsApi.createStaffReview({ ...payload, modelId });
         setAuthorName('');
         setComment('');
         setRating(5);

@@ -411,18 +411,6 @@ export interface BookingRecord {
   updatedAt: string;
 }
 
-/** Подпись отзыва агентства — сервер дописывает её к имени; на фронте нужна, чтобы снять при правке. */
-
-/** Поля формы отзыва агентства (имя — без подписи). */
-export interface AgencyReviewInput {
-  authorName: string;
-  rating: number;
-  comment?: string;
-  characteristics?: string[];
-  /** YYYY-MM-DD из датапикера, не позже сегодня. */
-  reviewDate: string;
-}
-
 export interface ReviewRecord {
   id: string;
   clientId: string;
@@ -952,39 +940,11 @@ export const api = {
       comment: string | null;
       characteristics: string[];
       isVerified: boolean;
-      /** Отзыв агентства (пишет управляющая роль); clientLabel уже содержит подпись. */
-      isAgent: boolean;
       createdAt: string;
       clientLabel: string;
     }>;
   }> {
     const response = await fetch(apiUrl(`/reviews/public/model/${modelId}?limit=${limit}`));
-    return handleResponse(response);
-  },
-
-  /** Создать отзыв агентства (admin/moderator/manager/employee). Подпись к имени добавляет сервер. */
-  async createStaffReview(data: AgencyReviewInput & { modelId: string }): Promise<ReviewRecord> {
-    const response = await authFetch(apiUrl('/reviews/staff'), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data),
-    });
-    return handleResponse(response);
-  },
-
-  /** Отредактировать отзыв агентства. Клиентские отзывы сервер не даст изменить (403). */
-  async updateStaffReview(id: string, data: Partial<AgencyReviewInput>): Promise<ReviewRecord> {
-    const response = await authFetch(apiUrl(`/reviews/staff/${id}`), {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data),
-    });
-    return handleResponse(response);
-  },
-
-  /** Удалить отзыв (только admin). */
-  async deleteReview(id: string): Promise<void> {
-    const response = await authFetch(apiUrl(`/reviews/${id}`), { method: 'DELETE' });
     return handleResponse(response);
   },
 

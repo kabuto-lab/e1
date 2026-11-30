@@ -1,8 +1,10 @@
 import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { employeeProfiles, modelProfiles, reviews } from '@escort/db';
+import { PgDialect } from 'drizzle-orm/pg-core';
 import {
   ReviewsService,
   buildAgencyAuthorName,
+  AGENCY_REVIEW_SIGNATURE,
   parseReviewDate,
 } from './reviews.service';
 
@@ -17,6 +19,7 @@ type Fixture = {
 function setup(fx: Fixture) {
   const inserted: any[] = [];
   const updated: any[] = [];
+  const catalogPredicates: any[] = [];
 
   const rowsFor = (table: unknown) => {
     if (table === modelProfiles) return fx.model === null ? [] : [fx.model ?? { managerId: 'manager-1' }];
@@ -33,10 +36,11 @@ function setup(fx: Fixture) {
         }),
         // listPublicCatalogReviews: from(reviews).innerJoin(users).where().orderBy().limit()
         innerJoin: jest.fn().mockReturnValue({
-          where: jest.fn().mockReturnValue({
-            orderBy: jest.fn().mockReturnValue({
+          where: jest.fn().mockImplementation((predicate) => {
+            catalogPredicates.push(predicate);
+            return { orderBy: jest.fn().mockReturnValue({
               limit: jest.fn().mockImplementation(async () => fx.publicRows ?? []),
-            }),
+            }) };
           }),
         }),
       })),
@@ -62,7 +66,7 @@ function setup(fx: Fixture) {
   };
 
   const service = new ReviewsService(db);
-  return { service, inserted, updated };
+  return { service, inserted, updated, catalogPredicates };
 }
 
 const base = {
@@ -76,13 +80,16 @@ const base = {
 
 describe('buildAgencyAuthorName', () => {
   it('appends suffix to trimmed name', () => {
-    expect(buildAgencyAuthorName(' Анна ')).toBe('Анна');
+    expect(buildAgencyAuthorName(' Анна ')).toBe(`Анна · ${AGENCY_REVIEW_SIGNATURE}`);
   });
   it('does not duplicate suffix typed by the user', () => {
-    expect(buildAgencyAuthorName(`Анна`)).toBe(`Анна`);
+    expect(buildAgencyAuthorName(`Анна · ${AGENCY_REVIEW_SIGNATURE} · ${AGENCY_REVIEW_SIGNATURE}`))
+      .toBe(`Анна · ${AGENCY_REVIEW_SIGNATURE}`);
   });
   it('rejects blank name and name that is only the suffix', () => {
     expect(() => buildAgencyAuthorName('   ')).toThrow(BadRequestException);
+    expect(() => buildAgencyAuthorName(AGENCY_REVIEW_SIGNATURE)).toThrow(BadRequestException);
+    expect(() => buildAgencyAuthorName(` · ${AGENCY_REVIEW_SIGNATURE}`)).toThrow(BadRequestException);
   });
   it('rejects names longer than 60 chars', () => {
     expect(() => buildAgencyAuthorName('a'.repeat(61))).toThrow(BadRequestException);
@@ -119,7 +126,7 @@ describe('ReviewsService.createStaffReview', () => {
       isAgent: true,
       isVerified: true,
       isPublic: true,
-      authorName: 'Анна',
+      authorName: `Анна · ${AGENCY_REVIEW_SIGNATURE}`,
       comment: 'Отличная',
       characteristics: ['polite'],
       moderationStatus: 'approved',
@@ -214,11 +221,11 @@ describe('ReviewsService.updateStaffReview', () => {
       editorRole: 'admin',
       authorName: 'Мария',
     });
-    expect(renamed.updated[0].authorName).toBe('Мария');
+    expect(renamed.updated[0].authorName).toBe(`Мария · ${AGENCY_REVIEW_SIGNATURE}`);
 
     const untouched = setup({ review: agencyReview });
     await untouched.service.updateStaffReview('review-1', { editorUserId: 'admin-1', editorRole: 'admin', rating: 4 });
-    expect('authorName' in untouched.updated[0]).toBe(false);
+    expect(untouched.updated[0].authorName).toBe(`Анна · ${AGENCY_REVIEW_SIGNATURE}`);
     expect(untouched.updated[0].rating).toBe(4);
     expect(untouched.updated[0].updatedAt).toBeInstanceOf(Date);
   });
@@ -261,7 +268,7 @@ describe('ReviewsService.listPublicCatalogReviews', () => {
           isPublic: true,
           isVerified: true,
           isAgent: true,
-          authorName: 'Анна',
+          authorName: `Анна · ${AGENCY_REVIEW_SIGNATURE}`,
           characteristics: null,
           createdAt: new Date('2026-11-01'),
           clientFullName: 'Пётр Иванов',
@@ -283,7 +290,68 @@ describe('ReviewsService.listPublicCatalogReviews', () => {
     jest.spyOn(service, 'getApprovedSummary').mockResolvedValue({ averageRating: '4.50', totalReviews: 2 });
 
     const res = await service.listPublicCatalogReviews('model-1', 20);
-    expect(res.reviews[0]).toMatchObject({ clientLabel: 'Анна' });
-    expect(res.reviews[1]).toMatchObject({ clientLabel: 'Пётр И.' });
+    expect(res.reviews[0]).toMatchObject({ clientLabel: `Анна · ${AGENCY_REVIEW_SIGNATURE}`, isAgent: true });
+    expect(res.reviews[1]).toMatchObject({ clientLabel: 'Пётр И.', isAgent: false });
+  });
+});
+
+describe('ReviewsService.listStaffCatalogReviews', () => {
+  const pendingAgency = {
+    id: 'agency', rating: 5, comment: 'от агентства', isPublic: true,
+    isVerified: true, isAgent: true, authorName: `Анна · ${AGENCY_REVIEW_SIGNATURE}`,
+    characteristics: [], createdAt: new Date('2026-11-01'), moderationStatus: 'pending',
+  };
+
+  it.each(['admin', 'moderator', 'manager', 'employee'])('permits %s only through the write scope and returns pending agency reviews', async (role) => {
+    const fixture = setup({
+      model: { managerId: 'manager-1' },
+      employee: { managerId: 'manager-1', canEditModels: true },
+      publicRows: [pendingAgency],
+    });
+    jest.spyOn(fixture.service, 'getApprovedSummary').mockResolvedValue({ averageRating: '0.00', totalReviews: 0 });
+    const result = await fixture.service.listStaffCatalogReviews('model-1', 50, role === 'manager' ? 'manager-1' : 'staff-1', role);
+    expect(result).toMatchObject({ canManageAgencyReviews: true, totalReviews: 0, reviews: [{ id: 'agency', moderationStatus: 'pending', isAgent: true }] });
+    const predicate = new PgDialect().sqlToQuery(fixture.catalogPredicates[0]);
+    expect(predicate.params).toEqual(['model-1', 'approved', true]);
+    expect(predicate.sql).toMatch(/"reviews"\."model_id" = .* and \(.*"moderation_status" = .* or .*"is_agent" = /);
+  });
+
+  it.each([
+    ['manager', 'foreign', { managerId: 'manager-1' }, null],
+    ['employee', 'employee-1', { managerId: 'manager-1' }, { managerId: 'manager-2', canEditModels: true }],
+    ['employee', 'employee-1', { managerId: 'manager-1' }, { managerId: 'manager-1', canEditModels: false }],
+    ['client', 'client-1', { managerId: 'manager-1' }, null],
+    ['model', 'model-user-1', { managerId: 'manager-1' }, null],
+  ])('denies %s outside allowed management scope before loading any review rows', async (role, userId, model, employee) => {
+    const fixture = setup({ model: model as Fixture['model'], employee: employee as Fixture['employee'], publicRows: [pendingAgency] });
+    const summary = jest.spyOn(fixture.service, 'getApprovedSummary');
+    await expect(fixture.service.listStaffCatalogReviews('model-1', 50, userId as string, role as string)).rejects.toThrow(ForbiddenException);
+    expect(fixture.catalogPredicates).toHaveLength(0);
+    expect(summary).not.toHaveBeenCalled();
+  });
+
+  it('keeps client private text and identifiers out of the staff catalog projection', async () => {
+    const fixture = setup({ publicRows: [{
+      id: 'client-review', rating: 4, comment: 'private client text', isPublic: false,
+      isVerified: true, isAgent: false, authorName: null, clientFullName: 'Пётр Иванов',
+      clientId: 'secret-client-id', bookingId: 'secret-booking-id', complaintComment: 'private complaint',
+      createdAt: new Date('2026-11-01'), moderationStatus: 'approved',
+    }] });
+    jest.spyOn(fixture.service, 'getApprovedSummary').mockResolvedValue({ averageRating: '4.00', totalReviews: 1 });
+    const result = await fixture.service.listStaffCatalogReviews('model-1', 50, 'admin-1', 'admin');
+    expect(result.reviews[0]).toMatchObject({ comment: null, clientLabel: 'Пётр И.', isAgent: false });
+    for (const field of ['clientId', 'bookingId', 'complaintComment', 'clientFullName']) {
+      expect(result.reviews[0]).not.toHaveProperty(field);
+    }
+  });
+
+  it('preserves public approved-only filtering independently from staff pending access', async () => {
+    const fixture = setup({ publicRows: [] });
+    jest.spyOn(fixture.service, 'getApprovedSummary').mockResolvedValue({ averageRating: '0.00', totalReviews: 0 });
+    const result = await fixture.service.listPublicCatalogReviews('model-1', 50);
+    const predicate = new PgDialect().sqlToQuery(fixture.catalogPredicates[0]);
+    expect(predicate.params).toEqual(['model-1', 'approved']);
+    expect(predicate.sql).not.toContain(' or ');
+    expect(result.canManageAgencyReviews).toBeUndefined();
   });
 });
