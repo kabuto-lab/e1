@@ -16,6 +16,7 @@ import {
   modelProfiles,
   bookings,
   users,
+  employeeProfiles,
   type Review,
   type NewReview,
 } from '@escort/db';
@@ -23,6 +24,45 @@ import {
 export type ModelReviewsResponse =
   | { accessMode: 'list'; reviews: Review[] }
   | { accessMode: 'summary'; averageRating: string; totalReviews: number };
+
+/** Подпись агентского отзыва; дописывается сервером к имени, которое ввёл сотрудник. */
+const AGENCY_NAME_MAX = 60;
+
+/**
+ * "<имя>. Если сотрудник сам ввёл имя с подписью — она не дублируется.
+ */
+export function buildAgencyAuthorName(name: string): string {
+  let base = (name ?? '').trim();
+  if (!base) {
+    throw new BadRequestException('Укажите имя автора отзыва');
+  }
+  if (base.length > AGENCY_NAME_MAX) {
+    throw new BadRequestException(`Имя автора — не длиннее ${AGENCY_NAME_MAX} символов`);
+  }
+  return base;
+}
+
+/**
+ * Дата отзыва из датапикера. Будущее запрещено; «сегодня» считаем по самому восточному
+ * часовому поясу (UTC+14), чтобы у пользователя в Москве сегодняшняя дата всегда проходила.
+ */
+export function parseReviewDate(value: string, now: Date = new Date()): Date {
+  const date = new Date(value);
+  if (!value || Number.isNaN(date.getTime())) {
+    throw new BadRequestException('Некорректная дата отзыва');
+  }
+  const east = new Date(now.getTime() + 14 * 60 * 60 * 1000);
+  const latest = Date.UTC(east.getUTCFullYear(), east.getUTCMonth(), east.getUTCDate(), 23, 59, 59, 999);
+  if (date.getTime() > latest) {
+    throw new BadRequestException('Дата отзыва не может быть в будущем');
+  }
+  return date;
+}
+
+/** Admin/moderator сами модерируют отзывы — их отзыв публикуется сразу. */
+function agencyModerationStatus(role: string): 'approved' | 'pending' {
+  return role === 'admin' || role === 'moderator' ? 'approved' : 'pending';
+}
 
 @Injectable()
 export class ReviewsService {
@@ -84,30 +124,65 @@ export class ReviewsService {
   }
 
   /**
-   * Черновик отзыва от staff — всегда на модерацию. Менеджер — только по своим моделям.
+   * Кто может создавать/править агентские отзывы на анкете: admin/moderator — любые;
+   * manager — свои анкеты; employee — анкеты своего менеджера и только с canEditModels.
+   */
+  private async assertCanManageAgencyReview(
+    role: string,
+    userId: string,
+    modelManagerId: string | null,
+  ): Promise<void> {
+    if (role === 'admin' || role === 'moderator') return;
+    if (role === 'manager') {
+      if (modelManagerId && modelManagerId === userId) return;
+      throw new ForbiddenException('Отзывы можно писать только на свои анкеты');
+    }
+    if (role === 'employee') {
+      const [emp] = await this.db
+        .select({ managerId: employeeProfiles.managerId, canEditModels: employeeProfiles.canEditModels })
+        .from(employeeProfiles)
+        .where(eq(employeeProfiles.userId, userId))
+        .limit(1);
+      if (emp?.canEditModels && modelManagerId && emp.managerId === modelManagerId) return;
+      throw new ForbiddenException('Нет права писать отзывы на эту анкету');
+    }
+    throw new ForbiddenException('Нет права писать отзывы агентства');
+  }
+
+  private async findModelManagerId(modelId: string): Promise<string | null> {
+    const [mp] = await this.db
+      .select({ managerId: modelProfiles.managerId })
+      .from(modelProfiles)
+      .where(eq(modelProfiles.id, modelId))
+      .limit(1);
+    if (!mp) {
+      throw new NotFoundException('Model not found');
+    }
+    return mp.managerId ?? null;
+  }
+
+  /**
+   * Отзыв агентства (управляющая роль). Подпись «MyMuse · от агентства» к имени добавляет сервер.
+   * isVerified = true: сотрудники лично встречаются с моделью. Admin/moderator — сразу approved.
    */
   async createStaffReview(data: {
     authorUserId: string;
     authorRole: string;
     modelId: string;
+    authorName: string;
     rating: number;
     comment?: string;
+    characteristics?: string[];
+    reviewDate: string;
   }): Promise<Review> {
     if (data.rating < 1 || data.rating > 5) {
-      throw new ConflictException('Rating must be between 1 and 5');
+      throw new BadRequestException('Rating must be between 1 and 5');
     }
+    const authorName = buildAgencyAuthorName(data.authorName);
+    const createdAt = parseReviewDate(data.reviewDate);
 
-    const [mp] = await this.db
-      .select()
-      .from(modelProfiles)
-      .where(eq(modelProfiles.id, data.modelId))
-      .limit(1);
-    if (!mp) {
-      throw new NotFoundException('Model not found');
-    }
-    if (data.authorRole === 'manager' && mp.managerId !== data.authorUserId) {
-      throw new ForbiddenException('You can only add reviews for models you manage');
-    }
+    const managerId = await this.findModelManagerId(data.modelId);
+    await this.assertCanManageAgencyReview(data.authorRole, data.authorUserId, managerId);
 
     const row = await this.db
       .insert(reviews)
@@ -115,15 +190,67 @@ export class ReviewsService {
         clientId: data.authorUserId,
         modelId: data.modelId,
         bookingId: null,
+        isAgent: true,
+        authorName,
         rating: data.rating,
         comment: data.comment?.trim() || null,
+        characteristics: data.characteristics && data.characteristics.length > 0 ? data.characteristics : null,
         isPublic: true,
-        isVerified: false,
-        moderationStatus: 'pending',
+        isVerified: true,
+        moderationStatus: agencyModerationStatus(data.authorRole),
+        createdAt,
       })
       .returning();
 
     return row[0];
+  }
+
+  /**
+   * Правка отзыва агентства. Клиентские отзывы (is_agent = false) этим путём не меняются.
+   * Статус модерации — по роли того, кто правит.
+   */
+  async updateStaffReview(
+    id: string,
+    data: {
+      editorUserId: string;
+      editorRole: string;
+      authorName?: string;
+      rating?: number;
+      comment?: string;
+      characteristics?: string[];
+      reviewDate?: string;
+    },
+  ): Promise<Review> {
+    const existing = await this.findById(id);
+    if (!existing) {
+      throw new NotFoundException('Review not found');
+    }
+    if (!existing.isAgent) {
+      throw new ForbiddenException('Клиентские отзывы нельзя редактировать');
+    }
+
+    const managerId = await this.findModelManagerId(existing.modelId);
+    await this.assertCanManageAgencyReview(data.editorRole, data.editorUserId, managerId);
+
+    const patch: Partial<NewReview> = {
+      moderationStatus: agencyModerationStatus(data.editorRole),
+      updatedAt: new Date(),
+    };
+    if (data.authorName !== undefined) patch.authorName = buildAgencyAuthorName(data.authorName);
+    if (data.rating !== undefined) {
+      if (data.rating < 1 || data.rating > 5) {
+        throw new BadRequestException('Rating must be between 1 and 5');
+      }
+      patch.rating = data.rating;
+    }
+    if (data.comment !== undefined) patch.comment = data.comment.trim() || null;
+    if (data.characteristics !== undefined) {
+      patch.characteristics = data.characteristics.length > 0 ? data.characteristics : null;
+    }
+    if (data.reviewDate !== undefined) patch.createdAt = parseReviewDate(data.reviewDate);
+
+    const [row] = await this.db.update(reviews).set(patch).where(eq(reviews.id, id)).returning();
+    return row;
   }
 
   async findById(id: string): Promise<Review | null> {
@@ -194,6 +321,7 @@ export class ReviewsService {
       comment: string | null;
       characteristics: string[];
       isVerified: boolean;
+      isAgent: boolean;
       createdAt: Date;
       clientLabel: string;
     }>;
@@ -217,6 +345,8 @@ export class ReviewsService {
         comment: reviews.comment,
         isPublic: reviews.isPublic,
         isVerified: reviews.isVerified,
+        isAgent: reviews.isAgent,
+        authorName: reviews.authorName,
         characteristics: reviews.characteristics,
         createdAt: reviews.createdAt,
         clientFullName: users.fullName,
@@ -237,7 +367,8 @@ export class ReviewsService {
         characteristics: r.characteristics ?? [],
         isVerified: !!r.isVerified,
         createdAt: r.createdAt,
-        clientLabel: this.maskClientName(r.clientFullName),
+        // Агентский отзыв — имя с подписью как есть; клиентский — маскированное имя из профиля.
+        clientLabel: r.isAgent && r.authorName ? r.authorName : this.maskClientName(r.clientFullName),
       })),
     };
   }
