@@ -64,6 +64,12 @@ function isolatedEnvironment(url) {
     ...env,
     CI: 'true',
     NEXT_TELEMETRY_DISABLED: '1',
+    // Keep checks bounded on a many-core deployment host as on the CI runner.
+    CIRCLE_NODE_TOTAL: '2',
+    UV_THREADPOOL_SIZE: '2',
+    RAYON_NUM_THREADS: '2',
+    SWC_THREADS: '2',
+    NODE_OPTIONS: '--max-old-space-size=6144',
     SECURITY_TEST_DATABASE_URL: url,
     DATABASE_URL: url,
     JWT_SECRET: randomBytes(32).toString('hex'),
