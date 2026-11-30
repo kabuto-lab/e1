@@ -26,6 +26,17 @@ export const reviews = pgTable(
     moderationStatus: varchar('moderation_status', { length: 20 }).$type<'pending' | 'approved' | 'rejected'>().default('pending'),
     moderationReason: text('moderation_reason'),
 
+    /**
+     * Отзыв агентства: пишет управляющая роль (admin/moderator/manager/employee), не клиент.
+     * Признак отличия от клиентского отзыва — только этот флаг (не booking_id).
+     */
+    isAgent: boolean('is_agent').default(false).notNull(),
+    /**
+     * Имя автора агентского отзыва в готовом для вывода виде: "<имя>"
+     * (суффикс дописывает сервер). NULL у клиентских отзывов — у них имя берётся из users.full_name.
+     */
+    authorName: varchar('author_name', { length: 255 }),
+
     /** Готовые характеристики модели, отмеченные клиентом (напр. "вежливая", "пунктуальная"). */
     characteristics: jsonb('characteristics').$type<string[]>(),
 
