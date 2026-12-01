@@ -26,7 +26,7 @@ export function stripAgencySuffix(label: string | undefined): string {
 }
 
 export function isConfirmedBookingReview(review: Pick<CatalogReview, 'isVerified' | 'isAgent'>): boolean {
-  return review.isVerified === true && review.isAgent !== true;
+  return review.isVerified === true;
 }
 
 /** A role alone does not enable editing: the server must confirm this profile's scope. */

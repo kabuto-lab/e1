@@ -1113,6 +1113,9 @@ interface PublicCatalogReview {
   rating: number;
   comment: string | null;
   createdAt: string;
+  /** Маскированное имя клиента («Пётр И.») или имя автора отзыва агентства — готово к выводу. */
+  clientLabel?: string;
+  isAgent?: boolean;
 }
 
 function CatalogStarRow({ rating }: { rating: number }) {
@@ -1474,7 +1477,14 @@ function ModelCard({ model }: { model: ModelProfile }) {
                       className="rounded-lg border border-white/[0.06] bg-black/35 px-2.5 py-2"
                     >
                       <div className="mb-1 flex items-center justify-between gap-2">
-                        <CatalogStarRow rating={rev.rating} />
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          <CatalogStarRow rating={rev.rating} />
+                          {rev.clientLabel ? (
+                            <span className="truncate font-body text-[10px] text-white/55">
+                              {rev.clientLabel}
+                            </span>
+                          ) : null}
+                        </div>
                         <time
                           className="shrink-0 font-body text-[10px] tabular-nums text-white/30"
                           dateTime={rev.createdAt}

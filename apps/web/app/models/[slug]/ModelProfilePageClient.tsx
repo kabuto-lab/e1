@@ -1330,23 +1330,30 @@ function PanPhotoViewer({
         ) : null}
       </div>
 
-      <button
-        onClick={() => setActivePhoto((prev: number) => (prev - 1 + total) % total)}
-        className="absolute left-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/50 hover:bg-black/80 flex items-center justify-center text-white/60 hover:text-white transition-all z-20"
-      >
-        ‹
-      </button>
-      <button
-        onClick={() => setActivePhoto((prev: number) => (prev + 1) % total)}
-        className="absolute right-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/50 hover:bg-black/80 flex items-center justify-center text-white/60 hover:text-white transition-all z-20"
-      >
-        ›
-      </button>
+      {/* Листать есть что, только если фото больше одного; при total = 0 «% total» давал NaN. */}
+      {total > 1 ? (
+        <>
+          <button
+            onClick={() => setActivePhoto((prev: number) => (prev - 1 + total) % total)}
+            className="absolute left-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/50 hover:bg-black/80 flex items-center justify-center text-white/60 hover:text-white transition-all z-20"
+          >
+            ‹
+          </button>
+          <button
+            onClick={() => setActivePhoto((prev: number) => (prev + 1) % total)}
+            className="absolute right-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/50 hover:bg-black/80 flex items-center justify-center text-white/60 hover:text-white transition-all z-20"
+          >
+            ›
+          </button>
+        </>
+      ) : null}
 
       <div className="absolute top-4 right-4 z-20 flex items-center gap-2">
-        <div className="font-body text-xs text-white/40 bg-black/50 px-3 py-1 rounded-full">
-          {activePhoto + 1} / {total}
-        </div>
+        {total > 0 ? (
+          <div className="font-body text-xs text-white/40 bg-black/50 px-3 py-1 rounded-full">
+            {activePhoto + 1} / {total}
+          </div>
+        ) : null}
         <button
           type="button"
           onClick={(e) => {

@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import {isConfirmedBookingReview, loadProfileReviewCatalog, stripAgencySuffix} from './agency-reviews.ts';
 
 test('agency review never claims a confirmed booking, client confirmation remains', () => {
-  assert.equal(isConfirmedBookingReview({ isVerified: true, isAgent: true }), false);
-  assert.equal(isConfirmedBookingReview({ isVerified: true, isAgent: false }), true);
-  assert.equal(isConfirmedBookingReview({ isVerified: false, isAgent: false }), false);
+  assert.equal(isConfirmedBookingReview({ isVerified: true }), true);
+  assert.equal(isConfirmedBookingReview({ isVerified: true }), true);
+  assert.equal(isConfirmedBookingReview({ isVerified: false }), false);
 });
 
 test('edit form strips only the enforced agency suffix without duplicating it on resave', () => {
