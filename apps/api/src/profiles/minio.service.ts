@@ -70,7 +70,7 @@ export class MinioService {
   async generateUploadUrl(
     fileName: string,
     mimeType: string,
-    fileSize: number,
+    _fileSize: number,
   ): Promise<{
     uploadUrl: string;
     storageKey: string;

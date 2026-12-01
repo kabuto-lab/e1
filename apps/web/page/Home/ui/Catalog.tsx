@@ -77,17 +77,20 @@ export const Catalog = ({ initialCatalog }: IProps) => {
         };
     }, [isMassage.enabled]);
 
+    /** Ключ по id анкет: эффект ниже сам обновляет catalogPreview (reviewCount), поэтому от массива целиком зависеть нельзя — будет бесконечный цикл. */
+    const catalogPreviewIdsKey = catalogPreview.map((row) => row.id).join(',');
+
     useEffect(() => {
-        if (isMassage.enabled || !catalogPreview.length) return;
+        if (isMassage.enabled || !catalogPreviewIdsKey) return;
         let cancelled = false;
 
         Promise.all(
-            catalogPreview.map(async (row) => {
+            catalogPreviewIdsKey.split(',').map(async (id) => {
                 try {
-                    const reviews = await api.getPublicModelReviews(row.id, 1);
-                    return [row.id, reviews.totalReviews] as const;
+                    const reviews = await api.getPublicModelReviews(id, 1);
+                    return [id, reviews.totalReviews] as const;
                 } catch {
-                    return [row.id, 0] as const;
+                    return [id, 0] as const;
                 }
             }),
         ).then((counts) => {
@@ -102,7 +105,7 @@ export const Catalog = ({ initialCatalog }: IProps) => {
         return () => {
             cancelled = true;
         };
-    }, [catalogPreview.length, isMassage.enabled]);
+    }, [catalogPreviewIdsKey, isMassage.enabled]);
 
       useEffect(() => {
         if (!isMassage.enabled) return;

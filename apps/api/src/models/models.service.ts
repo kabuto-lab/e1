@@ -5,7 +5,7 @@
 import { Injectable, NotFoundException, ConflictException, ForbiddenException, BadRequestException } from '@nestjs/common';
 import { Inject } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { eq, and, like, ilike, desc, asc, count, sql } from 'drizzle-orm';
+import { eq, and, ilike, desc, asc, count, sql } from 'drizzle-orm';
 import { modelProfiles, bookings, escrowTransactions, users, employeeProfiles, userTelegramAccounts, type ModelProfile, type NewModelProfile } from '@escort/db';
 import { UsersService } from '../users/users.service';
 

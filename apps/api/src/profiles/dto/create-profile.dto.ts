@@ -8,7 +8,6 @@ import {
   IsOptional,
   IsNumber,
   IsEnum,
-  IsObject,
   IsArray,
   MaxLength,
   MinLength,

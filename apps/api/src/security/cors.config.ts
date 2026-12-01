@@ -6,7 +6,7 @@
 import { CorsOptions } from '@nestjs/common/interfaces/external/cors-options.interface';
 import { ConfigService } from '@nestjs/config';
 
-export function getCorsOptions(configService: ConfigService): CorsOptions {
+export function getCorsOptions(_configService: ConfigService): CorsOptions {
   const allowedOrigins = [
     'http://localhost:3001', // Next.js dev
     'http://localhost:3000', // Fallback

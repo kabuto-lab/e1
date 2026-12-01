@@ -6,7 +6,7 @@
 'use client';
 
 import { useState, useCallback, useRef } from 'react';
-import { Upload, X, Check, AlertCircle, Image as ImageIcon } from 'lucide-react';
+import { Upload, AlertCircle } from 'lucide-react';
 import { api, resolveUploadMimeType } from '@/lib/api-client';
 
 interface IProps {
@@ -30,7 +30,7 @@ export default function ImageUpload({
   const [error, setError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const validateFile = (file: File): string | null => {
+  const validateFile = useCallback((file: File): string | null => {
     if (file.size > maxSize) {
       return `File size must be less than ${maxSize / 1048576}MB`;
     }
@@ -38,7 +38,7 @@ export default function ImageUpload({
       return `Invalid file type. Accepted: ${accept}`;
     }
     return null;
-  };
+  }, [maxSize, accept]);
 
   /** Загружает один файл. Не трогает isUploading/progress — этим управляет вызывающий батч. */
   const uploadSingleFile = useCallback(async (file: File) => {
@@ -74,7 +74,7 @@ export default function ImageUpload({
       setError(errorMessage);
       onError?.(errorMessage);
     }
-  }, [onUploadComplete, onError, accept, maxSize, modelId]);
+  }, [onUploadComplete, onError, validateFile, modelId]);
 
   /** Один спиннер/прогресс-бар на весь батч: файлы грузятся строго по очереди (await). */
   const uploadFiles = useCallback(async (files: File[]) => {

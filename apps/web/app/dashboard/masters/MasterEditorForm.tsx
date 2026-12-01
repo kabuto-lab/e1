@@ -20,6 +20,7 @@ import { NumberStepperInput } from '@/components/NumberStepperInput';
 import { Switch } from '@/components/Switch';
 import { SelectDropdown } from '@/components/SelectDropdown';
 
+import Image from 'next/image';
 const AVAILABILITY_OPTIONS = [
   { value: 'available', label: 'Свободен' },
   { value: 'busy', label: 'Занят' },
@@ -265,7 +266,7 @@ export function MasterEditorForm({ initialMaster }: { initialMaster?: MassageMas
                 className={`relative w-full min-h-[min(280px,48dvh)] flex-1 overflow-hidden sm:min-h-[min(320px,52dvh)] ${L ? 'bg-[#f6f7f7]' : 'bg-black'}`}
               >
                 {gallery.length > 0 && gallery[previewIndex] ? (
-                  <img src={gallery[previewIndex] as string} alt="" className="absolute inset-0 h-full w-full object-cover" />
+                  <Image unoptimized width={0} height={0} src={gallery[previewIndex] as string} alt="" className="absolute inset-0 h-full w-full object-cover" />
                 ) : (
                   <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#141414] px-6 text-center">
                     <span className={`mb-3 text-[13px] ${L ? 'text-[#646970]' : 'text-gray-500'}`}>Нет фото</span>
@@ -332,7 +333,7 @@ export function MasterEditorForm({ initialMaster }: { initialMaster?: MassageMas
                             onClick={() => setPreviewIndex(idx)}
                             aria-label={`Показать фото ${idx + 1}`}
                           >
-                            <img src={url} alt="" className="h-full w-full object-cover" />
+                            <Image unoptimized width={0} height={0} src={url} alt="" className="h-full w-full object-cover" />
                           </button>
                           {idx === previewIndex ? (
                             <div className="pointer-events-none absolute inset-0 z-[1] border-2 border-[#d4af37]" aria-hidden />

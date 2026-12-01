@@ -9,6 +9,7 @@ import { createPortal } from 'react-dom';
 import { X, Upload, ImageIcon, Loader2 } from 'lucide-react';
 import { api } from '@/lib/api-client';
 
+import Image from 'next/image';
 type LibraryRow = { id: string; url: string; name?: string };
 
 export type ModelProfileMediaModalProps = {
@@ -328,7 +329,7 @@ export function ModelProfileMediaModal({
                                 }`}
                                 title={item.name}
                               >
-                                <img src={item.url} alt="" className="h-full w-full object-cover" />
+                                <Image unoptimized width={0} height={0} src={item.url} alt="" className="h-full w-full object-cover" />
                               </button>
                             </li>
                           ))}

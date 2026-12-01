@@ -162,7 +162,7 @@ async function seed() {
       };
       
       // Insert new profile
-      const result = await sql`
+      await sql`
         INSERT INTO model_profiles (
           display_name, slug, elite_status, verification_status,
           psychotype_tags, languages, physical_attributes,

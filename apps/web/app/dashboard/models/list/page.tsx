@@ -18,6 +18,7 @@ import { Profile } from '@/types/model';
 import { AVAILABILITY_LABEL, AVAILABILITY_DOT_COLOR, type AvailabilityStatus } from '@/lib/availability';
 import { SelectDropdown } from '@/components/SelectDropdown';
 
+import Image from 'next/image';
 const PAGE_SIZE = 24;
 
 export default function ModelsPage() {
@@ -47,7 +48,7 @@ export default function ModelsPage() {
   const [employees, setEmployees] = useState<EmployeeRow[]>([]);
   const [myTgAccounts, setMyTgAccounts] = useState<ExtraTelegramAccount[]>([]);
   const [myTelegramUsername, setMyTelegramUsername] = useState<string | null>(null);
-  const [updatingOperatorId, setUpdatingOperatorId] = useState<string | null>(null);
+  const [, setUpdatingOperatorId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isManager) return;
@@ -294,7 +295,7 @@ export default function ModelsPage() {
                     }`}
                   >
                     {model.mainPhotoUrl ? (
-                      <img src={model.mainPhotoUrl} alt={model.displayName} className="h-full w-full object-cover" />
+                      <Image unoptimized width={0} height={0} src={model.mainPhotoUrl} alt={model.displayName} className="h-full w-full object-cover" />
                     ) : (
                       <div className="absolute inset-0 flex items-center justify-center">
                         <User className={`h-16 w-16 ${L ? 'text-[#a7aaad]' : 'text-gray-600'}`} />

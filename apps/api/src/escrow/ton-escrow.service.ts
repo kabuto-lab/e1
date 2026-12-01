@@ -37,13 +37,6 @@ const ALLOWED_BOOKING_STATUS_FOR_INTENT = new Set(['confirmed', 'pending_payment
 /** USDT jetton на TON — всегда 6 decimals; сумма считается сервером, decimals клиентом не выбираются. */
 const USDT_DECIMALS = 6;
 
-/** Статусы, из которых можно инициировать broadcast (ещё не «в полёте»). */
-const BROADCASTABLE_ESCROW_STATUS = new Set<EscrowTransaction['status']>([
-  'funded',
-  'hold_period',
-  'disputed_hold',
-]);
-
 /** Статусы, из которых принимается confirm-release (включая уже «в полёте»). */
 const RELEASABLE_ESCROW_STATUS = new Set<EscrowTransaction['status']>([
   'funded',

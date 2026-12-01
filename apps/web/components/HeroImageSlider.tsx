@@ -63,6 +63,8 @@ export function HeroImageSlider({
 }: IProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [activeIdx, setActiveIdx] = useState(0);
+  /** Строковый ключ списка картинок: эффекты перезапускаются только при смене самих URL, а не ссылки на массив. */
+  const imagesKey = images.join(',');
 
   useEffect(() => {
     if (images.length === 0) {
@@ -71,7 +73,7 @@ export function HeroImageSlider({
     }
     const clamped = Math.min(Math.max(0, currentIndex), images.length - 1);
     setActiveIdx(clamped);
-  }, [currentIndex, images.length, images.join(',')]);
+  }, [currentIndex, images.length, imagesKey]);
 
   useEffect(() => {
     if (images.length <= 1 || autoplayInterval <= 0) return;
@@ -83,7 +85,7 @@ export function HeroImageSlider({
       });
     }, autoplayInterval);
     return () => window.clearInterval(id);
-  }, [images.length, autoplayInterval, onIndexChange, images.join(',')]);
+  }, [images.length, autoplayInterval, onIndexChange, imagesKey]);
 
   if (images.length === 0) {
     return (

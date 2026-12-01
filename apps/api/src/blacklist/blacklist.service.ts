@@ -5,7 +5,7 @@
 import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
 import { Inject } from '@nestjs/common';
 import { eq, desc, and, inArray } from 'drizzle-orm';
-import { blacklists, users, type Blacklist, type NewBlacklist } from '@escort/db';
+import { blacklists, users, type Blacklist } from '@escort/db';
 import { UsersService } from '../users/users.service';
 
 @Injectable()

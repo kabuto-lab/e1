@@ -12,6 +12,7 @@ import { useDashboardTheme } from '@/components/DashboardThemeContext';
 import { dashboardTone } from '@/lib/dashboard-tone';
 import { SelectDropdown } from '@/components/SelectDropdown';
 
+import Image from 'next/image';
 interface MediaFile {
   id: string;
   ownerId: string;
@@ -100,7 +101,7 @@ export default function MediaLibraryPage() {
     }
 
     return { groups, unlinked };
-  }, [media, models, filterModel, searchTerm, modelMap]);
+  }, [media, filterModel, searchTerm, modelMap]);
 
   async function handleDelete(id: string) {
     setDeletingIds(prev => new Set(prev).add(id));
@@ -240,7 +241,7 @@ export default function MediaLibraryPage() {
                     )}
                     <div className={`h-8 w-8 flex-shrink-0 overflow-hidden rounded-full ${L ? 'bg-[#f6f7f7]' : 'bg-[#0a0a0a]'}`}>
                       {model?.mainPhotoUrl ? (
-                        <img src={model.mainPhotoUrl} alt="" className="w-full h-full object-cover" />
+                        <Image unoptimized width={0} height={0} src={model.mainPhotoUrl} alt="" className="w-full h-full object-cover" />
                       ) : (
                         <div className="w-full h-full flex items-center justify-center"><User className="w-4 h-4 text-gray-600" /></div>
                       )}
@@ -334,7 +335,7 @@ export default function MediaLibraryPage() {
                 onClick={(e) => e.stopPropagation()}
               />
             ) : (
-              <img src={lightboxFile.url} alt="" className="max-w-full max-h-full object-contain rounded-lg" />
+              <Image unoptimized width={0} height={0} style={{ width: 'auto', height: 'auto' }} src={lightboxFile.url} alt="" className="max-w-full max-h-full object-contain rounded-lg" />
             )}
           </div>
         )}
@@ -371,7 +372,7 @@ function MediaTile({
       {file.fileType === 'video' ? (
         <video src={file.cdnUrl} className="w-full h-full object-cover" muted preload="metadata" />
       ) : (
-        <img src={file.cdnUrl} alt="" className="w-full h-full object-cover" loading="lazy" />
+        <Image unoptimized width={0} height={0} src={file.cdnUrl} alt="" className="w-full h-full object-cover" loading="lazy" />
       )}
 
       {/* Hover overlay */}

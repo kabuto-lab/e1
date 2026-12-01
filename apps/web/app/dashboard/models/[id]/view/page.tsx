@@ -5,16 +5,17 @@
 
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import Link from 'next/link';
 import { apiUrl } from '@/lib/api-url';
 import { parsePgTextArray } from '@/lib/parse-pg-text-array';
-import { ArrowLeft, MapPin, Star, Calendar, Ruler, Weight, Heart, Edit, Trash2, Eye } from 'lucide-react';
+import { ArrowLeft, MapPin, Star, Ruler, Weight, Heart, Edit, Trash2, Eye } from 'lucide-react';
 import { useDashboardTheme } from '@/components/DashboardThemeContext';
 import { dashboardTone } from '@/lib/dashboard-tone';
 import { AVAILABILITY_CLIENT_LABEL, AVAILABILITY_DOT_COLOR, type AvailabilityStatus } from '@/lib/availability';
 
+import Image from 'next/image';
 interface ModelProfile {
   id: string;
   displayName: string;
@@ -60,11 +61,7 @@ export default function AdminModelViewPage() {
   const [model, setModel] = useState<ModelProfile | null>(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    loadModel();
-  }, [modelId]);
-
-  const loadModel = async () => {
+  const loadModel = useCallback(async () => {
     try {
       const response = await fetch(apiUrl(`/models/id/${modelId}`));
       if (response.ok) {
@@ -80,7 +77,11 @@ export default function AdminModelViewPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [modelId]);
+
+  useEffect(() => {
+    loadModel();
+  }, [loadModel]);
 
   const handleDelete = async () => {
     if (!confirm('Удалить эту модель?')) return;
@@ -95,7 +96,7 @@ export default function AdminModelViewPage() {
       } else {
         alert('Не удалось удалить');
       }
-    } catch (err) {
+    } catch {
       alert('Ошибка при удалении');
     }
   };
@@ -184,7 +185,7 @@ export default function AdminModelViewPage() {
             <div className={`${cardBox} sticky top-24`}>
               <div className="relative aspect-[3/4]">
                 {model.mainPhotoUrl ? (
-                  <img src={model.mainPhotoUrl} alt={model.displayName} className="h-full w-full object-cover" />
+                  <Image unoptimized width={0} height={0} src={model.mainPhotoUrl} alt={model.displayName} className="h-full w-full object-cover" />
                 ) : (
                   <div className={`flex h-full w-full items-center justify-center ${L ? 'bg-[#f6f7f7]' : 'bg-[#0a0a0a]'}`}>
                     <div className="text-gray-700 text-6xl">👤</div>

@@ -274,7 +274,7 @@ export class MessagesService {
   }
 
   /** История сообщений диалога — участник, либо менеджер/сотрудник команды модели */
-  async getMessages(conversationId: string, userId: string, role?: string, limit = 50, before?: string) {
+  async getMessages(conversationId: string, userId: string, role?: string, limit = 50, _before?: string) {
     await this.assertCanAccess(conversationId, userId, role);
 
     let query = this.db

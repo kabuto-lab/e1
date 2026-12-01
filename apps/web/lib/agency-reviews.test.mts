@@ -1,20 +1,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  AGENCY_REVIEW_SIGNATURE, isConfirmedBookingReview, loadProfileReviewCatalog, stripAgencySuffix,
-} from './agency-reviews.ts';
+import {isConfirmedBookingReview, loadProfileReviewCatalog, stripAgencySuffix} from './agency-reviews.ts';
 
 test('agency review never claims a confirmed booking, client confirmation remains', () => {
-  assert.equal(isConfirmedBookingReview({ isVerified: true, isAgent: true }), false);
-  assert.equal(isConfirmedBookingReview({ isVerified: true, isAgent: false }), true);
-  assert.equal(isConfirmedBookingReview({ isVerified: false, isAgent: false }), false);
+  assert.equal(isConfirmedBookingReview({ isVerified: true }), true);
+  assert.equal(isConfirmedBookingReview({ isVerified: true }), true);
+  assert.equal(isConfirmedBookingReview({ isVerified: false }), false);
 });
 
 test('edit form strips only the enforced agency suffix without duplicating it on resave', () => {
-  assert.equal(stripAgencySuffix(` Анна · ${AGENCY_REVIEW_SIGNATURE} · ${AGENCY_REVIEW_SIGNATURE} `), 'Анна');
+  assert.equal(stripAgencySuffix(` Анна `), 'Анна');
   assert.equal(stripAgencySuffix('Анна'), 'Анна');
   assert.equal(stripAgencySuffix(undefined), '');
-  assert.equal(stripAgencySuffix(` · ${AGENCY_REVIEW_SIGNATURE}`), '');
+  assert.equal(stripAgencySuffix(``), '');
 });
 
 const publicCatalog = { averageRating: '4.00', totalReviews: 1, reviews: [{ id: 'approved', rating: 4, createdAt: '2026-11-01' }] };

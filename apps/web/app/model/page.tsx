@@ -9,6 +9,7 @@ import { ModelProfile } from '@/types/model';
 import { AVAILABILITY_LABEL } from '@/lib/availability';
 import { VideoGestureRecorder } from '@/components/VideoGestureRecorder';
 
+import Image from 'next/image';
 const SECTIONS = [
   { href: '/model/profile', icon: User, title: 'Профиль', desc: 'Имя, биография, ставки, параметры' },
   { href: '/model/bookings', icon: Calendar, title: 'Мои брони', desc: 'Заявки и история встреч' },
@@ -214,13 +215,13 @@ export default function ModelDashboardPage() {
                 Пример правильного фото
               </p>
               <div className="flex flex-wrap gap-3">
-                <img
+                <Image unoptimized width={0} height={0}
                   src="/images/models/magnific_generate-a-verification-s_Doh5jdrpcl.jpg"
                   alt="Пример верификационного фото"
                   onClick={() => setLightboxUrl('/images/models/magnific_generate-a-verification-s_Doh5jdrpcl.jpg')}
                   className="h-20 w-20 flex-shrink-0 cursor-zoom-in rounded-lg border border-white/10 object-cover transition-opacity hover:opacity-80 sm:h-24 sm:w-24"
                 />
-                <img
+                <Image unoptimized width={0} height={0}
                   src="/images/models/magnific_generate-a-verification-s_rgJ2WL5xtc.jpg"
                   alt="Пример верификационного фото"
                   onClick={() => setLightboxUrl('/images/models/magnific_generate-a-verification-s_rgJ2WL5xtc.jpg')}
@@ -232,7 +233,7 @@ export default function ModelDashboardPage() {
             <div className="border-t border-white/[0.06] pt-5">
               <div className="flex flex-wrap items-center gap-3">
                 {verificationPhotoUrl && (
-                  <img
+                  <Image unoptimized width={0} height={0}
                     src={verificationPhotoUrl}
                     alt=""
                     className="h-10 w-10 flex-shrink-0 rounded-lg border border-white/10 object-cover"
@@ -323,7 +324,7 @@ export default function ModelDashboardPage() {
           >
             <X className="h-5 w-5" />
           </button>
-          <img src={lightboxUrl} alt="" className="max-h-full max-w-full rounded-lg object-contain" />
+          <Image unoptimized width={0} height={0} style={{ width: 'auto', height: 'auto' }} src={lightboxUrl} alt="" className="max-h-full max-w-full rounded-lg object-contain" />
         </div>,
         document.body,
       )}

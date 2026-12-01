@@ -4,7 +4,7 @@
 
 import { Controller, Get, Post, Put, Delete, Body, Param, UseGuards, Request, BadRequestException, NotFoundException } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiBody } from '@nestjs/swagger';
-import { IsString, IsNumber, IsOptional, IsIn, Min, IsPhoneNumber, IsEmail, MaxLength } from 'class-validator';
+import { IsString, IsNumber, IsOptional, IsIn, Min, IsEmail, MaxLength } from 'class-validator';
 import { Type } from 'class-transformer';
 import { BookingsService } from './bookings.service';
 import { ModelsService } from '../models/models.service';

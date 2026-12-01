@@ -205,7 +205,7 @@ export class AntiLeakService {
   /**
    * Get severity based on violation type and user role
    */
-  private getSeverity(type: Violation['type'], userRole: string): Violation['severity'] {
+  private getSeverity(type: Violation['type'], _userRole: string): Violation['severity'] {
     // Phone numbers and emails are high severity
     if (type === 'PHONE_NUMBER' || type === 'EMAIL') {
       return 'high';
@@ -234,11 +234,6 @@ export class AntiLeakService {
     violations: Violation[],
     // redis: RedisService, // Inject when Redis module is implemented
   ): Promise<{ strikes: number; isBlocked: boolean }> {
-    const maxSeverity = violations.reduce((max, v) => {
-      const severityOrder = { low: 1, medium: 2, high: 3 };
-      return severityOrder[v.severity] > severityOrder[max] ? v.severity : max;
-    }, 'low' as Violation['severity']);
-
     // Log to audit system
     this.logger.warn(`Contact sharing attempt detected`, {
       userId,

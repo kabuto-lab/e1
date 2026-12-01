@@ -42,7 +42,6 @@ import {
   ExceptionFilter,
   ArgumentsHost,
   Logger,
-  VersioningType,
   BadRequestException,
   HttpException,
   HttpStatus,

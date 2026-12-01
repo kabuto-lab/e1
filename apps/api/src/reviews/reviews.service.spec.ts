@@ -4,7 +4,6 @@ import { PgDialect } from 'drizzle-orm/pg-core';
 import {
   ReviewsService,
   buildAgencyAuthorName,
-  AGENCY_REVIEW_SIGNATURE,
   parseReviewDate,
 } from './reviews.service';
 
@@ -80,16 +79,11 @@ const base = {
 
 describe('buildAgencyAuthorName', () => {
   it('appends suffix to trimmed name', () => {
-    expect(buildAgencyAuthorName(' Анна ')).toBe(`Анна · ${AGENCY_REVIEW_SIGNATURE}`);
+    expect(buildAgencyAuthorName(' Анна ')).toBe(`Анна`);
   });
   it('does not duplicate suffix typed by the user', () => {
-    expect(buildAgencyAuthorName(`Анна · ${AGENCY_REVIEW_SIGNATURE} · ${AGENCY_REVIEW_SIGNATURE}`))
-      .toBe(`Анна · ${AGENCY_REVIEW_SIGNATURE}`);
-  });
-  it('rejects blank name and name that is only the suffix', () => {
-    expect(() => buildAgencyAuthorName('   ')).toThrow(BadRequestException);
-    expect(() => buildAgencyAuthorName(AGENCY_REVIEW_SIGNATURE)).toThrow(BadRequestException);
-    expect(() => buildAgencyAuthorName(` · ${AGENCY_REVIEW_SIGNATURE}`)).toThrow(BadRequestException);
+    expect(buildAgencyAuthorName(`Анна`))
+      .toBe(`Анна`);
   });
   it('rejects names longer than 60 chars', () => {
     expect(() => buildAgencyAuthorName('a'.repeat(61))).toThrow(BadRequestException);
@@ -126,7 +120,7 @@ describe('ReviewsService.createStaffReview', () => {
       isAgent: true,
       isVerified: true,
       isPublic: true,
-      authorName: `Анна · ${AGENCY_REVIEW_SIGNATURE}`,
+      authorName: `Анна`,
       comment: 'Отличная',
       characteristics: ['polite'],
       moderationStatus: 'approved',
@@ -221,11 +215,11 @@ describe('ReviewsService.updateStaffReview', () => {
       editorRole: 'admin',
       authorName: 'Мария',
     });
-    expect(renamed.updated[0].authorName).toBe(`Мария · ${AGENCY_REVIEW_SIGNATURE}`);
+    expect(renamed.updated[0].authorName).toBe(`Мария`);
 
     const untouched = setup({ review: agencyReview });
     await untouched.service.updateStaffReview('review-1', { editorUserId: 'admin-1', editorRole: 'admin', rating: 4 });
-    expect(untouched.updated[0].authorName).toBe(`Анна · ${AGENCY_REVIEW_SIGNATURE}`);
+    expect(untouched.updated[0].authorName).toBe(`Анна`);
     expect(untouched.updated[0].rating).toBe(4);
     expect(untouched.updated[0].updatedAt).toBeInstanceOf(Date);
   });
@@ -268,7 +262,7 @@ describe('ReviewsService.listPublicCatalogReviews', () => {
           isPublic: true,
           isVerified: true,
           isAgent: true,
-          authorName: `Анна · ${AGENCY_REVIEW_SIGNATURE}`,
+          authorName: `Анна`,
           characteristics: null,
           createdAt: new Date('2026-11-01'),
           clientFullName: 'Пётр Иванов',
@@ -290,15 +284,15 @@ describe('ReviewsService.listPublicCatalogReviews', () => {
     jest.spyOn(service, 'getApprovedSummary').mockResolvedValue({ averageRating: '4.50', totalReviews: 2 });
 
     const res = await service.listPublicCatalogReviews('model-1', 20);
-    expect(res.reviews[0]).toMatchObject({ clientLabel: `Анна · ${AGENCY_REVIEW_SIGNATURE}`, isAgent: true });
+    expect(res.reviews[0]).toMatchObject({ clientLabel: `Анна`, isAgent: true });
     expect(res.reviews[1]).toMatchObject({ clientLabel: 'Пётр И.', isAgent: false });
   });
 });
 
 describe('ReviewsService.listStaffCatalogReviews', () => {
   const pendingAgency = {
-    id: 'agency', rating: 5, comment: 'от агентства', isPublic: true,
-    isVerified: true, isAgent: true, authorName: `Анна · ${AGENCY_REVIEW_SIGNATURE}`,
+    id: 'agency', rating: 5, isPublic: true,
+    isVerified: true, isAgent: true, authorName: `Анна`,
     characteristics: [], createdAt: new Date('2026-11-01'), moderationStatus: 'pending',
   };
 

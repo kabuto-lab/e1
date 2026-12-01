@@ -190,14 +190,6 @@ describe('TonEscrowService.getTonEscrowByBookingForViewer', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Helpers for mocking withTransaction
-// ---------------------------------------------------------------------------
-
-function mockWithTx(tonRepo: Record<string, jest.Mock>) {
-  tonRepo.withTransaction.mockImplementation(async (fn: (tx: unknown) => unknown) => fn({}));
-}
-
-// ---------------------------------------------------------------------------
 // createIntent
 // ---------------------------------------------------------------------------
 
@@ -324,7 +316,6 @@ describe('TonEscrowService.createIntent', () => {
 
 const VALID_TREASURY = 'UQ' + 'T'.repeat(46);
 const VALID_JETTON = 'EQ' + 'J'.repeat(46);
-const ESCROW_ID = '44444444-4444-4444-8444-444444444444';
 
 function baseDepositDto(overrides: Record<string, unknown> = {}) {
   return {

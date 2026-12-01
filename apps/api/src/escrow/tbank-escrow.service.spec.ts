@@ -27,7 +27,7 @@ function baseTbankEscrow(overrides: Partial<EscrowTransaction> = {}): EscrowTran
   } as EscrowTransaction;
 }
 
-function baseOrder(overrides: Partial<TbankOrder> = {}): TbankOrder {
+function baseOrder(_overrides: Partial<TbankOrder> = {}): TbankOrder {
   return { id: 'order-1', escrowTransactionId: ESCROW_ID, tbankPaymentId: 'pay-1' } as TbankOrder;
 }
 

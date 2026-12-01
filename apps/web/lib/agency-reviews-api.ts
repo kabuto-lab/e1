@@ -16,8 +16,11 @@ async function responseJson<T>(response: Response): Promise<T> {
     const message = Array.isArray(body?.message) ? body.message.join(', ') : body?.message;
     throw new Error(typeof message === 'string' ? message : `Ошибка запроса: ${response.status}`);
   }
-  if (response.status === 204) return undefined as T;
-  return response.json();
+  // Пустое тело — успех без данных: 204, а также 200 от Nest, когда хендлер ничего не возвращает
+  // (например, DELETE /reviews/:id). response.json() на пустом теле бросает «Unexpected end of JSON input».
+  const text = await response.text();
+  if (!text) return undefined as T;
+  return JSON.parse(text) as T;
 }
 
 /** Compose the existing protected auth/refresh transport without changing its contract. */

@@ -5,6 +5,7 @@ import { api, resolveUploadMimeType } from '@/lib/api-client';
 import { AlertCircle, Loader2, Upload, Trash2, Eye, EyeOff, Star, Video } from 'lucide-react';
 import { ModelProfile } from '@/types/model';
 
+import Image from 'next/image';
 interface MediaItem {
   id: string;
   cdnUrl: string;
@@ -261,7 +262,7 @@ export default function ModelPhotosPage() {
 
             return (
               <div key={item.id} className="group relative aspect-[3/4] overflow-hidden rounded-xl border border-white/[0.06] bg-[#111]">
-                <img
+                <Image unoptimized width={0} height={0}
                   src={item.cdnUrl}
                   alt=""
                   className={`h-full w-full object-cover transition-opacity ${item.isPublicVisible ? '' : 'opacity-40'}`}

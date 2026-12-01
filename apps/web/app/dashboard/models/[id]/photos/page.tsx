@@ -39,11 +39,7 @@ export default function ModelPhotosPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    loadMedia();
-  }, [modelId]);
-
-  const loadMedia = async () => {
+  const loadMedia = useCallback(async () => {
     try {
       const files = await api.getProfileMedia(modelId);
       setMedia(files);
@@ -52,9 +48,13 @@ export default function ModelPhotosPage() {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [modelId]);
 
-  const handleUploadComplete = async (mediaId: string, cdnUrl: string) => {
+  useEffect(() => {
+    loadMedia();
+  }, [loadMedia]);
+
+  const handleUploadComplete = async (mediaId: string) => {
     try {
       const files = await api.getProfileMedia(modelId);
       setMedia(files);
