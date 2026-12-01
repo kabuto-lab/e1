@@ -46,12 +46,20 @@ export default allWarn([
       '@typescript-eslint/no-require-imports': 'off',
     },
   },
-]).concat({
-  // Строгие правила — ошибки (идут после allWarn, поэтому не понижаются).
-  rules: {
-    '@typescript-eslint/no-unused-vars': [
-      'error',
-      { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' },
-    ],
+]).concat(
+  {
+    // Строгие правила — ошибки (идут после allWarn, поэтому не понижаются).
+    rules: {
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' },
+      ],
+    },
   },
-});
+  {
+    // Конфиги безопасности читают переменные окружения сервера (ALLOWED_ORIGINS и др.) —
+    // деплой сверяет это с окружением (tracked_runtime_environment), поэтому файлы не чистим.
+    files: ['src/security/*.config.ts'],
+    rules: { '@typescript-eslint/no-unused-vars': 'off' },
+  },
+);

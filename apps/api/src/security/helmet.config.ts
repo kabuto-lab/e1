@@ -22,6 +22,22 @@ export function getHelmetConfig(configService: ConfigService) {
   const frontendUrl = configService.get('FRONTEND_URL', 'http://localhost:3001');
   const apiUrl = configService.get('API_URL', 'http://localhost:3000');
   const minioUrl = configService.get('MINIO_PUBLIC_URL', 'http://localhost:9000');
+  const allowedOrigins = configService.get('ALLOWED_ORIGINS', '');
+
+  // Parse additional allowed origins
+  const additionalOrigins = allowedOrigins
+    .split(',')
+    .map(url => url.trim())
+    .filter(Boolean);
+
+  const allOrigins = [
+    "'self'",
+    frontendUrl.replace(/^https?:\/\//, ''),
+    apiUrl.replace(/^https?:\/\//, ''),
+    minioUrl.replace(/^https?:\/\//, ''),
+    ...additionalOrigins.map(url => url.replace(/^https?:\/\//, '')),
+  ].filter(Boolean);
+
   return helmet({
     /**
      * Content Security Policy
