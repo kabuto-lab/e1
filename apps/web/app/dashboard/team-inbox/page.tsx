@@ -17,6 +17,7 @@ import { api, type TelegramRelayThreadItem } from '@/lib/api-client';
 import type { TeamInboxItem } from '@/types/chat';
 import { AVAILABILITY_CLIENT_LABEL, AVAILABILITY_DOT_COLOR } from '@/lib/availability';
 
+import Image from 'next/image';
 /** Единая высота для всех кнопок-действий в футере карточки (иконка-корзина и текстовые pill-кнопки). */
 const ACTION_BTN = 'inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg text-xs font-semibold transition-colors disabled:opacity-50';
 
@@ -164,7 +165,7 @@ function TeamInboxPageInner() {
                 >
                   <div className={`flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full ${L ? 'bg-[#f0f0f1]' : 'bg-white/[0.06]'}`}>
                     {item.model?.avatarUrl ? (
-                      <img src={item.model.avatarUrl} alt="" className="h-full w-full object-cover" />
+                      <Image unoptimized width={0} height={0} src={item.model.avatarUrl} alt="" className="h-full w-full object-cover" />
                     ) : (
                       <MessageSquare className={`h-4 w-4 ${t.muted}`} />
                     )}

@@ -2,14 +2,13 @@
  * Escrow Service - эскроу платежи
  */
 
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { Inject } from '@nestjs/common';
-import { eq, desc } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import {
   escrowTransactions,
   type EscrowPaymentProvider,
   type EscrowTransaction,
-  type NewEscrowTransaction,
 } from '@escort/db';
 
 @Injectable()

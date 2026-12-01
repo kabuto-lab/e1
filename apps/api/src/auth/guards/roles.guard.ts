@@ -118,9 +118,6 @@ export class RolesGuard implements CanActivate {
       const maxRequiredLevel = Math.max(
         ...requiredRoles.map(role => ROLE_HIERARCHY[role])
       );
-      const minRequiredLevel = Math.min(
-        ...requiredRoles.map(role => ROLE_HIERARCHY[role])
-      );
 
       // If user level is higher than all required levels, allow
       if (userLevel >= maxRequiredLevel) {

@@ -24,6 +24,8 @@ try {
 
 const nextConfig = {
   reactStrictMode: true,
+  // Линт запускается отдельно (npm run lint); сборку/деплой он не блокирует, как и до появления eslint.config.mjs.
+  eslint: { ignoreDuringBuilds: true },
   // Workaround for Next.js monorepo devtools/runtime manifest instability on Windows.
   // Disables dev indicator/devtools launcher that triggers segment-explorer module lookups.
   devIndicators: false,

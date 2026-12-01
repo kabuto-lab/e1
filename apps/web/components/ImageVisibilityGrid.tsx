@@ -8,6 +8,7 @@
 import { useState } from 'react';
 import { Eye, EyeOff, Grid, List, Video, Check, Trash2, Star } from 'lucide-react';
 
+import Image from 'next/image';
 function SelectCheckbox({ checked, onChange, className = '' }: { checked: boolean; onChange: () => void; className?: string }) {
   return (
     <button
@@ -344,7 +345,7 @@ function MediaCard({
         {item.fileType === 'video' ? (
           <video src={item.cdnUrl} className="w-full h-full object-cover" muted preload="metadata" controls />
         ) : (
-          <img
+          <Image unoptimized width={0} height={0}
             src={item.cdnUrl}
             alt={`Model photo`}
             className="w-full h-full object-cover"
@@ -468,7 +469,7 @@ function MediaListItem({
         {item.fileType === 'video' ? (
           <video src={item.cdnUrl} className="w-full h-full object-cover" muted preload="metadata" />
         ) : (
-          <img
+          <Image unoptimized width={0} height={0}
             src={item.cdnUrl}
             alt={`Model photo`}
             className="w-full h-full object-cover"

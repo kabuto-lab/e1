@@ -234,7 +234,7 @@ export class AuthController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Выход из системы' })
-  async logout(@Request() req) {
+  async logout() {
     return { message: 'Logged out successfully' };
   }
 

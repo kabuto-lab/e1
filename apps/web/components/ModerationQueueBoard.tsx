@@ -13,6 +13,7 @@ import { dashboardTone } from '@/lib/dashboard-tone';
 import { api } from '@/lib/api-client';
 import { cascadeProfileDecision, pendingMediaIdsForProfile, type ProfileDecision } from '@/lib/profile-moderation-cascade';
 
+import Image from 'next/image';
 export interface ModProfile {
   id: string;
   displayName: string;
@@ -323,7 +324,7 @@ export function ModerationQueueBoard({
                     )}
                     {m.cdnUrl ? (
                       <div className="mb-2 overflow-hidden rounded-md border border-black/10">
-                        <img src={m.cdnUrl} alt="" className="h-36 w-full object-cover" />
+                        <Image unoptimized width={0} height={0} src={m.cdnUrl} alt="" className="h-36 w-full object-cover" />
                       </div>
                     ) : null}
                     <div className={`mb-2 text-[11px] ${L ? 'text-[#2c3338]' : 'text-gray-300'}`}>

@@ -12,6 +12,7 @@ import { useDashboardTheme } from '@/components/DashboardThemeContext';
 import { usePlatformBranding } from '@/components/PlatformBrandingProvider';
 import { Switch } from '@/components/Switch';
 
+import Image from 'next/image';
 interface Settings {
   // General
   siteName: string;
@@ -331,7 +332,9 @@ export default function SettingsPage() {
   // Остальные вкладки (Брендинг/Функции/Платежи/Уведомления/Безопасность/Лимиты) написаны,
   // но намеренно скрыты из tabs до MVP — код оставлен, просто недостижим через UI.
   const { refetchPublicBranding, patchBranding } = usePlatformBranding();
-  const { isWpAdmin, theme, setTheme } = useDashboardTheme();
+  // Скрыто: переключатель темы закомментирован ниже — вернуть вместе с ним:
+  // const { theme, setTheme } = useDashboardTheme();
+  const { isWpAdmin } = useDashboardTheme();
   const [isLoading, setIsLoading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [settings, setSettings] = useState<Settings>(defaultSettings);
@@ -687,7 +690,7 @@ export default function SettingsPage() {
                     }`}
                   >
                     {settings.logoUrl?.trim() ? (
-                      <img src={settings.logoUrl.trim()} alt="" className="max-h-full max-w-full object-contain" />
+                      <Image unoptimized width={0} height={0} style={{ width: 'auto', height: 'auto' }} src={settings.logoUrl.trim()} alt="" className="max-h-full max-w-full object-contain" />
                     ) : (
                       <Upload className={`h-6 w-6 ${isWpAdmin ? 'text-[#a7aaad]' : 'text-gray-600'}`} aria-hidden />
                     )}

@@ -30,7 +30,6 @@ import {
   Trash2,
   RefreshCw,
   Image as ImageIcon,
-  FileText,
   MessageSquare,
   PanelLeftClose,
   PanelLeftOpen,

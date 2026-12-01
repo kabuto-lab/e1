@@ -8,7 +8,6 @@ import { ProtectedRoute } from '@/components/ProtectedRoute';
 import { useAuth } from '@/components/AuthProvider';
 import { api } from '@/lib/api-client';
 import {
-  LayoutDashboard,
   User,
   Calendar,
   Images,

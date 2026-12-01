@@ -40,6 +40,7 @@ import { buildCityOptions } from '@/lib/cities';
 import { NumberStepperInput } from '@/components/NumberStepperInput';
 import { Profile } from '@/types/model';
 
+import Image from 'next/image';
 interface ModelProfile {
   id: string;
   displayName: string;
@@ -696,7 +697,7 @@ export default function CreateModelPage() {
     const idx = gallery.findIndex((p) => p.url === mainPhoto);
     setPreviewPhotoIndex(idx >= 0 ? idx : 0);
     previewGalleryInitRef.current = true;
-  }, [galleryKey, mainPhoto, gallery.length]);
+  }, [gallery, mainPhoto]);
 
   const slugVal = formData.slug || model?.slug || '';
   const updatedLabel = model?.updatedAt
@@ -1109,7 +1110,7 @@ export default function CreateModelPage() {
                             aria-label={`Заменить фото ${idx + 1}`}
                             title="Загрузить или из медиатеки"
                           >
-                            <img src={photo.url} alt="" className="h-full w-full object-cover" />
+                            <Image unoptimized width={0} height={0} src={photo.url} alt="" className="h-full w-full object-cover" />
                           </button>
                           {idx === previewPhotoIndex ? (
                             <div

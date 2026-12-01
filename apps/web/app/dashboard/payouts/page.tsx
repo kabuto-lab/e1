@@ -62,7 +62,7 @@ export default function DashboardPayoutsPage() {
 
   useEffect(() => { void load(tab); }, [tab, load]);
 
-  const act = async (id: string, status: 'approved' | 'rejected' | 'paid', request: PayoutRequest) => {
+  const act = async (id: string, status: 'approved' | 'rejected' | 'paid') => {
     if (status === 'rejected' && !window.confirm('Отклонить заявку?')) return;
     /* Подтверждение отправки USDT — TON-выплаты временно отключены, см. чат/CLAUDE.md.
     if (status === 'paid' && request.method === 'ton_wallet') {
@@ -191,21 +191,21 @@ export default function DashboardPayoutsPage() {
                       <div className="flex gap-1.5">
                         {r.status === 'pending' && (
                           <>
-                            <button type="button" disabled={busyId === r.id} onClick={() => act(r.id, 'approved', r)} className={`${t.btnPrimary} min-w-[120px] px-2.5 py-1 text-xs`}>
+                            <button type="button" disabled={busyId === r.id} onClick={() => act(r.id, 'approved')} className={`${t.btnPrimary} min-w-[120px] px-2.5 py-1 text-xs`}>
                               <Check className="h-3.5 w-3.5" /> Одобрить
                             </button>
-                            <button type="button" disabled={busyId === r.id} onClick={() => act(r.id, 'rejected', r)} className={`${t.btnDanger} px-2.5 py-1 text-xs`}>
+                            <button type="button" disabled={busyId === r.id} onClick={() => act(r.id, 'rejected')} className={`${t.btnDanger} px-2.5 py-1 text-xs`}>
                               <X className="h-3.5 w-3.5" /> Отклонить
                             </button>
                           </>
                         )}
                         {r.status === 'approved' && (
                           <>
-                            <button type="button" disabled={busyId === r.id} onClick={() => act(r.id, 'paid', r)} className={`${t.btnPrimary} px-2.5 py-1 text-xs`}>
+                            <button type="button" disabled={busyId === r.id} onClick={() => act(r.id, 'paid')} className={`${t.btnPrimary} px-2.5 py-1 text-xs`}>
                               <CircleDollarSign className="h-3.5 w-3.5" />
                               Отметить выплаченной
                             </button>
-                            <button type="button" disabled={busyId === r.id} onClick={() => act(r.id, 'rejected', r)} className={`${t.btnDanger} px-2.5 py-1 text-xs`}>
+                            <button type="button" disabled={busyId === r.id} onClick={() => act(r.id, 'rejected')} className={`${t.btnDanger} px-2.5 py-1 text-xs`}>
                               <X className="h-3.5 w-3.5" /> Отклонить
                             </button>
                           </>

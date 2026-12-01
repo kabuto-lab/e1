@@ -4,10 +4,15 @@ import Image from 'next/image';
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { GalleryHorizontal, LayoutGrid, MapPin, Pencil, Play, X } from 'lucide-react';
+// Скрыто по требованию заказчика 2026-11-24 — вернуть вместе с закомментированным JSX:
+// import { MapPin } from 'lucide-react';
+import { GalleryHorizontal, LayoutGrid, Pencil, Play, X } from 'lucide-react';
 import { Header } from '@/components/Header';
-import { LocationSidebar, type GeoCountry } from '@/components/LocationSidebar';
-import { SelectDropdown } from '@/components/SelectDropdown';
+// Скрыто по требованию заказчика 2026-11-24 — вернуть вместе с закомментированным JSX:
+// import { LocationSidebar } from '@/components/LocationSidebar';
+import { type GeoCountry } from '@/components/LocationSidebar';
+// Скрыто по требованию заказчика 2026-11-24 — вернуть вместе с закомментированным JSX:
+// import { SelectDropdown } from '@/components/SelectDropdown';
 import { useAuth } from '@/components/AuthProvider';
 import { publicMediaUrl } from '@/lib/public-media-url';
 import { apiUrl } from '@/lib/api-url';
@@ -17,7 +22,9 @@ import { api, type MassageMaster } from '@/lib/api-client';
 import { GuestBookingModal } from '@/components/GuestBookingModal';
 import { formatPrice } from '@/lib/format-price';
 import { CATALOG_CITIES } from '@/lib/cities';
-import { AVAILABILITY_CLIENT_HINT, AVAILABILITY_CLIENT_LABEL, AVAILABILITY_DOT_COLOR } from '@/lib/availability';
+// Скрыто по требованию заказчика 2026-11-24 — вернуть вместе с закомментированным JSX:
+// import { AVAILABILITY_CLIENT_HINT } from '@/lib/availability';
+import { AVAILABILITY_CLIENT_LABEL, AVAILABILITY_DOT_COLOR } from '@/lib/availability';
 
 interface ModelPhoto {
   id: string;
@@ -136,21 +143,13 @@ function normalizeCity(c: string | undefined): string {
   return (c ?? '').trim().toLowerCase();
 }
 
-/** Русские формы для счётчика каталога: 1 профиль, 2 профиля, 5 профилей. */
-function pluralProfiles(n: number): string {
-  const mod10 = n % 10;
-  const mod100 = n % 100;
-  if (mod10 === 1 && mod100 !== 11) return 'профиль';
-  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return 'профиля';
-  return 'профилей';
-}
-
 /** Подписи сортировки — по ТЗ каталога. */
-const SORT_OPTIONS: { key: 'rating' | 'createdAt' | 'displayName'; label: string }[] = [
-  { key: 'rating', label: 'По рейтингу' },
-  { key: 'createdAt', label: 'Сначала новые' },
-  { key: 'displayName', label: 'По имени' },
-];
+// Скрыто по требованию заказчика 2026-11-24 — вернуть вместе с закомментированным JSX:
+// const SORT_OPTIONS: { key: 'rating' | 'createdAt' | 'displayName'; label: string }[] = [
+//   { key: 'rating', label: 'По рейтингу' },
+//   { key: 'createdAt', label: 'Сначала новые' },
+//   { key: 'displayName', label: 'По имени' },
+// ];
 
 const MOSCOW_OBLAST_CITIES_LC = new Set(
   [
@@ -300,7 +299,8 @@ export function ModelsClientPage({
   const [mobileShelfView, setMobileShelfView] = useState(false);
   const [selectedCountry, setSelectedCountry] = useState('');
   const [selectedCity, setSelectedCity] = useState('');
-  const [mobileLocationOpen, setMobileLocationOpen] = useState(false);
+  // Скрыто по требованию заказчика 2026-11-24 — вернуть вместе с закомментированным JSX:
+  // const [mobileLocationOpen, setMobileLocationOpen] = useState(false);
 
   const [filters, setFilters] = useState<Filters>({
     availabilityStatus: '',
@@ -422,7 +422,8 @@ export function ModelsClientPage({
     }));
   }, [geoModels]);
 
-  const locationLabel = selectedCity || selectedCountry;
+  // Скрыто по требованию заказчика 2026-11-24 — вернуть вместе с закомментированным JSX:
+  // const locationLabel = selectedCity || selectedCountry;
 
   useEffect(() => {
     let filtered = allModels;
@@ -484,9 +485,10 @@ export function ModelsClientPage({
 
   /** orderBy и order всегда меняются вместе — иначе, например, «А–Я» может уйти
    * по унаследованному order='desc' от предыдущей сортировки и показать Я→А. */
-  const setSort = (orderBy: Filters['orderBy'], order: Filters['order']) => {
-    setFilters(prev => ({ ...prev, orderBy, order, offset: 0 }));
-  };
+  // Скрыто по требованию заказчика 2026-11-24 — вернуть вместе с закомментированным JSX:
+  // const setSort = (orderBy: Filters['orderBy'], order: Filters['order']) => {
+  //   setFilters(prev => ({ ...prev, orderBy, order, offset: 0 }));
+  // };
 
   const closeFiltersPanel = useCallback(() => {
     setPanelVisible(false);
@@ -537,9 +539,6 @@ export function ModelsClientPage({
     setSelectedCountry('');
     setSelectedCity('');
   }, []);
-
-  /** X-Total-Count с текущими фильтрами — отсюда и «146 профилей», и «Найдено 24 профиля». */
-  const profilesTotal = totalCount ?? models.length;
 
   const modelsByLane = useMemo(() => {
     const buckets: Record<CatalogLaneId, ModelProfile[]> = {
@@ -993,10 +992,11 @@ function FilterPanelContent({
   onClose,
   onReset,
   hasFilters,
-  geoData,
-  selectedCountry,
-  selectedCity,
-  onLocationSelect,
+  // Скрыто по требованию заказчика 2026-11-24 — вернуть вместе с закомментированным JSX:
+  // geoData,
+  // selectedCountry,
+  // selectedCity,
+  // onLocationSelect,
 }: {
   filters: Filters;
   onChange: (key: keyof Filters, value: any) => void;
@@ -1008,7 +1008,8 @@ function FilterPanelContent({
   selectedCity: string;
   onLocationSelect: (country: string, city: string) => void;
 }) {
-  const cities = geoData.find((g) => g.code === selectedCountry)?.cities ?? [];
+  // Скрыто по требованию заказчика 2026-11-24 — вернуть вместе с закомментированным JSX:
+  // const cities = geoData.find((g) => g.code === selectedCountry)?.cities ?? [];
 
   return (
     <div className="p-4">

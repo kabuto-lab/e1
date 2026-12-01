@@ -27,8 +27,6 @@ export type ModelReviewsResponse =
 
 /** Подпись агентского отзыва; дописывается сервером к имени, которое ввёл сотрудник. */
 const AGENCY_NAME_MAX = 60;
-export const AGENCY_REVIEW_SIGNATURE = 'MyMuse · от агентства';
-const AGENCY_REVIEW_SUFFIX = ` · ${AGENCY_REVIEW_SIGNATURE}`;
 
 type CatalogReview = {
   id: string;
@@ -54,17 +52,13 @@ type CatalogReviewsResponse = {
  */
 export function buildAgencyAuthorName(name: string): string {
   let base = (name ?? '').trim();
-  while (base.toLowerCase().endsWith(AGENCY_REVIEW_SUFFIX.toLowerCase())) {
-    base = base.slice(0, -AGENCY_REVIEW_SUFFIX.length).trim();
-  }
-  if (base.replace(/^[·\s]+/u, '').toLowerCase() === AGENCY_REVIEW_SIGNATURE.toLowerCase()) base = '';
   if (!base) {
     throw new BadRequestException('Укажите имя автора отзыва');
   }
   if (base.length > AGENCY_NAME_MAX) {
     throw new BadRequestException(`Имя автора — не длиннее ${AGENCY_NAME_MAX} символов`);
   }
-  return `${base}${AGENCY_REVIEW_SUFFIX}`;
+  return base;
 }
 
 /**
@@ -186,10 +180,6 @@ export class ReviewsService {
     return mp.managerId ?? null;
   }
 
-  /**
-   * Отзыв агентства (управляющая роль). Подпись «MyMuse · от агентства» к имени добавляет сервер.
-   * isVerified = true: сотрудники лично встречаются с моделью. Admin/moderator — сразу approved.
-   */
   async createStaffReview(data: {
     authorUserId: string;
     authorRole: string;

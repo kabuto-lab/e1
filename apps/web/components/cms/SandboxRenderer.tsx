@@ -1,6 +1,7 @@
 import React from 'react';
 import * as LucideIcons from 'lucide-react';
 
+import Image from 'next/image';
 interface HeadingProps { text: string; tag: 'h1'|'h2'|'h3'|'h4'; align: 'left'|'center'|'right'; color: string; fontSize: number; }
 interface TextProps { content: string; align: 'left'|'center'|'right'; color: string; }
 interface ButtonProps { label: string; align: 'left'|'center'|'right'; style: 'primary'|'secondary'|'outline'; size: 'sm'|'md'|'lg'; }
@@ -93,7 +94,7 @@ function WidgetView({ el }: { el: CanvasElement }) {
     }
     case 'image': {
       const p = el.image;
-      if (p?.url) return <img src={p.url} alt={p.alt || ''} style={{ width: '100%', borderRadius: 8, display: 'block' }} />;
+      if (p?.url) return <Image unoptimized width={0} height={0} src={p.url} alt={p.alt || ''} style={{ width: '100%', borderRadius: 8, display: 'block', height: 'auto' }} />;
       return null;
     }
     default:

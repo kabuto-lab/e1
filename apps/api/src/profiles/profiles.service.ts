@@ -12,7 +12,7 @@ import {
   ForbiddenException,
 } from '@nestjs/common';
 import { Inject } from '@nestjs/common';
-import { eq, and, asc, desc, like, or, count, sql } from 'drizzle-orm';
+import { eq, and, asc, desc, count, sql } from 'drizzle-orm';
 import {
   modelProfiles,
   mediaFiles,

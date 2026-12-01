@@ -11,6 +11,7 @@ import { useAuth } from '@/components/AuthProvider';
 import { ymGoal } from '@/lib/metrika';
 import { ChatMessage, MessagesConversation, TeamInboxItem } from '@/types/chat';
 
+import Image from 'next/image';
 function roleLabel(role: string) {
   const map: Record<string, string> = {
     client: 'Клиент',
@@ -108,7 +109,7 @@ function Avatar({
 
   if (photoUrl && !broken) {
     return (
-      <img
+      <Image unoptimized width={0} height={0}
         src={publicMediaUrl(photoUrl)}
         alt=""
         className={`flex-shrink-0 rounded-full object-cover ${clickableClass}`}
@@ -196,6 +197,11 @@ export default function ChatPanel({ currentUserId }: IProps) {
   const photoInputRef = useRef<HTMLInputElement>(null);
 
   const isTeamRole = authUser?.role === 'manager' || authUser?.role === 'employee';
+  /** Актуальная роль для обработчиков сокета: без ref сокет пришлось бы переподключать при смене роли. */
+  const isTeamRoleRef = useRef(isTeamRole);
+  useEffect(() => {
+    isTeamRoleRef.current = isTeamRole;
+  }, [isTeamRole]);
   /** Грубый гейт по роли — экономит лишний запрос can-send-photo для ролей, которым фото
    * в принципе недоступны (клиент). Точный ответ для конкретного диалога — photoAllowed
    * (см. openConversation), именно он решает, показывать ли скрепку. */
@@ -238,7 +244,7 @@ export default function ChatPanel({ currentUserId }: IProps) {
         if (prev.some((m) => m.id === msg.id)) return prev;
         return [...prev, msg];
       });
-      if (isTeamRole) {
+      if (isTeamRoleRef.current) {
         api.getTeamInbox().then(setTeamInbox).catch(() => {});
       }
       setConversations((prev) =>
@@ -343,7 +349,7 @@ export default function ChatPanel({ currentUserId }: IProps) {
     // Реальная отправка первого сообщения клиента — отдельная цель в Метрике от клика «Написать»
     // (platform_message_click на странице анкеты): тот стреляет на намерение, этот — на факт.
     const isFirstClientMessage = authUser?.role === 'client' && messages.length === 0;
-    const contactModelUserId = activeConv?.interlocutor?.userId ?? null;
+    const contactModelUserId = conversations.find((c) => c.conversationId === activeConvId)?.interlocutor?.userId ?? null;
 
     setSending(true);
     setInput('');
@@ -369,7 +375,7 @@ export default function ChatPanel({ currentUserId }: IProps) {
         setSending(false);
       }
     }
-  }, [input, activeConvId, sending]);
+  }, [input, activeConvId, sending, authUser?.role, messages.length, conversations]);
 
   const sendPhoto = useCallback(async (file: File) => {
     if (!activeConvId || uploadingPhoto) return;
@@ -657,7 +663,7 @@ export default function ChatPanel({ currentUserId }: IProps) {
                             onClick={() => window.open(publicMediaUrl(msg.attachmentUrl), '_blank', 'noopener,noreferrer')}
                             className="mb-1.5 block h-[200px] w-[220px] overflow-hidden rounded-lg bg-black/20"
                           >
-                            <img
+                            <Image unoptimized width={0} height={0}
                               src={publicMediaUrl(msg.attachmentUrl)}
                               alt="Фото"
                               className="h-full w-full object-cover"

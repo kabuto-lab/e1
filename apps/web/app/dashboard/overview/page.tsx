@@ -8,7 +8,7 @@ import { apiUrl } from '@/lib/api-url';
 import { authFetch } from '@/lib/api-client';
 import {
   Users, CalendarDays, Clock, CheckCircle2, XCircle,
-  Plus, Calendar, ArrowRight,
+  Plus, ArrowRight,
 } from 'lucide-react';
 
 interface ManagerProfile {

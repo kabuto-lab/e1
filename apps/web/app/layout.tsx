@@ -14,6 +14,7 @@ import { YANDEX_METRIKA_ID } from '@/lib/metrika';
 import { fontInter, fontUnbounded, fontPlayfair, fontSpaceGrotesk } from './fonts';
 import './globals.css';
 
+import Image from 'next/image';
 export const metadata: Metadata = {
   title: 'My Muse - Premium Platform',
   description: 'Премиальная платформа сопровождения',
@@ -59,7 +60,7 @@ export default async function RootLayout({
             </Script>
             <noscript>
               <div>
-                <img src={`https://mc.yandex.ru/watch/${YANDEX_METRIKA_ID}`} style={{ position: 'absolute', left: '-9999px' }} alt="" />
+                <Image unoptimized width={1} height={1} loading="eager" src={`https://mc.yandex.ru/watch/${YANDEX_METRIKA_ID}`} style={{ position: 'absolute', left: '-9999px' }} alt="" />
               </div>
             </noscript>
           </>

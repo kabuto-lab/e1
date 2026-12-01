@@ -216,7 +216,7 @@ export function ModelProfilePageClient({
       .then(({ available }) => { if (!cancelled) setTelegramAvailable(available); })
       .catch(() => { if (!cancelled) setTelegramAvailable(true); });
     return () => { cancelled = true; };
-  }, [profile?.id]);
+  }, [massage.enabled, profile?.id]);
 
   /** Просмотр анкеты для статистики модели — дедуп по IP+дню на бэкенде, best-effort. */
   useEffect(() => {
@@ -327,31 +327,7 @@ export function ModelProfilePageClient({
     }
   }, [profile, closeContactChoice, authUser, router, slug, telegramAvailable]);
 
-  useEffect(() => {
-    if (massage.enabled || initialProfile) return;
-    loadProfile();
-  }, [slug, massage.enabled]);
-
-  // Esc закрывает анкету и возвращает в каталог — но только если не открыт лайтбокс
-  // фото или одна из модалок поверх анкеты (сначала Esc должен закрыть именно их).
-  useEffect(() => {
-    const anyOverlayOpen = lightboxOpen || showContactChoice || showBookingModal || showUnlockedContacts || videoLightboxUrl;
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        if (anyOverlayOpen) {
-          if (showContactChoice) closeContactChoice();
-          else if (showUnlockedContacts) closeUnlockedContacts();
-          else if (videoLightboxUrl) setVideoLightboxUrl(null);
-          return;
-        }
-        closeProfileView();
-      }
-    };
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
-  }, [lightboxOpen, showContactChoice, showBookingModal, showUnlockedContacts, videoLightboxUrl, closeProfileView, closeContactChoice, closeUnlockedContacts]);
-
-  const loadProfile = async () => {
+  const loadProfile = useCallback(async () => {
     try {
       const response = await fetch(apiUrl(`/models/${slug}`));
       if (!response.ok) {
@@ -391,7 +367,32 @@ export function ModelProfilePageClient({
     } finally {
       setLoading(false);
     }
-  };
+  }, [slug]);
+
+  useEffect(() => {
+    if (massage.enabled || initialProfile) return;
+    loadProfile();
+  }, [massage.enabled, initialProfile, loadProfile]);
+
+  // Esc закрывает анкету и возвращает в каталог — но только если не открыт лайтбокс
+  // фото или одна из модалок поверх анкеты (сначала Esc должен закрыть именно их).
+  useEffect(() => {
+    const anyOverlayOpen = lightboxOpen || showContactChoice || showBookingModal || showUnlockedContacts || videoLightboxUrl;
+    const handler = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (anyOverlayOpen) {
+          if (showContactChoice) closeContactChoice();
+          else if (showUnlockedContacts) closeUnlockedContacts();
+          else if (videoLightboxUrl) setVideoLightboxUrl(null);
+          return;
+        }
+        closeProfileView();
+      }
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [lightboxOpen, showContactChoice, showBookingModal, showUnlockedContacts, videoLightboxUrl, closeProfileView, closeContactChoice, closeUnlockedContacts]);
+
 
   const reviewsRequest = useRef(0);
   /** Гостям только одобренные; сотрудникам — ещё свои ожидающие агентские отзывы. */
@@ -1238,9 +1239,6 @@ function PanPhotoViewer({
   profile,
   attrs,
   heroTy,
-  onReviewsClick,
-  reviewsCount,
-  showReviewsButton,
   onOpenLightbox,
   onCloseProfile,
   onMessage,
@@ -1322,9 +1320,9 @@ function PanPhotoViewer({
     >
       <div ref={innerRef} className="absolute inset-0 will-change-transform" style={{ transform: `scale(${PAN_SCALE})` }}>
         {photos.length > 0 ? (
-          <img
+          <Image unoptimized width={0} height={0} loading="eager"
             key={photos[activePhoto]?.full ?? activePhoto}
-            src={photos[activePhoto]?.full}
+            src={photos[activePhoto]?.full ?? ''}
             alt=""
             onError={(e) => { e.currentTarget.style.opacity = '0'; }}
             className="absolute inset-0 h-full w-full object-cover"
@@ -1598,8 +1596,8 @@ function Lightbox({
       className="fixed inset-0 z-[200] flex items-center justify-center bg-black/96 backdrop-blur-sm"
       onClick={onClose}
     >
-      <img
-        src={photos[index]?.full}
+      <Image unoptimized width={0} height={0} style={{ width: 'auto', height: 'auto' }} loading="eager"
+        src={photos[index]?.full ?? ''}
         alt=""
         onError={(e) => { e.currentTarget.style.opacity = '0'; }}
         className="max-h-[92dvh] max-w-[92vw] select-none object-contain drop-shadow-2xl"
@@ -1656,10 +1654,6 @@ function localTodayIso(): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
-/**
- * Форма отзыва агентства: создание и правка. Подпись «MyMuse · от агентства» к имени
- * добавляет сервер; admin/moderator публикуют сразу, manager/employee — через модерацию.
- */
 function StaffReviewComposer({
   modelId,
   viewerRole,

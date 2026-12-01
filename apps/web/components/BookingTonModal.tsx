@@ -10,7 +10,7 @@
  * На мобилке — bottom sheet (как фильтры в каталоге/выбор способа связи), на десктопе — по центру.
  */
 
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { X, MessageSquare, Check, ChevronDown, Clock, Loader2 } from 'lucide-react';
 import { api } from '@/lib/api-client';
 import { useOutsideClose } from '@/hooks/useOutsideClose';
@@ -60,7 +60,7 @@ export function BookingTonModal({ modelId, modelName, rateHourly, availabilitySt
       .catch(() => setBusyRanges([]));
   }, [modelId]);
 
-  const nextAvailableDate = nextAvailableAt ? new Date(nextAvailableAt) : null;
+  const nextAvailableDate = useMemo(() => (nextAvailableAt ? new Date(nextAvailableAt) : null), [nextAvailableAt]);
   const gatedByAvailability = availabilityStatus === 'offline' && !!nextAvailableDate;
 
   const isDateDisabled = useCallback(

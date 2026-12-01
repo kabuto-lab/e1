@@ -18,7 +18,6 @@ import {
   AlertCircle,
   Ruler,
   Weight,
-  User,
   ExternalLink,
   Trash2,
   Send,
@@ -62,6 +61,7 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 
+import Image from 'next/image';
 interface ModelProfile {
   id: string;
   managerId?: string | null;
@@ -108,6 +108,11 @@ interface ModelReviewRow {
   moderationStatus?: 'pending' | 'approved' | 'rejected' | null;
 }
 
+/** Слоты галереи: 10 основных + 20 дополнительных. Модульные константы — не зависят от рендера. */
+const GALLERY_SLOTS = 10;
+const EXTRA_SLOTS = 20;
+const TOTAL_SLOTS = GALLERY_SLOTS + EXTRA_SLOTS;
+
 export default function EditModelPage() {
   const params = useParams();
   const modelId = params?.id as string;
@@ -122,7 +127,6 @@ export default function EditModelPage() {
   const [videos, setVideos] = useState<GalleryVideo[]>([]);
   const [uploadingVideo, setUploadingVideo] = useState(false);
   const videoInputRef = useRef<HTMLInputElement>(null);
-  const [fullMedia, setFullMedia] = useState<any[]>([]);
   const [gallery2Open, setGallery2Open] = useState(false);
   const [gallery3Open, setGallery3Open] = useState(false);
   const [galleryLoadError, setGalleryLoadError] = useState<string | null>(null);
@@ -164,9 +168,90 @@ export default function EditModelPage() {
     [model?.heroSliderTypography],
   );
 
+  /** Текущее главное фото для loadMedia: через ref, чтобы смена фото не пересоздавала loadMedia/loadModel
+   * (иначе эффект загрузки перезапустился бы и сбросил несохранённую форму). */
+  const mainPhotoRef = useRef(mainPhoto);
+  useEffect(() => {
+    mainPhotoRef.current = mainPhoto;
+  }, [mainPhoto]);
+
+  const loadMedia = useCallback(async (profileMainPhotoUrl?: string | null) => {
+    setGalleryLoadError(null);
+    try {
+      const media = await api.getProfileMedia(modelId);
+      const withUrl = media.filter((m: any) => m.cdnUrl && String(m.cdnUrl).trim().length > 0);
+      const photosOnly = withUrl.filter((m: any) => m.fileType !== 'video');
+      const videosOnly = withUrl.filter((m: any) => m.fileType === 'video');
+      const sorted = [...photosOnly].sort(
+        (a: any, b: any) => (Number(a.sortOrder) || 0) - (Number(b.sortOrder) || 0),
+      );
+      let list: GalleryPhoto[] = sorted.map((m: any) => ({ id: m.id, url: m.cdnUrl as string, isPublicVisible: m.isPublicVisible !== false, createdAt: m.createdAt ?? m.created_at }));
+      const seen = new Set(list.map((p) => p.url));
+      const main =
+        profileMainPhotoUrl !== undefined
+          ? (profileMainPhotoUrl && String(profileMainPhotoUrl).trim()) || ''
+          : (mainPhotoRef.current && String(mainPhotoRef.current).trim()) || '';
+      if (main && !seen.has(main)) {
+        list = [{ id: '__profile_main__', url: main }, ...list];
+      }
+      const videosList: GalleryVideo[] = videosOnly.map((m: any) => ({ id: m.id, url: m.cdnUrl as string }));
+      if (mediaBaselineRef.current === null) {
+        mediaBaselineRef.current = mediaSnapshotOf(main, list, videosList);
+      }
+      setGallery(list);
+      setVideos(videosList);
+      setGallery2Open(list.slice(10, 20).some(Boolean));
+      setGallery3Open(list.slice(20, 30).some(Boolean));
+    } catch (e: any) {
+      setGalleryLoadError(e?.message || 'Не удалось загрузить список медиа');
+      setGallery([]);
+    }
+  }, [modelId]);
+
+  const loadModel = useCallback(async () => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const response = await fetch(apiUrl(`/models/id/${modelId}`));
+      if (!response.ok) throw new Error('Модель не найдена');
+      const data = await response.json();
+      if (!data) throw new Error('Модель не найдена');
+      setModel(data);
+
+      setValue('displayName', data.displayName || '');
+      setValue('slug', data.slug || '');
+      setValue('biography', data.biography || '');
+      const a = data.physicalAttributes || {};
+      if (a.age) setValue('physicalAttributes.age', a.age);
+      if (a.height) setValue('physicalAttributes.height', a.height);
+      if (a.weight) setValue('physicalAttributes.weight', a.weight);
+      if (a.bustSize) setValue('physicalAttributes.bustSize', a.bustSize);
+      if (a.bustType) setValue('physicalAttributes.bustType', a.bustType);
+      if (a.bodyType) setValue('physicalAttributes.bodyType', a.bodyType);
+      if (a.temperament) setValue('physicalAttributes.temperament', a.temperament);
+      if (a.sexuality) setValue('physicalAttributes.sexuality', a.sexuality);
+      if (a.hairColor) setValue('physicalAttributes.hairColor', a.hairColor);
+      if (a.eyeColor) setValue('physicalAttributes.eyeColor', a.eyeColor);
+      if (a.city) setValue('physicalAttributes.city', a.city);
+      if (a.country) setValue('physicalAttributes.country', a.country);
+      if (data.rateHourly) setValue('rateHourly', data.rateHourly);
+      if (data.rateOvernight) setValue('rateOvernight', data.rateOvernight);
+      setValue('contactTelegram', data.contactTelegram || '');
+      setValue('contactPhone', data.contactPhone || '');
+      setValue('contactWhatsapp', data.contactWhatsapp || '');
+
+      setMainPhoto(data.mainPhotoUrl || '');
+      await loadMedia(data.mainPhotoUrl != null ? data.mainPhotoUrl : null);
+    } catch (err: any) {
+      setError(err.message || 'Не удалось загрузить модель');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [modelId, setValue, loadMedia]);
+
   useEffect(() => {
     loadModel();
-  }, [modelId]);
+  }, [loadModel]);
 
   useEffect(() => {
     previewGalleryInitRef.current = false;
@@ -210,81 +295,6 @@ export default function EditModelPage() {
     };
   }, [modelId, authLoading]);
 
-  const loadModel = async () => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const response = await fetch(apiUrl(`/models/id/${modelId}`));
-      if (!response.ok) throw new Error('Модель не найдена');
-      const data = await response.json();
-      if (!data) throw new Error('Модель не найдена');
-      setModel(data);
-
-      setValue('displayName', data.displayName || '');
-      setValue('slug', data.slug || '');
-      setValue('biography', data.biography || '');
-      const a = data.physicalAttributes || {};
-      if (a.age) setValue('physicalAttributes.age', a.age);
-      if (a.height) setValue('physicalAttributes.height', a.height);
-      if (a.weight) setValue('physicalAttributes.weight', a.weight);
-      if (a.bustSize) setValue('physicalAttributes.bustSize', a.bustSize);
-      if (a.bustType) setValue('physicalAttributes.bustType', a.bustType);
-      if (a.bodyType) setValue('physicalAttributes.bodyType', a.bodyType);
-      if (a.temperament) setValue('physicalAttributes.temperament', a.temperament);
-      if (a.sexuality) setValue('physicalAttributes.sexuality', a.sexuality);
-      if (a.hairColor) setValue('physicalAttributes.hairColor', a.hairColor);
-      if (a.eyeColor) setValue('physicalAttributes.eyeColor', a.eyeColor);
-      if (a.city) setValue('physicalAttributes.city', a.city);
-      if (a.country) setValue('physicalAttributes.country', a.country);
-      if (data.rateHourly) setValue('rateHourly', data.rateHourly);
-      if (data.rateOvernight) setValue('rateOvernight', data.rateOvernight);
-      setValue('contactTelegram', data.contactTelegram || '');
-      setValue('contactPhone', data.contactPhone || '');
-      setValue('contactWhatsapp', data.contactWhatsapp || '');
-
-      setMainPhoto(data.mainPhotoUrl || '');
-      await loadMedia(data.mainPhotoUrl != null ? data.mainPhotoUrl : null);
-    } catch (err: any) {
-      setError(err.message || 'Не удалось загрузить модель');
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const loadMedia = async (profileMainPhotoUrl?: string | null) => {
-    setGalleryLoadError(null);
-    try {
-      const media = await api.getProfileMedia(modelId);
-      const withUrl = media.filter((m: any) => m.cdnUrl && String(m.cdnUrl).trim().length > 0);
-      const photosOnly = withUrl.filter((m: any) => m.fileType !== 'video');
-      const videosOnly = withUrl.filter((m: any) => m.fileType === 'video');
-      const sorted = [...photosOnly].sort(
-        (a: any, b: any) => (Number(a.sortOrder) || 0) - (Number(b.sortOrder) || 0),
-      );
-      setFullMedia(sorted);
-      let list: GalleryPhoto[] = sorted.map((m: any) => ({ id: m.id, url: m.cdnUrl as string, isPublicVisible: m.isPublicVisible !== false, createdAt: m.createdAt ?? m.created_at }));
-      const seen = new Set(list.map((p) => p.url));
-      const main =
-        profileMainPhotoUrl !== undefined
-          ? (profileMainPhotoUrl && String(profileMainPhotoUrl).trim()) || ''
-          : (mainPhoto && String(mainPhoto).trim()) || '';
-      if (main && !seen.has(main)) {
-        list = [{ id: '__profile_main__', url: main }, ...list];
-      }
-      const videosList: GalleryVideo[] = videosOnly.map((m: any) => ({ id: m.id, url: m.cdnUrl as string }));
-      if (mediaBaselineRef.current === null) {
-        mediaBaselineRef.current = mediaSnapshotOf(main, list, videosList);
-      }
-      setGallery(list);
-      setVideos(videosList);
-      setGallery2Open(list.slice(10, 20).some(Boolean));
-      setGallery3Open(list.slice(20, 30).some(Boolean));
-    } catch (e: any) {
-      setGalleryLoadError(e?.message || 'Не удалось загрузить список медиа');
-      setGallery([]);
-    }
-  };
-
   const uploadPhoto = useCallback(async (file: File, cellIndex: number) => {
     setUploadingCell(cellIndex);
     setError(null);
@@ -315,7 +325,7 @@ export default function EditModelPage() {
     } finally {
       setUploadingCell(null);
     }
-  }, [modelId, gallery.length, mainPhoto]);
+  }, [modelId, gallery.length, mainPhoto, loadMedia]);
 
   const uploadVideo = useCallback(async (file: File) => {
     setUploadingVideo(true);
@@ -341,7 +351,7 @@ export default function EditModelPage() {
     } finally {
       setUploadingVideo(false);
     }
-  }, [modelId, videos.length]);
+  }, [modelId, videos.length, loadMedia]);
 
   const handleVideoFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -409,7 +419,7 @@ export default function EditModelPage() {
         setUploadingCell(null);
       }
     },
-    [modelId, gallery, mainPhoto, uploadPhoto],
+    [modelId, gallery, mainPhoto, uploadPhoto, loadMedia],
   );
 
   const handleModalUpload = useCallback(
@@ -518,7 +528,7 @@ export default function EditModelPage() {
     } catch (err: any) {
       setError(err.message || 'Ошибка удаления');
     }
-  }, [modelId]);
+  }, [modelId, loadMedia]);
 
   const saveModel = async (data: CreateProfileInput, publishMode?: 'draft' | 'publish') => {
     setIsSaving(true); setError(null); setSuccess(null);
@@ -651,7 +661,7 @@ export default function EditModelPage() {
     const idx = gallery.findIndex((p) => p.url === mainPhoto);
     setPreviewPhotoIndex(idx >= 0 ? idx : 0);
     previewGalleryInitRef.current = true;
-  }, [galleryKey, mainPhoto, gallery.length]);
+  }, [gallery, mainPhoto]);
 
   if (isLoading) {
     return (
@@ -684,7 +694,7 @@ export default function EditModelPage() {
         </Link>
         <div className="mb-6 flex items-center gap-3">
           {mainPhoto ? (
-            <img src={mainPhoto} alt="" className="h-14 w-14 shrink-0 rounded-full object-cover" />
+            <Image unoptimized width={0} height={0} src={mainPhoto} alt="" className="h-14 w-14 shrink-0 rounded-full object-cover" />
           ) : (
             <div className="h-14 w-14 shrink-0 rounded-full bg-white/[0.06]" />
           )}
@@ -735,9 +745,6 @@ export default function EditModelPage() {
     );
   }
 
-  const GALLERY_SLOTS = 10;
-  const EXTRA_SLOTS = 20;
-  const TOTAL_SLOTS = GALLERY_SLOTS + EXTRA_SLOTS;
   const gridCells = Array.from({ length: TOTAL_SLOTS }, (_, i) => gallery[i] || null);
   const previewSlides =
     gallery.length > 0
@@ -912,8 +919,8 @@ export default function EditModelPage() {
                 <div className={`relative w-full min-h-[min(280px,48dvh)] flex-1 overflow-hidden bg-black sm:min-h-[min(320px,52dvh)] ${previewSlides.length > 0 && previewPhotoIndex === 0 ? 'ring-2 ring-inset ring-[#d4af37]/40 ring-dashed' : ''}`}>
                   {previewSlides.length > 0 ? (
                     <>
-                      <img
-                        src={previewSlides[previewPhotoIndex]?.url}
+                      <Image unoptimized width={0} height={0}
+                        src={previewSlides[previewPhotoIndex]?.url ?? ''}
                         alt=""
                         className="absolute inset-0 h-full w-full object-cover"
                       />
@@ -1603,7 +1610,7 @@ function PhotoCell({
             aria-label={`Заменить фото ${idx + 1}`}
             title="Загрузить или из медиатеки"
           >
-            <img src={photo.url} alt="" className={`h-full w-full object-cover transition-opacity ${isHidden ? 'opacity-40' : ''}`} />
+            <Image unoptimized width={0} height={0} src={photo.url} alt="" className={`h-full w-full object-cover transition-opacity ${isHidden ? 'opacity-40' : ''}`} />
           </button>
           {isActive && (
             <div className="pointer-events-none absolute inset-0 z-[1] border-2 border-[#d4af37]" aria-hidden />
@@ -1682,7 +1689,7 @@ function PhotoCell({
           className="pointer-events-none fixed z-[9999] w-72 overflow-hidden rounded-lg shadow-2xl border border-white/10"
           style={{ left: cursor.x + 14, top: cursor.y - 20 }}
         >
-          <img src={photo.url} alt="" className="w-full aspect-[3/4] object-cover block" />
+          <Image unoptimized width={0} height={0} src={photo.url} alt="" className="w-full aspect-[3/4] object-cover block" />
           {uploadedLabel && (
             <div className="bg-black/90 px-2 py-1.5">
               <p className="text-[9px] text-white/50 leading-tight">Загружено:</p>

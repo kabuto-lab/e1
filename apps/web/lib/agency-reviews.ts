@@ -1,6 +1,4 @@
 /** Agency attribution and review visibility are shared by both profile layouts. */
-export const AGENCY_REVIEW_SIGNATURE = 'MyMuse · от агентства';
-const AGENCY_REVIEW_SUFFIX = ` · ${AGENCY_REVIEW_SIGNATURE}`;
 const STAFF_ROLES = new Set(['admin', 'moderator', 'manager', 'employee']);
 
 export interface CatalogReview {
@@ -24,10 +22,6 @@ export interface ReviewCatalog {
 
 export function stripAgencySuffix(label: string | undefined): string {
   let value = (label ?? '').trim();
-  while (value.toLowerCase().endsWith(AGENCY_REVIEW_SUFFIX.toLowerCase())) {
-    value = value.slice(0, -AGENCY_REVIEW_SUFFIX.length).trim();
-  }
-  if (value.replace(/^[·\s]+/u, '').toLowerCase() === AGENCY_REVIEW_SIGNATURE.toLowerCase()) return '';
   return value;
 }
 
