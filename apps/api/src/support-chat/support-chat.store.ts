@@ -174,7 +174,7 @@ export class SupportChatStore {
   }
 
   private async assertLiveWrite(tx: any, identity: OperatorIdentity, threadId: string) {
-    const [state] = await tx.execute(sql`SELECT clock_timestamp() < ${new Date(identity.exp * 1000)} AS active,
+    const [state] = await tx.execute(sql`SELECT clock_timestamp() < ${new Date(identity.exp * 1000).toISOString()}::timestamptz AS active,
       EXISTS (SELECT 1 FROM support_threads WHERE id = ${threadId}::uuid AND expires_at > clock_timestamp()) AS valid`);
     if (!state?.active) throw new UnauthorizedException('Доступ оператора истёк.');
     if (!state.valid) throw new NotFoundException('Диалог не найден или истёк.');
@@ -186,7 +186,7 @@ export class SupportChatStore {
       await this.lockThread(tx, threadId);
       const createdRows = await tx.execute(sql`INSERT INTO support_messages (thread_id, client_message_id, content, sender, delivery_status, created_at)
         SELECT ${threadId}::uuid, ${clientMessageId}::uuid, ${content}, 'operator', 'none', clock_timestamp()
-        WHERE clock_timestamp() < ${new Date(identity.exp * 1000)}
+        WHERE clock_timestamp() < ${new Date(identity.exp * 1000).toISOString()}::timestamptz
           AND EXISTS (SELECT 1 FROM support_threads WHERE id = ${threadId}::uuid AND expires_at > clock_timestamp())
         ON CONFLICT (thread_id, client_message_id) DO NOTHING RETURNING id`);
       await this.assertLiveWrite(tx, identity, threadId);
@@ -207,7 +207,7 @@ export class SupportChatStore {
       await this.lockThread(tx, threadId);
       if (ids.length) await tx.execute(sql`UPDATE support_messages SET operator_read_at = clock_timestamp()
         WHERE thread_id = ${threadId}::uuid AND sender = 'visitor' AND operator_read_at IS NULL
-          AND id IN (${sql.join(ids.map((id) => sql`${id}::uuid`), sql`, `)}) AND clock_timestamp() < ${new Date(identity.exp * 1000)}`);
+          AND id IN (${sql.join(ids.map((id) => sql`${id}::uuid`), sql`, `)}) AND clock_timestamp() < ${new Date(identity.exp * 1000).toISOString()}::timestamptz`);
       await this.assertLiveWrite(tx, identity, threadId);
       const rows = await tx.execute(sql`SELECT count(*)::int AS count FROM support_messages WHERE thread_id = ${threadId}::uuid AND sender = 'visitor' AND operator_read_at IS NULL`);
       return rows[0].count;

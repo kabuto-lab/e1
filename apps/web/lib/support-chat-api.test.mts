@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createSupportChatClient, isPublicSupportRoute, serializeSupportSession, SUPPORT_CHAT_TELEGRAM, SupportChatError, supportAttempt } from './support-chat-api.ts';
 
 const id = 'a4d5fcee-5f5c-431c-b213-5f19862d6bc9';
@@ -103,7 +104,29 @@ test('bounded history rejects unexpectedly large responses', async () => {
 
 test('the current public route is not mistaken for the private model cabinet', () => {
   for (const route of ['/', '/models', '/models/anna', '/login', '/contacts']) assert.equal(isPublicSupportRoute(route), true, route);
-  for (const route of ['/dashboard', '/dashboard/messages', '/model/messages', '/cabinet', '/admin-login']) assert.equal(isPublicSupportRoute(route), false, route);
+  for (const route of ['/dashboard', '/dashboard/messages', '/model/messages', '/cabinet', '/admin-login', '/support/operator', '/support/operator/thread']) assert.equal(isPublicSupportRoute(route), false, route);
+});
+
+test('guest name update posts only a trimmed name and preserves cookie-only session authority', async () => {
+  let body: unknown; let options: RequestInit | undefined;
+  const api = createSupportChatClient(mock(async (path, init) => { assert.equal(path, '/api/support-chat/session'); options = init; body = JSON.parse(String(init?.body)); return json({ available: true, operatorConnected: false, visitorName: 'Анна', messages: [] }); }));
+  const result = await api.setName('  Анна  ');
+  assert.deepEqual(body, { name: 'Анна' }); assert.equal(result.visitorName, 'Анна'); assert.equal(result.operatorConnected, false);
+  assert.equal(options?.credentials, 'same-origin'); assert.equal(new Headers(options?.headers).get('authorization'), null);
+});
+
+test('invalid names are rejected locally without session creation or identity parameters', async () => {
+  let calls = 0; const api = createSupportChatClient(mock(async () => { calls++; return json({}); }));
+  for (const name of ['', 'a'.repeat(81), 'Имя\nДругое', 'Имя\u0000']) await assert.rejects(api.setName(name));
+  assert.equal(calls, 0);
+});
+
+test('guest names and messages are masked from session replay while existing goals remain content-free', () => {
+  const source = readFileSync(new URL('../components/SupportChatWidget.tsx', import.meta.url), 'utf8');
+  assert.match(source, /className=\{`\$\{styles\.widget\} ym-hide-content`\}/);
+  for (const tag of source.matchAll(/<(?:input|textarea)\b[^>]+>/g)) assert.match(tag[0], /className="ym-disable-keys"/);
+  assert.match(source, /ymGoal\('support_message_sent', \{ channel: 'website' \}\)/);
+  assert.doesNotMatch(source, /ymGoal\([^\n]*(?:\.text|visitorName|draft)/);
 });
 
 test('closing the widget propagates cancellation to the network request', async () => {

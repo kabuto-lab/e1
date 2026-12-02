@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
-import { ArrowDown, ArrowUpRight, LoaderCircle, MessageCircle, RotateCw, Send, X } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowUpRight, ChevronRight, LoaderCircle, MessageCircle, RotateCw, Send, UserRound, X } from 'lucide-react';
 import { ymGoal } from '@/lib/metrika';
 import { createSupportChatClient, isPublicSupportRoute, serializeSupportSession, SUPPORT_CHAT_TELEGRAM, SupportChatError, supportAttempt,
   type SupportConversation, type SupportMessage, type SupportSendAttempt } from '@/lib/support-chat-api';
@@ -19,6 +19,12 @@ const errorText = (error: unknown) => error instanceof SupportChatError ? error.
 export default function SupportChatWidget() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const [channel, setChannel] = useState<'picker' | 'chat'>('picker');
+  const [visitorName, setVisitorName] = useState<string | null>(null);
+  const [name, setName] = useState('');
+  const [naming, setNaming] = useState(false);
+  const [nameSaving, setNameSaving] = useState(false);
+  const [nameError, setNameError] = useState('');
   const [phase, setPhase] = useState<Phase>('loading');
   const [messages, setMessages] = useState<SupportMessage[]>([]);
   const [draft, setDraft] = useState('');
@@ -57,6 +63,7 @@ export default function SupportChatWidget() {
   }, []);
 
   const applyConversation = useCallback((value: SupportConversation) => {
+    setVisitorName(value.visitorName ?? null);
     const acknowledged = value.messages.find(message => message.clientMessageId === pending.current?.clientMessageId && message.sender === 'visitor');
     if (acknowledged) acknowledge(acknowledged);
     if (!nearBottom.current && value.messages.some(message => !messagesRef.current.some(old => old.id === message.id))) setHasNew(true);
@@ -72,12 +79,13 @@ export default function SupportChatWidget() {
     busy.current = false;
     setSending(false);
     setChecking(false);
+    setNameSaving(false);
     setOpen(false);
     requestAnimationFrame(() => launcher.current?.focus());
   }, []);
 
   useEffect(() => {
-    if (!open || !visible) return;
+    if (!open || !visible || channel !== 'chat') return;
     const version = ++generation.current;
     const controller = new AbortController();
     lifecycle.current = controller;
@@ -91,6 +99,8 @@ export default function SupportChatWidget() {
         const value = await openSession();
         if (version !== generation.current) return;
         applyConversation(value);
+        setName(value.visitorName ?? '');
+        setNaming(!value.visitorName && !value.messages.length);
         setUncertain(Boolean(pending.current));
         if (pending.current) setError('Предыдущая отправка пока не подтверждена. Проверьте чат или повторите то же сообщение.');
         setPhase(value.available ? 'ready' : 'fallback');
@@ -100,7 +110,11 @@ export default function SupportChatWidget() {
       }
     })();
     return () => { controller.abort(); if (generation.current === version) generation.current += 1; };
-  }, [open, visible, reconnect, applyConversation]);
+  }, [open, visible, channel, reconnect, applyConversation]);
+
+  useEffect(() => {
+    if (open && channel === 'picker') requestAnimationFrame(() => closeButton.current?.focus());
+  }, [open, channel]);
 
   const refresh = useCallback(async () => {
     if (loadingMessages.current || lifecycle.current?.signal.aborted) return false;
@@ -122,12 +136,12 @@ export default function SupportChatWidget() {
   }, [applyConversation]);
 
   useEffect(() => {
-    if (!open || phase !== 'ready' || !visible) return;
+    if (!open || channel !== 'chat' || phase !== 'ready' || !visible) return;
     const poll = () => { if (document.visibilityState === 'visible') void refresh(); };
     const timer = setInterval(poll, 7000);
     document.addEventListener('visibilitychange', poll);
     return () => { clearInterval(timer); document.removeEventListener('visibilitychange', poll); };
-  }, [open, phase, visible, refresh]);
+  }, [open, channel, phase, visible, refresh]);
 
   useEffect(() => {
     if (open && nearBottom.current) requestAnimationFrame(() => {
@@ -147,10 +161,15 @@ export default function SupportChatWidget() {
     let attempt: SupportSendAttempt;
     try { attempt = supportAttempt(draft, pending.current, () => crypto.randomUUID()); }
     catch (failure) { setError(errorText(failure)); return; }
+    const retry = Boolean(pending.current);
     pending.current = attempt;
     busy.current = true; setSending(true); setError(''); setUncertain(false);
     nearBottom.current = true;
     try {
+      if (retry) {
+        if (!await refresh()) { setUncertain(true); setError('Не удалось проверить историю. Повторите проверку перед отправкой.'); return; }
+        if (!pending.current || version !== generation.current) return;
+      }
       const value = await api.send(attempt, lifecycle.current?.signal);
       if (version !== generation.current) return;
       messagesRef.current = [...messagesRef.current.filter(message => message.id !== value.message.id), value.message];
@@ -173,48 +192,66 @@ export default function SupportChatWidget() {
   };
 
   const checkPending = async () => { const version = generation.current; setChecking(true); await refresh(); if (version === generation.current) setChecking(false); };
+  const saveName = async () => {
+    if (nameSaving) return;
+    const version = generation.current; setNameSaving(true); setNameError('');
+    try { const value = await api.setName(name, lifecycle.current?.signal); if (version !== generation.current) return; applyConversation(value); setNaming(false); requestAnimationFrame(() => input.current?.focus()); }
+    catch (failure) { if (version === generation.current && !lifecycle.current?.signal.aborted) setNameError(errorText(failure)); }
+    finally { if (version === generation.current) setNameSaving(false); }
+  };
   const telegram = () => ymGoal('support_telegram_click', { location: 'support_widget' });
   if (!visible) return null;
 
   return (
-    <div className={styles.widget}>
+    <div className={`${styles.widget} ym-hide-content`}>
       {open && (
         <section ref={panel} id="mymuse-support-chat" className={styles.panel} role="dialog" aria-modal="false" aria-labelledby="mymuse-support-title"
           onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); close(); } }}>
           <header className={styles.header}>
-            <div className={styles.heading}><MessageCircle size={22} strokeWidth={1.7} aria-hidden="true" /><div><h2 id="mymuse-support-title">Поддержка My Muse</h2><p>Чат с оператором</p></div></div>
+            {channel === 'chat' ? <button type="button" className={styles.backButton} aria-label="Выбрать способ связи" onClick={() => { generation.current += 1; lifecycle.current?.abort(); busy.current = false; loadingMessages.current = false; setSending(false); setChecking(false); setNameSaving(false); setChannel('picker'); }}><ArrowLeft size={20} aria-hidden="true" /></button> : null}
+            <div className={styles.heading}>{channel === 'picker' ? <MessageCircle size={22} strokeWidth={1.7} aria-hidden="true" /> : null}<div><h2 id="mymuse-support-title">Поддержка My Muse</h2><p>{channel === 'picker' ? 'Выберите удобный способ связи' : 'Ответ появится в этом чате'}</p></div></div>
             <button ref={closeButton} type="button" className={styles.iconButton} onClick={close} aria-label="Закрыть чат"><X size={21} aria-hidden="true" /></button>
           </header>
 
-          {phase === 'loading' ? <div className={styles.intro} role="status"><LoaderCircle className={styles.spin} size={24} aria-hidden="true" /><p>Подключаем чат…</p></div> : null}
-          {(phase === 'fallback' || phase === 'error') ? <div className={styles.intro}>
+          {channel === 'picker' ? <div className={styles.contactPicker}>
+            <h3>Как вам удобнее?</h3><p>Напишите в Telegram или останьтесь на сайте. Поможем с вопросами о My Muse.</p>
+            <a className={styles.contactOption} href={SUPPORT_CHAT_TELEGRAM} target="_blank" rel="noopener noreferrer" onClick={telegram}><span className={styles.contactIcon}><Send size={21} strokeWidth={1.6} aria-hidden="true" /></span><span><strong>В Telegram</strong><small>@love_manager_msk</small></span><ArrowUpRight size={19} aria-hidden="true" /></a>
+            <button type="button" className={styles.contactOption} onClick={() => { setChannel('chat'); setPhase('loading'); }}><span className={styles.contactIcon}><MessageCircle size={22} strokeWidth={1.6} aria-hidden="true" /></span><span><strong>Чат на сайте</strong><small>Без регистрации и установки</small></span><ChevronRight size={20} aria-hidden="true" /></button>
+            <p className={styles.pickerHint}>Если оператор занят, оставьте сообщение в чате. Ответ можно будет прочитать здесь.</p>
+          </div> : null}
+          {channel === 'chat' && phase === 'loading' ? <div className={styles.intro} role="status"><div className={styles.loadingSkeleton} aria-hidden="true" /><p>Подключаем чат…</p></div> : null}
+          {channel === 'chat' && (phase === 'fallback' || phase === 'error') ? <div className={styles.intro}>
             <h3>{phase === 'fallback' ? 'Мы на связи в Telegram' : 'Не удалось подключить чат'}</h3>
             <p>{phase === 'fallback' ? 'Сейчас можно написать оператору напрямую. Наша поддержка — @love_manager_msk.' : error}</p>
             <a className={styles.telegramPrimary} href={SUPPORT_CHAT_TELEGRAM} target="_blank" rel="noopener noreferrer" onClick={telegram}>Написать в Telegram<ArrowUpRight size={18} aria-hidden="true" /></a>
             <button className={styles.textButton} type="button" onClick={() => setReconnect(value => value + 1)}><RotateCw size={15} aria-hidden="true" />Попробовать чат ещё раз</button>
           </div> : null}
 
-          {phase === 'ready' ? <>
+          {channel === 'chat' && phase === 'ready' && naming ? <form className={styles.nameForm} onSubmit={event => { event.preventDefault(); void saveName(); }}>
+            <UserRound size={27} strokeWidth={1.5} aria-hidden="true" /><h3>Как к вам обращаться?</h3><p>Имя поможет оператору в разговоре. Регистрация не нужна.</p><label htmlFor="mymuse-support-name">Ваше имя</label><input className="ym-disable-keys" id="mymuse-support-name" type="text" maxLength={80} autoComplete="given-name" value={name} onChange={event => setName(event.target.value)} placeholder="Например, Анна" disabled={nameSaving} aria-describedby={nameError ? 'mymuse-name-error' : undefined} />
+            {nameError ? <p id="mymuse-name-error" className={styles.nameError} role="status">{nameError}</p> : null}<button type="submit" className={styles.telegramPrimary} disabled={!name.trim() || nameSaving}>{nameSaving ? 'Сохраняем…' : 'Продолжить в чате'}</button><button type="button" className={styles.textButton} disabled={nameSaving} onClick={() => { setNaming(false); setNameError(''); requestAnimationFrame(() => input.current?.focus()); }}>{visitorName ? 'Вернуться в чат' : 'Продолжить без имени'}</button>
+          </form> : null}
+          {channel === 'chat' && phase === 'ready' && !naming ? <>
             <div className={styles.transcript} ref={transcript} role="log" aria-label="Переписка с поддержкой" aria-live="polite" aria-relevant="additions text"
               onScroll={() => { const element = transcript.current; if (element) { nearBottom.current = element.scrollHeight - element.scrollTop - element.clientHeight < 72; if (nearBottom.current) setHasNew(false); } }}>
-              {!messages.length ? <div className={styles.empty}><h3>Чем помочь?</h3><p>Напишите вопрос о работе My Muse. Ответ оператора появится здесь.</p></div> : messages.map(message => <div key={message.id} className={`${styles.message} ${message.sender === 'visitor' ? styles.visitor : styles.operator}`}>
+              {!messages.length ? <div className={styles.empty}><h3>{visitorName ? `${visitorName}, чем помочь?` : 'Чем помочь?'}</h3><p>Оставьте вопрос о работе My Muse. Сообщение сохранится, а оператор ответит здесь, когда сможет.</p></div> : messages.map(message => <div key={message.id} className={`${styles.message} ${message.sender === 'visitor' ? styles.visitor : styles.operator}`}>
                 <p className={styles.sender}>{message.sender === 'visitor' ? 'Вы' : 'Оператор'}</p><p className={styles.messageText}>{message.text}</p>
                 <time dateTime={message.createdAt}>{dateLabel(message.createdAt)}</time>
-                {message.sender === 'visitor' && ['failed', 'unknown'].includes(message.deliveryStatus) ? <p className={styles.deliveryNote}>Сообщение сохранено. Уведомление оператору пока не подтверждено.</p> : null}
+                {message.sender === 'visitor' && ['pending', 'failed', 'unknown'].includes(message.deliveryStatus) ? <p className={styles.deliveryNote}>Сообщение сохранено в чате. Оператор ответит, когда сможет.</p> : null}
               </div>)}
             </div>
             {hasNew ? <button className={styles.newMessage} type="button" onClick={() => { const element = transcript.current; if (element) element.scrollTop = element.scrollHeight; nearBottom.current = true; setHasNew(false); }}><ArrowDown size={16} aria-hidden="true" />К новым сообщениям</button> : null}
             {error ? <div className={styles.error} role="status"><p>{error}</p>{uncertain ? <div className={styles.retryActions}><button type="button" className={styles.textButton} disabled={checking || sending} onClick={() => void checkPending()}>{checking ? 'Проверяем…' : 'Проверить отправку'}</button><button type="button" className={styles.textButton} disabled={checking || sending} onClick={() => void send()}>Отправить ещё раз</button></div> : null}</div> : null}
             <form className={styles.composer} onSubmit={event => { event.preventDefault(); void send(); }}>
               <label className={styles.srOnly} htmlFor="mymuse-support-message">Сообщение оператору</label>
-              <textarea ref={input} id="mymuse-support-message" value={draft} onChange={event => setDraft(event.target.value)} maxLength={2000} rows={2}
+              <textarea className="ym-disable-keys" ref={input} id="mymuse-support-message" value={draft} onChange={event => setDraft(event.target.value)} maxLength={2000} rows={2}
                 readOnly={sending || uncertain} placeholder="Напишите сообщение…" aria-describedby="mymuse-support-hint"
                 onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void send(); } }} />
               <button type="submit" className={styles.sendButton} disabled={!draft.trim() || sending || checking} aria-label={sending ? 'Отправляем сообщение' : uncertain ? 'Повторить отправку сообщения' : 'Отправить сообщение'}>
                 {sending ? <LoaderCircle className={styles.spin} size={19} aria-hidden="true" /> : <Send size={19} aria-hidden="true" />}
               </button>
             </form>
-            <div className={styles.footer}><p id="mymuse-support-hint">История доступна в этом браузере.</p><a href={SUPPORT_CHAT_TELEGRAM} target="_blank" rel="noopener noreferrer" onClick={telegram}>Telegram<ArrowUpRight size={13} aria-hidden="true" /></a></div>
+            <div className={styles.footer}><p id="mymuse-support-hint">История доступна в этом браузере.</p><button type="button" onClick={() => { setName(visitorName ?? ''); setNameError(''); setNaming(true); }}>{visitorName ? 'Изменить имя' : 'Указать имя'}</button></div>
           </> : null}
         </section>
       )}
