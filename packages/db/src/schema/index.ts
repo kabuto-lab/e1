@@ -33,6 +33,7 @@ export * from './massage-service-programs';
 export * from './massage-bookings';
 export * from './massage-access-requests';
 export * from './massage-settings';
+export * from './support-chat';
 
 // Export relations
 export * from './relations';
