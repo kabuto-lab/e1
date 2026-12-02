@@ -45,6 +45,7 @@ const CONTACT_TOKEN_REGEX = /^[a-f0-9]{48}$/i;
 export class BotService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(BotService.name);
   private bot: Bot | null = null;
+  private supportMenuTimer: ReturnType<typeof setInterval> | null = null;
 
   constructor(
     private readonly configService: ConfigService,
@@ -67,12 +68,27 @@ export class BotService implements OnModuleInit, OnModuleDestroy {
     this.registerHandlers();
 
     this.bot.start({
-      onStart: (info) => this.logger.log(`Bot started as @${info.username}`),
+      onStart: (info) => {
+        this.logger.log(`Bot started as @${info.username}`);
+        void this.reconcileSupportMenu();
+      },
     }).catch((err) => this.logger.error('Bot crashed', err));
+    // Reconcile after restart or transient Telegram failure; only a verified numeric support binding is scoped.
+    this.supportMenuTimer = setInterval(() => { void this.reconcileSupportMenu(); }, 60000);
+    this.supportMenuTimer.unref();
   }
 
   async onModuleDestroy() {
+    if (this.supportMenuTimer) clearInterval(this.supportMenuTimer);
     await this.bot?.stop();
+  }
+
+  private async reconcileSupportMenu() {
+    if (!this.bot) return;
+    try {
+      const app = await this.supportChatService.operatorAppFor();
+      if (app) await this.bot.api.setChatMenuButton({ chat_id: Number(app.chatId), menu_button: { type: 'web_app', text: app.text, web_app: { url: app.url } } });
+    } catch { this.logger.warn('Support operator menu reconciliation deferred'); }
   }
 
   private registerHandlers() {
@@ -93,7 +109,12 @@ export class BotService implements OnModuleInit, OnModuleDestroy {
             chatId: String(chatId),
             username: ctx.from?.username,
           });
-          if (reply) await ctx.reply(reply);
+          const app = reply?.startsWith('Поддержка MyMuse подключена.') ? await this.supportChatService.operatorAppFor({
+            telegramUserId: String(ctx.from?.id ?? ''), chatId: String(chatId), username: ctx.from?.username,
+          }) : null;
+          if (reply && app) await ctx.reply(reply, { reply_markup: { inline_keyboard: [[{ text: app.text, web_app: { url: app.url } }]] } });
+          else if (reply) await ctx.reply(reply);
+          if (app) await this.reconcileSupportMenu();
         } catch {
           this.logger.warn('Support operator binding unavailable');
           await ctx.reply('Не получилось подключить чат поддержки. Попробуйте открыть ссылку ещё раз позже.');
