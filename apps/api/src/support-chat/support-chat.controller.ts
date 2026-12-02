@@ -1,11 +1,12 @@
-import { BadRequestException, Body, Controller, ForbiddenException, Get, Header, Post, Req, Res, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, ForbiddenException, Get, Header, Param, Post, Query, Req, Res, UseGuards } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { IsString, IsUUID, Length } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsOptional, IsString, IsUUID, Length } from 'class-validator';
 import type { Request, Response } from 'express';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { Role, Roles, RolesGuard } from '../auth/guards/roles.guard';
 import { Throttle } from '../security/rate-limit.config';
 import { SUPPORT_SESSION_SECONDS, SupportChatService } from './support-chat.service';
+import { SupportOperatorGuard } from './support-operator.guard';
 
 export function supportCookieName(production: boolean): string {
   return production ? '__Host-mymuse_support' : 'mymuse_support';
@@ -39,11 +40,30 @@ export function assertSupportOrigin(origin: string | undefined, production: bool
 
 export class SendSupportMessageDto {
   @IsUUID()
-  clientMessageId: string;
+  clientMessageId: unknown;
 
   @IsString()
   @Length(1, 2000)
-  text: string;
+  text: unknown;
+}
+
+export class SupportSessionDto {
+  @IsOptional()
+  @IsString()
+  name?: unknown;
+}
+
+export class SupportOperatorAuthDto {
+  @IsString()
+  @Length(1, 16384)
+  initData: unknown;
+}
+
+export class ReadSupportMessagesDto {
+  @IsArray()
+  @ArrayMaxSize(100)
+  @IsUUID(undefined, { each: true })
+  messageIds: string[];
 }
 
 @Controller('support-chat')
@@ -62,9 +82,9 @@ export class SupportChatController {
   @Post('session')
   @Header('Cache-Control', 'no-store')
   @Throttle({ default: { limit: 6, ttl: 60000 } })
-  async session(@Req() req: Request, @Res({ passthrough: true }) response: Response) {
+  async session(@Req() req: Request, @Res({ passthrough: true }) response: Response, @Body() body?: SupportSessionDto) {
     this.origin(req);
-    const { token, ...result } = await this.service.openSession(this.cookie(req));
+    const { token, ...result } = await this.service.openSession(this.cookie(req), body?.name);
     if (token) response.cookie(supportCookieName(this.production()), token, {
       httpOnly: true, secure: this.production(), sameSite: 'strict', path: '/', maxAge: SUPPORT_SESSION_SECONDS * 1000,
     });
@@ -84,6 +104,48 @@ export class SupportChatController {
     // Keep a defensive runtime shape check even when called without global validation.
     if (!body || typeof body.clientMessageId !== 'string' || typeof body.text !== 'string') throw new BadRequestException('Некорректное сообщение.');
     return this.service.sendMessage(this.cookie(req), body.clientMessageId, body.text);
+  }
+
+  @Post('operator/auth')
+  @Header('Cache-Control', 'no-store')
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
+  operatorAuth(@Req() req: Request, @Body() body: SupportOperatorAuthDto) {
+    this.origin(req);
+    return this.service.authenticateOperator(body?.initData);
+  }
+
+  @Get('operator/threads')
+  @UseGuards(SupportOperatorGuard)
+  @Header('Cache-Control', 'no-store')
+  @Throttle({ default: { limit: 60, ttl: 60000 } })
+  operatorThreads(@Req() req: Request, @Query('limit') limit?: string, @Query('cursor') cursor?: string, @Query('q') q?: string) {
+    return this.service.operatorThreads(req.headers.authorization, limit, cursor, q);
+  }
+
+  @Get('operator/threads/:id/messages')
+  @UseGuards(SupportOperatorGuard)
+  @Header('Cache-Control', 'no-store')
+  @Throttle({ default: { limit: 60, ttl: 60000 } })
+  operatorHistory(@Req() req: Request, @Param('id') id: string, @Query('before') before?: string, @Query('limit') limit?: string) {
+    return this.service.operatorHistory(req.headers.authorization, id, before, limit);
+  }
+
+  @Post('operator/threads/:id/messages')
+  @UseGuards(SupportOperatorGuard)
+  @Header('Cache-Control', 'no-store')
+  @Throttle({ default: { limit: 30, ttl: 60000 } })
+  operatorSend(@Req() req: Request, @Param('id') id: string, @Body() body: SendSupportMessageDto) {
+    this.origin(req);
+    return this.service.operatorSend(req.headers.authorization, id, body?.clientMessageId, body?.text);
+  }
+
+  @Post('operator/threads/:id/read')
+  @UseGuards(SupportOperatorGuard)
+  @Header('Cache-Control', 'no-store')
+  @Throttle({ default: { limit: 60, ttl: 60000 } })
+  operatorRead(@Req() req: Request, @Param('id') id: string, @Body() body: ReadSupportMessagesDto) {
+    this.origin(req);
+    return this.service.operatorRead(req.headers.authorization, id, body?.messageIds);
   }
 
   @Post('admin/operator-link')

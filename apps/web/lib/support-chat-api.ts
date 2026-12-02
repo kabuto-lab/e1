@@ -9,8 +9,8 @@ export interface SupportMessage {
   createdAt: string;
   deliveryStatus: SupportDeliveryStatus;
 }
-export interface SupportStatus { available: boolean; telegramHref: string }
-export interface SupportConversation extends SupportStatus { messages: SupportMessage[] }
+export interface SupportStatus { available: boolean; telegramHref: string; operatorConnected?: boolean }
+export interface SupportConversation extends SupportStatus { messages: SupportMessage[]; visitorName?: string | null }
 export interface SupportSendResult extends SupportStatus { message: SupportMessage }
 export interface SupportSendAttempt { clientMessageId: string; text: string }
 
@@ -30,7 +30,9 @@ function record(value: unknown): Record<string, unknown> {
 function status(value: Record<string, unknown>): SupportStatus {
   if (typeof value.available !== 'boolean') return protocolError();
   // The support destination is product configuration, never a server-controlled redirect.
-  return { available: value.available, telegramHref: SUPPORT_CHAT_TELEGRAM };
+  if (value.operatorConnected !== undefined && typeof value.operatorConnected !== 'boolean') return protocolError();
+  return { available: value.available, telegramHref: SUPPORT_CHAT_TELEGRAM,
+    ...(value.operatorConnected === undefined ? {} : { operatorConnected: value.operatorConnected }) };
 }
 function message(value: unknown): SupportMessage {
   const item = record(value);
@@ -58,7 +60,13 @@ export function supportAttempt(text: string, previous: SupportSendAttempt | null
 }
 
 export function isPublicSupportRoute(pathname: string): boolean {
-  return !/^\/(?:dashboard|cabinet|model|admin)(?:\/|$)/.test(pathname) && pathname !== '/admin-login';
+  return !/^\/(?:dashboard|cabinet|model|admin|support\/operator)(?:\/|$)/.test(pathname) && pathname !== '/admin-login';
+}
+
+export function supportVisitorName(value: string): string {
+  const name = value.trim();
+  if (!name || name.length > 80 || /[\u0000-\u001f\u007f]/.test(name)) throw new SupportChatError('Укажите имя длиной до 80 символов.', 400);
+  return name;
 }
 
 /** A close/reopen waits for the same cookie bootstrap instead of racing Set-Cookie. */
@@ -113,11 +121,16 @@ export function createSupportChatClient(fetcher: typeof fetch = fetch) {
   }
   function conversation(value: Record<string, unknown>): SupportConversation {
     if (!Array.isArray(value.messages) || value.messages.length > 100) return protocolError();
-    return { ...status(value), messages: value.messages.map(message) };
+    if (value.visitorName !== undefined && value.visitorName !== null && (typeof value.visitorName !== 'string' || value.visitorName.length > 80)) return protocolError();
+    return { ...status(value), messages: value.messages.map(message),
+      ...(value.visitorName === undefined ? {} : { visitorName: value.visitorName as string | null }) };
   }
   return {
     async status(signal?: AbortSignal): Promise<SupportStatus> { return status(await request('status', { signal })); },
     async session(signal?: AbortSignal): Promise<SupportConversation> { return conversation(await request('session', { method: 'POST', signal })); },
+    async setName(name: string, signal?: AbortSignal): Promise<SupportConversation> {
+      return conversation(await request('session', { method: 'POST', body: { name: supportVisitorName(name) }, signal }));
+    },
     async messages(signal?: AbortSignal): Promise<SupportConversation> { return conversation(await request('messages', { signal })); },
     async send(attempt: SupportSendAttempt, signal?: AbortSignal): Promise<SupportSendResult> {
       if (!UUID.test(attempt.clientMessageId) || !attempt.text.trim() || attempt.text.length > 2000) throw new SupportChatError('Проверьте сообщение перед отправкой.', 400);

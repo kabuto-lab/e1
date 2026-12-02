@@ -5,12 +5,14 @@ import { check, index, integer, pgTable, text, timestamp, uniqueIndex, uuid, var
 export const supportThreads = pgTable('support_threads', {
   id: uuid('id').defaultRandom().primaryKey(),
   tokenHash: varchar('token_hash', { length: 64 }).notNull(),
+  visitorName: varchar('visitor_name', { length: 80 }),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 }, (t) => ({
   token: uniqueIndex('support_threads_token_hash_uq').on(t.tokenHash),
   expiry: index('support_threads_expiry_idx').on(t.expiresAt),
+  activity: index('support_threads_activity_idx').on(t.updatedAt, t.id),
 }));
 
 export const supportMessages = pgTable('support_messages', {
@@ -25,8 +27,10 @@ export const supportMessages = pgTable('support_messages', {
   telegramMessageId: integer('telegram_message_id'),
   telegramUpdateId: varchar('telegram_update_id', { length: 32 }),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  operatorReadAt: timestamp('operator_read_at', { withTimezone: true }),
 }, (t) => ({
   thread: index('support_messages_thread_created_idx').on(t.threadId, t.createdAt),
+  unread: index('support_messages_unread_idx').on(t.threadId, t.id).where(sql`${t.sender} = 'visitor' AND ${t.operatorReadAt} IS NULL`),
   client: uniqueIndex('support_messages_client_uq').on(t.threadId, t.clientMessageId),
   update: uniqueIndex('support_messages_telegram_update_uq').on(t.telegramBotId, t.telegramUpdateId),
   notification: uniqueIndex('support_messages_notification_idx').on(t.telegramBotId, t.telegramChatId, t.telegramMessageId),
