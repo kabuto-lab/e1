@@ -29,7 +29,7 @@ export const supportMessages = pgTable('support_messages', {
   thread: index('support_messages_thread_created_idx').on(t.threadId, t.createdAt),
   client: uniqueIndex('support_messages_client_uq').on(t.threadId, t.clientMessageId),
   update: uniqueIndex('support_messages_telegram_update_uq').on(t.telegramBotId, t.telegramUpdateId),
-  notification: index('support_messages_notification_idx').on(t.telegramBotId, t.telegramChatId, t.telegramMessageId),
+  notification: uniqueIndex('support_messages_notification_idx').on(t.telegramBotId, t.telegramChatId, t.telegramMessageId),
   senderCheck: check('support_messages_sender_check', sql`${t.sender} IN ('visitor', 'operator')`),
   contentCheck: check('support_messages_content_check', sql`char_length(${t.content}) BETWEEN 1 AND 2000`),
   deliveryCheck: check('support_messages_delivery_check', sql`${t.deliveryStatus} IN ('pending', 'sending', 'sent', 'failed', 'unknown', 'none')`),

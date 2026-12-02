@@ -29,7 +29,7 @@ CREATE TABLE "support_messages" (
 CREATE INDEX "support_messages_thread_created_idx" ON "support_messages" ("thread_id", "created_at");
 CREATE UNIQUE INDEX "support_messages_client_uq" ON "support_messages" ("thread_id", "client_message_id");
 CREATE UNIQUE INDEX "support_messages_telegram_update_uq" ON "support_messages" ("telegram_bot_id", "telegram_update_id");
-CREATE INDEX "support_messages_notification_idx" ON "support_messages" ("telegram_bot_id", "telegram_chat_id", "telegram_message_id");
+CREATE UNIQUE INDEX "support_messages_notification_idx" ON "support_messages" ("telegram_bot_id", "telegram_chat_id", "telegram_message_id");
 --> statement-breakpoint
 CREATE TABLE "support_operator" (
   "id" integer PRIMARY KEY NOT NULL,

@@ -61,6 +61,18 @@ export function isPublicSupportRoute(pathname: string): boolean {
   return !/^\/(?:dashboard|cabinet|model|admin)(?:\/|$)/.test(pathname) && pathname !== '/admin-login';
 }
 
+/** A close/reopen waits for the same cookie bootstrap instead of racing Set-Cookie. */
+export function serializeSupportSession(open: () => Promise<SupportConversation>) {
+  let pending: Promise<SupportConversation> | null = null;
+  return () => {
+    if (!pending) {
+      const request = Promise.resolve().then(open);
+      pending = request.finally(() => { pending = null; });
+    }
+    return pending;
+  };
+}
+
 export function createSupportChatClient(fetcher: typeof fetch = fetch) {
   async function request(path: 'status' | 'session' | 'messages', options: { method?: 'GET' | 'POST'; body?: unknown; signal?: AbortSignal } = {}) {
     const controller = new AbortController();

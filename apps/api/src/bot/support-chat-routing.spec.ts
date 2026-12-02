@@ -13,6 +13,7 @@ function fixture() {
   (service as any).bot = {
     command: (name: string, handler: (ctx: any) => Promise<void>) => commands.set(name, handler),
     on: (name: string, handler: (ctx: any) => Promise<void>) => events.set(name, handler),
+    catch: jest.fn(),
   };
   (service as any).registerHandlers();
   const relay = jest.spyOn(service as any, 'handleRelayText').mockResolvedValue(undefined);

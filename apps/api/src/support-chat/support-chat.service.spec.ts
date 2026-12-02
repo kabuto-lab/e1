@@ -46,7 +46,10 @@ function fixture(bound = true) {
       const id = randomUUID(); rows.set(id, { id, threadId, sender: 'operator', content, deliveryStatus: 'none', createdAt: new Date(), telegramBotId: botId, telegramUpdateId: updateId, telegramChatId: chatId, clientMessageId: null }); return true;
     }),
   };
-  const config = new ConfigService({ TELEGRAM_BOT_TOKEN: BOT, TELEGRAM_BOT_USERNAME: 'my_muze_bot', NODE_ENV: 'production' });
+  const configuration: Record<string, string> = { TELEGRAM_BOT_TOKEN: BOT, TELEGRAM_BOT_USERNAME: 'my_muze_bot', NODE_ENV: 'production' };
+  // ConfigService also reads inherited process.env; this fixture deliberately
+  // models production without changing the test runner's NODE_ENV=test.
+  const config = { get: (name: string) => configuration[name] } as unknown as ConfigService;
   return { store, operator, rows, thread, config, service: new SupportChatService(store as unknown as SupportChatStore, config) };
 }
 
@@ -68,6 +71,13 @@ describe('SupportChatService', () => {
     const warning = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     try { expect((await f.service.getPublicStatus()).available).toBe(false); expect(warning).toHaveBeenCalledWith('Support chat unavailable; check schema and database health.'); }
     finally { warning.mockRestore(); }
+  });
+
+  it('does not advertise support when the bound operator configuration names another account', async () => {
+    const f = fixture(); f.operator.expectedUsername = 'another_operator';
+    expect(await f.service.getPublicStatus()).toEqual({ available: false, telegramHref: 'https://t.me/love_manager_msk' });
+    await expect(f.service.sendMessage(TOKEN, randomUUID(), 'Hello')).rejects.toBeInstanceOf(ServiceUnavailableException);
+    expect(f.store.visitorMessage).not.toHaveBeenCalled(); expect(wire).not.toHaveBeenCalled();
   });
 
   it('creates only a hashed session secret and never contacts Telegram on open', async () => {

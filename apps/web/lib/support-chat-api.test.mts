@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createSupportChatClient, isPublicSupportRoute, SUPPORT_CHAT_TELEGRAM, SupportChatError, supportAttempt } from './support-chat-api.ts';
+import { createSupportChatClient, isPublicSupportRoute, serializeSupportSession, SUPPORT_CHAT_TELEGRAM, SupportChatError, supportAttempt } from './support-chat-api.ts';
 
 const id = 'a4d5fcee-5f5c-431c-b213-5f19862d6bc9';
 const messageId = 'c48b590b-206e-434d-85ce-fbc4ec83c4e6';
@@ -114,4 +114,26 @@ test('closing the widget propagates cancellation to the network request', async 
   const result = api.messages(controller.signal);
   controller.abort();
   await assert.rejects(result, (error: unknown) => error instanceof Error && error.name === 'AbortError');
+});
+
+test('concurrent opens share one cookie bootstrap and only restart after it settles', async () => {
+  let calls = 0;
+  let resolve!: (value: { available: boolean; telegramHref: string; messages: [] }) => void;
+  const first = new Promise<{ available: boolean; telegramHref: string; messages: [] }>(done => { resolve = done; });
+  const value = { available: true, telegramHref: SUPPORT_CHAT_TELEGRAM, messages: [] as [] };
+  const open = serializeSupportSession(async () => { calls += 1; return calls === 1 ? first : value; });
+  const a = open(); const b = open();
+  assert.equal(a, b);
+  await Promise.resolve();
+  assert.equal(calls, 1);
+  resolve(value); await a;
+  await open(); assert.equal(calls, 2);
+});
+
+test('a failed bootstrap is released for a later explicit retry', async () => {
+  let calls = 0;
+  const open = serializeSupportSession(async () => { calls += 1; if (calls === 1) throw new SupportChatError('offline'); return { available: true, telegramHref: SUPPORT_CHAT_TELEGRAM, messages: [] }; });
+  await assert.rejects(open());
+  assert.equal((await open()).available, true);
+  assert.equal(calls, 2);
 });

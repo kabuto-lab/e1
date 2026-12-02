@@ -51,7 +51,8 @@ export class SupportChatService {
 
   async getPublicStatus() {
     const operator = this.botToken() ? await this.operator() : null;
-    return { available: Boolean(operator?.boundAt && operator.telegramUserId && DECIMAL_ID.test(operator.telegramUserId)), telegramHref: SUPPORT_TELEGRAM_HREF };
+    return { available: Boolean(operator?.expectedUsername === 'love_manager_msk' && operator.boundAt
+      && operator.telegramUserId && DECIMAL_ID.test(operator.telegramUserId)), telegramHref: SUPPORT_TELEGRAM_HREF };
   }
 
   private async requireThread(token?: string) {
