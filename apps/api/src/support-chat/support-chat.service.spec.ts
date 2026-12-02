@@ -275,6 +275,13 @@ describe('Support Mini App operator authentication', () => {
     await expect(f.service.requireOperator('Bearer ' + auth.accessToken)).rejects.toBeInstanceOf(UnauthorizedException);
   });
 
+  it('bounds a long signed Telegram display name to the public frontend limit', async () => {
+    const f = fixture();
+    const auth = await f.service.authenticateOperator(signedInitData({ user: JSON.stringify({ id: Number(USER), username: 'love_manager_msk', first_name: 'Я'.repeat(128), last_name: 'Ф'.repeat(128) }) }));
+    expect(auth.operator.displayName).toHaveLength(120);
+    expect(verifySupportOperatorToken('Bearer ' + auth.accessToken, BOT).displayName).toBe(auth.operator.displayName);
+  });
+
   it.each([
     () => signedInitData({}, '987654322:wrong-bot'),
     () => signedInitData({ auth_date: String(Math.floor(Date.now() / 1000) + 60) }),
@@ -333,6 +340,10 @@ describe('Support Mini App operator authentication', () => {
     expect(f.store.readOperatorMessages).toHaveBeenCalledWith(expect.objectContaining({ sub: USER }), f.thread.id, [message.id]);
     await expect(f.service.operatorRead(bearer, f.thread.id, Array(101).fill(message.id))).rejects.toBeInstanceOf(BadRequestException);
     await expect(f.service.operatorThreads(bearer, '1', 'invalid')).rejects.toBeInstanceOf(BadRequestException);
+    for (const at of ['2026-02-31T12:00:00Z', '2026-12-02T24:00:00Z', '2026-12-02T12:00:00+15:00']) {
+      const badCursor = Buffer.from(JSON.stringify({ at, id: f.thread.id })).toString('base64url');
+      await expect(f.service.operatorThreads(bearer, '1', badCursor)).rejects.toBeInstanceOf(BadRequestException);
+    }
   });
 
   it('exposes a fixed Mini App button only for a valid bound private numeric operator', async () => {

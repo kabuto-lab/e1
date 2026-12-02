@@ -49,7 +49,9 @@ export function verifySupportInitData(initData: unknown, botToken: string, now =
       || user.username.toLowerCase() !== SUPPORT_OPERATOR_USERNAME || typeof user.first_name !== 'string'
       || user.first_name.length > 128 || /[\u0000-\u001f\u007f]/.test(user.first_name)) denied();
   const last = typeof user.last_name === 'string' && user.last_name.length <= 128 && !/[\u0000-\u001f\u007f]/.test(user.last_name) ? user.last_name : '';
-  return { id: String(user.id), username: SUPPORT_OPERATOR_USERNAME, displayName: [user.first_name.trim(), last.trim()].filter(Boolean).join(' ') || '@' + SUPPORT_OPERATOR_USERNAME };
+  const displayName = ([user.first_name.trim(), last.trim()].filter(Boolean).join(' ') || '@' + SUPPORT_OPERATOR_USERNAME)
+    .slice(0, 120).replace(/[\uD800-\uDBFF]$/, '');
+  return { id: String(user.id), username: SUPPORT_OPERATOR_USERNAME, displayName };
 }
 
 export function issueSupportOperatorToken(identity: Omit<OperatorIdentity, 'iat' | 'exp'>, botToken: string, now = Date.now()) {

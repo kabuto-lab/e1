@@ -43,6 +43,20 @@ function pageLimit(value: unknown, fallback: number, max: number) {
   return Math.max(1, Math.min(Number(value), max));
 }
 
+function validCursorDate(value: unknown): value is string {
+  if (typeof value !== 'string' || value.length > 50) return false;
+  const parts = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})(?:\.\d{1,6})?(?:Z|[+-](\d{2})(?::(\d{2}))?)$/.exec(value);
+  if (!parts) return false;
+  const [, yearText, monthText, dayText, hour, minute, second, offsetHour, offsetMinute] = parts;
+  const year = Number(yearText); const month = Number(monthText); const day = Number(dayText);
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  return year > 0 && month >= 1 && month <= 12 && day >= 1 && day <= days[month - 1]
+    && Number(hour) < 24 && Number(minute) < 60 && Number(second) < 60
+    && Number(offsetHour ?? '0') <= 14 && Number(offsetMinute ?? '0') < 60
+    && (Number(offsetHour ?? '0') !== 14 || Number(offsetMinute ?? '0') === 0) && Number.isFinite(Date.parse(value));
+}
+
 export function supportTokenHash(token: string): string {
   return createHash('sha256').update(token).digest('hex');
 }
@@ -217,7 +231,7 @@ export class SupportChatService {
       try {
         if (typeof cursor !== 'string' || cursor.length > 512 || !/^[A-Za-z0-9_-]+$/.test(cursor)) throw new Error();
         const parsed = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'));
-        if (!UUID.test(parsed.id ?? '') || typeof parsed.at !== 'string' || parsed.at.length > 50 || !/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}(:\d{2})?)$/.test(parsed.at) || !Number.isFinite(Date.parse(parsed.at))) throw new Error();
+        if (!UUID.test(parsed.id ?? '') || !validCursorDate(parsed.at)) throw new Error();
         boundary = { at: parsed.at, id: parsed.id };
       } catch { throw new BadRequestException('Некорректная страница диалогов.'); }
     }
