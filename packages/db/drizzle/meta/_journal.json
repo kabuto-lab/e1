@@ -393,6 +393,13 @@
       "when": 1790900000000,
       "tag": "0055_agency_reviews",
       "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1796202000000,
+      "tag": "0056_support_chat",
+      "breakpoints": true
     }
   ]
 }

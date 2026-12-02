@@ -32,5 +32,6 @@ export * from './schema/massage-service-programs';
 export * from './schema/massage-bookings';
 export * from './schema/massage-access-requests';
 export * from './schema/massage-settings';
+export * from './schema/support-chat';
 export * from './schema/relations';
 export * as schema from './schema';

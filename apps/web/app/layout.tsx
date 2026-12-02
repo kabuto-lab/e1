@@ -11,6 +11,7 @@ import { PlatformBrandingProvider } from '@/components/PlatformBrandingProvider'
 import { MassageModeProvider } from '@/components/MassageModeProvider';
 import { serverFetchMassageMode } from '@/lib/api-server';
 import { YANDEX_METRIKA_ID } from '@/lib/metrika';
+import SupportChatWidget from '@/components/SupportChatWidget';
 import { fontInter, fontUnbounded, fontPlayfair, fontSpaceGrotesk } from './fonts';
 import './globals.css';
 
@@ -69,6 +70,7 @@ export default async function RootLayout({
         <AuthProvider>
           <PlatformBrandingProvider>
             <MassageModeProvider initial={massageMode}>{children}</MassageModeProvider>
+            <SupportChatWidget />
           </PlatformBrandingProvider>
         </AuthProvider>
       </body>

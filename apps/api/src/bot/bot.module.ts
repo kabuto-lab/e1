@@ -8,9 +8,10 @@ import { ProfilesModule } from '../profiles/profiles.module';
 import { AuthModule } from '../auth/auth.module';
 import { TelegramRelayModule } from '../telegram-relay/telegram-relay.module';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { SupportChatModule } from '../support-chat/support-chat.module';
 
 @Module({
-  imports: [UsersModule, ModelsModule, MediaModule, ProfilesModule, AuthModule, TelegramRelayModule, NotificationsModule],
+  imports: [UsersModule, ModelsModule, MediaModule, ProfilesModule, AuthModule, TelegramRelayModule, NotificationsModule, SupportChatModule],
   providers: [BotService, ModelWizardService],
 })
 export class BotModule {}

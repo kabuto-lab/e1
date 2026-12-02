@@ -5,6 +5,7 @@ import { ModelWizardService } from './model-wizard.service';
 import { TelegramLinkTokenService } from '../auth/telegram-link-token.service';
 import { TelegramRelayService, buildEndDialogKeyboard } from '../telegram-relay/telegram-relay.service';
 import { TelegramNotifyService } from '../notifications/telegram-notify.service';
+import { SupportChatService } from '../support-chat/support-chat.service';
 import { Bot, InputFile } from 'grammy';
 import { existsSync } from 'fs';
 import { join, dirname } from 'path';
@@ -52,6 +53,7 @@ export class BotService implements OnModuleInit, OnModuleDestroy {
     private readonly telegramLinkTokenService: TelegramLinkTokenService,
     private readonly telegramRelayService: TelegramRelayService,
     private readonly telegramNotifyService: TelegramNotifyService,
+    private readonly supportChatService: SupportChatService,
   ) {}
 
   async onModuleInit() {
@@ -83,6 +85,21 @@ export class BotService implements OnModuleInit, OnModuleDestroy {
       // Web-first TG linking: /start link_<token> — открыто для всех пользователей
       const text = ctx.message?.text ?? '';
       const payload = text.split(/\s+/, 2)[1] ?? '';
+      // Guest support has its own binding and threads; never reuse profile links.
+      if (payload.startsWith('support_')) {
+        try {
+          const reply = await this.supportChatService.handleOperatorStart(payload, {
+            telegramUserId: String(ctx.from?.id ?? ''),
+            chatId: String(chatId),
+            username: ctx.from?.username,
+          });
+          if (reply) await ctx.reply(reply);
+        } catch {
+          this.logger.warn('Support operator binding unavailable');
+          await ctx.reply('Не получилось подключить чат поддержки. Попробуйте открыть ссылку ещё раз позже.');
+        }
+        return;
+      }
       if (payload.startsWith(LINK_PREFIX)) {
         const token = payload.slice(LINK_PREFIX.length);
         if (!TOKEN_REGEX.test(token)) {
@@ -480,6 +497,7 @@ export class BotService implements OnModuleInit, OnModuleDestroy {
     // Text handler
     this.bot.on('message:text', async (ctx) => {
       const chatId = ctx.chat.id;
+      if (await this.handleSupportReply(ctx)) return;
       const state = this.wizardService.get(chatId);
       if (!state) {
         await this.handleRelayText(ctx);
@@ -683,6 +701,24 @@ export class BotService implements OnModuleInit, OnModuleDestroy {
    * Пересылка входящего текста через активный relay-тред (см. TelegramRelayService.routeIncoming).
    * Ничего не делает, если у chatId нет активного треда — сообщение просто игнорируется ботом.
    */
+  private async handleSupportReply(ctx: any): Promise<boolean> {
+    const repliedTo = ctx.message?.reply_to_message?.message_id;
+    if (!repliedTo || !ctx.from?.id || ctx.chat?.type !== 'private') return false;
+    try {
+      return await this.supportChatService.handleOperatorReply({
+        telegramUserId: String(ctx.from.id),
+        chatId: String(ctx.chat.id),
+        replyToMessageId: repliedTo,
+        text: ctx.message.text,
+        updateId: ctx.update.update_id,
+      });
+    } catch {
+      this.logger.warn('Support operator reply unavailable');
+      await ctx.reply('Не удалось подтвердить доставку ответа на сайт. Сообщите администратору.');
+      return true;
+    }
+  }
+
   private async handleRelayText(ctx: any): Promise<void> {
     const chatId = BigInt(ctx.chat.id);
     const text: string = ctx.message?.text?.trim() ?? '';
