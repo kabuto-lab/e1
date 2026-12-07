@@ -10,7 +10,8 @@ import { SelectDropdown } from '@/components/SelectDropdown';
 import { buildCityOptions } from '@/lib/cities';
 import { NumberStepperInput } from '@/components/NumberStepperInput';
 import { Check, AlertCircle, Loader2, X, Plus, User as UserIcon, Mail, Phone, Send, MessageCircle } from 'lucide-react';
-import { ModelProfile } from '@/types/model';
+import { ModelProfile, ModelProgram } from '@/types/model';
+import { ModelProgramSelectorCard } from '@/components/ModelProgramSelectorCard';
 
 const LABEL = 'mb-1.5 block font-body text-[11px] font-medium uppercase tracking-wide text-white/40';
 const INPUT =
@@ -167,6 +168,9 @@ export default function ModelProfilePage() {
   const [error, setError] = useState<string | null>(null);
   const [languages, setLanguages] = useState<string[]>([]);
   const [psychotypeTags, setPsychotypeTags] = useState<string[]>([]);
+  const [programCatalog, setProgramCatalog] = useState<ModelProgram[]>([]);
+  const [selectedProgramIds, setSelectedProgramIds] = useState<string[]>([]);
+  const [programsDirty, setProgramsDirty] = useState(false);
 
   const [tagsDirty, setTagsDirty] = useState(false);
 
@@ -176,10 +180,13 @@ export default function ModelProfilePage() {
   });
 
   const formData = watch();
-  const hasChanges = isDirty || tagsDirty;
+  const hasChanges = isDirty || tagsDirty || programsDirty;
 
   useEffect(() => {
     api.getMe().then(setMe).catch(() => {});
+    api.getModelProgramCatalog()
+      .then(setProgramCatalog)
+      .catch(() => setError('Не удалось загрузить список программ'));
   }, []);
 
   useEffect(() => {
@@ -205,6 +212,7 @@ export default function ModelProfilePage() {
       if (a.country) setValue('physicalAttributes.country', a.country);
       setLanguages(p.languages ?? []);
       setPsychotypeTags(p.psychotypeTags ?? []);
+      setSelectedProgramIds((p.programs ?? []).map((program) => program.id));
     }).finally(() => setLoading(false));
   }, [setValue]);
 
@@ -236,15 +244,27 @@ export default function ModelProfilePage() {
         physicalAttributes: data.physicalAttributes ? attrs : undefined,
         languages,
         psychotypeTags,
+        programIds: selectedProgramIds,
       });
-      setProfile(updated);
+      setProfile({
+        ...updated,
+        programs: programCatalog.filter((program) => selectedProgramIds.includes(program.id)),
+      });
       reset(data);
       setTagsDirty(false);
+      setProgramsDirty(false);
     } catch (err: any) {
       setError(err.message ?? 'Не удалось сохранить');
     } finally {
       setSaving(false);
     }
+  };
+
+  const toggleProgram = (programId: string) => {
+    setSelectedProgramIds((current) =>
+      current.includes(programId) ? current.filter((id) => id !== programId) : [...current, programId],
+    );
+    setProgramsDirty(true);
   };
 
   if (loading) {
@@ -489,6 +509,33 @@ export default function ModelProfilePage() {
               <input {...register('physicalAttributes.country')} className={INPUT} placeholder="Россия" />
             </div>
           </div>
+        </Section>
+
+        <Section title="Программы и услуги">
+          <p className="-mt-2 font-body text-[11px] leading-relaxed text-white/35">
+            Отметьте всё, с чем работаете. Любые программы и дополнения исключают интим. Нажмите на знак вопроса, чтобы посмотреть состав и условия.
+          </p>
+          {programCatalog.length === 0 ? (
+            <p className="font-body text-sm text-white/30">Загрузка списка…</p>
+          ) : (
+            (['program', 'addon'] as const).map((kind) => (
+              <div key={kind} className="space-y-2.5">
+                <h3 className="font-display text-[11px] font-semibold uppercase tracking-wide text-white/45">
+                  {kind === 'program' ? 'Программы' : 'Дополнительные услуги'}
+                </h3>
+                <div className="grid grid-cols-1 items-start gap-2 md:grid-cols-2">
+                  {programCatalog.filter((program) => program.kind === kind).map((program) => (
+                    <ModelProgramSelectorCard
+                      key={program.id}
+                      program={program}
+                      checked={selectedProgramIds.includes(program.id)}
+                      onToggle={() => toggleProgram(program.id)}
+                    />
+                  ))}
+                </div>
+              </div>
+            ))
+          )}
         </Section>
 
         <Section title="Языки общения">

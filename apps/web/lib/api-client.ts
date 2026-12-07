@@ -10,7 +10,7 @@
  */
 
 import { ChatMessage, MessagesConversation, TeamInboxItem } from '@/types/chat';
-import { CreateProfilePayload, ManagerStats, ModelContactChannel, ModelProfile, ModelStats, Profile } from '@/types/model';
+import { CreateProfilePayload, ManagerStats, ModelContactChannel, ModelProfile, ModelProgram, ModelStats, Profile } from '@/types/model';
 import { apiUrl } from './api-url';
 
 // Types
@@ -583,6 +583,12 @@ export const api = {
     return handleResponse(response);
   },
 
+  /** Общий справочник, из которого модель выбирает программы и дополнительные услуги. */
+  async getModelProgramCatalog(): Promise<ModelProgram[]> {
+    const response = await fetch(apiUrl('/models/program-catalog'));
+    return handleResponse(response);
+  },
+
   /** Анкета текущей модели (role=model). 404 → null (анкета не привязана). */
   async getMyModelProfile(): Promise<ModelProfile | null> {
     const response = await authFetch(apiUrl('/models/me'));
@@ -594,7 +600,7 @@ export const api = {
     'displayName' | 'biography' | 'rateHourly' | 'rateOvernight' |
     'languages' | 'psychotypeTags' | 'physicalAttributes' | 'isPublished' |
     'contactTelegram' | 'contactPhone' | 'contactWhatsapp' | 'contactEmail'
-  >>): Promise<ModelProfile> {
+  >> & { programIds?: string[] }): Promise<ModelProfile> {
     const response = await authFetch(apiUrl(`/models/${id}`), {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },

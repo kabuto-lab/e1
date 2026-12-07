@@ -7,6 +7,7 @@
 export * from './users';
 export * from './client-profiles';
 export * from './model-profiles';
+export * from './model-programs';
 export * from './bookings';
 export * from './escrow';
 export * from './escrow-ton-deposits';

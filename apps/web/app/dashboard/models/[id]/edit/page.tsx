@@ -47,6 +47,7 @@ import { ModelProfileMediaModal } from '@/components/ModelProfileMediaModal';
 import { SelectDropdown } from '@/components/SelectDropdown';
 import { buildCityOptions } from '@/lib/cities';
 import { NumberStepperInput } from '@/components/NumberStepperInput';
+import { ModelProgramSelectorCard } from '@/components/ModelProgramSelectorCard';
 import { resolveHeroSliderTypography, type HeroSliderTypography } from '@/lib/hero-slider-typography';
 import { AVAILABILITY_LABEL, AVAILABILITY_DOT_COLOR, type AvailabilityStatus } from '@/lib/availability';
 import {
@@ -95,6 +96,8 @@ interface ModelProfile {
 interface GalleryPhoto { id: string; url: string; isPublicVisible?: boolean; createdAt?: string; }
 
 interface GalleryVideo { id: string; url: string; }
+
+import type { ModelProgram } from '@/types/model';
 
 function mediaSnapshotOf(main: string, gallery: GalleryPhoto[], videos: GalleryVideo[]) {
   return [
@@ -163,6 +166,11 @@ export default function EditModelPage() {
   const [mediaModalSlot, setMediaModalSlot] = useState(0);
   const previewGalleryInitRef = useRef(false);
   const mediaBaselineRef = useRef<string | null>(null);
+  /** Общий справочник программ и выбранные позиции анкеты. */
+  const [programCatalog, setProgramCatalog] = useState<ModelProgram[]>([]);
+  const [selectedProgramIds, setSelectedProgramIds] = useState<string[]>([]);
+  /** Выбор программ вне react-hook-form — отдельный флаг «грязности» для кнопки «Сохранить». */
+  const [programsDirty, setProgramsDirty] = useState(false);
 
   const {
     register,
@@ -264,6 +272,7 @@ export default function EditModelPage() {
       setValue('contactWhatsapp', data.contactWhatsapp || '');
 
       setMainPhoto(data.mainPhotoUrl || '');
+      setSelectedProgramIds((data.programs ?? []).map((program: ModelProgram) => program.id));
       await loadMedia(data.mainPhotoUrl != null ? data.mainPhotoUrl : null);
     } catch (err: any) {
       setError(err.message || 'Не удалось загрузить модель');
@@ -275,6 +284,10 @@ export default function EditModelPage() {
   useEffect(() => {
     loadModel();
   }, [loadModel]);
+
+  useEffect(() => {
+    api.getModelProgramCatalog().then(setProgramCatalog).catch(() => {});
+  }, []);
 
   useEffect(() => {
     previewGalleryInitRef.current = false;
@@ -608,6 +621,7 @@ export default function EditModelPage() {
       cleanedData.contactTelegram = data.contactTelegram?.trim() || null;
       cleanedData.contactPhone = data.contactPhone?.trim() || null;
       cleanedData.contactWhatsapp = data.contactWhatsapp?.trim() || null;
+      cleanedData.programIds = selectedProgramIds;
 
       const token = localStorage.getItem('accessToken');
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
@@ -624,6 +638,7 @@ export default function EditModelPage() {
         publishMode === 'publish' ? 'Опубликовано' : publishMode === 'draft' ? 'Черновик сохранён' : 'Изменения сохранены',
       );
       setTimeout(() => setSuccess(null), 3000);
+      setProgramsDirty(false);
       reset(data);
       // visible photos bubble to front
       setGallery((prev) => {
@@ -808,7 +823,7 @@ export default function EditModelPage() {
   const mediaDirty =
     mediaBaselineRef.current !== null &&
     mediaSnapshotOf(mainPhoto, gallery, videos) !== mediaBaselineRef.current;
-  const saveDisabled = isSaving || (!isDirty && !mediaDirty);
+  const saveDisabled = isSaving || (!isDirty && !mediaDirty && !programsDirty);
 
   const onSaveDraft = handleSubmit((data) => saveModel(data, 'draft'));
   const onSavePublish = handleSubmit((data) => saveModel(data, 'publish'));
@@ -870,13 +885,13 @@ export default function EditModelPage() {
             type="submit"
             form="edit-model-form"
             disabled={saveDisabled}
-            className={`flex items-center gap-1.5 rounded px-4 py-1.5 text-xs font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-50 ${L ? 'border border-[#2271b1] bg-[#2271b1] text-white hover:bg-[#135e96]' : isDirty || mediaDirty ? 'bg-gradient-to-r from-[#d4af37] to-[#b8941f] text-black hover:shadow-lg' : 'border border-white/[0.08] bg-transparent text-gray-400 hover:border-white/20 hover:text-white'}`}
+            className={`flex items-center gap-1.5 rounded px-4 py-1.5 text-xs font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-50 ${L ? 'border border-[#2271b1] bg-[#2271b1] text-white hover:bg-[#135e96]' : isDirty || mediaDirty || programsDirty ? 'bg-gradient-to-r from-[#d4af37] to-[#b8941f] text-black hover:shadow-lg' : 'border border-white/[0.08] bg-transparent text-gray-400 hover:border-white/20 hover:text-white'}`}
           >
             {isSaving ? (
               <>
                 <div className={`h-3 w-3 animate-spin rounded-full border-2 border-t-transparent ${L ? 'border-[#2271b1]/30 border-t-[#2271b1]' : 'border-black/30 border-t-black'}`} /> Сохранение
               </>
-            ) : isDirty || mediaDirty ? (
+            ) : isDirty || mediaDirty || programsDirty ? (
               <>
                 <div className="h-1.5 w-1.5 rounded-full bg-current opacity-80" />
                 Сохранить
@@ -899,8 +914,8 @@ export default function EditModelPage() {
       )}
 
 
-      <div className="mx-auto flex min-h-0 w-full max-w-[min(1920px,100%)] flex-1 flex-col gap-2 overflow-y-auto overflow-x-hidden px-4 pb-3 pt-2 sm:px-6 xl:grid xl:flex-none xl:grid-cols-4 xl:items-stretch xl:gap-4 xl:overflow-hidden xl:pb-4 xl:pt-1">
-        <div className="order-1 flex min-h-0 w-full flex-col gap-1.5 xl:order-1 xl:h-full xl:max-h-full xl:min-w-0 xl:overflow-y-auto xl:overflow-x-hidden">
+      <div className="mx-auto flex min-h-0 w-full max-w-[min(1920px,100%)] flex-1 flex-col gap-2 overflow-y-auto overflow-x-hidden px-4 pb-3 pt-2 sm:px-6 xl:grid xl:grid-cols-4 xl:items-stretch xl:gap-4 xl:overflow-hidden xl:pb-4 xl:pt-1">
+        <div className="order-1 flex min-h-0 w-full flex-col gap-1.5 xl:order-1 xl:self-start xl:min-w-0 xl:overflow-y-auto xl:overflow-x-hidden">
           {galleryLoadError ? (
             <p className={`rounded-md px-2 py-1.5 text-[10px] ${L ? 'bg-[#fcf0f1] text-[#d63638]' : 'bg-red-500/10 text-red-300'}`}>
               {galleryLoadError}
@@ -908,7 +923,7 @@ export default function EditModelPage() {
           ) : null}
 
           <div
-            className={`mx-auto flex w-full min-h-[min(400px,52dvh)] flex-1 flex-col overflow-hidden xl:min-h-0 ${t.phoneOuter}`}
+            className={`mx-auto flex w-full min-h-[min(400px,52dvh)] flex-1 flex-col overflow-hidden xl:flex-none xl:min-h-0 xl:h-[calc(100dvh-10rem)] ${t.phoneOuter}`}
           >
             <div className="flex min-h-0 flex-1 flex-col overflow-hidden overscroll-contain bg-[#0a0a0a]">
               <div className="flex min-h-0 flex-1 flex-col border-b border-white/[0.04]">
@@ -1519,6 +1534,43 @@ export default function EditModelPage() {
               </section>
             </div>
           </form>
+
+          {/* Блок программ — в широкой колонке, под отзывами; чекбоксы не часть формы (form="edit-model-form" на кнопке) */}
+          <section className={t.formSection} aria-label="Программы и услуги модели">
+            <h2 className={`mb-4 text-xs font-bold uppercase tracking-wide ${L ? 'text-[#1d2327]' : 'text-gray-400'}`} style={L ? undefined : { fontFamily: 'Unbounded, sans-serif' }}>Программы и услуги</h2>
+            <p className={`mb-3 text-[9px] ${L ? 'text-[#646970]' : 'text-gray-500'}`}>
+              Отметьте всё, с чем работает модель. Любые программы и дополнения исключают интим. Нажмите на знак вопроса, чтобы посмотреть состав и условия.
+            </p>
+            {programCatalog.length === 0 ? (
+              <p className={`text-xs ${L ? 'text-[#646970]' : 'text-gray-500'}`}>Загрузка списка…</p>
+            ) : (
+              (['program', 'addon'] as const).map((kind) => (
+                <div key={kind} className="mb-4 last:mb-0">
+                  <h3 className={`mb-2 text-[9px] font-semibold uppercase tracking-wide ${L ? 'text-[#3c434a]' : 'text-gray-400'}`}>
+                    {kind === 'program' ? 'Программы' : 'Дополнительные услуги'}
+                  </h3>
+                  <div className="grid grid-cols-1 items-start gap-2">
+                    {programCatalog.filter((program) => program.kind === kind).map((program) => (
+                      <ModelProgramSelectorCard
+                        key={program.id}
+                        program={program}
+                        light={L}
+                        checked={selectedProgramIds.includes(program.id)}
+                        onToggle={() => {
+                          setSelectedProgramIds((current) =>
+                            current.includes(program.id)
+                              ? current.filter((id) => id !== program.id)
+                              : [...current, program.id],
+                          );
+                          setProgramsDirty(true);
+                        }}
+                      />
+                    ))}
+                  </div>
+                </div>
+              ))
+            )}
+          </section>
         </div>
 
         <div className="order-3 flex w-full shrink-0 flex-col gap-4 xl:order-3 xl:min-w-0 xl:max-h-[calc(100dvh-4rem)] xl:overflow-y-auto">

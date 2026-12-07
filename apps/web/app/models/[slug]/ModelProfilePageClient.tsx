@@ -22,6 +22,8 @@ import { GuestBookingModal } from '@/components/GuestBookingModal';
 import { openTelegramLink, ymGoal } from '@/lib/metrika';
 import { formatPrice } from '@/lib/format-price';
 import { AVAILABILITY_CLIENT_LABEL, AVAILABILITY_DOT_COLOR } from '@/lib/availability';
+import { ModelProgramsList } from '@/components/ModelProgramsList';
+import type { ModelProgram } from '@/types/model';
 
 interface ModelProfile {
   id: string;
@@ -51,6 +53,7 @@ interface ModelProfile {
   rateOvernight?: number;
   mainPhotoUrl?: string;
   heroSliderTypography?: HeroSliderTypography | null;
+  programs?: ModelProgram[];
   photos?: Array<{
     id: string;
     url: string;
@@ -189,7 +192,7 @@ export function ModelProfilePageClient({
   const [activePhoto, setActivePhoto] = useState(0);
   const [videoLightboxUrl, setVideoLightboxUrl] = useState<string | null>(null);
   const [reviewPayload, setReviewPayload] = useState<ModelReviewsApi | null>(null);
-  const [desktopSidebarTab, setDesktopSidebarTab] = useState<'gallery' | 'reviews'>('gallery');
+  const [desktopSidebarTab, setDesktopSidebarTab] = useState<'gallery' | 'programs' | 'reviews'>('gallery');
   /** Роль из JWT — для формы отзыва агентства и кнопок правки/удаления (права проверяет сервер). */
   const [viewerRole, setViewerRole] = useState<string | null>(null);
   const [editingReview, setEditingReview] = useState<ApiReview | null>(null);
@@ -416,8 +419,8 @@ export function ModelProfilePageClient({
   const listReviews = reviewPayload?.reviews ?? [];
 
   useEffect(() => {
-    if (!showReviewsUi) setDesktopSidebarTab('gallery');
-  }, [showReviewsUi]);
+    if (!showReviewsUi && desktopSidebarTab === 'reviews') setDesktopSidebarTab('gallery');
+  }, [showReviewsUi, desktopSidebarTab]);
 
   useEffect(() => {
     try {
@@ -620,7 +623,14 @@ export function ModelProfilePageClient({
 
   const allPhotos = buildAllPhotos(profile);
   const allVideos = buildAllVideos(profile);
+  const modelPrograms = profile.programs ?? [];
   const pa = profile.physicalAttributes;
+
+  const showProgramsUi = modelPrograms.length > 0;
+
+  useEffect(() => {
+    if (!showProgramsUi && desktopSidebarTab === 'programs') setDesktopSidebarTab('gallery');
+  }, [showProgramsUi, desktopSidebarTab]);
 
   const attrs = [
     pa?.age && { label: 'Возраст', value: `${pa.age}` },
@@ -671,7 +681,7 @@ export function ModelProfilePageClient({
           isOwnProfile={isOwnProfile}
         />
 
-        <div className="flex w-1/4 flex-col bg-black p-3" style={{ isolation: 'isolate' }}>
+        <div className="flex w-[30%] flex-col bg-black p-3" style={{ isolation: 'isolate' }}>
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[2rem] border-[3px] border-[#d4af37]/40 bg-[#161616]">
             <div className="flex-shrink-0 px-4 pb-2 pt-4">
               <div className="flex items-center gap-3">
@@ -690,19 +700,32 @@ export function ModelProfilePageClient({
                   <ModelTrustBadges profile={profile} />
                 </div>
               </div>
-              {showReviewsUi ? (
-                <div className="mt-3 flex gap-0 border-b border-white/[0.06]">
+              <div className="mt-3 flex gap-0 border-b border-white/[0.06]">
+                <button
+                  type="button"
+                  onClick={() => setDesktopSidebarTab('gallery')}
+                  className={`min-h-[40px] flex-1 border-b-2 py-2 font-body text-[11px] font-semibold uppercase tracking-wide transition-colors ${
+                    desktopSidebarTab === 'gallery'
+                      ? 'border-[#d4af37] text-white'
+                      : 'border-transparent text-white/40 hover:text-white/70'
+                  }`}
+                >
+                  Фото
+                </button>
+                {showProgramsUi ? (
                   <button
                     type="button"
-                    onClick={() => setDesktopSidebarTab('gallery')}
+                    onClick={() => setDesktopSidebarTab('programs')}
                     className={`min-h-[40px] flex-1 border-b-2 py-2 font-body text-[11px] font-semibold uppercase tracking-wide transition-colors ${
-                      desktopSidebarTab === 'gallery'
+                      desktopSidebarTab === 'programs'
                         ? 'border-[#d4af37] text-white'
                         : 'border-transparent text-white/40 hover:text-white/70'
                     }`}
                   >
-                    Фото
+                    Программа
                   </button>
+                ) : null}
+                {showReviewsUi ? (
                   <button
                     type="button"
                     onClick={() => setDesktopSidebarTab('reviews')}
@@ -714,11 +737,16 @@ export function ModelProfilePageClient({
                   >
                     Отзывы ({reviewsCountLabel})
                   </button>
-                </div>
-              ) : null}
+                ) : null}
+              </div>
             </div>
-            <div className="profile-mock-gold-scroll min-h-0 flex-1 overflow-y-auto pr-0.5">
-              {showReviewsUi && desktopSidebarTab === 'reviews' ? (
+            {/* pb-[90px] — отступ под плавающую кнопку «Чат с оператором» на десктопе */}
+            <div className="profile-mock-gold-scroll min-h-0 flex-1 overflow-y-auto pr-0.5 pb-[90px]">
+              {showProgramsUi && desktopSidebarTab === 'programs' ? (
+                <div className="px-3 pb-4 pt-3">
+                  <ModelProgramsList programs={modelPrograms} variant="sidebar" />
+                </div>
+              ) : showReviewsUi && desktopSidebarTab === 'reviews' ? (
                 <div className="px-3 pb-4 pt-1">
                   {reviewPayload ? (
                     <ReviewsSummaryOnly averageRating={reviewPayload.averageRating} totalReviews={reviewPayload.totalReviews} />
@@ -748,7 +776,7 @@ export function ModelProfilePageClient({
                     <button
                       key={i}
                       type="button"
-                      onClick={() => { setActivePhoto(i); openLightbox(i); }}
+                      onClick={() => setActivePhoto(i)}
                       className={`relative aspect-square overflow-hidden transition-all duration-200 ${
                         activePhoto === i ? 'opacity-100' : 'opacity-60 hover:opacity-100'
                       }`}
@@ -982,6 +1010,19 @@ export function ModelProfilePageClient({
           </div>
         )}
 
+        {modelPrograms.length > 0 ? (
+          <section
+            id="model-programs"
+            aria-label="Программы и услуги"
+            className="flex-shrink-0 border-t border-white/[0.06] bg-[#0c0c0c] px-4 py-5 lg:hidden"
+          >
+            <h3 className="mb-3 font-display text-[11px] font-bold uppercase tracking-[0.12em] text-white/45">
+              Программы
+            </h3>
+            <ModelProgramsList programs={modelPrograms} variant="mobile" />
+          </section>
+        ) : null}
+
         {showReviewsUi ? (
           <div
             id="model-reviews"
@@ -1014,6 +1055,9 @@ export function ModelProfilePageClient({
             />
           </div>
         ) : null}
+
+        {/* Отступ под плавающую кнопку «Чат с оператором», чтобы она не перекрывала контент внизу */}
+        <div className="h-[76px] flex-shrink-0" aria-hidden="true" />
       </div>
 
       {showContactChoice && (
@@ -1308,7 +1352,7 @@ function PanPhotoViewer({
   return (
     <div
       ref={outerRef}
-      className="w-3/4 relative bg-black overflow-hidden cursor-zoom-in"
+      className="w-[70%] relative bg-black overflow-hidden cursor-zoom-in"
       style={{ backgroundImage: "url('https://placehold.co/800x600/0f0f0f/d4af37')", backgroundSize: 'cover', backgroundPosition: 'center' }}
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
