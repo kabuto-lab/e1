@@ -5,7 +5,7 @@
 import { Controller, Get, Post, Put, Delete, Body, Param, Query, Res, UseGuards, Request, BadRequestException, NotFoundException, ForbiddenException } from '@nestjs/common';
 import type { Response } from 'express';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
-import { IsString, IsOptional, IsNumber, IsEnum, IsArray, IsBoolean, MinLength, MaxLength, Min, ValidateNested } from 'class-validator';
+import { IsString, IsOptional, IsNumber, IsEnum, IsArray, IsBoolean, IsUUID, MinLength, MaxLength, Min, ValidateNested, ArrayMaxSize } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ModelsService } from './models.service';
 import { MediaService } from '../media/media.service';
@@ -14,10 +14,11 @@ import { RolesGuard, Roles, Role } from '../auth/guards/roles.guard';
 import { BotSecretGuard } from '../auth/guards/bot-secret.guard';
 import { TelegramRelayService } from '../telegram-relay/telegram-relay.service';
 import { EmployeesService } from '../employees/employees.service';
-import type { ModelProfile } from '@escort/db';
+import type { ModelProfile, ModelProgram } from '@escort/db';
 
 type CatalogMedia = { id: string; url: string; fileType: 'photo' | 'video' };
 type CatalogModelProfile = ModelProfile & { media: CatalogMedia[] };
+type ModelProfileWithPrograms = ModelProfile & { programs: ModelProgram[] };
 
 class ContactRequestDto {
   @IsString() telegramId: string;
@@ -88,6 +89,8 @@ class UpdateModelProfileDto {
   @IsOptional() @IsString() rateOvernight?: string;
   @IsOptional() @IsArray() psychotypeTags?: string[];
   @IsOptional() @IsArray() languages?: string[];
+  /** Полная замена выбранных позиций общего справочника; пустой массив снимает выбор. */
+  @IsOptional() @IsArray() @ArrayMaxSize(50) @IsUUID(undefined, { each: true }) programIds?: string[];
   @IsOptional() @ValidateNested() @Type(() => PhysicalAttributesDto) physicalAttributes?: any;
   @IsOptional() @IsString() videoWalkthroughUrl?: string;
   @IsOptional() @IsString() biography?: string;
@@ -131,6 +134,16 @@ export class ModelsController {
         fileType: f.fileType as 'photo' | 'video',
       })),
     }));
+  }
+
+  private async withPrograms(profile: ModelProfile): Promise<ModelProfileWithPrograms> {
+    return { ...profile, programs: await this.modelsService.getProgramsForModel(profile.id) };
+  }
+
+  @Get('program-catalog')
+  @ApiOperation({ summary: 'Общий справочник программ и дополнительных услуг моделей' })
+  async getProgramCatalog(): Promise<ModelProgram[]> {
+    return this.modelsService.getProgramCatalog();
   }
 
   @Get()
@@ -221,12 +234,12 @@ export class ModelsController {
   @ApiOperation({ summary: 'Анкета текущей модели по JWT' })
   @ApiResponse({ status: 200, description: 'Анкета найдена' })
   @ApiResponse({ status: 404, description: 'Анкета не привязана к аккаунту' })
-  async getMe(@Request() req: RequestWithUser): Promise<ModelProfile> {
+  async getMe(@Request() req: RequestWithUser): Promise<ModelProfileWithPrograms> {
     const profile = await this.modelsService.findByUserId(req.user!.userId);
     if (!profile) {
       throw new NotFoundException('Model profile not linked to this account');
     }
-    return profile;
+    return this.withPrograms(profile);
   }
 
   @Get('stats')
@@ -239,12 +252,12 @@ export class ModelsController {
   @Get('id/:id')
   @ApiOperation({ summary: 'Профиль модели по ID' })
   @ApiResponse({ status: 404, description: 'Профиль не найден' })
-  async getById(@Param('id') id: string): Promise<ModelProfile> {
+  async getById(@Param('id') id: string): Promise<ModelProfileWithPrograms> {
     const profile = await this.modelsService.findById(id);
     if (!profile) {
       throw new NotFoundException('Model profile not found');
     }
-    return profile;
+    return this.withPrograms(profile);
   }
 
   /** Строго до @Get(':slug') */
@@ -302,12 +315,12 @@ export class ModelsController {
   @ApiOperation({ summary: 'Профиль модели по slug (только опубликованные и верифицированные)' })
   @ApiResponse({ status: 200, description: 'Профиль найден' })
   @ApiResponse({ status: 404, description: 'Профиль не найден' })
-  async getBySlug(@Param('slug') slug: string): Promise<ModelProfile> {
+  async getBySlug(@Param('slug') slug: string): Promise<ModelProfileWithPrograms> {
     const profile = await this.modelsService.findBySlugPublic(slug);
     if (!profile) {
       throw new NotFoundException('Model profile not found');
     }
-    return profile;
+    return this.withPrograms(profile);
   }
 
   @Post()
@@ -374,6 +387,10 @@ export class ModelsController {
     // сотрудник публиковать/скрывать не может даже с canEditModels — решение остаётся за менеджером.
     if (patch.isPublished !== undefined && role === Role.EMPLOYEE) {
       delete patch.isPublished;
+    }
+    if (patch.programIds !== undefined) {
+      const { programIds, ...updates } = patch;
+      return this.modelsService.updateProfileWithPrograms(id, updates, programIds);
     }
     return this.modelsService.updateProfile(id, patch);
   }

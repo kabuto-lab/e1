@@ -1,0 +1,114 @@
+'use client';
+
+import { useState } from 'react';
+import { CircleHelp } from 'lucide-react';
+import type { ModelProgram } from '@/types/model';
+
+/**
+ * Карточка выбора программы/услуги из общего справочника: чекбокс + «?» с раскрытием
+ * состава и условий. Используется в кабинете модели и в админском редакторе анкеты.
+ * light — светлая тема WP-admin дашборда.
+ */
+export function ModelProgramSelectorCard({
+  program,
+  checked,
+  onToggle,
+  light = false,
+}: {
+  program: ModelProgram;
+  checked: boolean;
+  onToggle: () => void;
+  light?: boolean;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const price = program.priceLabel ?? (program.price
+    ? `${program.priceFrom ? 'от ' : ''}${Number(program.price).toLocaleString('ru-RU')} ₽`
+    : '');
+  const meta = [
+    program.durationMinutes ? `${program.durationMinutes} минут` : null,
+    program.mastersCount ? `${program.mastersCount} мастер` : null,
+  ].filter(Boolean).join(' · ');
+  const hasDetails = Boolean(program.description || program.sections?.some((section) => section.items.length > 0));
+  const detailsId = `program-details-${program.id}`;
+
+  const box = light
+    ? checked
+      ? 'border-[#2271b1]/40 bg-[#f0f6fc]'
+      : 'border-[#dcdcde] bg-white hover:border-[#787c82]'
+    : checked
+      ? 'border-[#d4af37]/45 bg-[#d4af37]/[0.07]'
+      : 'border-white/[0.07] bg-white/[0.02] hover:border-white/15';
+  const title = light ? 'text-[#1d2327]' : 'text-white';
+  const priceCls = light ? 'text-[#2271b1]' : 'text-[#d4af37]/85';
+  const desc = light ? 'text-[#646970]' : 'text-white/45';
+  const sectionTitle = light ? 'text-[#3c434a]' : 'text-white/65';
+  const item = light ? 'text-[#787c82]' : 'text-white/40';
+  const divider = light ? 'border-[#dcdcde]' : 'border-white/[0.07]';
+  const infoBtn = light
+    ? expanded
+      ? 'border-[#2271b1]/50 bg-[#f0f6fc] text-[#2271b1]'
+      : 'border-[#dcdcde] text-[#787c82] hover:border-[#2271b1]/50 hover:text-[#2271b1]'
+    : expanded
+      ? 'border-[#d4af37]/45 bg-[#d4af37]/10 text-[#d4af37]'
+      : 'border-white/10 text-white/35 hover:border-[#d4af37]/35 hover:text-[#d4af37]';
+
+  return (
+    <div className={`rounded-xl border p-3 transition-colors ${box}`}>
+      <div className="flex items-start gap-3">
+        <input
+          id={`program-${program.id}`}
+          type="checkbox"
+          checked={checked}
+          onChange={onToggle}
+          className="mt-1 h-4 w-4 shrink-0 accent-[#d4af37]"
+        />
+        <label htmlFor={`program-${program.id}`} className="min-w-0 flex-1 cursor-pointer">
+          <span className={`block pr-1 font-body text-sm font-medium ${title}`}>
+            {program.name}{program.russianName ? ` — ${program.russianName}` : ''}
+          </span>
+          {(price || meta) && (
+            <span className={`mt-1 block font-body text-xs ${priceCls}`}>
+              {[price, meta].filter(Boolean).join(' · ')}
+            </span>
+          )}
+        </label>
+        {hasDetails && (
+          <button
+            type="button"
+            onClick={() => setExpanded((value) => !value)}
+            aria-label={`Описание: ${program.name}`}
+            aria-expanded={expanded}
+            aria-controls={detailsId}
+            title={expanded ? 'Скрыть описание' : 'Показать описание'}
+            className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border transition-colors ${infoBtn}`}
+          >
+            <CircleHelp className="h-4 w-4" />
+          </button>
+        )}
+      </div>
+
+      {expanded && hasDetails && (
+        <div id={detailsId} className={`ml-7 mt-3 space-y-3 border-t pt-3 ${divider}`}>
+          {program.description && (
+            <p className={`whitespace-pre-line font-body text-xs leading-relaxed ${desc}`}>{program.description}</p>
+          )}
+          {program.sections?.map((section) => (
+            <div key={section.title}>
+              <p className={`font-body text-[11px] font-semibold ${sectionTitle}`}>
+                {section.title}{section.durationMinutes ? ` — ${section.durationMinutes} минут` : ''}:
+              </p>
+              <ul className="mt-1.5 space-y-1">
+                {section.items.map((itemText) => (
+                  <li key={itemText} className={`flex gap-2 font-body text-xs leading-relaxed ${item}`}>
+                    <span className="mt-[0.65em] h-1 w-1 shrink-0 rounded-full bg-[#d4af37]/60" aria-hidden />
+                    <span>{itemText}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

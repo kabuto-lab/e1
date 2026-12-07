@@ -5,8 +5,20 @@
 import { Injectable, NotFoundException, ConflictException, ForbiddenException, BadRequestException } from '@nestjs/common';
 import { Inject } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { eq, and, ilike, desc, asc, count, sql } from 'drizzle-orm';
-import { modelProfiles, bookings, escrowTransactions, users, employeeProfiles, userTelegramAccounts, type ModelProfile, type NewModelProfile } from '@escort/db';
+import { eq, and, ilike, desc, asc, count, sql, inArray } from 'drizzle-orm';
+import {
+  modelProfiles,
+  modelPrograms,
+  modelProfilePrograms,
+  bookings,
+  escrowTransactions,
+  users,
+  employeeProfiles,
+  userTelegramAccounts,
+  type ModelProfile,
+  type NewModelProfile,
+  type ModelProgram,
+} from '@escort/db';
 import { UsersService } from '../users/users.service';
 
 const LOGIN_ALPHABET = '23456789';
@@ -374,6 +386,63 @@ export class ModelsService {
 
     const [row] = await qb;
     return Number(row?.value ?? 0);
+  }
+
+  /** Активный общий справочник программ и дополнительных услуг. */
+  async getProgramCatalog(): Promise<ModelProgram[]> {
+    return this.db
+      .select()
+      .from(modelPrograms)
+      .where(eq(modelPrograms.isActive, true))
+      .orderBy(asc(modelPrograms.sortOrder), asc(modelPrograms.name));
+  }
+
+  /** Позиции, выбранные в конкретной анкете; неактивные программы из публичного ответа исчезают. */
+  async getProgramsForModel(modelId: string): Promise<ModelProgram[]> {
+    const rows = await this.db
+      .select({ program: modelPrograms })
+      .from(modelProfilePrograms)
+      .innerJoin(modelPrograms, eq(modelProfilePrograms.programId, modelPrograms.id))
+      .where(and(eq(modelProfilePrograms.modelId, modelId), eq(modelPrograms.isActive, true)))
+      .orderBy(asc(modelPrograms.sortOrder), asc(modelPrograms.name));
+    return rows.map((row: { program: ModelProgram }) => row.program);
+  }
+
+  /** Атомарно обновить поля анкеты и полностью заменить выбранные программы. */
+  async updateProfileWithPrograms(
+    id: string,
+    updates: Partial<NewModelProfile>,
+    programIds: string[],
+  ): Promise<ModelProfile> {
+    const uniqueProgramIds = [...new Set(programIds)];
+
+    return this.db.transaction(async (tx: any) => {
+      if (uniqueProgramIds.length > 0) {
+        const activePrograms = await tx
+          .select({ id: modelPrograms.id })
+          .from(modelPrograms)
+          .where(and(inArray(modelPrograms.id, uniqueProgramIds), eq(modelPrograms.isActive, true)));
+        if (activePrograms.length !== uniqueProgramIds.length) {
+          throw new BadRequestException('Некоторые программы не найдены или больше недоступны');
+        }
+      }
+
+      const updated = await tx
+        .update(modelProfiles)
+        .set({ ...updates, updatedAt: new Date() })
+        .where(eq(modelProfiles.id, id))
+        .returning();
+      if (!updated[0]) throw new NotFoundException('Profile not found');
+
+      await tx.delete(modelProfilePrograms).where(eq(modelProfilePrograms.modelId, id));
+      if (uniqueProgramIds.length > 0) {
+        await tx.insert(modelProfilePrograms).values(
+          uniqueProgramIds.map((programId) => ({ modelId: id, programId })),
+        );
+      }
+
+      return updated[0];
+    });
   }
 
   /**

@@ -61,6 +61,32 @@ interface CreateProfilePayload {
   rateOvernight?: number;
 }
 
+interface ModelProgramSection {
+  title: string;
+  durationMinutes?: number;
+  items: string[];
+}
+
+interface ModelProgram {
+  id: string;
+  slug: string;
+  kind: 'program' | 'addon';
+  category: 'hourly' | '90_minutes' | '120_minutes' | 'vip' | 'consumption' | 'all_inclusive' | 'additional' | 'travel';
+  name: string;
+  russianName: string | null;
+  description: string | null;
+  price: string | null;
+  priceFrom: boolean;
+  priceLabel: string | null;
+  durationMinutes: number | null;
+  mastersCount: number | null;
+  sections: ModelProgramSection[] | null;
+  sortOrder: number;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
 interface ModelProfile {
   id: string;
   userId: string | null;
@@ -95,6 +121,8 @@ interface ModelProfile {
   } | null;
   languages: string[] | null;
   psychotypeTags: string[] | null;
+  /** Заполняется в GET /models/me и публичном GET /models/:slug. */
+  programs?: ModelProgram[];
   ratingReliability: string;
   totalMeetings: number;
   totalCancellations: number;
@@ -152,6 +180,8 @@ export type {
   Profile,
   CreateProfilePayload,
   ModelProfile,
+  ModelProgram,
+  ModelProgramSection,
   PhysicalAttributes,
   ModelStats,
   ManagerModelStat,

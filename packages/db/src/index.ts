@@ -6,6 +6,7 @@
 export * from './schema/users';
 export * from './schema/client-profiles';
 export * from './schema/model-profiles';
+export * from './schema/model-programs';
 export * from './schema/bookings';
 export * from './schema/escrow';
 export * from './schema/tbank-orders';

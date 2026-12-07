@@ -6,6 +6,7 @@ const MODEL_PROFILE_ID = '33333333-3333-4333-8333-333333333333';
 const MODEL_USER_ID = '44444444-4444-4444-8444-444444444444';
 const MANAGER_ID = '55555555-5555-4555-8555-555555555555';
 const OTHER_USER_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const PROGRAM_ID = '66666666-6666-4666-8666-666666666666';
 
 function makeReq(userId: string, role: string): RequestWithUser {
   return { user: { userId, role } } as unknown as RequestWithUser;
@@ -13,7 +14,7 @@ function makeReq(userId: string, role: string): RequestWithUser {
 
 describe('ModelsController.update — ownership check', () => {
   let controller: ModelsController;
-  let modelsService: { findById: jest.Mock; updateProfile: jest.Mock };
+  let modelsService: { findById: jest.Mock; updateProfile: jest.Mock; updateProfileWithPrograms: jest.Mock };
   let employeesService: { getAccess: jest.Mock };
 
   const baseProfile = () => ({ id: MODEL_PROFILE_ID, userId: MODEL_USER_ID, managerId: MANAGER_ID } as any);
@@ -22,6 +23,7 @@ describe('ModelsController.update — ownership check', () => {
     modelsService = {
       findById: jest.fn().mockResolvedValue(baseProfile()),
       updateProfile: jest.fn().mockImplementation((id, patch) => Promise.resolve({ ...baseProfile(), ...patch })),
+      updateProfileWithPrograms: jest.fn().mockImplementation((id, patch) => Promise.resolve({ ...baseProfile(), ...patch })),
     };
     employeesService = { getAccess: jest.fn().mockResolvedValue(null) };
 
@@ -40,6 +42,26 @@ describe('ModelsController.update — ownership check', () => {
   it('allows a model to edit her own profile', async () => {
     await controller.update(makeReq(MODEL_USER_ID, 'model'), MODEL_PROFILE_ID, { displayName: 'New name' });
     expect(modelsService.updateProfile).toHaveBeenCalledWith(MODEL_PROFILE_ID, expect.objectContaining({ displayName: 'New name' }));
+  });
+
+  it('updates selected programs together with the own profile', async () => {
+    await controller.update(makeReq(MODEL_USER_ID, 'model'), MODEL_PROFILE_ID, {
+      displayName: 'New name',
+      programIds: [PROGRAM_ID],
+    });
+    expect(modelsService.updateProfileWithPrograms).toHaveBeenCalledWith(
+      MODEL_PROFILE_ID,
+      expect.objectContaining({ displayName: 'New name' }),
+      [PROGRAM_ID],
+    );
+    expect(modelsService.updateProfile).not.toHaveBeenCalled();
+  });
+
+  it('does not allow replacing programs on another model\'s profile', async () => {
+    await expect(
+      controller.update(makeReq(OTHER_USER_ID, 'model'), MODEL_PROFILE_ID, { programIds: [PROGRAM_ID] }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(modelsService.updateProfileWithPrograms).not.toHaveBeenCalled();
   });
 
   it('throws Forbidden when a model tries to edit another model\'s profile (IDOR check)', async () => {
