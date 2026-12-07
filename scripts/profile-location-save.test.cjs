@@ -82,8 +82,9 @@ function updateScreen(screen, initial = {}) {
   let stored = { id: 'local-model-id', displayName: 'Local QA profile', isPublished: false, ...plain(initial) };
   const scope = {
     profile: stored, modelId: stored.id, languages: [], psychotypeTags: [],
+    selectedProgramIds: [], programCatalog: [],
     setSaving() {}, setIsSaving() {}, setError(value) { if (value) errors.push(value); }, setSuccess() {},
-    setProfile(value) { scope.profile = value; }, setModel() {}, setGallery() {}, setTagsDirty() {},
+    setProfile(value) { scope.profile = value; }, setModel() {}, setGallery() {}, setTagsDirty() {}, setProgramsDirty() {},
     reset() {}, setTimeout() {}, localStorage: { getItem() { return 'local-fixture-token'; } },
     apiUrl(value) { return value; },
     api: { async updateMyModelProfile(id, body) {
