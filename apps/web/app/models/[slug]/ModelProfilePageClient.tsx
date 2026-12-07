@@ -192,7 +192,6 @@ export function ModelProfilePageClient({
   const [activePhoto, setActivePhoto] = useState(0);
   const [videoLightboxUrl, setVideoLightboxUrl] = useState<string | null>(null);
   const [reviewPayload, setReviewPayload] = useState<ModelReviewsApi | null>(null);
-  const [desktopSidebarTab, setDesktopSidebarTab] = useState<'gallery' | 'programs' | 'reviews'>('gallery');
   /** Роль из JWT — для формы отзыва агентства и кнопок правки/удаления (права проверяет сервер). */
   const [viewerRole, setViewerRole] = useState<string | null>(null);
   const [editingReview, setEditingReview] = useState<ApiReview | null>(null);
@@ -211,6 +210,16 @@ export function ModelProfilePageClient({
   const [lightboxIndex, setLightboxIndex] = useState(0);
   /** null пока не проверено — кнопка «В Telegram» не блокируется, чтобы не мигать disabled на загрузке. */
   const [telegramAvailable, setTelegramAvailable] = useState<boolean | null>(null);
+
+  /* Свайп-карусель фото на мобильной версии: бесшовный цикл через клоны крайних
+   * слайдов ([last, ...photos, first]), позиция трека — всегда active+1. */
+  const mobileTrackRef = useRef<HTMLDivElement>(null);
+  const swipeRef = useRef<{ startX: number | null; dx: number }>({ startX: null, dx: 0 });
+  /** Подавляет click-лайтбокс после свайпа, чтобы жест не открывал лайтбокс. */
+  const suppressPhotoClickRef = useRef(false);
+  /** Мгновенный переход с клона на настоящий слайд после wrap-анимации. */
+  const wrapResetRef = useRef<'first' | 'last' | null>(null);
+  const wrapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (massage.enabled || !profile?.id) return;
@@ -415,12 +424,7 @@ export function ModelProfilePageClient({
   }, [reloadReviews]);
 
   const showReviewsUi = reviewPayload !== null;
-  const reviewsCountLabel = reviewPayload?.totalReviews ?? 0;
   const listReviews = reviewPayload?.reviews ?? [];
-
-  useEffect(() => {
-    if (!showReviewsUi && desktopSidebarTab === 'reviews') setDesktopSidebarTab('gallery');
-  }, [showReviewsUi, desktopSidebarTab]);
 
   useEffect(() => {
     try {
@@ -510,7 +514,6 @@ export function ModelProfilePageClient({
           <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
             <div
               className="relative aspect-[3/4] overflow-hidden rounded-2xl bg-black"
-              style={{ backgroundImage: "url('https://placehold.co/600x800/0f0f0f/d4af37')", backgroundSize: 'cover', backgroundPosition: 'center' }}
             >
               {masterImage ? (
                 <Image
@@ -628,10 +631,6 @@ export function ModelProfilePageClient({
 
   const showProgramsUi = modelPrograms.length > 0;
 
-  useEffect(() => {
-    if (!showProgramsUi && desktopSidebarTab === 'programs') setDesktopSidebarTab('gallery');
-  }, [showProgramsUi, desktopSidebarTab]);
-
   const attrs = [
     pa?.age && { label: 'Возраст', value: `${pa.age}` },
     pa?.height && { label: 'Рост', value: `${pa.height} см` },
@@ -641,6 +640,117 @@ export function ModelProfilePageClient({
     pa?.bodyType && { label: 'Тело', value: BODY_TYPE_RU[pa.bodyType] || pa.bodyType },
     pa?.temperament && { label: 'Темп.', value: TEMPERAMENT_RU[pa.temperament] || pa.temperament },
   ].filter(Boolean) as { label: string; value: string }[];
+
+  /* touch-action: pan-y — вертикальный скролл страницы остаётся нативным,
+   * горизонтальный жест мы забираем себе для перелистывания фото. */
+  const finishWrapReset = () => {
+    const pending = wrapResetRef.current;
+    if (!pending) return;
+    wrapResetRef.current = null;
+    if (wrapTimerRef.current) {
+      clearTimeout(wrapTimerRef.current);
+      wrapTimerRef.current = null;
+    }
+    const track = mobileTrackRef.current;
+    const n = allPhotos.length;
+    if (track) {
+      track.style.transition = 'none';
+      track.style.transform = `translateX(${pending === 'first' ? -100 : -n * 100}%)`;
+    }
+    setActivePhoto(pending === 'first' ? 0 : n - 1);
+    requestAnimationFrame(() => {
+      const t = mobileTrackRef.current;
+      if (t) t.style.transition = 'transform 200ms ease-out';
+    });
+  };
+
+  const scheduleWrapFallback = () => {
+    if (wrapTimerRef.current) clearTimeout(wrapTimerRef.current);
+    wrapTimerRef.current = setTimeout(finishWrapReset, 260);
+  };
+
+  /** Шаг по кругу в заданном направлении; wrap определяется направлением жеста,
+   * а не совпадением индексов (иначе при n=2 влево/вправо путаются). */
+  const stepPhoto = (dir: 1 | -1) => {
+    const n = allPhotos.length;
+    const track = mobileTrackRef.current;
+    if (n <= 1) return;
+    if (track) track.style.transition = 'transform 200ms ease-out';
+    if (dir === 1 && activePhoto === n - 1) {
+      wrapResetRef.current = 'first';
+      if (track) track.style.transform = `translateX(${-(n + 1) * 100}%)`;
+      scheduleWrapFallback();
+      return;
+    }
+    if (dir === -1 && activePhoto === 0) {
+      wrapResetRef.current = 'last';
+      if (track) track.style.transform = 'translateX(0%)';
+      scheduleWrapFallback();
+      return;
+    }
+    setActivePhoto((activePhoto + dir + n) % n);
+  };
+
+  /** Прыжок на конкретный слайд (превью-полоска): граничные соседние пары
+   * идут через wrap-анимацию, остальное — прямой проезд. */
+  const goToIndex = (i: number) => {
+    const n = allPhotos.length;
+    const track = mobileTrackRef.current;
+    if (n <= 1 || i === activePhoto) return;
+    const isNeighbor = Math.abs(i - activePhoto) === 1;
+    if (track) track.style.transition = 'transform 200ms ease-out';
+    if (isNeighbor && activePhoto === n - 1 && i === 0) {
+      wrapResetRef.current = 'first';
+      if (track) track.style.transform = `translateX(${-(n + 1) * 100}%)`;
+      scheduleWrapFallback();
+      return;
+    }
+    if (isNeighbor && activePhoto === 0 && i === n - 1) {
+      wrapResetRef.current = 'last';
+      if (track) track.style.transform = 'translateX(0%)';
+      scheduleWrapFallback();
+      return;
+    }
+    setActivePhoto(i);
+  };
+
+  const onHeroTouchStart = (e: React.TouchEvent) => {
+    if (wrapResetRef.current) finishWrapReset(); // новый жест во время wrap-анимации
+    if (allPhotos.length <= 1) return;
+    swipeRef.current.startX = e.touches[0].clientX;
+    swipeRef.current.dx = 0;
+    const track = mobileTrackRef.current;
+    if (track) track.style.transition = 'none';
+  };
+
+  const onHeroTouchMove = (e: React.TouchEvent) => {
+    const { startX } = swipeRef.current;
+    if (startX == null) return;
+    const dx = e.touches[0].clientX - startX;
+    swipeRef.current.dx = dx;
+    const track = mobileTrackRef.current;
+    if (track) track.style.transform = `translateX(calc(${-(activePhoto + 1) * 100}% + ${dx}px))`;
+  };
+
+  const onHeroTouchEnd = () => {
+    const { startX, dx } = swipeRef.current;
+    swipeRef.current.startX = null;
+    if (startX == null) return;
+    const n = allPhotos.length;
+    const track = mobileTrackRef.current;
+    if (track) track.style.transition = 'transform 200ms ease-out';
+    if (n <= 1) {
+      if (track) track.style.transform = `translateX(${-(activePhoto + 1) * 100}%)`;
+      return;
+    }
+    if (Math.abs(dx) > 10) {
+      suppressPhotoClickRef.current = true;
+      setTimeout(() => { suppressPhotoClickRef.current = false; }, 350);
+    }
+    if (dx <= -60) stepPhoto(1);
+    else if (dx >= 60) stepPhoto(-1);
+    else if (track) track.style.transform = `translateX(${-(activePhoto + 1) * 100}%)`;
+  };
 
   return (
     <div className="flex min-h-[100dvh] flex-col overflow-x-hidden bg-[#0a0a0a] pt-[var(--site-header-height)] lg:h-screen lg:overflow-hidden">
@@ -663,180 +773,269 @@ export function ModelProfilePageClient({
 
       {/* ===== DESKTOP ===== */}
       <div className="flex-1 hidden lg:flex min-h-0">
-        <PanPhotoViewer
-          photos={allPhotos}
-          activePhoto={activePhoto}
-          setActivePhoto={setActivePhoto}
-          profile={profile}
-          attrs={attrs}
-          heroTy={heroTy}
-          onReviewsClick={() => setDesktopSidebarTab('reviews')}
-          reviewsCount={reviewsCountLabel}
-          showReviewsButton={showReviewsUi}
-          onOpenLightbox={openLightbox}
-          onCloseProfile={closeProfileView}
-          onMessage={openContactChoice}
-          onBook={handleOpenBooking}
-          onContacts={unlockedContacts ? openUnlockedContacts : null}
-          isOwnProfile={isOwnProfile}
-        />
-
-        <div className="flex w-[30%] flex-col bg-black p-3" style={{ isolation: 'isolate' }}>
-          <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[2rem] border-[3px] border-[#d4af37]/40 bg-[#161616]">
-            <div className="flex-shrink-0 px-4 pb-2 pt-4">
-              <div className="flex items-center gap-3">
-                <div className="h-10 w-10 flex-shrink-0 overflow-hidden rounded-full ring-2 ring-[#d4af37]/40 ring-offset-1 ring-offset-[#111]" style={{ backgroundImage: "url('https://placehold.co/40x40/0f0f0f/d4af37')", backgroundSize: 'cover' }}>
-                  {allPhotos[0]?.thumb ? (
-                    <Image src={allPhotos[0].thumb} alt={profile.displayName} width={40} height={40} unoptimized={isProxyUrl(allPhotos[0].thumb)} onError={(e) => { e.currentTarget.style.opacity = '0'; }} className="object-cover" />
-                  ) : null}
-                </div>
-                <div className="flex min-w-0 flex-1 items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="truncate font-display text-sm font-bold text-white">{profile.displayName}</div>
-                    <div className="font-body text-[11px] text-white/35">
-                      {allPhotos.length} фото{allVideos.length > 0 ? `, ${allVideos.length} видео` : ''}
+        {/* Левая половина: большое фото + превью-полоска под ним (как на мобиле) */}
+        <div className="flex w-1/2 min-h-0 flex-col bg-black">
+          <PanPhotoViewer
+            photos={allPhotos}
+            activePhoto={activePhoto}
+            setActivePhoto={setActivePhoto}
+            onOpenLightbox={openLightbox}
+          />
+          {allPhotos.length > 0 || allVideos.length > 0 ? (
+            <div className="flex-shrink-0 border-t border-white/[0.06] bg-[#0a0a0a]">
+              <div className="flex gap-1 overflow-x-auto p-2 scrollbar-hide">
+                {allPhotos.map((photo, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    onClick={() => setActivePhoto(i)}
+                    className={`relative h-20 w-16 flex-shrink-0 overflow-hidden rounded-lg transition-all duration-200 ${
+                      activePhoto === i ? 'opacity-100 ring-2 ring-[#d4af37]' : 'opacity-50 hover:opacity-100'
+                    }`}
+                  >
+                    <Image
+                      src={photo.thumb}
+                      alt={`${profile.displayName} ${i + 1}`}
+                      fill
+                      unoptimized={isProxyUrl(photo.thumb)}
+                      onError={(e) => { e.currentTarget.style.opacity = '0'; }}
+                      className="object-cover"
+                    />
+                  </button>
+                ))}
+                {allVideos.map((video) => (
+                  <button
+                    key={video.id}
+                    type="button"
+                    onClick={() => setVideoLightboxUrl(video.url)}
+                    className="group relative h-20 w-16 flex-shrink-0 overflow-hidden rounded-lg opacity-80 transition-opacity duration-200 hover:opacity-100"
+                  >
+                    <video
+                      src={video.url}
+                      muted
+                      playsInline
+                      preload="metadata"
+                      className="h-full w-full object-cover"
+                    />
+                    <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/25 transition-colors group-hover:bg-black/10">
+                      <span className="flex h-7 w-7 items-center justify-center rounded-full bg-black/60 text-[#d4af37]">
+                        <Play className="h-3 w-3 fill-current" strokeWidth={0} />
+                      </span>
                     </div>
-                  </div>
-                  <ModelTrustBadges profile={profile} />
-                </div>
-              </div>
-              <div className="mt-3 flex gap-0 border-b border-white/[0.06]">
-                <button
-                  type="button"
-                  onClick={() => setDesktopSidebarTab('gallery')}
-                  className={`min-h-[40px] flex-1 border-b-2 py-2 font-body text-[11px] font-semibold uppercase tracking-wide transition-colors ${
-                    desktopSidebarTab === 'gallery'
-                      ? 'border-[#d4af37] text-white'
-                      : 'border-transparent text-white/40 hover:text-white/70'
-                  }`}
-                >
-                  Фото
-                </button>
-                {showProgramsUi ? (
-                  <button
-                    type="button"
-                    onClick={() => setDesktopSidebarTab('programs')}
-                    className={`min-h-[40px] flex-1 border-b-2 py-2 font-body text-[11px] font-semibold uppercase tracking-wide transition-colors ${
-                      desktopSidebarTab === 'programs'
-                        ? 'border-[#d4af37] text-white'
-                        : 'border-transparent text-white/40 hover:text-white/70'
-                    }`}
-                  >
-                    Программа
                   </button>
-                ) : null}
-                {showReviewsUi ? (
-                  <button
-                    type="button"
-                    onClick={() => setDesktopSidebarTab('reviews')}
-                    className={`min-h-[40px] flex-1 border-b-2 py-2 font-body text-[11px] font-semibold uppercase tracking-wide transition-colors ${
-                      desktopSidebarTab === 'reviews'
-                        ? 'border-[#d4af37] text-white'
-                        : 'border-transparent text-white/40 hover:text-white/70'
-                    }`}
-                  >
-                    Отзывы ({reviewsCountLabel})
-                  </button>
-                ) : null}
+                ))}
               </div>
             </div>
-            {/* pb-[90px] — отступ под плавающую кнопку «Чат с оператором» на десктопе */}
-            <div className="profile-mock-gold-scroll min-h-0 flex-1 overflow-y-auto pr-0.5 pb-[90px]">
-              {showProgramsUi && desktopSidebarTab === 'programs' ? (
-                <div className="px-3 pb-4 pt-3">
-                  <ModelProgramsList programs={modelPrograms} variant="sidebar" />
+          ) : null}
+        </div>
+
+        {/* Правая колонка — единый скролл, блоки идут друг за другом (как на мобиле) */}
+        <div className="flex w-1/2 min-h-0 flex-col bg-black">
+          {/* pb-[90px] — отступ под плавающую кнопку «Чат с оператором» на десктопе */}
+          <div className="profile-mock-gold-scroll min-h-0 flex-1 overflow-y-auto pb-[90px]">
+            {/* Имя, статус, параметры */}
+            <div className="border-b border-white/[0.06] bg-[#0a0a0a] px-5 py-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <h1 className="min-w-0 truncate font-display text-2xl font-bold text-white">
+                      {profile.displayName}
+                    </h1>
+                    <ModelFavoriteButton
+                      slug={profile.slug}
+                      displayName={profile.displayName}
+                      modelId={profile.id}
+                      className="shrink-0"
+                    />
+                  </div>
+                  <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                    {profile.availabilityStatus && AVAILABILITY_BADGE[profile.availabilityStatus] && (
+                      <span className={`inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-0.5 font-body text-xs font-medium ${AVAILABILITY_BADGE[profile.availabilityStatus].cls}`}>
+                        <span className={`h-1.5 w-1.5 rounded-full ${AVAILABILITY_BADGE[profile.availabilityStatus].dot}`} />
+                        {profile.availabilityStatus === 'offline' && profile.nextAvailableAt
+                          ? `Свободна с ${formatNextAvailable(profile.nextAvailableAt)}`
+                          : AVAILABILITY_BADGE[profile.availabilityStatus].label}
+                      </span>
+                    )}
+                    <ModelTrustBadges profile={profile} />
+                  </div>
                 </div>
-              ) : showReviewsUi && desktopSidebarTab === 'reviews' ? (
-                <div className="px-3 pb-4 pt-1">
-                  {reviewPayload ? (
-                    <ReviewsSummaryOnly averageRating={reviewPayload.averageRating} totalReviews={reviewPayload.totalReviews} />
-                  ) : null}
-                  <PublicReviewsSection
-                    reviews={listReviews}
-                    showTitle={false}
-                    actions={reviewActions}
-                    staffComposer={
-                      staffReviewer ? (
-                        <StaffReviewComposer
-                          key={editingReview?.id ?? 'new'}
-                          modelId={profile.id}
-                          viewerRole={viewerRole}
-                          editing={editingReview}
-                          onSaved={handleReviewSaved}
-                          onCancelEdit={() => setEditingReview(null)}
-                          variant="sidebar"
-                        />
-                      ) : null
-                    }
-                  />
-                </div>
-              ) : (
-                <div className="grid grid-cols-3 gap-px bg-white/[0.04]">
-                  {allPhotos.map((photo, i) => (
-                    <button
-                      key={i}
-                      type="button"
-                      onClick={() => setActivePhoto(i)}
-                      className={`relative aspect-square overflow-hidden transition-all duration-200 ${
-                        activePhoto === i ? 'opacity-100' : 'opacity-60 hover:opacity-100'
-                      }`}
-                    >
-                      <Image
-                        src={photo.thumb}
-                        alt={`${profile.displayName} ${i + 1}`}
-                        fill
-                        unoptimized={isProxyUrl(photo.thumb)}
-                        onError={(e) => { e.currentTarget.style.opacity = '0'; }}
-                        className="object-cover"
-                      />
-                      {activePhoto === i ? (
-                        <div className="pointer-events-none absolute inset-0 border-2 border-[#d4af37]" />
-                      ) : null}
-                    </button>
-                  ))}
-                  {allVideos.map((video) => (
-                    <button
-                      key={video.id}
-                      type="button"
-                      onClick={() => setVideoLightboxUrl(video.url)}
-                      className="group relative aspect-square overflow-hidden opacity-80 transition-opacity duration-200 hover:opacity-100"
-                    >
-                      <video
-                        src={video.url}
-                        muted
-                        playsInline
-                        preload="metadata"
-                        className="h-full w-full object-cover"
-                      />
-                      <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/25 transition-colors group-hover:bg-black/10">
-                        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-black/60 text-[#d4af37]">
-                          <Play className="h-3.5 w-3.5 fill-current" strokeWidth={0} />
-                        </span>
-                      </div>
-                    </button>
+                <button
+                  type="button"
+                  onClick={closeProfileView}
+                  aria-label="Закрыть анкету"
+                  title="Закрыть (Esc)"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/[0.12] bg-white/[0.04] text-white/70 transition-colors hover:border-[#d4af37]/45 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]/45"
+                >
+                  <X className="h-4 w-4" strokeWidth={2} aria-hidden />
+                </button>
+              </div>
+              {attrs.length > 0 && (
+                <div className="mt-3 grid grid-cols-3 gap-1.5">
+                  {attrs.map(({ label, value }) => (
+                    <div key={label} className="rounded-lg border border-white/[0.06] bg-white/[0.03] px-2.5 py-2">
+                      <div className="font-body text-[10px] uppercase tracking-wide text-white/30">{label}</div>
+                      <div className="mt-0.5 truncate font-body text-sm font-medium text-white/90">{value}</div>
+                    </div>
                   ))}
                 </div>
               )}
             </div>
+
+            {/* Тарифы + действия */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.06] bg-[#0a0a0a] px-5 py-3">
+              <div className="flex min-w-0 flex-1 flex-col justify-center gap-1">
+                {profile.rateHourly ? (
+                  <div className="flex w-full max-w-[16rem] items-baseline justify-between gap-2">
+                    <span className="shrink-0 font-body text-[10px] uppercase tracking-wide text-white/30">Час</span>
+                    <span className="min-w-0 truncate text-right font-display text-sm font-bold tabular-nums text-[#d4af37]">
+                      {formatPrice(profile.rateHourly)} ₽
+                    </span>
+                  </div>
+                ) : null}
+                {profile.rateOvernight ? (
+                  <div className="flex w-full max-w-[16rem] items-baseline justify-between gap-2">
+                    <span className="shrink-0 font-body text-[10px] uppercase tracking-wide text-white/30">Ночь</span>
+                    <span className="min-w-0 truncate text-right font-display text-sm font-bold tabular-nums text-[#d4af37]">
+                      {formatPrice(profile.rateOvernight)} ₽
+                    </span>
+                  </div>
+                ) : null}
+                {!profile.rateHourly && !profile.rateOvernight ? (
+                  <span className="font-body text-xs text-white/25">Тарифы уточняйте</span>
+                ) : null}
+              </div>
+              {!isOwnProfile && (
+                <div className="flex shrink-0 items-center gap-2">
+                  {unlockedContacts && (
+                    <button
+                      type="button"
+                      onClick={openUnlockedContacts}
+                      className="btn-secondary !px-4 !py-2.5 !text-sm !border-[#d4af37]/40 !text-[#d4af37]"
+                    >
+                      Контакты
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={openContactChoice}
+                    className="btn-secondary !px-4 !py-2.5 !text-sm"
+                  >
+                    Связаться
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleOpenBooking}
+                    disabled={profile.availabilityStatus === 'busy'}
+                    title={profile.availabilityStatus === 'busy' ? 'Сейчас недоступна для бронирования' : undefined}
+                    className="btn-primary !px-5 !py-2.5 !text-sm disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <span className="site-header-cta-enter__label !text-sm">Забронировать</span>
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* О себе */}
+            {profile.biography && (
+              <div className="border-t border-white/[0.06] bg-[#0c0c0c] px-5 py-4">
+                <h3 className="font-display mb-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-white/45">
+                  О себе
+                </h3>
+                <p className="font-body whitespace-pre-line text-sm text-white/70">{profile.biography}</p>
+              </div>
+            )}
+
+            {/* Программы и услуги */}
+            {showProgramsUi ? (
+              <section
+                id="model-programs"
+                aria-label="Программы и услуги"
+                className="border-t border-white/[0.06] bg-[#0c0c0c] px-5 py-4"
+              >
+                <h3 className="mb-3 font-display text-[11px] font-bold uppercase tracking-[0.12em] text-white/45">
+                  Программы
+                </h3>
+                <ModelProgramsList programs={modelPrograms} variant="sidebar" />
+              </section>
+            ) : null}
+
+            {/* Отзывы */}
+            {showReviewsUi ? (
+              <div id="model-reviews" className="border-t border-white/[0.06] bg-[#0c0c0c] px-5 py-4">
+                <h3 className="font-display mb-3 text-[11px] font-bold uppercase tracking-[0.12em] text-white/45">
+                  Отзывы
+                </h3>
+                {reviewPayload ? (
+                  <ReviewsSummaryOnly averageRating={reviewPayload.averageRating} totalReviews={reviewPayload.totalReviews} />
+                ) : null}
+                <PublicReviewsSection
+                  reviews={listReviews}
+                  showTitle={false}
+                  actions={reviewActions}
+                  staffComposer={
+                    staffReviewer ? (
+                      <StaffReviewComposer
+                        key={editingReview?.id ?? 'new'}
+                        modelId={profile.id}
+                        viewerRole={viewerRole}
+                        editing={editingReview}
+                        onSaved={handleReviewSaved}
+                        onCancelEdit={() => setEditingReview(null)}
+                        variant="sidebar"
+                      />
+                    ) : null
+                  }
+                />
+              </div>
+            ) : null}
           </div>
         </div>
       </div>
 
       {/* ===== MOBILE ===== */}
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:hidden">
-        <div className="relative min-h-[min(52dvh,480px)] w-full flex-1 bg-black lg:min-h-0" style={{ backgroundImage: "url('https://placehold.co/600x800/0f0f0f/d4af37')", backgroundSize: 'cover', backgroundPosition: 'center' }}>
+        <div
+          className="relative min-h-[min(52dvh,480px)] w-full flex-1 bg-black lg:min-h-0"
+          style={{ touchAction: 'pan-y' }}
+          onTouchStart={onHeroTouchStart}
+          onTouchMove={onHeroTouchMove}
+          onTouchEnd={onHeroTouchEnd}
+        >
           {allPhotos.length > 0 && (
-            <Image
-              key={allPhotos[activePhoto]?.full ?? activePhoto}
-              src={allPhotos[activePhoto]?.full}
-              alt=""
-              fill
-              unoptimized={isProxyUrl(allPhotos[activePhoto]?.full)}
-              onError={(e) => { e.currentTarget.style.opacity = '0'; }}
-              className="object-cover cursor-zoom-in"
-              onClick={() => openLightbox(activePhoto)}
-              priority
-            />
+            <div
+              ref={mobileTrackRef}
+              className="absolute inset-0 flex will-change-transform"
+              style={{ transform: `translateX(${-(activePhoto + 1) * 100}%)` }}
+              onTransitionEnd={(e) => {
+                if (e.target === e.currentTarget && e.propertyName === 'transform') finishWrapReset();
+              }}
+            >
+              {[allPhotos[allPhotos.length - 1], ...allPhotos, allPhotos[0]].map((photo, i, arr) => {
+                const n = allPhotos.length;
+                const origIndex = i === 0 ? n - 1 : i === arr.length - 1 ? 0 : i - 1;
+                return (
+                  <div key={`${photo.full}-${i}`} className="relative h-full w-full flex-shrink-0 overflow-hidden">
+                    {/* Блюр-подложка из самого фото — вместо пустых полос при contain */}
+                    <div
+                      aria-hidden
+                      className="absolute inset-0 scale-125 bg-cover bg-center opacity-60 blur-2xl"
+                      style={{ backgroundImage: `url('${photo.thumb}')` }}
+                    />
+                    <Image
+                      src={photo.full}
+                      alt=""
+                      fill
+                      unoptimized={isProxyUrl(photo.full)}
+                      onError={(e) => { e.currentTarget.style.opacity = '0'; }}
+                      className="relative h-full w-full object-contain cursor-zoom-in"
+                      onClick={() => { if (!suppressPhotoClickRef.current) openLightbox(origIndex); }}
+                      priority={origIndex === activePhoto}
+                    />
+                  </div>
+                );
+              })}
+            </div>
           )}
 
           <div className="absolute right-3 top-3 z-[7] flex items-center gap-2">
@@ -872,7 +1071,7 @@ export function ModelProfilePageClient({
             <>
               <button
                 type="button"
-                onClick={() => setActivePhoto((p) => (p - 1 + allPhotos.length) % allPhotos.length)}
+                onClick={() => stepPhoto(-1)}
                 className="absolute left-2 top-1/2 z-[6] flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/55 text-lg text-white/90 backdrop-blur-sm transition-colors hover:bg-black/75"
                 aria-label="Предыдущее фото"
               >
@@ -880,7 +1079,7 @@ export function ModelProfilePageClient({
               </button>
               <button
                 type="button"
-                onClick={() => setActivePhoto((p) => (p + 1) % allPhotos.length)}
+                onClick={() => stepPhoto(1)}
                 className="absolute right-2 top-1/2 z-[6] flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/55 text-lg text-white/90 backdrop-blur-sm transition-colors hover:bg-black/75"
                 aria-label="Следующее фото"
               >
@@ -930,7 +1129,7 @@ export function ModelProfilePageClient({
             {allPhotos.map((photo, i) => (
               <button
                 key={i}
-                onClick={() => setActivePhoto(i)}
+                onClick={() => goToIndex(i)}
                 className={`relative flex-shrink-0 w-16 h-20 rounded-lg overflow-hidden transition-all duration-200 ${
                   activePhoto === i ? 'ring-2 ring-[#d4af37] opacity-100' : 'opacity-50'
                 }`}
@@ -1270,109 +1469,49 @@ function UnlockedContactsContent({
 }
 
 /* ------------------------------------------------------------------ */
-/*  Desktop viewer: pan on hover                                      */
+/*  Desktop viewer: фото целиком (contain) + блюр-подложка            */
 /* ------------------------------------------------------------------ */
-
-const PAN_LERP = 0.04;
-const PAN_SCALE = 1.15;
 
 function PanPhotoViewer({
   photos,
   activePhoto,
   setActivePhoto,
-  profile,
-  attrs,
-  heroTy,
   onOpenLightbox,
-  onCloseProfile,
-  onMessage,
-  onBook,
-  onContacts,
-  isOwnProfile,
 }: {
   photos: { thumb: string; full: string }[];
   activePhoto: number;
   setActivePhoto: (i: number | ((p: number) => number)) => void;
-  profile: ModelProfile;
-  attrs: { label: string; value: string }[];
-  heroTy: ReturnType<typeof resolveHeroSliderTypography>;
-  onReviewsClick: () => void;
-  reviewsCount: number;
-  showReviewsButton: boolean;
   onOpenLightbox: (i: number) => void;
-  onCloseProfile: () => void;
-  onBook: () => void;
-  onMessage: () => void;
-  onContacts: (() => void) | null;
-  isOwnProfile: boolean;
 }) {
-  const outerRef = useRef<HTMLDivElement>(null);
-  const innerRef = useRef<HTMLDivElement>(null);
-  const targetRef = useRef({ x: 0, y: 0 });
-  const currentRef = useRef({ x: 0, y: 0 });
-  const rafRef = useRef(0);
-
-  useEffect(() => {
-    const animate = () => {
-      const c = currentRef.current;
-      const t = targetRef.current;
-      c.x += (t.x - c.x) * PAN_LERP;
-      c.y += (t.y - c.y) * PAN_LERP;
-      if (innerRef.current) {
-        innerRef.current.style.transform =
-          `scale(${PAN_SCALE}) translate(${c.x}px, ${c.y}px)`;
-      }
-      rafRef.current = requestAnimationFrame(animate);
-    };
-    rafRef.current = requestAnimationFrame(animate);
-    return () => cancelAnimationFrame(rafRef.current);
-  }, []);
-
-  const handleMouseMove = useCallback((e: React.MouseEvent) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const nx = (e.clientX - rect.left) / rect.width - 0.5;
-    const ny = (e.clientY - rect.top) / rect.height - 0.5;
-    targetRef.current = {
-      x: -nx * (PAN_SCALE - 1) * rect.width,
-      y: -ny * (PAN_SCALE - 1) * rect.height,
-    };
-  }, []);
-
-  const handleMouseLeave = useCallback(() => {
-    targetRef.current = { x: 0, y: 0 };
-  }, []);
-
-  useEffect(() => {
-    targetRef.current = { x: 0, y: 0 };
-    currentRef.current = { x: 0, y: 0 };
-  }, [activePhoto]);
-
   const total = photos.length;
+  const active = photos[activePhoto];
 
   return (
     <div
-      ref={outerRef}
-      className="w-[70%] relative bg-black overflow-hidden cursor-zoom-in"
-      style={{ backgroundImage: "url('https://placehold.co/800x600/0f0f0f/d4af37')", backgroundSize: 'cover', backgroundPosition: 'center' }}
-      onMouseMove={handleMouseMove}
-      onMouseLeave={handleMouseLeave}
+      className="relative min-h-0 flex-1 bg-black overflow-hidden cursor-zoom-in"
       onClick={(e) => {
         if (total === 0) return;
         if ((e.target as HTMLElement).closest('button')) return;
         onOpenLightbox(activePhoto);
       }}
     >
-      <div ref={innerRef} className="absolute inset-0 will-change-transform" style={{ transform: `scale(${PAN_SCALE})` }}>
-        {photos.length > 0 ? (
+      {active ? (
+        <>
+          {/* Блюр-подложка из самого фото — вместо пустых полос при contain */}
+          <div
+            aria-hidden
+            className="absolute inset-0 scale-125 bg-cover bg-center opacity-60 blur-2xl"
+            style={{ backgroundImage: `url('${active.thumb}')` }}
+          />
           <Image unoptimized width={0} height={0} loading="eager"
-            key={photos[activePhoto]?.full ?? activePhoto}
-            src={photos[activePhoto]?.full ?? ''}
+            key={active.full ?? activePhoto}
+            src={active.full}
             alt=""
             onError={(e) => { e.currentTarget.style.opacity = '0'; }}
-            className="absolute inset-0 h-full w-full object-cover"
+            className="absolute inset-0 h-full w-full object-contain"
           />
-        ) : null}
-      </div>
+        </>
+      ) : null}
 
       {/* Листать есть что, только если фото больше одного; при total = 0 «% total» давал NaN. */}
       {total > 1 ? (
@@ -1398,98 +1537,6 @@ function PanPhotoViewer({
             {activePhoto + 1} / {total}
           </div>
         ) : null}
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onCloseProfile();
-          }}
-          aria-label="Закрыть анкету"
-          title="Закрыть (Esc)"
-          className="flex h-8 w-8 items-center justify-center rounded-full border border-white/[0.12] bg-black/50 text-white/70 backdrop-blur-sm transition-colors hover:border-[#d4af37]/45 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]/45"
-        >
-          <X className="h-4 w-4" strokeWidth={2} aria-hidden />
-        </button>
-      </div>
-
-      <div
-        className="absolute bottom-0 left-0 right-0 z-10 bg-gradient-to-t from-black/80 via-black/40 to-transparent p-6 pt-16"
-        style={{ fontFamily: heroTy.fontFamily }}
-      >
-        <div className="flex items-stretch justify-between">
-          <div className='flex flex-col justify-between'>
-            {profile.availabilityStatus && AVAILABILITY_BADGE[profile.availabilityStatus] && (
-              <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 font-body text-xs font-medium w-fit ${AVAILABILITY_BADGE[profile.availabilityStatus].cls}`}>
-                <span className={`h-1.5 w-1.5 rounded-full ${AVAILABILITY_BADGE[profile.availabilityStatus].dot}`} />
-                {profile.availabilityStatus === 'offline' && profile.nextAvailableAt
-                  ? `Свободна с ${formatNextAvailable(profile.nextAvailableAt)}`
-                  : AVAILABILITY_BADGE[profile.availabilityStatus].label}
-              </span>
-            )}
-            <h1 className="text-3xl font-extrabold leading-tight drop-shadow-sm" style={{ color: heroTy.textColor }}>
-              {profile.displayName}
-            </h1>
-            {attrs.length > 0 && (
-              <div className="flex gap-4 font-body text-sm" style={{ color: heroTy.metaColor }}>
-                {attrs.slice(0, 4).map(({ label, value }) => (
-                  <span key={label}>
-                    {label}: <span className="opacity-90">{value}</span>
-                  </span>
-                ))}
-              </div>
-            )}
-            {profile.biography && (
-              <p
-                className="font-body mt-2 max-w-lg whitespace-pre-line text-sm opacity-80"
-                style={{ color: heroTy.metaColor }}
-              >
-                {profile.biography}
-              </p>
-            )}
-          </div>
-          <div className="flex flex-shrink-0 items-end gap-3">
-            {profile.rateHourly && (
-              <div className="text-right min-h-[46px] flex flex-col justify-between">
-                <div className="font-body text-[10px] text-white/30 uppercase">Час</div>
-                <div className="font-display text-sm font-bold text-[#d4af37]">{formatPrice(profile.rateHourly)} ₽</div>
-              </div>
-            )}
-            {profile.rateOvernight && (
-              <div className="text-right min-h-[46px] flex flex-col justify-between">
-                <div className="font-body text-[10px] text-white/30 uppercase">Ночь</div>
-                <div className="font-display text-sm font-bold text-[#d4af37]">{formatPrice(profile.rateOvernight)} ₽</div>
-              </div>
-            )}
-            <ModelFavoriteButton className='min-h-[46px] min-w-[46px]' slug={profile.slug} displayName={profile.displayName} modelId={profile.id} />
-            <div className="flex flex-col items-stretch gap-2">
-              {!isOwnProfile && (
-                <>
-                  {onContacts && (
-                    <button
-                      type="button"
-                      onClick={onContacts}
-                      className="btn-secondary !px-5 !py-3 !text-sm !border-[#d4af37]/40 !text-[#d4af37]"
-                    >
-                      Контакты
-                    </button>
-                  )}
-                  <button type="button" onClick={onMessage} className="btn-secondary !px-5 !py-3 !text-sm">
-                    Связаться
-                  </button>
-                  <button
-                    type="button"
-                    onClick={onBook}
-                    disabled={profile.availabilityStatus === 'busy'}
-                    title={profile.availabilityStatus === 'busy' ? 'Сейчас недоступна для бронирования' : undefined}
-                    className="btn-primary !px-6 !py-3 !text-sm disabled:cursor-not-allowed !min-h-[46px] disabled:opacity-40"
-                  >
-                    <span className="site-header-cta-enter__label !text-sm">Забронировать</span>
-                  </button>
-                </>
-              )}
-            </div>
-          </div>
-        </div>
       </div>
     </div>
   );
