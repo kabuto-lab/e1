@@ -1248,6 +1248,9 @@ function ModelCard({ model }: { model: ModelProfile }) {
               flipped ? 'pointer-events-none' : ''
             }`}
           >
+            {/* Кроп превью каталога: aspect-[3/4] + object-cover. Держать в паритете с
+                сеткой фото в кабинете модели (app/model/photos/page.tsx) — модель должна
+                видеть у себя ровно то, как фото будет выглядеть в каталоге. */}
             <div
               className="relative aspect-[3/4] overflow-hidden rounded-t-[var(--radius-lg)] bg-[#0a0a0a]"
               style={{ backgroundImage: "url('https://placehold.co/300x400/0f0f0f/d4af37')", backgroundSize: 'cover', backgroundPosition: 'center' }}

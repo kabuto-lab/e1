@@ -323,8 +323,14 @@ export function ModerationQueueBoard({
                       </div>
                     )}
                     {m.cdnUrl ? (
+                      /* object-contain, а не cover: модератор должен видеть фото целиком
+                         (у верификационного проверяются лицо + лист + дата, cover резал
+                         вертикальные селфи до центральной полосы). Клик — полный размер
+                         в новой вкладке. */
                       <div className="mb-2 overflow-hidden rounded-md border border-black/10">
-                        <Image unoptimized width={0} height={0} src={m.cdnUrl} alt="" className="h-36 w-full object-cover" />
+                        <a href={m.cdnUrl} target="_blank" rel="noopener noreferrer" title="Открыть фото целиком в новой вкладке">
+                          <Image unoptimized width={0} height={0} src={m.cdnUrl} alt="" className="max-h-64 w-full bg-black/40 object-contain" />
+                        </a>
                       </div>
                     ) : null}
                     <div className={`mb-2 text-[11px] ${L ? 'text-[#2c3338]' : 'text-gray-300'}`}>

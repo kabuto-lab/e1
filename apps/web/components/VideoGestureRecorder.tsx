@@ -167,7 +167,9 @@ export function VideoGestureRecorder({
 
       {(stage === 'ready' || stage === 'recording') && (
         <div className="relative overflow-hidden rounded-lg border border-amber-400/25 bg-black">
-          <video ref={liveVideoRef} autoPlay muted playsInline className="aspect-video w-full object-cover" />
+          {/* object-contain: камера на телефоне отдаёт вертикальный поток 9:16 —
+              модель должна видеть кадр целиком, чтобы лицо и жест попали в запись. */}
+          <video ref={liveVideoRef} autoPlay muted playsInline className="max-h-[65vh] w-full rounded-lg bg-black object-contain" />
           {stage === 'recording' && (
             <span className="absolute right-2 top-2 flex items-center gap-1.5 rounded-full bg-rose-500/90 px-2 py-0.5 text-xs font-semibold text-white">
               <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" />
@@ -178,7 +180,7 @@ export function VideoGestureRecorder({
       )}
 
       {stage === 'preview' && (
-        <video ref={previewVideoRef} controls playsInline className="aspect-video w-full rounded-lg border border-amber-400/25 object-cover" />
+        <video ref={previewVideoRef} controls playsInline className="max-h-[65vh] w-full rounded-lg border border-amber-400/25 bg-black object-contain" />
       )}
 
       {error && <span className="block text-xs text-rose-300">{error}</span>}
