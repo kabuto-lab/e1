@@ -661,12 +661,15 @@ export default function ChatPanel({ currentUserId }: IProps) {
                           <button
                             type="button"
                             onClick={() => window.open(publicMediaUrl(msg.attachmentUrl), '_blank', 'noopener,noreferrer')}
-                            className="mb-1.5 block h-[200px] w-[220px] overflow-hidden rounded-lg bg-black/20"
+                            title="Открыть фото целиком в новой вкладке"
+                            className="mb-1.5 block max-w-[240px] overflow-hidden rounded-lg bg-black/20"
                           >
+                            {/* contain: вертикальные фото не должны резаться до квадрата —
+                                в чате фото смотрят как документ/договорённость. */}
                             <Image unoptimized width={0} height={0}
                               src={publicMediaUrl(msg.attachmentUrl)}
                               alt="Фото"
-                              className="h-full w-full object-cover"
+                              className="max-h-[280px] w-auto max-w-full object-contain"
                             />
                           </button>
                         )}

@@ -233,10 +233,14 @@ export default function ModelDashboardPage() {
             <div className="border-t border-white/[0.06] pt-5">
               <div className="flex flex-wrap items-center gap-3">
                 {verificationPhotoUrl && (
+                  /* Превью того же размера, что примеры выше, и кликабельно — модель
+                     должна иметь возможность проверить, что фото загрузилось целиком
+                     (lightbox внизу страницы показывает его без кропа, object-contain). */
                   <Image unoptimized width={0} height={0}
                     src={verificationPhotoUrl}
-                    alt=""
-                    className="h-10 w-10 flex-shrink-0 rounded-lg border border-white/10 object-cover"
+                    alt="Загруженное верификационное фото"
+                    onClick={() => setLightboxUrl(verificationPhotoUrl)}
+                    className="h-20 w-20 flex-shrink-0 cursor-zoom-in rounded-lg border border-white/10 object-cover transition-opacity hover:opacity-80 sm:h-24 sm:w-24"
                   />
                 )}
 
@@ -294,7 +298,9 @@ export default function ModelDashboardPage() {
 
             {verificationVideoUrl ? (
               <div className="flex flex-wrap items-center gap-3 border-t border-white/[0.06] pt-5">
-                <video src={verificationVideoUrl} controls className="h-24 w-40 flex-shrink-0 rounded-lg border border-white/10 object-cover" />
+                {/* object-contain: вертикальное видео с телефона не должно резаться
+                    до горизонтальной полосы — модель проверяет, что записалось целиком. */}
+                <video src={verificationVideoUrl} controls className="h-40 w-auto max-w-full flex-shrink-0 rounded-lg border border-white/10 bg-black object-contain" />
                 <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-300">
                   <CheckCircle2 className="h-3.5 w-3.5" />
                   Видео загружено

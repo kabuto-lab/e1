@@ -260,6 +260,9 @@ export default function ModelPhotosPage() {
             const isMain = profile.mainPhotoUrl === item.cdnUrl;
             const isBusy = busy === item.id;
 
+            // aspect-[3/4] + object-cover ниже — тот же кроп, что в карточке каталога
+            // (app/models/ModelsClientPage.tsx): модель видит фото ровно так, как оно
+            // будет выглядеть в каталоге. Держать в паритете.
             return (
               <div key={item.id} className="group relative aspect-[3/4] overflow-hidden rounded-xl border border-white/[0.06] bg-[#111]">
                 <Image unoptimized width={0} height={0}
