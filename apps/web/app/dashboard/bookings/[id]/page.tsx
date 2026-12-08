@@ -295,9 +295,13 @@ export default function BookingDetailPage() {
           <div className="flex items-center justify-between gap-3">
             <span className={t.muted}>Клиент</span>
             {booking.clientId ? (
-              <span className={`text-sm ${L ? 'text-[#2c3338]' : 'text-gray-300'}`} title={`ID: ${booking.clientId}`}>
+              <Link
+                href={`/dashboard/messages?with=${booking.clientId}&modelId=${booking.modelId}`}
+                className={`text-sm ${t.link}`}
+                title={`Написать клиенту · ID: ${booking.clientId}`}
+              >
                 {booking.clientLogin ?? booking.clientId}
-              </span>
+              </Link>
             ) : (
               <span className={`text-sm ${L ? 'text-[#2c3338]' : 'text-gray-300'}`} title={booking.guestPhone ? `Телефон: ${booking.guestPhone}` : undefined}>
                 {booking.guestName ? `${booking.guestName} (гость)` : 'Гость'}
