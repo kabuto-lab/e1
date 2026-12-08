@@ -2,9 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
-import { ArrowDown, ArrowLeft, ArrowUpRight, ChevronRight, LoaderCircle, MessageCircle, RotateCw, Send, UserRound, X } from 'lucide-react';
+import { ArrowDown, LoaderCircle, MessageCircle, RotateCw, Send, UserRound, X } from 'lucide-react';
 import { ymGoal } from '@/lib/metrika';
-import { createSupportChatClient, isPublicSupportRoute, serializeSupportSession, SUPPORT_CHAT_TELEGRAM, SupportChatError, supportAttempt,
+import { createSupportChatClient, isPublicSupportRoute, serializeSupportSession, SupportChatError, supportAttempt,
   type SupportConversation, type SupportMessage, type SupportSendAttempt } from '@/lib/support-chat-api';
 import styles from './support-chat.module.css';
 
@@ -199,7 +199,6 @@ export default function SupportChatWidget() {
     catch (failure) { if (version === generation.current && !lifecycle.current?.signal.aborted) setNameError(errorText(failure)); }
     finally { if (version === generation.current) setNameSaving(false); }
   };
-  const telegram = () => ymGoal('support_telegram_click', { location: 'support_widget' });
   if (!visible) return null;
 
   return (
@@ -208,30 +207,22 @@ export default function SupportChatWidget() {
         <section ref={panel} id="mymuse-support-chat" className={styles.panel} role="dialog" aria-modal="false" aria-labelledby="mymuse-support-title"
           onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); close(); } }}>
           <header className={styles.header}>
-            {channel === 'chat' ? <button type="button" className={styles.backButton} aria-label="Выбрать способ связи" onClick={() => { generation.current += 1; lifecycle.current?.abort(); busy.current = false; loadingMessages.current = false; setSending(false); setChecking(false); setNameSaving(false); setChannel('picker'); }}><ArrowLeft size={20} aria-hidden="true" /></button> : null}
-            <div className={styles.heading}>{channel === 'picker' ? <MessageCircle size={22} strokeWidth={1.7} aria-hidden="true" /> : null}<div><h2 id="mymuse-support-title">Поддержка My Muse</h2><p>{channel === 'picker' ? 'Выберите удобный способ связи' : 'Ответ появится в этом чате'}</p></div></div>
+            <div className={styles.heading}><MessageCircle size={22} strokeWidth={1.7} aria-hidden="true" /><div><h2 id="mymuse-support-title">Поддержка My Muse</h2><p>Ответ появится в этом чате</p></div></div>
             <button ref={closeButton} type="button" className={styles.iconButton} onClick={close} aria-label="Закрыть чат"><X size={21} aria-hidden="true" /></button>
           </header>
 
-          {channel === 'picker' ? <div className={styles.contactPicker}>
-            <h3>Как вам удобнее?</h3><p>Напишите в Telegram или останьтесь на сайте. Поможем с вопросами о My Muse.</p>
-            <a className={styles.contactOption} href={SUPPORT_CHAT_TELEGRAM} target="_blank" rel="noopener noreferrer" onClick={telegram}><span className={styles.contactIcon}><Send size={21} strokeWidth={1.6} aria-hidden="true" /></span><span><strong>В Telegram</strong><small>@love_manager_msk</small></span><ArrowUpRight size={19} aria-hidden="true" /></a>
-            <button type="button" className={styles.contactOption} onClick={() => { setChannel('chat'); setPhase('loading'); }}><span className={styles.contactIcon}><MessageCircle size={22} strokeWidth={1.6} aria-hidden="true" /></span><span><strong>Чат на сайте</strong><small>Без регистрации и установки</small></span><ChevronRight size={20} aria-hidden="true" /></button>
-            <p className={styles.pickerHint}>Если оператор занят, оставьте сообщение в чате. Ответ можно будет прочитать здесь.</p>
-          </div> : null}
-          {channel === 'chat' && phase === 'loading' ? <div className={styles.intro} role="status"><div className={styles.loadingSkeleton} aria-hidden="true" /><p>Подключаем чат…</p></div> : null}
-          {channel === 'chat' && (phase === 'fallback' || phase === 'error') ? <div className={styles.intro}>
-            <h3>{phase === 'fallback' ? 'Мы на связи в Telegram' : 'Не удалось подключить чат'}</h3>
-            <p>{phase === 'fallback' ? 'Сейчас можно написать оператору напрямую. Наша поддержка — @love_manager_msk.' : error}</p>
-            <a className={styles.telegramPrimary} href={SUPPORT_CHAT_TELEGRAM} target="_blank" rel="noopener noreferrer" onClick={telegram}>Написать в Telegram<ArrowUpRight size={18} aria-hidden="true" /></a>
+          {phase === 'loading' ? <div className={styles.intro} role="status"><div className={styles.loadingSkeleton} aria-hidden="true" /><p>Подключаем чат…</p></div> : null}
+          {phase === 'fallback' || phase === 'error' ? <div className={styles.intro}>
+            <h3>{phase === 'fallback' ? 'Оператор недоступен' : 'Не удалось подключить чат'}</h3>
+            <p>{phase === 'fallback' ? 'Оставьте сообщение — оператор ответит здесь, когда сможет.' : error}</p>
             <button className={styles.textButton} type="button" onClick={() => setReconnect(value => value + 1)}><RotateCw size={15} aria-hidden="true" />Попробовать чат ещё раз</button>
           </div> : null}
 
-          {channel === 'chat' && phase === 'ready' && naming ? <form className={styles.nameForm} onSubmit={event => { event.preventDefault(); void saveName(); }}>
+          {phase === 'ready' && naming ? <form className={styles.nameForm} onSubmit={event => { event.preventDefault(); void saveName(); }}>
             <UserRound size={27} strokeWidth={1.5} aria-hidden="true" /><h3>Как к вам обращаться?</h3><p>Имя поможет оператору в разговоре. Регистрация не нужна.</p><label htmlFor="mymuse-support-name">Ваше имя</label><input className="ym-disable-keys" id="mymuse-support-name" type="text" maxLength={80} autoComplete="given-name" value={name} onChange={event => setName(event.target.value)} placeholder="Например, Анна" disabled={nameSaving} aria-describedby={nameError ? 'mymuse-name-error' : undefined} />
             {nameError ? <p id="mymuse-name-error" className={styles.nameError} role="status">{nameError}</p> : null}<button type="submit" className={styles.telegramPrimary} disabled={!name.trim() || nameSaving}>{nameSaving ? 'Сохраняем…' : 'Продолжить в чате'}</button><button type="button" className={styles.textButton} disabled={nameSaving} onClick={() => { setNaming(false); setNameError(''); requestAnimationFrame(() => input.current?.focus()); }}>{visitorName ? 'Вернуться в чат' : 'Продолжить без имени'}</button>
           </form> : null}
-          {channel === 'chat' && phase === 'ready' && !naming ? <>
+          {phase === 'ready' && !naming ? <>
             <div className={styles.transcript} ref={transcript} role="log" aria-label="Переписка с поддержкой" aria-live="polite" aria-relevant="additions text"
               onScroll={() => { const element = transcript.current; if (element) { nearBottom.current = element.scrollHeight - element.scrollTop - element.clientHeight < 72; if (nearBottom.current) setHasNew(false); } }}>
               {!messages.length ? <div className={styles.empty}><h3>{visitorName ? `${visitorName}, чем помочь?` : 'Чем помочь?'}</h3><p>Оставьте вопрос о работе My Muse. Сообщение сохранится, а оператор ответит здесь, когда сможет.</p></div> : messages.map(message => <div key={message.id} className={`${styles.message} ${message.sender === 'visitor' ? styles.visitor : styles.operator}`}>
@@ -255,9 +246,9 @@ export default function SupportChatWidget() {
           </> : null}
         </section>
       )}
-      <button ref={launcher} type="button" className={styles.launcher} aria-expanded={open} aria-controls="mymuse-support-chat" aria-label={open ? 'Закрыть чат с оператором' : 'Открыть чат с оператором'}
-        onClick={() => { if (open) close(); else { ymGoal('support_widget_open', { location: 'floating_widget' }); setOpen(true); } }}>
-        {open ? <X size={22} aria-hidden="true" /> : <MessageCircle size={22} strokeWidth={1.8} aria-hidden="true" />}<span>Чат с оператором</span>
+      <button ref={launcher} type="button" className={styles.launcher} aria-expanded={open} aria-controls="mymuse-support-chat" aria-label={open ? 'Закрыть «Уточнить детали»' : 'Открыть «Уточнить детали»'}
+        onClick={() => { if (open) close(); else { ymGoal('support_widget_open', { location: 'floating_widget' }); setOpen(true); setChannel('chat'); setPhase('loading'); } }}>
+        {open ? <X size={22} aria-hidden="true" /> : <MessageCircle size={22} strokeWidth={1.8} aria-hidden="true" />}<span>Уточнить детали</span>
       </button>
     </div>
   );

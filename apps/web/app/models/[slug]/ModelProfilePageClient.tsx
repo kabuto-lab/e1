@@ -19,7 +19,7 @@ import { publicMediaUrl } from '@/lib/public-media-url';
 import { useMassageMode } from '@/hooks/useMassageMode';
 import { type MassageMaster, type MassageServiceProgram } from '@/lib/api-client';
 import { GuestBookingModal } from '@/components/GuestBookingModal';
-import { openTelegramLink, ymGoal } from '@/lib/metrika';
+import { ymGoal } from '@/lib/metrika';
 import { formatPrice } from '@/lib/format-price';
 import { AVAILABILITY_CLIENT_LABEL, AVAILABILITY_DOT_COLOR } from '@/lib/availability';
 import { ModelProgramsList } from '@/components/ModelProgramsList';
@@ -197,8 +197,6 @@ export function ModelProfilePageClient({
   const [editingReview, setEditingReview] = useState<ApiReview | null>(null);
   const [showBookingModal, setShowBookingModal] = useState(false);
   const [bookingModalVisible, setBookingModalVisible] = useState(false);
-  const [showContactChoice, setShowContactChoice] = useState(false);
-  const [contactChoiceVisible, setContactChoiceVisible] = useState(false);
   const [unlockedContacts, setUnlockedContacts] = useState<{
     contactTelegram: string | null;
     contactPhone: string | null;
@@ -208,27 +206,14 @@ export function ModelProfilePageClient({
   const [unlockedContactsVisible, setUnlockedContactsVisible] = useState(false);
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState(0);
-  /** null пока не проверено — кнопка «В Telegram» не блокируется, чтобы не мигать disabled на загрузке. */
-  const [telegramAvailable, setTelegramAvailable] = useState<boolean | null>(null);
 
-  /* Свайп-карусель фото на мобильной версии: бесшовный цикл через клоны крайних
-   * слайдов ([last, ...photos, first]), позиция трека — всегда active+1. */
+  /* Свайп-карусель фото на мобильной версии: бесшовный цикл без клонов,
+   * переход программный через requestAnimationFrame. */
   const mobileTrackRef = useRef<HTMLDivElement>(null);
   const swipeRef = useRef<{ startX: number | null; dx: number }>({ startX: null, dx: 0 });
   /** Подавляет click-лайтбокс после свайпа, чтобы жест не открывал лайтбокс. */
   const suppressPhotoClickRef = useRef(false);
-  /** Мгновенный переход с клона на настоящий слайд после wrap-анимации. */
-  const wrapResetRef = useRef<'first' | 'last' | null>(null);
-  const wrapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => {
-    if (massage.enabled || !profile?.id) return;
-    let cancelled = false;
-    api.getModelTelegramAvailability(profile.id)
-      .then(({ available }) => { if (!cancelled) setTelegramAvailable(available); })
-      .catch(() => { if (!cancelled) setTelegramAvailable(true); });
-    return () => { cancelled = true; };
-  }, [massage.enabled, profile?.id]);
+  const mobileCarouselAnimatingRef = useRef(false);
 
   /** Просмотр анкеты для статистики модели — дедуп по IP+дню на бэкенде, best-effort. */
   useEffect(() => {
@@ -252,11 +237,12 @@ export function ModelProfilePageClient({
     }
   }, [router]);
 
-  /** «Написать» — списаться с моделью до оплаты/брони. Без аккаунта — на логин. */
+  /** «Написать» — списаться с моделью до оплаты/брони. Без аккаунта — на логин с возвратом в чат. */
   const handleMessageModel = useCallback(() => {
     if (!profile?.userId) return;
     if (!authUser) {
-      router.push('/login');
+      const returnTo = `/cabinet/messages?with=${profile.userId}`;
+      router.push(`/login?redirect=${encodeURIComponent(returnTo)}`);
       return;
     }
     ymGoal('platform_message_click', { modelId: profile.id });
@@ -284,14 +270,8 @@ export function ModelProfilePageClient({
 
   const openContactChoice = useCallback(() => {
     if (profile?.id) api.recordModelContactEvent(profile.id, 'click');
-    setShowContactChoice(true);
-    requestAnimationFrame(() => setContactChoiceVisible(true));
-  }, [profile?.id]);
-
-  const closeContactChoice = useCallback(() => {
-    setContactChoiceVisible(false);
-    setTimeout(() => setShowContactChoice(false), 300);
-  }, []);
+    handleMessageModel();
+  }, [profile?.id, handleMessageModel]);
 
   const openUnlockedContacts = useCallback(() => {
     setShowUnlockedContacts(true);
@@ -318,26 +298,6 @@ export function ModelProfilePageClient({
       .catch(() => { if (!cancelled) setUnlockedContacts(null); });
     return () => { cancelled = true; };
   }, [authUser?.role, slug]);
-
-  /** «В Telegram» из модалки выбора — одноразовый deep-link на бота (relay-чат). Требует авторизации. */
-  const handleTelegramContact = useCallback(async () => {
-    if (!profile?.id || telegramAvailable === false) return;
-    closeContactChoice();
-    if (!authUser) {
-      router.push(`/login?redirect=${encodeURIComponent(`/models/${slug}`)}`);
-      return;
-    }
-    try {
-      const { deepLink } = await api.getModelTelegramContactToken(profile.id);
-      if (deepLink) {
-        ymGoal('telegram_contact_click', { modelId: profile.id });
-        api.recordModelContactEvent(profile.id, 'telegram');
-        openTelegramLink(deepLink);
-      }
-    } catch {
-      // тихо игнорируем — платформенный чат остаётся доступным вариантом
-    }
-  }, [profile, closeContactChoice, authUser, router, slug, telegramAvailable]);
 
   const loadProfile = useCallback(async () => {
     try {
@@ -389,12 +349,11 @@ export function ModelProfilePageClient({
   // Esc закрывает анкету и возвращает в каталог — но только если не открыт лайтбокс
   // фото или одна из модалок поверх анкеты (сначала Esc должен закрыть именно их).
   useEffect(() => {
-    const anyOverlayOpen = lightboxOpen || showContactChoice || showBookingModal || showUnlockedContacts || videoLightboxUrl;
+    const anyOverlayOpen = lightboxOpen || showBookingModal || showUnlockedContacts || videoLightboxUrl;
     const handler = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         if (anyOverlayOpen) {
-          if (showContactChoice) closeContactChoice();
-          else if (showUnlockedContacts) closeUnlockedContacts();
+          if (showUnlockedContacts) closeUnlockedContacts();
           else if (videoLightboxUrl) setVideoLightboxUrl(null);
           return;
         }
@@ -403,7 +362,7 @@ export function ModelProfilePageClient({
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [lightboxOpen, showContactChoice, showBookingModal, showUnlockedContacts, videoLightboxUrl, closeProfileView, closeContactChoice, closeUnlockedContacts]);
+  }, [lightboxOpen, showBookingModal, showUnlockedContacts, videoLightboxUrl, closeProfileView, closeUnlockedContacts]);
 
 
   const reviewsRequest = useRef(0);
@@ -643,79 +602,71 @@ export function ModelProfilePageClient({
 
   /* touch-action: pan-y — вертикальный скролл страницы остаётся нативным,
    * горизонтальный жест мы забираем себе для перелистывания фото. */
-  const finishWrapReset = () => {
-    const pending = wrapResetRef.current;
-    if (!pending) return;
-    wrapResetRef.current = null;
-    if (wrapTimerRef.current) {
-      clearTimeout(wrapTimerRef.current);
-      wrapTimerRef.current = null;
-    }
+  const setMobileTrackPosition = (position: number, animate: boolean) => {
     const track = mobileTrackRef.current;
+    if (!track) return;
+    track.style.transition = animate ? 'transform 200ms ease-out' : 'none';
+    track.style.transform = `translateX(${-position * 100}%)`;
+  };
+
+  const animateToPhoto = (index: number) => {
     const n = allPhotos.length;
-    if (track) {
-      track.style.transition = 'none';
-      track.style.transform = `translateX(${pending === 'first' ? -100 : -n * 100}%)`;
-    }
-    setActivePhoto(pending === 'first' ? 0 : n - 1);
-    requestAnimationFrame(() => {
-      const t = mobileTrackRef.current;
-      if (t) t.style.transition = 'transform 200ms ease-out';
-    });
+    if (n <= 1 || mobileCarouselAnimatingRef.current) return;
+    const track = mobileTrackRef.current;
+    if (!track) return;
+    mobileCarouselAnimatingRef.current = true;
+    setMobileTrackPosition(index, true);
+    const onDone = () => {
+      track.removeEventListener('transitionend', onDone);
+      mobileCarouselAnimatingRef.current = false;
+      setActivePhoto(index);
+    };
+    track.addEventListener('transitionend', onDone);
   };
 
-  const scheduleWrapFallback = () => {
-    if (wrapTimerRef.current) clearTimeout(wrapTimerRef.current);
-    wrapTimerRef.current = setTimeout(finishWrapReset, 260);
+  const wrapAnimateToPhoto = (visualIndex: number, realIndex: number) => {
+    const n = allPhotos.length;
+    if (n <= 1 || mobileCarouselAnimatingRef.current) return;
+    const track = mobileTrackRef.current;
+    if (!track) return;
+    mobileCarouselAnimatingRef.current = true;
+    setMobileTrackPosition(visualIndex, true);
+    const onDone = () => {
+      track.removeEventListener('transitionend', onDone);
+      setActivePhoto(realIndex);
+      setMobileTrackPosition(realIndex, false);
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          mobileCarouselAnimatingRef.current = false;
+        });
+      });
+    };
+    track.addEventListener('transitionend', onDone);
   };
 
-  /** Шаг по кругу в заданном направлении; wrap определяется направлением жеста,
-   * а не совпадением индексов (иначе при n=2 влево/вправо путаются). */
+  /** Шаг по кругу в заданном направлении; wrap делается программно без клонов. */
   const stepPhoto = (dir: 1 | -1) => {
     const n = allPhotos.length;
-    const track = mobileTrackRef.current;
     if (n <= 1) return;
-    if (track) track.style.transition = 'transform 200ms ease-out';
     if (dir === 1 && activePhoto === n - 1) {
-      wrapResetRef.current = 'first';
-      if (track) track.style.transform = `translateX(${-(n + 1) * 100}%)`;
-      scheduleWrapFallback();
+      wrapAnimateToPhoto(n, 0);
       return;
     }
     if (dir === -1 && activePhoto === 0) {
-      wrapResetRef.current = 'last';
-      if (track) track.style.transform = 'translateX(0%)';
-      scheduleWrapFallback();
+      wrapAnimateToPhoto(-1, n - 1);
       return;
     }
-    setActivePhoto((activePhoto + dir + n) % n);
+    animateToPhoto((activePhoto + dir + n) % n);
   };
 
-  /** Прыжок на конкретный слайд (превью-полоска): граничные соседние пары
-   * идут через wrap-анимацию, остальное — прямой проезд. */
+  /** Прыжок на конкретный слайд (превью-полоска). */
   const goToIndex = (i: number) => {
     const n = allPhotos.length;
-    const track = mobileTrackRef.current;
     if (n <= 1 || i === activePhoto) return;
-    const isNeighbor = Math.abs(i - activePhoto) === 1;
-    if (track) track.style.transition = 'transform 200ms ease-out';
-    if (isNeighbor && activePhoto === n - 1 && i === 0) {
-      wrapResetRef.current = 'first';
-      if (track) track.style.transform = `translateX(${-(n + 1) * 100}%)`;
-      scheduleWrapFallback();
-      return;
-    }
-    if (isNeighbor && activePhoto === 0 && i === n - 1) {
-      wrapResetRef.current = 'last';
-      if (track) track.style.transform = 'translateX(0%)';
-      scheduleWrapFallback();
-      return;
-    }
-    setActivePhoto(i);
+    animateToPhoto(i);
   };
 
   const onHeroTouchStart = (e: React.TouchEvent) => {
-    if (wrapResetRef.current) finishWrapReset(); // новый жест во время wrap-анимации
     if (allPhotos.length <= 1) return;
     swipeRef.current.startX = e.touches[0].clientX;
     swipeRef.current.dx = 0;
@@ -729,7 +680,7 @@ export function ModelProfilePageClient({
     const dx = e.touches[0].clientX - startX;
     swipeRef.current.dx = dx;
     const track = mobileTrackRef.current;
-    if (track) track.style.transform = `translateX(calc(${-(activePhoto + 1) * 100}% + ${dx}px))`;
+    if (track) track.style.transform = `translateX(calc(${-activePhoto * 100}% + ${dx}px))`;
   };
 
   const onHeroTouchEnd = () => {
@@ -740,7 +691,7 @@ export function ModelProfilePageClient({
     const track = mobileTrackRef.current;
     if (track) track.style.transition = 'transform 200ms ease-out';
     if (n <= 1) {
-      if (track) track.style.transform = `translateX(${-(activePhoto + 1) * 100}%)`;
+      if (track) track.style.transform = `translateX(${-activePhoto * 100}%)`;
       return;
     }
     if (Math.abs(dx) > 10) {
@@ -749,7 +700,7 @@ export function ModelProfilePageClient({
     }
     if (dx <= -60) stepPhoto(1);
     else if (dx >= 60) stepPhoto(-1);
-    else if (track) track.style.transform = `translateX(${-(activePhoto + 1) * 100}%)`;
+    else if (track) track.style.transform = `translateX(${-activePhoto * 100}%)`;
   };
 
   return (
@@ -1006,35 +957,28 @@ export function ModelProfilePageClient({
             <div
               ref={mobileTrackRef}
               className="absolute inset-0 flex will-change-transform"
-              style={{ transform: `translateX(${-(activePhoto + 1) * 100}%)` }}
-              onTransitionEnd={(e) => {
-                if (e.target === e.currentTarget && e.propertyName === 'transform') finishWrapReset();
-              }}
+              style={{ transform: `translateX(${-activePhoto * 100}%)` }}
             >
-              {[allPhotos[allPhotos.length - 1], ...allPhotos, allPhotos[0]].map((photo, i, arr) => {
-                const n = allPhotos.length;
-                const origIndex = i === 0 ? n - 1 : i === arr.length - 1 ? 0 : i - 1;
-                return (
-                  <div key={`${photo.full}-${i}`} className="relative h-full w-full flex-shrink-0 overflow-hidden">
-                    {/* Блюр-подложка из самого фото — вместо пустых полос при contain */}
-                    <div
-                      aria-hidden
-                      className="absolute inset-0 scale-125 bg-cover bg-center opacity-60 blur-2xl"
-                      style={{ backgroundImage: `url('${photo.thumb}')` }}
-                    />
-                    <Image
-                      src={photo.full}
-                      alt=""
-                      fill
-                      unoptimized={isProxyUrl(photo.full)}
-                      onError={(e) => { e.currentTarget.style.opacity = '0'; }}
-                      className="relative h-full w-full object-contain cursor-zoom-in"
-                      onClick={() => { if (!suppressPhotoClickRef.current) openLightbox(origIndex); }}
-                      priority={origIndex === activePhoto}
-                    />
-                  </div>
-                );
-              })}
+              {allPhotos.map((photo, i) => (
+                <div key={`${photo.full}-${i}`} className="relative h-full w-full flex-shrink-0 overflow-hidden">
+                  {/* Блюр-подложка из самого фото — вместо пустых полос при contain */}
+                  <div
+                    aria-hidden
+                    className="absolute inset-0 scale-125 bg-cover bg-center opacity-60 blur-2xl"
+                    style={{ backgroundImage: `url('${photo.thumb}')` }}
+                  />
+                  <Image
+                    src={photo.full}
+                    alt=""
+                    fill
+                    unoptimized={isProxyUrl(photo.full)}
+                    onError={(e) => { e.currentTarget.style.opacity = '0'; }}
+                    className="relative h-full w-full object-contain cursor-zoom-in"
+                    onClick={() => { if (!suppressPhotoClickRef.current) openLightbox(i); }}
+                    priority={i === activePhoto}
+                  />
+                </div>
+              ))}
             </div>
           )}
 
@@ -1259,38 +1203,6 @@ export function ModelProfilePageClient({
         <div className="h-[76px] flex-shrink-0" aria-hidden="true" />
       </div>
 
-      {showContactChoice && (
-        <>
-          <div
-            className={`fixed inset-0 z-[100] bg-black/70 backdrop-blur-sm transition-opacity duration-300 ${contactChoiceVisible ? 'opacity-100' : 'opacity-0'}`}
-            onClick={closeContactChoice}
-          />
-
-          {/* Mobile: bottom sheet */}
-          <div
-            className={`fixed inset-x-0 bottom-0 z-[101] sm:hidden transition-transform duration-300 ease-out ${contactChoiceVisible ? 'translate-y-0' : 'translate-y-full'}`}
-          >
-            <div className="rounded-t-[1.5rem] border-t border-white/[0.08] bg-[#141414] px-6 pt-3 pb-[max(1.75rem,env(safe-area-inset-bottom))] shadow-2xl">
-              <div className="mx-auto mb-5 h-1 w-10 rounded-full bg-white/15" />
-              <ContactChoiceContent onTelegram={handleTelegramContact} onPlatform={() => { closeContactChoice(); handleMessageModel(); }} telegramDisabled={telegramAvailable === false} />
-            </div>
-          </div>
-
-          {/* Desktop: centered */}
-          <div
-            className="fixed inset-0 z-[101] hidden items-center justify-center p-4 sm:flex"
-            onClick={closeContactChoice}
-          >
-            <div
-              className="w-full max-w-md rounded-2xl border border-white/[0.08] bg-[#141414] p-7 shadow-2xl"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <ContactChoiceContent onTelegram={handleTelegramContact} onPlatform={() => { closeContactChoice(); handleMessageModel(); }} telegramDisabled={telegramAvailable === false} />
-            </div>
-          </div>
-        </>
-      )}
-
       {showUnlockedContacts && unlockedContacts && (
         <>
           <div
@@ -1369,43 +1281,6 @@ export function ModelProfilePageClient({
         </div>
       )}
     </div>
-  );
-}
-
-function ContactChoiceContent({
-  onTelegram,
-  onPlatform,
-  telegramDisabled,
-}: {
-  onTelegram: () => void;
-  onPlatform: () => void;
-  telegramDisabled?: boolean;
-}) {
-  return (
-    <>
-      <h3 className="font-display text-xl font-bold text-white">Как связаться?</h3>
-      <p className="mt-1.5 font-body text-sm text-white/40">
-        Выберите, где удобнее вести переписку с моделью.
-      </p>
-      <div className="mt-6 flex flex-col gap-3">
-        <button
-          type="button"
-          onClick={onTelegram}
-          disabled={telegramDisabled}
-          title={telegramDisabled ? 'Модель временно недоступна в Telegram' : undefined}
-          className="btn-secondary w-full !justify-center !py-3.5 !text-base disabled:cursor-not-allowed disabled:opacity-40"
-        >
-          {telegramDisabled ? 'Недоступно в Telegram' : 'Написать в Telegram'}
-        </button>
-        <button
-          type="button"
-          onClick={onPlatform}
-          className="btn-primary w-full !justify-center !py-3.5 !text-base"
-        >
-          <span className="site-header-cta-enter__label !text-base">Написать на платформе</span>
-        </button>
-      </div>
-    </>
   );
 }
 
