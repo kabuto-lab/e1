@@ -91,6 +91,8 @@ function makeDb(currentRow: Booking | null, updatedRow?: Booking) {
     capturedInserts,
     select: jest.fn().mockReturnValue({
       from: jest.fn().mockReturnValue({
+        // Джойны имён (modelName/clientLogin) в findByIdForViewer/findAll — для мока прозрачны.
+        leftJoin: jest.fn().mockReturnThis(),
         where: jest.fn().mockReturnValue({
           limit: jest.fn().mockResolvedValue(currentRow ? [currentRow] : []),
           // Drizzle-запрос также awaitable без limit() (проверка свободного времени).
@@ -130,6 +132,7 @@ function makeMultiTableDb(bookingRow: Booking | null, escrowRow: Record<string, 
     capturedUpdates,
     select: jest.fn().mockReturnValue({
       from: jest.fn().mockImplementation((table: unknown) => ({
+        leftJoin: jest.fn().mockReturnThis(),
         where: jest.fn().mockReturnValue({
           limit: jest.fn().mockImplementation(() => {
             if (table === bookingsTable) return Promise.resolve(bookingRow ? [bookingRow] : []);
