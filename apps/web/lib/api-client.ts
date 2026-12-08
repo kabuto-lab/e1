@@ -10,7 +10,7 @@
  */
 
 import { ChatMessage, MessagesConversation, TeamInboxItem } from '@/types/chat';
-import { CreateProfilePayload, ManagerStats, ModelContactChannel, ModelProfile, ModelProgram, ModelStats, Profile } from '@/types/model';
+import { CreateProfilePayload, ManagerStats, ModelContactChannel, ModelProfile, ModelProgram, ModelProgramSection, ModelStats, Profile } from '@/types/model';
 import { apiUrl } from './api-url';
 
 // Types
@@ -586,6 +586,68 @@ export const api = {
   /** Общий справочник, из которого модель выбирает программы и дополнительные услуги. */
   async getModelProgramCatalog(): Promise<ModelProgram[]> {
     const response = await fetch(apiUrl('/models/program-catalog'));
+    return handleResponse(response);
+  },
+
+  /** Админ: весь справочник программ/допуслуг, включая неактивные. */
+  async listAdminModelPrograms(): Promise<ModelProgram[]> {
+    const response = await authFetch(apiUrl('/admin/model-programs'));
+    return handleResponse(response);
+  },
+
+  /** Админ: создать позицию справочника. */
+  async createAdminModelProgram(data: {
+    slug: string;
+    kind: ModelProgram['kind'];
+    category: ModelProgram['category'];
+    name: string;
+    russianName?: string;
+    description?: string;
+    price?: number;
+    priceFrom?: boolean;
+    priceLabel?: string;
+    durationMinutes?: number;
+    mastersCount?: number;
+    sections?: ModelProgramSection[];
+    sortOrder?: number;
+    isActive?: boolean;
+  }): Promise<ModelProgram> {
+    const response = await authFetch(apiUrl('/admin/model-programs'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    return handleResponse(response);
+  },
+
+  /** Админ: обновить позицию справочника. */
+  async updateAdminModelProgram(id: string, data: Partial<{
+    slug: string;
+    kind: ModelProgram['kind'];
+    category: ModelProgram['category'];
+    name: string;
+    russianName: string | null;
+    description: string | null;
+    price: number | null;
+    priceFrom: boolean;
+    priceLabel: string | null;
+    durationMinutes: number | null;
+    mastersCount: number | null;
+    sections: ModelProgramSection[] | null;
+    sortOrder: number;
+    isActive: boolean;
+  }>): Promise<ModelProgram> {
+    const response = await authFetch(apiUrl(`/admin/model-programs/${id}`), {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    return handleResponse(response);
+  },
+
+  /** Админ: удалить позицию справочника. */
+  async deleteAdminModelProgram(id: string): Promise<void> {
+    const response = await authFetch(apiUrl(`/admin/model-programs/${id}`), { method: 'DELETE' });
     return handleResponse(response);
   },
 
