@@ -821,16 +821,31 @@ export function ModelProfilePageClient({
                   <X className="h-4 w-4" strokeWidth={2} aria-hidden />
                 </button>
               </div>
-              {attrs.length > 0 && (
-                <div className="mt-3 grid grid-cols-3 gap-1.5">
-                  {attrs.map(({ label, value }) => (
-                    <div key={label} className="rounded-lg border border-white/[0.06] bg-white/[0.03] px-2.5 py-2">
-                      <div className="font-body text-[10px] uppercase tracking-wide text-white/30">{label}</div>
-                      <div className="mt-0.5 truncate font-body text-sm font-medium text-white/90">{value}</div>
-                    </div>
-                  ))}
+              {attrs.length > 0 ? (
+                <div className="mt-4">
+                  <div className="mb-2.5 flex items-center gap-3">
+                    <h3 className="font-display text-[11px] font-bold uppercase tracking-[0.12em] text-white/40">
+                      Параметры
+                    </h3>
+                    <span className="h-px flex-1 bg-white/[0.06]" />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 xl:grid-cols-3">
+                    {attrs.map(({ label, value }) => (
+                      <div
+                        key={label}
+                        className="rounded-xl border border-white/[0.06] bg-white/[0.03] px-3 py-2.5 transition-colors duration-200 hover:border-[#d4af37]/15 hover:bg-white/[0.04]"
+                      >
+                        <div className="font-body text-[10px] uppercase tracking-[0.08em] text-white/28">
+                          {label}
+                        </div>
+                        <div className="mt-1 font-display text-sm font-semibold text-white/90">
+                          {value}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
-              )}
+              ) : null}
             </div>
 
             {/* Тарифы + действия */}
@@ -1143,6 +1158,32 @@ export function ModelProfilePageClient({
             </div>
           )}
         </div>
+
+        {attrs.length > 0 ? (
+          <section className="flex-shrink-0 border-t border-white/[0.06] bg-[#0c0c0c] px-4 py-5 lg:hidden">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <h3 className="font-display text-[11px] font-bold uppercase tracking-[0.12em] text-white/45">
+                Параметры
+              </h3>
+              <span className="h-px flex-1 bg-white/[0.06]" />
+            </div>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {attrs.map(({ label, value }) => (
+                <div
+                  key={label}
+                  className="rounded-xl border border-[#d4af37]/10 bg-white/[0.02] px-3 py-2.5"
+                >
+                  <div className="font-body text-[10px] uppercase tracking-[0.08em] text-white/30">
+                    {label}
+                  </div>
+                  <div className="mt-1 font-display text-sm font-semibold text-white/90">
+                    {value}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        ) : null}
 
         {profile.biography && (
           <div className="flex-shrink-0 border-t border-white/[0.06] bg-[#0c0c0c] px-4 py-4">
