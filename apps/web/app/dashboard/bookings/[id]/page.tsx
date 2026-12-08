@@ -15,6 +15,7 @@ import { useDashboardTheme } from '@/components/DashboardThemeContext';
 import { dashboardTone } from '@/lib/dashboard-tone';
 import { api, type BookingRecord, type TonEscrowClientView } from '@/lib/api-client';
 import { ProposeTimeModal } from '@/components/ProposeTimeModal';
+import { BookingProgramsSummary } from '@/components/BookingProgramsSummary';
 
 const STATUS_LABELS: Record<string, string> = {
   draft: 'Новая заявка',
@@ -287,18 +288,35 @@ export default function BookingDetailPage() {
         <div className="space-y-2 text-sm">
           <div className="flex items-center justify-between gap-3">
             <span className={t.muted}>Модель</span>
-            <Link href={`/dashboard/models/${booking.modelId}/edit`} className={`font-mono text-xs ${t.link}`}>
-              {booking.modelId}
+            <Link href={`/dashboard/models/${booking.modelId}/edit`} className={`text-sm ${t.link}`} title={`ID: ${booking.modelId}`}>
+              {booking.modelName ?? booking.modelId}
             </Link>
           </div>
           <div className="flex items-center justify-between gap-3">
             <span className={t.muted}>Клиент</span>
-            <span className={`font-mono text-xs ${L ? 'text-[#2c3338]' : 'text-gray-300'}`}>
-              {booking.clientId}
-            </span>
+            {booking.clientId ? (
+              <Link
+                href={`/dashboard/messages?with=${booking.clientId}&modelId=${booking.modelId}`}
+                className={`text-sm ${t.link}`}
+                title={`Написать клиенту · ID: ${booking.clientId}`}
+              >
+                {booking.clientLogin ?? booking.clientId}
+              </Link>
+            ) : (
+              <span className={`text-sm ${L ? 'text-[#2c3338]' : 'text-gray-300'}`} title={booking.guestPhone ? `Телефон: ${booking.guestPhone}` : undefined}>
+                {booking.guestName ? `${booking.guestName} (гость)` : 'Гость'}
+                {booking.guestPhone ? ` · ${booking.guestPhone}` : ''}
+              </span>
+            )}
           </div>
         </div>
       </Section>
+
+      {booking.programs && booking.programs.length > 0 && (
+        <Section title="Программы и допуслуги">
+          <BookingProgramsSummary programs={booking.programs} light={L} />
+        </Section>
+      )}
 
       {booking.specialRequests && (
         <Section title="Комментарий клиента">

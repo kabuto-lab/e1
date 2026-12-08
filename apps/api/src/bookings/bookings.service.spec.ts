@@ -91,6 +91,8 @@ function makeDb(currentRow: Booking | null, updatedRow?: Booking) {
     capturedInserts,
     select: jest.fn().mockReturnValue({
       from: jest.fn().mockReturnValue({
+        // Джойны имён (modelName/clientLogin) в findByIdForViewer/findAll — для мока прозрачны.
+        leftJoin: jest.fn().mockReturnThis(),
         where: jest.fn().mockReturnValue({
           limit: jest.fn().mockResolvedValue(currentRow ? [currentRow] : []),
           // Drizzle-запрос также awaitable без limit() (проверка свободного времени).
@@ -130,6 +132,7 @@ function makeMultiTableDb(bookingRow: Booking | null, escrowRow: Record<string, 
     capturedUpdates,
     select: jest.fn().mockReturnValue({
       from: jest.fn().mockImplementation((table: unknown) => ({
+        leftJoin: jest.fn().mockReturnThis(),
         where: jest.fn().mockReturnValue({
           limit: jest.fn().mockImplementation(() => {
             if (table === bookingsTable) return Promise.resolve(bookingRow ? [bookingRow] : []);
@@ -790,5 +793,198 @@ describe('BookingsService.delete', () => {
     const db = makeDb(baseBooking({ status: 'confirmed' }));
     const { service } = await buildService(db);
     await expect(service.delete(BOOKING_ID, CLIENT_ID, 'client')).rejects.toBeInstanceOf(ConflictException);
+  });
+});
+
+const PROGRAM_A_ID = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+const PROGRAM_B_ID = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+
+/** Позиция справочника model_programs для мока innerJoin-выборки buildProgramSnapshots. */
+function makeCatalogProgram(overrides: Record<string, unknown> = {}) {
+  return {
+    id: PROGRAM_A_ID,
+    slug: 'classic-hour',
+    name: 'Classic',
+    russianName: 'Классика',
+    kind: 'program',
+    category: 'hourly',
+    price: '5000.00',
+    priceFrom: false,
+    priceLabel: null,
+    isActive: true,
+    sortOrder: 10,
+    ...overrides,
+  };
+}
+
+/**
+ * Мок db для сценариев с программами: запрос buildProgramSnapshots
+ * (from(modelProfilePrograms).innerJoin(modelPrograms).where(...)) резолвится
+ * переданными строками (формат { program }), остальные select — пустыми.
+ */
+function makeDbWithPrograms(programRows: { program: ReturnType<typeof makeCatalogProgram> }[]) {
+  const db = makeDb(null);
+  db.select.mockReturnValue({
+    from: jest.fn().mockReturnValue({
+      leftJoin: jest.fn().mockReturnThis(),
+      innerJoin: jest.fn().mockReturnValue({
+        where: jest.fn().mockResolvedValue(programRows),
+      }),
+      where: jest.fn().mockReturnValue({
+        limit: jest.fn().mockResolvedValue([]),
+        then: (resolve: (rows: unknown[]) => unknown) => Promise.resolve([]).then(resolve),
+      }),
+    }),
+  });
+  return db;
+}
+
+describe('BookingsService.createBooking — выбор программ (снимок + сумма)', () => {
+  async function buildWithPrograms(rows: { program: ReturnType<typeof makeCatalogProgram> }[]) {
+    const db = makeDbWithPrograms(rows);
+    const built = await buildService(db);
+    jest.spyOn(built.service as any, 'assertNoOverlap').mockResolvedValue(undefined);
+    return { db, service: built.service };
+  }
+
+  it('добавляет цены выбранных позиций к totalAmount и сохраняет их снимок в броне', async () => {
+    const programB = makeCatalogProgram({ id: PROGRAM_B_ID, slug: 'vip-night', name: 'VIP', russianName: 'ВИП', price: '15000.00', sortOrder: 20 });
+    const { db, service } = await buildWithPrograms([{ program: makeCatalogProgram() }, { program: programB }]);
+
+    await service.createBooking({
+      clientId: CLIENT_ID,
+      modelId: MODEL_PROFILE_ID,
+      startTime: new Date(),
+      durationHours: 2,
+      totalAmount: '4000.00',
+      programIds: [PROGRAM_A_ID, PROGRAM_B_ID],
+    });
+
+    // 4000 база + 5000 + 15000; комиссия 5% считается от ПОЛНОЙ суммы с программами.
+    expect(db.capturedInserts[0].totalAmount).toBe('24000.00');
+    expect(db.capturedInserts[0].platformFee).toBe('1200.00');
+    expect(db.capturedInserts[0].programs).toHaveLength(2);
+    expect(db.capturedInserts[0].programs[0]).toMatchObject({ id: PROGRAM_A_ID, slug: 'classic-hour', name: 'Classic', price: '5000.00' });
+    expect(db.capturedInserts[0].programs[1]).toMatchObject({ id: PROGRAM_B_ID, name: 'VIP', price: '15000.00' });
+  });
+
+  it('не задваивает цену при повторном programId в запросе', async () => {
+    const { db, service } = await buildWithPrograms([{ program: makeCatalogProgram() }]);
+
+    await service.createBooking({
+      clientId: CLIENT_ID,
+      modelId: MODEL_PROFILE_ID,
+      startTime: new Date(),
+      durationHours: 2,
+      totalAmount: '4000.00',
+      programIds: [PROGRAM_A_ID, PROGRAM_A_ID],
+    });
+
+    expect(db.capturedInserts[0].totalAmount).toBe('9000.00');
+    expect(db.capturedInserts[0].programs).toHaveLength(1);
+  });
+
+  it('позиция «обсуждается» (price=NULL) попадает в снимок, но не в сумму', async () => {
+    const { db, service } = await buildWithPrograms([
+      { program: makeCatalogProgram({ price: null, priceLabel: 'Обсуждается' }) },
+    ]);
+
+    await service.createBooking({
+      clientId: CLIENT_ID,
+      modelId: MODEL_PROFILE_ID,
+      startTime: new Date(),
+      durationHours: 2,
+      totalAmount: '4000.00',
+      programIds: [PROGRAM_A_ID],
+    });
+
+    expect(db.capturedInserts[0].totalAmount).toBe('4000.00');
+    expect(db.capturedInserts[0].programs[0]).toMatchObject({ price: null, priceLabel: 'Обсуждается' });
+  });
+
+  it('снимок упорядочен по sortOrder справочника, а не по порядку id от клиента', async () => {
+    const programB = makeCatalogProgram({ id: PROGRAM_B_ID, slug: 'extra', name: 'Extra', price: '1000.00', sortOrder: 20 });
+    const { db, service } = await buildWithPrograms([{ program: programB }, { program: makeCatalogProgram() }]);
+
+    await service.createBooking({
+      clientId: CLIENT_ID,
+      modelId: MODEL_PROFILE_ID,
+      startTime: new Date(),
+      durationHours: 2,
+      totalAmount: '4000.00',
+      programIds: [PROGRAM_B_ID, PROGRAM_A_ID],
+    });
+
+    expect(db.capturedInserts[0].programs.map((p: { id: string }) => p.id)).toEqual([PROGRAM_A_ID, PROGRAM_B_ID]);
+  });
+
+  it('неактивная или не подключённая моделью позиция → BadRequest, бронь не создаётся', async () => {
+    // Клиент прислал A и B, но у модели подключена (и активна) только A.
+    const { db, service } = await buildWithPrograms([{ program: makeCatalogProgram() }]);
+
+    await expect(service.createBooking({
+      clientId: CLIENT_ID,
+      modelId: MODEL_PROFILE_ID,
+      startTime: new Date(),
+      durationHours: 2,
+      totalAmount: '4000.00',
+      programIds: [PROGRAM_A_ID, PROGRAM_B_ID],
+    })).rejects.toBeInstanceOf(BadRequestException);
+    expect(db.capturedInserts).toHaveLength(0);
+  });
+
+  it('без programIds сумма не меняется, programs = null', async () => {
+    const { db, service } = await buildWithPrograms([]);
+
+    await service.createBooking({
+      clientId: CLIENT_ID,
+      modelId: MODEL_PROFILE_ID,
+      startTime: new Date(),
+      durationHours: 2,
+      totalAmount: '4000.00',
+    });
+
+    expect(db.capturedInserts[0].totalAmount).toBe('4000.00');
+    expect(db.capturedInserts[0].programs).toBeNull();
+  });
+});
+
+describe('BookingsService.createGuestBooking — выбор программ', () => {
+  it('гостевая бронь: сервер сам считает сумму база+программы и сохраняет снимок', async () => {
+    const db = makeDbWithPrograms([{ program: makeCatalogProgram() }]);
+    const { service } = await buildService(db);
+    jest.spyOn(service as any, 'assertNoOverlap').mockResolvedValue(undefined);
+
+    await service.createGuestBooking({
+      modelId: MODEL_PROFILE_ID,
+      guestName: 'Гость',
+      guestPhone: '+79001112233',
+      startTime: new Date(),
+      durationHours: 2,
+      totalAmount: '4000.00',
+      programIds: [PROGRAM_A_ID],
+    });
+
+    expect(db.capturedInserts[0].totalAmount).toBe('9000.00');
+    expect(db.capturedInserts[0].programs).toHaveLength(1);
+    expect(db.capturedInserts[0].programs[0]).toMatchObject({ id: PROGRAM_A_ID, price: '5000.00' });
+    expect(db.capturedInserts[0].guestName).toBe('Гость');
+  });
+
+  it('гостевая бронь: чужая/неактивная позиция → BadRequest, бронь не создаётся', async () => {
+    const db = makeDbWithPrograms([]);
+    const { service } = await buildService(db);
+    jest.spyOn(service as any, 'assertNoOverlap').mockResolvedValue(undefined);
+
+    await expect(service.createGuestBooking({
+      modelId: MODEL_PROFILE_ID,
+      guestName: 'Гость',
+      guestPhone: '+79001112233',
+      startTime: new Date(),
+      durationHours: 2,
+      totalAmount: '4000.00',
+      programIds: [PROGRAM_A_ID],
+    })).rejects.toBeInstanceOf(BadRequestException);
+    expect(db.capturedInserts).toHaveLength(0);
   });
 });

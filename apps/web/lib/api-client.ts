@@ -385,15 +385,33 @@ export async function authFetch(url: string, init?: RequestInit): Promise<Respon
   return res;
 }
 
+/** Снимок выбранной при брони позиции справочника (см. BookingProgramSnapshot в @escort/db). */
+export interface BookingProgramSnapshot {
+  id: string;
+  slug: string;
+  name: string;
+  russianName: string | null;
+  kind: 'program' | 'addon';
+  category: string;
+  price: string | null;
+  priceFrom: boolean;
+  priceLabel: string | null;
+}
+
 export interface BookingRecord {
   id: string;
-  clientId: string;
+  /** NULL у гостевых заявок (5.16) — клиент без аккаунта, см. guestName/guestPhone. */
+  clientId: string | null;
+  guestName?: string | null;
+  guestPhone?: string | null;
   modelId: string;
   modelName?: string | null;
   modelSlug?: string | null;
   modelUserId?: string | null;
   managerId?: string | null;
   modelManagerUserId?: string | null;
+  /** Логин клиента (списки броней для staff); NULL у гостевых заявок. */
+  clientLogin?: string | null;
   status: 'draft' | 'time_proposed' | 'pending_payment' | 'escrow_funded' | 'confirmed' | 'in_progress' | 'completed' | 'disputed' | 'declined' | 'refunded' | 'cancelled';
   startTime: string;
   durationHours: number;
@@ -403,6 +421,8 @@ export interface BookingRecord {
   modelPayout?: string | null;
   currency?: string | null;
   specialRequests?: string | null;
+  /** Выбранные при брони программы/допуслуги (снимки справочника на момент заявки). */
+  programs?: BookingProgramSnapshot[] | null;
   proposedStartTime?: string | null;
   proposedByUserId?: string | null;
   refundRequestedAt?: string | null;
@@ -1060,6 +1080,7 @@ export const api = {
     durationHours: number;
     locationType?: 'incall' | 'outcall' | 'travel' | 'hotel' | 'dacha';
     specialRequests?: string;
+    programIds?: string[];
   }): Promise<BookingRecord> {
     const response = await authFetch(apiUrl('/bookings'), {
       method: 'POST',
@@ -1070,6 +1091,7 @@ export const api = {
         durationHours: data.durationHours,
         locationType: data.locationType,
         specialRequests: data.specialRequests,
+        programIds: data.programIds,
       }),
     });
     return handleResponse<BookingRecord>(response);
@@ -1113,9 +1135,18 @@ export const api = {
     return handleResponse<TonEscrowClientView>(response);
   },
 
+  /** DEV ONLY: эмуляция оплаты эскроу — API отвечает 404 вне NODE_ENV=development. */
+  async devSimulateEscrowFund(bookingId: string): Promise<{ booking: BookingRecord }> {
+    const response = await authFetch(apiUrl('/escrow/dev/simulate-fund'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ bookingId }),
+    });
+    return handleResponse<{ booking: BookingRecord }>(response);
+  },
+
   /** Создать заказ T-Bank (Init, двухстадийный) на полную сумму брони — редиректить на paymentUrl */
-  async createTbankOrder(bookingId: string): Promise<{ escrowTransactionId: string; paymentUrl: string }> {
-    const response = await authFetch(apiUrl('/escrow/tbank/create'), {
+  async createTbankOrder(bookingId: string): Promise<{ escrowTransactionId: string; paymentUrl: string }> {    const response = await authFetch(apiUrl('/escrow/tbank/create'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ bookingId }),
@@ -1284,7 +1315,7 @@ export const api = {
     guestMessage?: string;
     startTime: string;
     durationHours: number;
-    totalAmount?: string;
+    programIds?: string[];
   }): Promise<{ id: string }> {
     const response = await fetch(apiUrl('/bookings/guest'), {
       method: 'POST',

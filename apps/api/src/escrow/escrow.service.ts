@@ -71,7 +71,16 @@ export class EscrowService {
    * Подтвердить получение средств
    */
   async confirmFunding(id: string): Promise<EscrowTransaction> {
-    return this.updateStatus(id, 'funded');
+    const updated = await this.db.update(escrowTransactions)
+      .set({ status: 'funded', fundedAt: new Date(), updatedAt: new Date() })
+      .where(eq(escrowTransactions.id, id))
+      .returning();
+
+    if (!updated || updated.length === 0) {
+      throw new NotFoundException('Transaction not found');
+    }
+
+    return updated[0];
   }
 
   /**

@@ -9,7 +9,7 @@
 import { Injectable, NotFoundException, BadRequestException, ConflictException, ForbiddenException, Logger, Inject } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { eq, and, desc, inArray, notInArray, isNull } from 'drizzle-orm';
-import { bookings, escrowTransactions, modelProfiles, type Booking, type NewBooking } from '@escort/db';
+import { bookings, escrowTransactions, modelProfiles, modelPrograms, modelProfilePrograms, users, type Booking, type BookingProgramSnapshot, type NewBooking } from '@escort/db';
 import { ModelsService } from '../models/models.service';
 import { UsersService } from '../users/users.service';
 import { TelegramNotifyService, type TgNotifyEvent } from '../notifications/telegram-notify.service';
@@ -194,6 +194,52 @@ export class BookingsService {
   }
 
   /**
+   * Собрать снимки выбранных клиентом позиций справочника для брони.
+   * Позиция валидна, только если она активна И подключена этой моделью
+   * (model_profile_programs) — иначе 400: клиент мог прислать чужой/неактивный id.
+   * Снимок (название + цена) фиксируется в bookings.programs и дальше не меняется.
+   */
+  private async buildProgramSnapshots(modelId: string, programIds?: string[]): Promise<BookingProgramSnapshot[]> {
+    const uniqueIds = [...new Set(programIds ?? [])];
+    if (uniqueIds.length === 0) return [];
+
+    const rows = await this.db
+      .select({ program: modelPrograms })
+      .from(modelProfilePrograms)
+      .innerJoin(modelPrograms, eq(modelProfilePrograms.programId, modelPrograms.id))
+      .where(and(
+        eq(modelProfilePrograms.modelId, modelId),
+        eq(modelPrograms.isActive, true),
+        inArray(modelPrograms.id, uniqueIds),
+      ));
+
+    if (rows.length !== uniqueIds.length) {
+      throw new BadRequestException('Одна из выбранных программ недоступна у этой модели');
+    }
+
+    // Порядок — как в справочнике (sortOrder), чтобы везде отображалось одинаково.
+    return rows
+      .map((r: { program: typeof modelPrograms.$inferSelect }) => r.program)
+      .sort((a, b) => a.sortOrder - b.sortOrder)
+      .map((p) => ({
+        id: p.id,
+        slug: p.slug,
+        name: p.name,
+        russianName: p.russianName,
+        kind: p.kind,
+        category: p.category,
+        price: p.price,
+        priceFrom: p.priceFrom,
+        priceLabel: p.priceLabel,
+      }));
+  }
+
+  /** Сумма позиций с числовой ценой; «обсуждается лично» (price=NULL) в сумму не входит. */
+  private sumProgramPrices(programs: BookingProgramSnapshot[]): number {
+    return programs.reduce((acc, p) => acc + (p.price != null ? Number(p.price) : 0), 0);
+  }
+
+  /**
    * Создать новое бронирование
    */
   async createBooking(data: {
@@ -203,19 +249,24 @@ export class BookingsService {
     startTime: Date;
     durationHours: number;
     locationType?: 'incall' | 'outcall' | 'travel' | 'hotel' | 'dacha';
+    /** База: тариф × часы (считается контроллером по модели). Программы добавляются здесь. */
     totalAmount: string;
     platformFee?: string;
     modelPayout?: string;
     specialRequests?: string;
+    programIds?: string[];
   }): Promise<Booking> {
     if (data.durationHours < 1) {
       throw new BadRequestException('Duration must be at least 1 hour');
     }
     await this.assertNoOverlap(data.modelId, data.startTime, data.durationHours);
 
+    const programs = await this.buildProgramSnapshots(data.modelId, data.programIds);
+    const totalAmount = (Number(data.totalAmount) + this.sumProgramPrices(programs)).toFixed(2);
+
     const split = data.platformFee != null && data.modelPayout != null
       ? { platformFee: data.platformFee, modelPayout: data.modelPayout, managerPayout: null as string | null }
-      : await this.computeCommissionSplit(data.totalAmount, data.modelId);
+      : await this.computeCommissionSplit(totalAmount, data.modelId);
 
     const newBookings = await this.db.insert(bookings).values({
       clientId: data.clientId,
@@ -224,11 +275,12 @@ export class BookingsService {
       startTime: data.startTime,
       durationHours: data.durationHours,
       locationType: data.locationType,
-      totalAmount: data.totalAmount,
+      totalAmount,
       platformFee: split.platformFee,
       modelPayout: split.modelPayout,
       managerPayout: split.managerPayout,
       specialRequests: data.specialRequests,
+      programs: programs.length > 0 ? programs : null,
       status: 'draft',
     }).returning();
 
@@ -247,19 +299,44 @@ export class BookingsService {
   }
 
   /**
+   * Имена для отображения брони (модель/клиент) — для деталки и списков.
+   */
+  private async getBookingDisplayNames(id: string): Promise<{ modelName: string | null; modelSlug: string | null; clientLogin: string | null }> {
+    const rows = await this.db
+      .select({
+        modelName: modelProfiles.displayName,
+        modelSlug: modelProfiles.slug,
+        clientLogin: users.login,
+      })
+      .from(bookings)
+      .leftJoin(modelProfiles, eq(bookings.modelId, modelProfiles.id))
+      .leftJoin(users, eq(bookings.clientId, users.id))
+      .where(eq(bookings.id, id))
+      .limit(1);
+    return {
+      modelName: rows[0]?.modelName ?? null,
+      modelSlug: rows[0]?.modelSlug ?? null,
+      clientLogin: rows[0]?.clientLogin ?? null,
+    };
+  }
+
+  /**
    * Найти бронирование по ID с проверкой доступа — владелец-клиент, модель/менеджер/сотрудник
    * этой брони, или admin. Раньше GET /bookings/:id отдавал любую бронь любому залогиненному
    * пользователю (IDOR) — теперь видимость та же, что и у assertCanManage, плюс клиент-владелец.
+   * Возвращает бронь с display-именами (modelName/modelSlug/clientLogin) для карточки.
    */
-  async findByIdForViewer(id: string, actorUserId: string, actorRole: string, actorModelProfileId: string | null): Promise<Booking> {
+  async findByIdForViewer(id: string, actorUserId: string, actorRole: string, actorModelProfileId: string | null): Promise<Booking & { modelName: string | null; modelSlug: string | null; clientLogin: string | null }> {
     const booking = await this.findById(id);
     if (!booking) {
       throw new NotFoundException('Booking not found');
     }
+    const names = await this.getBookingDisplayNames(id);
     if (booking.clientId === actorUserId) {
-      return booking;
+      return { ...booking, ...names };
     }
-    return this.assertCanManage(id, actorUserId, actorRole, actorModelProfileId);
+    const managed = await this.assertCanManage(id, actorUserId, actorRole, actorModelProfileId);
+    return { ...managed, ...names };
   }
 
   /**
@@ -632,13 +709,19 @@ export class BookingsService {
     guestMessage?: string;
     startTime: Date;
     durationHours: number;
+    /** База: тариф × часы (считается сервером по модели, НЕ принимается от клиента). Программы добавляются здесь. */
     totalAmount: string;
     currency?: string;
+    programIds?: string[];
   }): Promise<Booking> {
     if (data.durationHours < 1) {
       throw new BadRequestException('Duration must be at least 1 hour');
     }
     await this.assertNoOverlap(data.modelId, data.startTime, data.durationHours);
+
+    const programs = await this.buildProgramSnapshots(data.modelId, data.programIds);
+    const totalAmount = (Number(data.totalAmount) + this.sumProgramPrices(programs)).toFixed(2);
+
     const rows = await this.db.insert(bookings).values({
       modelId: data.modelId,
       guestName: data.guestName,
@@ -647,8 +730,9 @@ export class BookingsService {
       guestMessage: data.guestMessage ?? null,
       startTime: data.startTime,
       durationHours: data.durationHours,
-      totalAmount: data.totalAmount,
+      totalAmount,
       currency: data.currency ?? 'RUB',
+      programs: programs.length > 0 ? programs : null,
       status: 'draft',
     }).returning();
     const booking = rows[0];
@@ -663,23 +747,51 @@ export class BookingsService {
   }
 
   /**
-   * Все бронирования (admin/manager)
+   * Все бронирования (admin/manager) — с именем модели и логином клиента для списка в дашборде.
    */
-  async findAll(managerId?: string): Promise<Booking[]> {
-    if (!managerId) {
-      return this.db.select().from(bookings).orderBy(desc(bookings.createdAt));
-    }
-    const managerModels = await this.db
-      .select({ id: modelProfiles.id })
-      .from(modelProfiles)
-      .where(eq(modelProfiles.managerId, managerId));
-    if (managerModels.length === 0) return [];
-    const modelIds = managerModels.map((m: { id: string }) => m.id);
-    return this.db
-      .select()
+  async findAll(managerId?: string): Promise<(Booking & { modelName: string | null; modelSlug: string | null; clientLogin: string | null })[]> {
+    const baseQuery = () => this.db
+      .select({
+        booking: bookings,
+        modelName: modelProfiles.displayName,
+        modelSlug: modelProfiles.slug,
+        clientLogin: users.login,
+      })
       .from(bookings)
-      .where(inArray(bookings.modelId, modelIds))
+      .leftJoin(modelProfiles, eq(bookings.modelId, modelProfiles.id))
+      .leftJoin(users, eq(bookings.clientId, users.id))
       .orderBy(desc(bookings.createdAt));
+
+    let rows: { booking: Booking; modelName: string | null; modelSlug: string | null; clientLogin: string | null }[];
+    if (!managerId) {
+      rows = await baseQuery();
+    } else {
+      const managerModels = await this.db
+        .select({ id: modelProfiles.id })
+        .from(modelProfiles)
+        .where(eq(modelProfiles.managerId, managerId));
+      if (managerModels.length === 0) return [];
+      const modelIds = managerModels.map((m: { id: string }) => m.id);
+      rows = await this.db
+        .select({
+          booking: bookings,
+          modelName: modelProfiles.displayName,
+          modelSlug: modelProfiles.slug,
+          clientLogin: users.login,
+        })
+        .from(bookings)
+        .leftJoin(modelProfiles, eq(bookings.modelId, modelProfiles.id))
+        .leftJoin(users, eq(bookings.clientId, users.id))
+        .where(inArray(bookings.modelId, modelIds))
+        .orderBy(desc(bookings.createdAt));
+    }
+
+    return rows.map((r) => ({
+      ...r.booking,
+      modelName: r.modelName ?? null,
+      modelSlug: r.modelSlug ?? null,
+      clientLogin: r.clientLogin ?? null,
+    }));
   }
 
   /**

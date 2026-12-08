@@ -7,7 +7,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
-import { Calendar, Clock, DollarSign, Check, X, Eye, Filter, ChevronDown, CalendarClock, RefreshCw, AlertTriangle, MessageSquare } from 'lucide-react';
+import { Calendar, Clock, DollarSign, Check, X, Eye, Filter, ChevronDown, CalendarClock, RefreshCw, AlertTriangle, MessageSquare, Sparkles } from 'lucide-react';
 import { useDashboardTheme } from '@/components/DashboardThemeContext';
 import { dashboardTone } from '@/lib/dashboard-tone';
 import { api, type BookingRecord } from '@/lib/api-client';
@@ -319,6 +319,7 @@ export default function BookingsPage() {
               <th className={`${t.th} px-6 py-4`}>Длительность</th>
               <th className={`${t.th} px-6 py-4 min-w-[130px]`}>Локация</th>
               <th className={`${t.th} px-6 py-4`}>Сумма</th>
+              <th className={`${t.th} px-6 py-4 text-center`}>Программы</th>
               <th className={`${t.th} px-6 py-4 min-w-[200px] text-center`}>Статус</th>
               <th className={`${t.th} px-6 py-4`}>Действия</th>
             </tr>
@@ -326,13 +327,13 @@ export default function BookingsPage() {
           <tbody>
             {isLoading ? (
               <tr>
-                <td colSpan={9} className={`px-6 py-12 text-center text-sm ${t.muted}`}>
+                <td colSpan={10} className={`px-6 py-12 text-center text-sm ${t.muted}`}>
                   Загрузка...
                 </td>
               </tr>
             ) : filteredBookings.length === 0 ? (
               <tr>
-                <td colSpan={9} className={`px-6 py-12 text-center text-sm ${t.muted}`}>
+                <td colSpan={10} className={`px-6 py-12 text-center text-sm ${t.muted}`}>
                   {bookings.length === 0 ? 'Бронирований пока нет' : 'Нет совпадений'}
                 </td>
               </tr>
@@ -343,18 +344,24 @@ export default function BookingsPage() {
                     {shortId(booking.id)}
                   </td>
                   <td className="px-6 py-4">
-                    <Link href={`/dashboard/models/${booking.modelId}/edit`} className={`font-mono text-xs ${t.link}`} title={booking.modelId}>
-                      {shortId(booking.modelId)}
+                    <Link href={`/dashboard/models/${booking.modelId}/edit`} className={`text-sm ${t.link}`} title={`ID: ${booking.modelId}`}>
+                      {booking.modelName ?? shortId(booking.modelId)}
                     </Link>
                   </td>
                   <td className="px-6 py-4">
-                    <Link
-                      href={`/dashboard/messages?with=${booking.clientId}&modelId=${booking.modelId}`}
-                      className={`font-mono text-xs ${t.link}`}
-                      title="Написать клиенту"
-                    >
-                      {shortId(booking.clientId)}
-                    </Link>
+                    {booking.clientId ? (
+                      <Link
+                        href={`/dashboard/messages?with=${booking.clientId}&modelId=${booking.modelId}`}
+                        className={`text-sm ${t.link}`}
+                        title={`Написать клиенту · ID: ${booking.clientId}`}
+                      >
+                        {booking.clientLogin ?? shortId(booking.clientId)}
+                      </Link>
+                    ) : (
+                      <span className={`text-sm ${t.muted}`} title={booking.guestPhone ? `Гость · ${booking.guestPhone}` : 'Гость'}>
+                        {booking.guestName ?? 'Гость'}
+                      </span>
+                    )}
                   </td>
                   <td className="px-6 py-4 text-center">
                     <div className={`text-sm ${L ? 'text-[#2c3338]' : 'text-gray-300'}`}>{formatDate(booking.startTime)}</div>
@@ -370,6 +377,21 @@ export default function BookingsPage() {
                   </td>
                   <td className={`px-6 py-4 text-sm font-semibold ${accent}`}>
                     {parseFloat(booking.totalAmount).toLocaleString('ru-RU')} {booking.currency ?? '₽'}
+                  </td>
+                  <td className="px-6 py-4 text-center">
+                    {booking.programs && booking.programs.length > 0 ? (
+                      <span
+                        title={booking.programs.map((p) => p.russianName || p.name).join(', ')}
+                        className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
+                          L ? 'border-[#c8a951] bg-[#fdf6e3] text-[#8a6d1a]' : 'border-[#d4af37]/30 bg-[#d4af37]/10 text-[#d4af37]'
+                        }`}
+                      >
+                        <Sparkles className="h-3 w-3" />
+                        {booking.programs.length}
+                      </span>
+                    ) : (
+                      <span className={`text-xs ${t.muted}`}>—</span>
+                    )}
                   </td>
                   <td className="px-6 py-4 text-center">
                     <span className={`rounded-full border px-3 py-1 text-xs font-semibold ${getStatusColor(booking.status)}`}>
@@ -396,13 +418,15 @@ export default function BookingsPage() {
                       >
                         <Eye className={`h-4 w-4 ${t.muted}`} />
                       </Link>
-                      <Link
-                        href={`/dashboard/messages?with=${booking.clientId}&modelId=${booking.modelId}`}
-                        className={`rounded-lg p-2 transition-colors ${L ? 'hover:bg-[#f0f6fc]' : 'hover:bg-blue-500/20'}`}
-                        title="Написать клиенту"
-                      >
-                        <MessageSquare className={`h-4 w-4 ${L ? 'text-[#2271b1]' : 'text-blue-400'}`} />
-                      </Link>
+                      {booking.clientId && (
+                        <Link
+                          href={`/dashboard/messages?with=${booking.clientId}&modelId=${booking.modelId}`}
+                          className={`rounded-lg p-2 transition-colors ${L ? 'hover:bg-[#f0f6fc]' : 'hover:bg-blue-500/20'}`}
+                          title="Написать клиенту"
+                        >
+                          <MessageSquare className={`h-4 w-4 ${L ? 'text-[#2271b1]' : 'text-blue-400'}`} />
+                        </Link>
+                      )}
                       {['draft', 'time_proposed'].includes(booking.status) && (
                         <button
                           type="button"

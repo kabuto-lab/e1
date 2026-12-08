@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { api, type BookingRecord } from '@/lib/api-client';
+import { BookingProgramsSummary } from '@/components/BookingProgramsSummary';
 import { AlertCircle, Loader2, Calendar, Clock, MapPin, Check, X, CalendarClock, MessageSquare } from 'lucide-react';
 
 const STATUS_LABEL: Record<BookingRecord['status'], string> = {
@@ -106,6 +107,12 @@ function BookingCard({
           </div>
         )}
       </div>
+
+      {booking.programs && booking.programs.length > 0 && (
+        <div className="mt-3">
+          <BookingProgramsSummary programs={booking.programs} />
+        </div>
+      )}
 
       {booking.specialRequests && (
         <p className="mt-3 rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2 font-body text-sm text-white/40 italic">

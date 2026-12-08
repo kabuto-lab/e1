@@ -4,7 +4,7 @@
 
 import { Controller, Get, Post, Put, Delete, Body, Param, UseGuards, Request, BadRequestException, NotFoundException } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiBody } from '@nestjs/swagger';
-import { IsString, IsNumber, IsOptional, IsIn, Min, IsEmail, MaxLength } from 'class-validator';
+import { IsString, IsNumber, IsOptional, IsIn, Min, IsEmail, MaxLength, IsArray, ArrayMaxSize, IsUUID } from 'class-validator';
 import { Type } from 'class-transformer';
 import { BookingsService } from './bookings.service';
 import { ModelsService } from '../models/models.service';
@@ -40,6 +40,13 @@ class CreateBookingDto {
   @IsOptional()
   @IsString()
   currency?: string;
+
+  /** Выбранные программы/допуслуги модели (мультивыбор из её анкеты). */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(50)
+  @IsUUID(undefined, { each: true })
+  programIds?: string[];
 }
 
 class CreateGuestBookingDto {
@@ -75,6 +82,13 @@ class CreateGuestBookingDto {
   @IsOptional()
   @IsString()
   totalAmount?: string;
+
+  /** Выбранные программы/допуслуги модели (мультивыбор из её анкеты). */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(50)
+  @IsUUID(undefined, { each: true })
+  programIds?: string[];
 }
 
 class TransitionDto {
@@ -155,6 +169,17 @@ export class BookingsController {
   @ApiBody({ type: CreateGuestBookingDto })
   @ApiResponse({ status: 201, description: 'Заявка принята' })
   async createGuest(@Body() body: CreateGuestBookingDto): Promise<Booking> {
+    // Сумма считается ТОЛЬКО на сервере (тариф × часы; программы добавит сервис) —
+    // totalAmount от клиента не принимаем, раньше гость мог прислать любую сумму.
+    const model = await this.modelsService.findById(body.modelId);
+    if (!model) {
+      throw new NotFoundException('Model not found');
+    }
+    if (model.rateHourly == null || Number(model.rateHourly) <= 0) {
+      throw new BadRequestException('У модели не указан почасовой тариф');
+    }
+    const baseAmount = (Number(model.rateHourly) * body.durationHours).toFixed(2);
+
     const booking = await this.bookingsService.createGuestBooking({
       modelId: body.modelId,
       guestName: body.guestName,
@@ -163,7 +188,8 @@ export class BookingsController {
       guestMessage: body.guestMessage,
       startTime: new Date(body.startTime),
       durationHours: body.durationHours,
-      totalAmount: body.totalAmount ?? '0',
+      totalAmount: baseAmount,
+      programIds: body.programIds,
     });
 
     // Telegram-уведомление менеджеру/сотрудникам — уже отправлено внутри
@@ -219,6 +245,7 @@ export class BookingsController {
       locationType: body.locationType,
       totalAmount,
       specialRequests: body.specialRequests,
+      programIds: body.programIds,
     });
   }
 
