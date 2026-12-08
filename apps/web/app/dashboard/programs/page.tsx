@@ -494,20 +494,24 @@ export default function DashboardProgramsPage() {
                     {form.sections.map((s, i) => (
                       <div key={i} className={`rounded-lg border p-3 ${L ? 'border-[#c3c4c7]' : 'border-white/[0.08]'}`}>
                         <div className="mb-2 flex items-start gap-2">
-                          <input
-                            className={t.input}
-                            value={s.title}
-                            onChange={(e) => setSectionField(i, 'title', e.target.value)}
-                            placeholder={`Раздел ${i + 1} — например, «Эротическая часть»`}
-                          />
-                          <input
-                            type="number"
-                            min={0}
-                            className={`${t.input} w-24 shrink-0`}
-                            value={s.durationMinutes}
-                            onChange={(e) => setSectionField(i, 'durationMinutes', e.target.value)}
-                            placeholder="мин"
-                          />
+                          <div className="min-w-0 flex-1">
+                            <input
+                              className={t.input}
+                              value={s.title}
+                              onChange={(e) => setSectionField(i, 'title', e.target.value)}
+                              placeholder={`Раздел ${i + 1} — например, «Эротическая часть»`}
+                            />
+                          </div>
+                          <div className="w-24 shrink-0">
+                            <input
+                              type="number"
+                              min={0}
+                              className={t.input}
+                              value={s.durationMinutes}
+                              onChange={(e) => setSectionField(i, 'durationMinutes', e.target.value)}
+                              placeholder="мин"
+                            />
+                          </div>
                           <button
                             type="button"
                             onClick={() => setField('sections', form.sections.filter((_, j) => j !== i))}
