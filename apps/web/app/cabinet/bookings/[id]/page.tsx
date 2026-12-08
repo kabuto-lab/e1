@@ -130,6 +130,21 @@ function BookingActions({ booking, onRefresh }: { booking: BookingRecord; onRefr
     }
   };
 
+  /** DEV ONLY: эмуляция оплаты эскроу для локальной отладки полного цикла (API гейтит по NODE_ENV). */
+  const simulatePay = async () => {
+    setLoading(true);
+    setPayError(null);
+    try {
+      await api.devSimulateEscrowFund(booking.id);
+      onRefresh();
+    } catch (e: unknown) {
+      setPayError(e instanceof Error ? e.message : 'Эмуляция оплаты не удалась');
+    } finally {
+      setLoading(false);
+    }
+  };
+  const IS_DEV = process.env.NODE_ENV === 'development';
+
   const btn = (label: string, onClick: () => void, variant: 'gold' | 'danger' | 'outline' = 'gold', forceDisabled?: boolean) => (
     <button
       type="button"
@@ -180,6 +195,7 @@ function BookingActions({ booking, onRefresh }: { booking: BookingRecord; onRefr
             {btn('Оплатить эскроу', () => setShowPayModal(true), 'gold')}
             */}
             {btn('Оплатить картой', payWithCard, 'gold')}
+            {IS_DEV && btn('Эмуляция оплаты (dev)', simulatePay, 'outline')}
             {btn('Отменить', cancel, 'outline')}
           </div>
           {payError && (
@@ -203,7 +219,10 @@ function BookingActions({ booking, onRefresh }: { booking: BookingRecord; onRefr
       return (
         <div className="flex flex-wrap items-center gap-2 justify-between">
           <span className="font-body text-sm text-white/40">Ожидаем поступление оплаты</span>
-          {btn('Отменить', cancel, 'danger')}
+          <div className="flex flex-wrap gap-2">
+            {IS_DEV && btn('Эмуляция оплаты (dev)', simulatePay, 'gold')}
+            {btn('Отменить', cancel, 'danger')}
+          </div>
         </div>
       );
     case 'escrow_funded':

@@ -16,6 +16,7 @@ import {
   UnauthorizedException,
   NotFoundException,
   ForbiddenException,
+  BadRequestException,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -69,6 +70,58 @@ export class EscrowController {
   @ApiOperation({ summary: 'Статистика эскроу' })
   async getStats() {
     return this.escrowService.getStats();
+  }
+
+  /**
+   * DEV ONLY: эмуляция успешной оплаты эскроу — для локальной отладки полного цикла
+   * брони без реального провайдера (T-Bank/TON). Создаёт эскроу-запись (provider=manual)
+   * сразу в статусе funded и переводит бронь confirmed/pending_payment → escrow_funded.
+   * Гейт — ЯВНЫЙ флаг ESCROW_SIMULATION_ENABLED=true в .env (по умолчанию выключено,
+   * на проде флага нет → 404, как будто роута не существует). NODE_ENV сознательно не
+   * используется: на VPS API может быть запущен не с NODE_ENV=production.
+   */
+  @Post('dev/simulate-fund')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'DEV ONLY: эмуляция оплаты эскроу (только ESCROW_SIMULATION_ENABLED=true)' })
+  async devSimulateFund(@Request() req: RequestWithUser, @Body() body: { bookingId?: string }) {
+    if (process.env.ESCROW_SIMULATION_ENABLED !== 'true') {
+      throw new NotFoundException();
+    }
+    const userId = req.user?.userId;
+    if (!userId) {
+      throw new UnauthorizedException();
+    }
+    if (!body?.bookingId) {
+      throw new BadRequestException('bookingId is required');
+    }
+
+    // Владелец-клиент брони или admin — та же матрица доступа, что у GET /bookings/:id.
+    const booking = await this.bookingService.findByIdForViewer(body.bookingId, userId, req.user?.role ?? 'client', null);
+    const status = booking.status ?? 'draft';
+    if (!['confirmed', 'pending_payment'].includes(status)) {
+      throw new BadRequestException(
+        `Эмуляция оплаты возможна только из confirmed/pending_payment (сейчас: ${status})`,
+      );
+    }
+
+    let escrow = await this.escrowService.findByBookingId(booking.id);
+    if (!escrow) {
+      escrow = await this.escrowService.createTransaction({
+        bookingId: booking.id,
+        amount: booking.totalAmount,
+        paymentProvider: 'manual',
+      });
+    }
+    if (escrow.status === 'pending_funding') {
+      escrow = await this.escrowService.confirmFunding(escrow.id);
+    }
+
+    if (status === 'confirmed') {
+      await this.bookingService.transitionState(booking.id, 'pending_payment', userId);
+    }
+    const updated = await this.bookingService.transitionState(booking.id, 'escrow_funded', userId);
+    return { booking: updated, escrow };
   }
 
   @Get('ton/booking/:bookingId')

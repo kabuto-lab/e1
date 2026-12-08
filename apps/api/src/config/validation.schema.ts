@@ -265,6 +265,8 @@ export const envSchema = z.object({
 
   /** Фоновый опрос TonAPI → recordDeposit (true / не задавать) */
   TON_INDEXER_ENABLED: z.enum(['true', 'false']).optional(),
+  /** DEV ONLY: включает POST /escrow/dev/simulate-fund (эмуляция оплаты). На проде не задавать. */
+  ESCROW_SIMULATION_ENABLED: z.enum(['true', 'false']).optional(),
 
   /** Интервал опроса TonAPI, мс (мин. 5000 в коде) */
   TON_INDEXER_POLL_MS: z.string().optional(),

@@ -1133,9 +1133,18 @@ export const api = {
     return handleResponse<TonEscrowClientView>(response);
   },
 
+  /** DEV ONLY: эмуляция оплаты эскроу — API отвечает 404 вне NODE_ENV=development. */
+  async devSimulateEscrowFund(bookingId: string): Promise<{ booking: BookingRecord }> {
+    const response = await authFetch(apiUrl('/escrow/dev/simulate-fund'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ bookingId }),
+    });
+    return handleResponse<{ booking: BookingRecord }>(response);
+  },
+
   /** Создать заказ T-Bank (Init, двухстадийный) на полную сумму брони — редиректить на paymentUrl */
-  async createTbankOrder(bookingId: string): Promise<{ escrowTransactionId: string; paymentUrl: string }> {
-    const response = await authFetch(apiUrl('/escrow/tbank/create'), {
+  async createTbankOrder(bookingId: string): Promise<{ escrowTransactionId: string; paymentUrl: string }> {    const response = await authFetch(apiUrl('/escrow/tbank/create'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ bookingId }),
