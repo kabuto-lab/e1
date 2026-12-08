@@ -400,7 +400,10 @@ export interface BookingProgramSnapshot {
 
 export interface BookingRecord {
   id: string;
-  clientId: string;
+  /** NULL у гостевых заявок (5.16) — клиент без аккаунта, см. guestName/guestPhone. */
+  clientId: string | null;
+  guestName?: string | null;
+  guestPhone?: string | null;
   modelId: string;
   modelName?: string | null;
   modelSlug?: string | null;

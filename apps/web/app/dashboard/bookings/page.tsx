@@ -348,13 +348,19 @@ export default function BookingsPage() {
                     </Link>
                   </td>
                   <td className="px-6 py-4">
-                    <Link
-                      href={`/dashboard/messages?with=${booking.clientId}&modelId=${booking.modelId}`}
-                      className={`font-mono text-xs ${t.link}`}
-                      title="Написать клиенту"
-                    >
-                      {shortId(booking.clientId)}
-                    </Link>
+                    {booking.clientId ? (
+                      <Link
+                        href={`/dashboard/messages?with=${booking.clientId}&modelId=${booking.modelId}`}
+                        className={`font-mono text-xs ${t.link}`}
+                        title="Написать клиенту"
+                      >
+                        {shortId(booking.clientId)}
+                      </Link>
+                    ) : (
+                      <span className={`text-xs ${t.muted}`} title={booking.guestPhone ?? undefined}>
+                        {booking.guestName ?? 'Гость'}
+                      </span>
+                    )}
                   </td>
                   <td className="px-6 py-4 text-center">
                     <div className={`text-sm ${L ? 'text-[#2c3338]' : 'text-gray-300'}`}>{formatDate(booking.startTime)}</div>
@@ -396,13 +402,15 @@ export default function BookingsPage() {
                       >
                         <Eye className={`h-4 w-4 ${t.muted}`} />
                       </Link>
-                      <Link
-                        href={`/dashboard/messages?with=${booking.clientId}&modelId=${booking.modelId}`}
-                        className={`rounded-lg p-2 transition-colors ${L ? 'hover:bg-[#f0f6fc]' : 'hover:bg-blue-500/20'}`}
-                        title="Написать клиенту"
-                      >
-                        <MessageSquare className={`h-4 w-4 ${L ? 'text-[#2271b1]' : 'text-blue-400'}`} />
-                      </Link>
+                      {booking.clientId && (
+                        <Link
+                          href={`/dashboard/messages?with=${booking.clientId}&modelId=${booking.modelId}`}
+                          className={`rounded-lg p-2 transition-colors ${L ? 'hover:bg-[#f0f6fc]' : 'hover:bg-blue-500/20'}`}
+                          title="Написать клиенту"
+                        >
+                          <MessageSquare className={`h-4 w-4 ${L ? 'text-[#2271b1]' : 'text-blue-400'}`} />
+                        </Link>
+                      )}
                       {['draft', 'time_proposed'].includes(booking.status) && (
                         <button
                           type="button"
