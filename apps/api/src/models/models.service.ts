@@ -397,6 +397,20 @@ export class ModelsService {
       .orderBy(asc(modelPrograms.sortOrder), asc(modelPrograms.name));
   }
 
+  /** Категории, допустимые для каждого вида позиции (допы не бывают «почасовыми» и т.п.). */
+  private static readonly KIND_CATEGORIES: Record<ModelProgram['kind'], ModelProgram['category'][]> = {
+    program: ['hourly', '90_minutes', '120_minutes', 'vip', 'consumption', 'all_inclusive'],
+    addon: ['additional', 'travel'],
+  };
+
+  private assertKindCategory(kind: ModelProgram['kind'], category: ModelProgram['category']): void {
+    if (!ModelsService.KIND_CATEGORIES[kind]?.includes(category)) {
+      throw new BadRequestException(
+        `Категория «${category}» недоступна для вида «${kind === 'program' ? 'программа' : 'допуслуга'}»`,
+      );
+    }
+  }
+
   /** Весь справочник программ/допуслуг для админки, включая неактивные. */
   async listProgramsAdmin(): Promise<ModelProgram[]> {
     return this.db
@@ -421,6 +435,7 @@ export class ModelsService {
     sortOrder?: number;
     isActive?: boolean;
   }): Promise<ModelProgram> {
+    this.assertKindCategory(data.kind, data.category);
     const existing = await this.db
       .select({ id: modelPrograms.id })
       .from(modelPrograms)
@@ -469,6 +484,14 @@ export class ModelsService {
       isActive: boolean;
     }>,
   ): Promise<ModelProgram> {
+    if (patch.kind || patch.category) {
+      const current = await this.db
+        .select({ kind: modelPrograms.kind, category: modelPrograms.category })
+        .from(modelPrograms)
+        .where(eq(modelPrograms.id, id));
+      if (!current[0]) throw new NotFoundException('Программа не найдена');
+      this.assertKindCategory(patch.kind ?? current[0].kind, patch.category ?? current[0].category);
+    }
     if (patch.slug) {
       const existing = await this.db
         .select({ id: modelPrograms.id })

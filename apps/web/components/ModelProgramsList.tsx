@@ -1,6 +1,6 @@
 import type { ModelProgram } from '@/types/model';
 
-const CATEGORY_LABEL: Record<ModelProgram['category'], string> = {
+export const MODEL_PROGRAM_CATEGORY_LABEL: Record<ModelProgram['category'], string> = {
   hourly: 'Часовые программы',
   '90_minutes': 'Полуторачасовые программы',
   '120_minutes': 'Двухчасовые программы',
@@ -11,13 +11,16 @@ const CATEGORY_LABEL: Record<ModelProgram['category'], string> = {
   travel: 'Выезд',
 };
 
+const CATEGORY_LABEL = MODEL_PROGRAM_CATEGORY_LABEL;
+
 function priceLabel(program: ModelProgram): string {
   if (program.priceLabel) return program.priceLabel;
   if (!program.price) return '';
   return `${program.priceFrom ? 'от ' : ''}${Number(program.price).toLocaleString('ru-RU')} ₽`;
 }
 
-function ProgramCard({ program, compact }: { program: ModelProgram; compact: boolean }) {
+/** Карточка программы в том виде, как она показывается на сайте (в карточке модели). */
+export function ModelProgramCard({ program, compact = false }: { program: ModelProgram; compact?: boolean }) {
   const price = priceLabel(program);
   const meta = [
     program.durationMinutes ? `${program.durationMinutes} минут` : null,
@@ -107,7 +110,7 @@ export function ModelProgramsList({
               </h3>
               <div className="space-y-2.5">
                 {selectedPrograms.filter((program) => program.category === category).map((program) => (
-                  <ProgramCard key={program.id} program={program} compact={compact} />
+                  <ModelProgramCard key={program.id} program={program} compact={compact} />
                 ))}
               </div>
             </section>
@@ -120,7 +123,7 @@ export function ModelProgramsList({
               </h3>
               <div className="space-y-2.5">
                 {addons.map((program) => (
-                  <ProgramCard key={program.id} program={program} compact={compact} />
+                  <ModelProgramCard key={program.id} program={program} compact={compact} />
                 ))}
               </div>
             </section>

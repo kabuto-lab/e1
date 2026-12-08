@@ -9,6 +9,7 @@ import { SelectDropdown } from '@/components/SelectDropdown';
 import { Switch } from '@/components/Switch';
 import api from '@/lib/api-client';
 import type { ModelProgram } from '@/types/model';
+import { MODEL_PROGRAM_CATEGORY_LABEL, ModelProgramCard } from '@/components/ModelProgramsList';
 
 const CATEGORY_LABELS: Record<ModelProgram['category'], string> = {
   hourly: 'Почасовая',
@@ -21,14 +22,19 @@ const CATEGORY_LABELS: Record<ModelProgram['category'], string> = {
   travel: 'Выезд',
 };
 
+/** Категории по виду позиции — допы не бывают «почасовыми», программы не бывают «выездом». */
+const CATEGORIES_BY_KIND: Record<ModelProgram['kind'], ModelProgram['category'][]> = {
+  program: ['hourly', '90_minutes', '120_minutes', 'vip', 'consumption', 'all_inclusive'],
+  addon: ['additional', 'travel'],
+};
+
 const KIND_OPTIONS = [
   { value: 'program', label: 'Программа' },
   { value: 'addon', label: 'Допуслуга' },
 ];
 
-const CATEGORY_OPTIONS = (Object.entries(CATEGORY_LABELS) as [ModelProgram['category'], string][]).map(
-  ([value, label]) => ({ value, label }),
-);
+const categoryOptions = (kind: ModelProgram['kind']) =>
+  CATEGORIES_BY_KIND[kind].map((value) => ({ value, label: CATEGORY_LABELS[value] }));
 
 type ProgramFormSection = { title: string; durationMinutes: string; items: string };
 
@@ -49,8 +55,7 @@ type ProgramForm = {
   sections: ProgramFormSection[];
 };
 
-const emptyForm: ProgramForm = {
-  slug: '',
+const emptyForm: ProgramForm = {  slug: '',
   kind: 'program',
   category: 'hourly',
   name: '',
@@ -104,13 +109,6 @@ function suggestSlug(name: string): string {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 100);
-}
-
-function formatPrice(p: ModelProgram): string {
-  if (p.priceLabel) return p.priceLabel;
-  if (p.price == null) return '—';
-  const amount = `${Math.round(Number(p.price)).toLocaleString('ru-RU')} ₽`;
-  return p.priceFrom ? `от ${amount}` : amount;
 }
 
 export default function DashboardProgramsPage() {
@@ -233,7 +231,14 @@ export default function DashboardProgramsPage() {
   };
 
   const setField = <K extends keyof ProgramForm>(key: K, value: ProgramForm[K]) =>
-    setForm((f) => ({ ...f, [key]: value }));
+    setForm((f) => {
+      const next = { ...f, [key]: value };
+      // При смене вида подставляем первую допустимую категорию, чтобы не осталось несовместимой.
+      if (key === 'kind' && !CATEGORIES_BY_KIND[value as ModelProgram['kind']].includes(next.category)) {
+        next.category = CATEGORIES_BY_KIND[value as ModelProgram['kind']][0];
+      }
+      return next;
+    });
 
   const setSectionField = (index: number, key: keyof ProgramFormSection, value: string) =>
     setForm((f) => ({
@@ -242,6 +247,39 @@ export default function DashboardProgramsPage() {
     }));
 
   const valid = form.name.trim().length > 0 && form.slug.trim().length > 0;
+
+  /** Позиция из черновика формы — для живого превью «как на сайте». */
+  const previewProgram: ModelProgram = useMemo(
+    () => ({
+      id: 'preview',
+      slug: form.slug.trim() || 'slug',
+      kind: form.kind,
+      category: form.category,
+      name: form.name.trim() || 'Название программы',
+      russianName: form.russianName.trim() || null,
+      description: form.description.trim() || null,
+      price: form.price ? String(Number(form.price)) : null,
+      priceFrom: form.priceFrom,
+      priceLabel: form.priceLabel.trim() || null,
+      durationMinutes: form.durationMinutes ? Number(form.durationMinutes) : null,
+      mastersCount: form.mastersCount ? Number(form.mastersCount) : null,
+      sections: form.sections
+        .filter((s) => s.title.trim())
+        .map((s) => ({
+          title: s.title.trim(),
+          durationMinutes: s.durationMinutes ? Number(s.durationMinutes) : undefined,
+          items: s.items
+            .split('\n')
+            .map((i) => i.trim())
+            .filter(Boolean),
+        })),
+      sortOrder: Number(form.sortOrder) || 0,
+      isActive: form.isActive,
+      createdAt: '',
+      updatedAt: '',
+    }),
+    [form],
+  );
 
   return (
     <ProtectedRoute requiredRoles={['admin', 'moderator']}>
@@ -296,73 +334,83 @@ export default function DashboardProgramsPage() {
             {showInactive ? 'Позиций пока нет.' : 'Активных позиций нет — включите «Показывать неактивные».'}
           </p>
         ) : (
-          <div className={`${t.tableWrap} overflow-x-auto`}>
-            <table className="min-w-full text-sm">
-              <thead>
-                <tr>
-                  <th className={t.th}>Название</th>
-                  <th className={t.th}>Категория</th>
-                  <th className={t.th}>Цена</th>
-                  <th className={t.th}>Длительность</th>
-                  <th className={t.th}>Порядок</th>
-                  <th className={t.th}>Активна</th>
-                  <th className={t.th}></th>
-                </tr>
-              </thead>
-              <tbody>
-                {visible.map((p) => (
-                  <tr key={p.id} className={t.tr}>
-                    <td className={t.td}>
-                      <p className="font-medium">{p.name}</p>
-                      {p.russianName ? <p className={`text-xs ${t.muted}`}>{p.russianName}</p> : null}
-                      {!p.isActive ? (
-                        <p className={`mt-0.5 text-xs ${t.muted}`}>неактивна — из анкет скрыта</p>
-                      ) : null}
-                    </td>
-                    <td className={t.td}>{CATEGORY_LABELS[p.category] ?? p.category}</td>
-                    <td className={t.td}>{formatPrice(p)}</td>
-                    <td className={t.td}>{p.durationMinutes != null ? `${p.durationMinutes} мин` : '—'}</td>
-                    <td className={t.td}>{p.sortOrder}</td>
-                    <td className={t.td}>
-                      <Switch checked={p.isActive} onChange={() => toggleActive(p)} light={L} ariaLabel={`Активность: ${p.name}`} />
-                    </td>
-                    <td className={`${t.td} whitespace-nowrap`}>
-                      <button
-                        type="button"
-                        onClick={() => openEdit(p)}
-                        className={`mr-2 inline-flex items-center gap-1 text-sm font-medium ${t.link}`}
+          <div className="space-y-6">
+            {CATEGORIES_BY_KIND[tab]
+              .map((category) => ({ category, items: visible.filter((p) => p.category === category) }))
+              .filter((g) => g.items.length > 0)
+              .map((g) => (
+                <section key={g.category} aria-label={MODEL_PROGRAM_CATEGORY_LABEL[g.category]}>
+                  {tab === 'program' ? (
+                    <h3
+                      className={`mb-2.5 font-display text-[10px] font-bold uppercase tracking-[0.12em] ${
+                        L ? 'text-[#787c82]' : 'text-white/40'
+                      }`}
+                    >
+                      {MODEL_PROGRAM_CATEGORY_LABEL[g.category]}
+                    </h3>
+                  ) : null}
+                  <ul className="space-y-2.5">
+                    {g.items.map((p) => (
+                      <li
+                        key={p.id}
+                        className={`rounded-xl border p-3 ${L ? 'border-[#c3c4c7] bg-white' : 'border-white/[0.08] bg-[#141414]'}`}
                       >
-                        <Pencil className="h-3.5 w-3.5" /> Изменить
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => remove(p)}
-                        className="inline-flex items-center gap-1 text-sm font-medium text-red-500 hover:text-red-600"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" /> Удалить
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                        {/* Превью ровно в том виде, как карточка показывается на сайте */}
+                        <ModelProgramCard program={p} compact />
+
+                        <div
+                          className={`mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 border-t pt-3 ${
+                            L ? 'border-[#e8e8e8]' : 'border-white/[0.06]'
+                          }`}
+                        >
+                          <span className={`text-[11px] ${t.muted}`}>slug: {p.slug}</span>
+                          <span className={`text-[11px] ${t.muted}`}>Порядок: {p.sortOrder}</span>
+                          <div className="ml-auto flex items-center gap-4">
+                            <label className="flex cursor-pointer items-center gap-2 text-xs">
+                              <Switch checked={p.isActive} onChange={() => toggleActive(p)} light={L} ariaLabel={`Активность: ${p.name}`} />
+                              <span className={t.muted}>{p.isActive ? 'Активна' : 'Скрыта'}</span>
+                            </label>
+                            <button
+                              type="button"
+                              onClick={() => openEdit(p)}
+                              className={`inline-flex items-center gap-1 text-sm font-medium ${t.link}`}
+                            >
+                              <Pencil className="h-3.5 w-3.5" /> Изменить
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => remove(p)}
+                              className="inline-flex items-center gap-1 text-sm font-medium text-red-500 hover:text-red-600"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" /> Удалить
+                            </button>
+                          </div>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ))}
           </div>
         )}
 
         {modalOpen ? (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-black/70 p-4" onClick={() => setModalOpen(false)}>
-            <div
-              className={`my-8 w-full max-w-2xl rounded-2xl border p-6 shadow-2xl ${L ? 'border-[#c3c4c7] bg-white' : 'border-white/[0.08] bg-[#141414]'}`}
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="mb-4 flex items-center justify-between">
-                <h2 className={t.h2}>{editingId ? 'Редактировать позицию' : 'Новая позиция'}</h2>
-                <button type="button" onClick={() => setModalOpen(false)} className={t.muted}>
-                  <X className="h-5 w-5" />
-                </button>
-              </div>
+          <div className="fixed inset-0 z-[100] overflow-y-auto bg-black/70" onClick={() => setModalOpen(false)}>
+            <div className="flex min-h-full items-start justify-center p-4 sm:items-center">
+              <div
+                className={`my-8 w-full max-w-5xl rounded-2xl border p-6 shadow-2xl ${L ? 'border-[#c3c4c7] bg-white' : 'border-white/[0.08] bg-[#141414]'}`}
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="mb-4 flex items-center justify-between">
+                  <h2 className={t.h2}>{editingId ? 'Редактировать позицию' : 'Новая позиция'}</h2>
+                  <button type="button" onClick={() => setModalOpen(false)} className={t.muted}>
+                    <X className="h-5 w-5" />
+                  </button>
+                </div>
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+                  <div>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="sm:col-span-2">
                   <label className={`mb-1 block text-xs font-medium ${t.label}`}>Название *</label>
                   <input
@@ -374,15 +422,21 @@ export default function DashboardProgramsPage() {
                     }}
                     placeholder="Signature Touch"
                   />
+                  <p className={`mt-1 text-xs leading-relaxed ${t.muted}`}>
+                    Главное название — крупным шрифтом в карточке модели. Можно на русском («Консумация») или брендовое на английском.
+                  </p>
                 </div>
                 <div>
-                  <label className={`mb-1 block text-xs font-medium ${t.label}`}>Название (RU)</label>
+                  <label className={`mb-1 block text-xs font-medium ${t.label}`}>Название на русском</label>
                   <input
                     className={t.input}
                     value={form.russianName}
                     onChange={(e) => setField('russianName', e.target.value)}
                     placeholder="Фирменное прикосновение"
                   />
+                  <p className={`mt-1 text-xs leading-relaxed ${t.muted}`}>
+                    Необязательная подпись мелким шрифтом под основным названием. Заполняйте, если основное название на английском.
+                  </p>
                 </div>
                 <div>
                   <label className={`mb-1 block text-xs font-medium ${t.label}`}>Slug *</label>
@@ -392,14 +446,29 @@ export default function DashboardProgramsPage() {
                     onChange={(e) => setField('slug', e.target.value)}
                     placeholder="signature-touch"
                   />
+                  <p className={`mt-1 text-xs leading-relaxed ${t.muted}`}>
+                    Технический идентификатор позиции: только маленькие латинские буквы, цифры и дефисы. Нужен системе, чтобы связывать
+                    программу с анкетами — после создания лучше не менять. Подставляется автоматически из названия, можно оставить как есть.
+                  </p>
                 </div>
                 <div>
                   <label className={`mb-1 block text-xs font-medium ${t.label}`}>Вид</label>
                   <SelectDropdown value={form.kind} onChange={(v) => setField('kind', v as ModelProgram['kind'])} options={KIND_OPTIONS} light={L} />
+                  <p className={`mt-1 text-xs leading-relaxed ${t.muted}`}>
+                    «Программа» — основной формат с длительностью. «Допуслуга» — добавка к программе (МБР, пип-шоу, выезд).
+                  </p>
                 </div>
                 <div>
                   <label className={`mb-1 block text-xs font-medium ${t.label}`}>Категория</label>
-                  <SelectDropdown value={form.category} onChange={(v) => setField('category', v as ModelProgram['category'])} options={CATEGORY_OPTIONS} light={L} />
+                  <SelectDropdown
+                    value={form.category}
+                    onChange={(v) => setField('category', v as ModelProgram['category'])}
+                    options={categoryOptions(form.kind)}
+                    light={L}
+                  />
+                  <p className={`mt-1 text-xs leading-relaxed ${t.muted}`}>
+                    Группа в списке выбора. Набор зависит от вида: у программ — по длительности и формату, у допуслуг — «Дополнительно» и «Выезд».
+                  </p>
                 </div>
                 <div>
                   <label className={`mb-1 block text-xs font-medium ${t.label}`}>Цена (₽)</label>
@@ -411,6 +480,9 @@ export default function DashboardProgramsPage() {
                     onChange={(e) => setField('price', e.target.value)}
                     placeholder="15000"
                   />
+                  <p className={`mt-1 text-xs leading-relaxed ${t.muted}`}>
+                    Сумма в рублях. Если цена зависит от условий — оставьте пустым и заполните «Подпись цены».
+                  </p>
                 </div>
                 <div>
                   <label className={`mb-1 block text-xs font-medium ${t.label}`}>Подпись цены</label>
@@ -420,6 +492,9 @@ export default function DashboardProgramsPage() {
                     onChange={(e) => setField('priceLabel', e.target.value)}
                     placeholder="Обсуждается лично"
                   />
+                  <p className={`mt-1 text-xs leading-relaxed ${t.muted}`}>
+                    Текст вместо суммы: «Обсуждается лично», «10 000 ₽ / 1 час…». Показывается только если поле «Цена» пустое.
+                  </p>
                 </div>
                 <div className="flex items-end pb-2">
                   <label className="flex cursor-pointer items-center gap-2 text-sm">
@@ -437,6 +512,7 @@ export default function DashboardProgramsPage() {
                     onChange={(e) => setField('durationMinutes', e.target.value)}
                     placeholder="75"
                   />
+                  <p className={`mt-1 text-xs leading-relaxed ${t.muted}`}>Фиксированная длительность, если она есть.</p>
                 </div>
                 <div>
                   <label className={`mb-1 block text-xs font-medium ${t.label}`}>Кол-во мастеров</label>
@@ -448,6 +524,7 @@ export default function DashboardProgramsPage() {
                     onChange={(e) => setField('mastersCount', e.target.value)}
                     placeholder="1"
                   />
+                  <p className={`mt-1 text-xs leading-relaxed ${t.muted}`}>Для групповых программ; для обычных — «1» или пусто.</p>
                 </div>
                 <div>
                   <label className={`mb-1 block text-xs font-medium ${t.label}`}>Порядок сортировки</label>
@@ -458,11 +535,14 @@ export default function DashboardProgramsPage() {
                     onChange={(e) => setField('sortOrder', e.target.value)}
                     placeholder="0"
                   />
+                  <p className={`mt-1 text-xs leading-relaxed ${t.muted}`}>
+                    Чем меньше число, тем выше в списках. Держите шаг 10 — так проще вставить позицию между существующими.
+                  </p>
                 </div>
                 <div className="flex items-end pb-2">
                   <label className="flex cursor-pointer items-center gap-2 text-sm">
                     <Switch checked={form.isActive} onChange={(v) => setField('isActive', v)} light={L} ariaLabel="Активна" />
-                    <span className={t.muted}>Активна (видна моделям и в анкетах)</span>
+                    <span className={t.muted}>Активна</span>
                   </label>
                 </div>
                 <div className="sm:col-span-2">
@@ -472,7 +552,9 @@ export default function DashboardProgramsPage() {
                     rows={2}
                     value={form.description}
                     onChange={(e) => setField('description', e.target.value)}
+                    placeholder="На усмотрение мастера"
                   />
+                  <p className={`mt-1 text-xs leading-relaxed ${t.muted}`}>Короткое пояснение под названием, если нужно.</p>
                 </div>
               </div>
 
@@ -533,19 +615,29 @@ export default function DashboardProgramsPage() {
                   </div>
                 )}
               </div>
+                  </div>
 
-              <div className="mt-5 flex gap-3">
-                <button type="button" onClick={() => setModalOpen(false)} className={`flex-1 rounded-lg border px-4 py-2.5 text-sm ${t.btnSecondary}`}>
-                  Отмена
-                </button>
-                <button
-                  type="button"
-                  onClick={submit}
-                  disabled={saving || !valid}
-                  className={`flex-1 rounded-lg px-4 py-2.5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50 ${t.btnPrimary}`}
-                >
-                  {saving ? 'Сохраняем…' : editingId ? 'Сохранить изменения' : 'Создать'}
-                </button>
+                  {/* Живой предпросмотр — та же карточка, что и на сайте */}
+                  <aside>
+                    <p className={`mb-1 text-xs font-medium ${t.label}`}>Предпросмотр</p>
+                    <p className={`mb-2 text-xs leading-relaxed ${t.muted}`}>Так позиция выглядит в карточке модели</p>
+                    <ModelProgramCard program={previewProgram} compact />
+                  </aside>
+                </div>
+
+                <div className="mt-5 flex gap-3">
+                  <button type="button" onClick={() => setModalOpen(false)} className={`flex-1 rounded-lg border px-4 py-2.5 text-sm ${t.btnSecondary}`}>
+                    Отмена
+                  </button>
+                  <button
+                    type="button"
+                    onClick={submit}
+                    disabled={saving || !valid}
+                    className={`flex-1 rounded-lg px-4 py-2.5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50 ${t.btnPrimary}`}
+                  >
+                    {saving ? 'Сохраняем…' : editingId ? 'Сохранить изменения' : 'Создать'}
+                  </button>
+                </div>
               </div>
             </div>
           </div>
