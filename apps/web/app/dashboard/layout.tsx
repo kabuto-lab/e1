@@ -37,6 +37,7 @@ import {
   Wallet,
   BarChart3,
   Send,
+  ListChecks,
 } from 'lucide-react';
 
 interface DashboardLayoutProps {
@@ -77,6 +78,7 @@ function DashboardShell({ children }: { children: ReactNode }) {
     { name: 'Главная',      href: '/dashboard/employee-home', icon: Home,         employeeVisible: true },
     { name: 'Модели',       href: '/dashboard/models',     icon: Users,           shared: true,      employeeVisible: true },
     { name: 'Мастера',      href: '/dashboard/masters',    icon: Sparkles,        adminOnly: true    },
+    { name: 'Программы',    href: '/dashboard/programs',   icon: ListChecks,      adminOnly: true    },
     { name: 'Медиатека',    href: '/dashboard/media',      icon: ImageIcon,       shared: true       },
     { name: 'Бронирования', href: '/dashboard/bookings',   icon: Calendar,        shared: true,      employeeVisible: true },
     { name: 'Заработок',    href: '/dashboard/earnings',   icon: Wallet,          managerOnly: true  },

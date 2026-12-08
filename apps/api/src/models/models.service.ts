@@ -397,6 +397,105 @@ export class ModelsService {
       .orderBy(asc(modelPrograms.sortOrder), asc(modelPrograms.name));
   }
 
+  /** Весь справочник программ/допуслуг для админки, включая неактивные. */
+  async listProgramsAdmin(): Promise<ModelProgram[]> {
+    return this.db
+      .select()
+      .from(modelPrograms)
+      .orderBy(asc(modelPrograms.kind), asc(modelPrograms.sortOrder), asc(modelPrograms.name));
+  }
+
+  async createProgram(data: {
+    slug: string;
+    kind: ModelProgram['kind'];
+    category: ModelProgram['category'];
+    name: string;
+    russianName?: string | null;
+    description?: string | null;
+    price?: number | null;
+    priceFrom?: boolean;
+    priceLabel?: string | null;
+    durationMinutes?: number | null;
+    mastersCount?: number | null;
+    sections?: ModelProgram['sections'];
+    sortOrder?: number;
+    isActive?: boolean;
+  }): Promise<ModelProgram> {
+    const existing = await this.db
+      .select({ id: modelPrograms.id })
+      .from(modelPrograms)
+      .where(eq(modelPrograms.slug, data.slug));
+    if (existing.length > 0) throw new ConflictException('Позиция с таким slug уже существует');
+
+    const created = await this.db
+      .insert(modelPrograms)
+      .values({
+        slug: data.slug,
+        kind: data.kind,
+        category: data.category,
+        name: data.name,
+        russianName: data.russianName ?? null,
+        description: data.description ?? null,
+        price: data.price != null ? data.price.toString() : null,
+        priceFrom: data.priceFrom ?? false,
+        priceLabel: data.priceLabel ?? null,
+        durationMinutes: data.durationMinutes ?? null,
+        mastersCount: data.mastersCount ?? null,
+        sections: data.sections ?? null,
+        sortOrder: data.sortOrder ?? 0,
+        isActive: data.isActive ?? true,
+        updatedAt: new Date(),
+      })
+      .returning();
+    return created[0];
+  }
+
+  async updateProgram(
+    id: string,
+    patch: Partial<{
+      slug: string;
+      kind: ModelProgram['kind'];
+      category: ModelProgram['category'];
+      name: string;
+      russianName: string | null;
+      description: string | null;
+      price: number | null;
+      priceFrom: boolean;
+      priceLabel: string | null;
+      durationMinutes: number | null;
+      mastersCount: number | null;
+      sections: ModelProgram['sections'] | null;
+      sortOrder: number;
+      isActive: boolean;
+    }>,
+  ): Promise<ModelProgram> {
+    if (patch.slug) {
+      const existing = await this.db
+        .select({ id: modelPrograms.id })
+        .from(modelPrograms)
+        .where(and(eq(modelPrograms.slug, patch.slug)));
+      if (existing.length > 0 && existing[0].id !== id) {
+        throw new ConflictException('Позиция с таким slug уже существует');
+      }
+    }
+
+    const values: Record<string, unknown> = { ...patch, updatedAt: new Date() };
+    if (patch.price != null) values.price = patch.price.toString();
+
+    const updated = await this.db
+      .update(modelPrograms)
+      .set(values)
+      .where(eq(modelPrograms.id, id))
+      .returning();
+    if (!updated[0]) throw new NotFoundException('Программа не найдена');
+    return updated[0];
+  }
+
+  async deleteProgram(id: string): Promise<void> {
+    const deleted = await this.db.delete(modelPrograms).where(eq(modelPrograms.id, id)).returning();
+    if (!deleted[0]) throw new NotFoundException('Программа не найдена');
+  }
+
   /** Позиции, выбранные в конкретной анкете; неактивные программы из публичного ответа исчезают. */
   async getProgramsForModel(modelId: string): Promise<ModelProgram[]> {
     const rows = await this.db
