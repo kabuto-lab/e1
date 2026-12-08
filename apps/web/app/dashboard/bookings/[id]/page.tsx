@@ -15,6 +15,7 @@ import { useDashboardTheme } from '@/components/DashboardThemeContext';
 import { dashboardTone } from '@/lib/dashboard-tone';
 import { api, type BookingRecord, type TonEscrowClientView } from '@/lib/api-client';
 import { ProposeTimeModal } from '@/components/ProposeTimeModal';
+import { BookingProgramsSummary } from '@/components/BookingProgramsSummary';
 
 const STATUS_LABELS: Record<string, string> = {
   draft: 'Новая заявка',
@@ -299,6 +300,12 @@ export default function BookingDetailPage() {
           </div>
         </div>
       </Section>
+
+      {booking.programs && booking.programs.length > 0 && (
+        <Section title="Программы и допуслуги">
+          <BookingProgramsSummary programs={booking.programs} light={L} />
+        </Section>
+      )}
 
       {booking.specialRequests && (
         <Section title="Комментарий клиента">

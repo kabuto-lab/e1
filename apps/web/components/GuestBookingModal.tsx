@@ -1,14 +1,18 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { X, Phone, Mail, User, Calendar, Clock, MessageSquare, Check, Loader2 } from 'lucide-react';
 import { api } from '@/lib/api-client';
 import { ymGoal } from '@/lib/metrika';
+import { BookingProgramPicker, hasApproxSelected, sumSelectedPrograms } from '@/components/BookingProgramPicker';
+import type { ModelProgram } from '@/types/model';
 
 interface IProps {
   modelId: string;
   modelName: string;
   rateHourly?: number | null;
+  /** Активные программы/допуслуги, подключённые моделью (profile.programs). */
+  programs?: ModelProgram[];
   onClose: () => void;
   /**
    * 'massage' — упрощённая форма массажного режима (ТЗ §4): имя, телефон/Telegram, дата,
@@ -17,7 +21,7 @@ interface IProps {
   variant?: 'escort' | 'massage';
 }
 
-export function GuestBookingModal({ modelId, modelName, rateHourly, onClose, variant = 'escort' }: IProps) {
+export function GuestBookingModal({ modelId, modelName, rateHourly, programs, onClose, variant = 'escort' }: IProps) {
   const isMassage = variant === 'massage';
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -25,11 +29,19 @@ export function GuestBookingModal({ modelId, modelName, rateHourly, onClose, var
   const [message, setMessage] = useState('');
   const [date, setDate] = useState('');
   const [hours, setHours] = useState(2);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const totalAmount = rateHourly ? String(rateHourly * hours) : '0';
+  const availablePrograms = useMemo(() => programs ?? [], [programs]);
+  const programsSum = sumSelectedPrograms(availablePrograms, selectedIds);
+  const isApprox = hasApproxSelected(availablePrograms, selectedIds);
+  const totalAmount = (rateHourly ?? 0) * hours + programsSum;
+
+  const toggleProgram = (id: string) => {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -58,7 +70,7 @@ export function GuestBookingModal({ modelId, modelName, rateHourly, onClose, var
           guestMessage: message.trim() || undefined,
           startTime,
           durationHours: hours,
-          totalAmount,
+          programIds: selectedIds.length > 0 ? selectedIds : undefined,
         });
       }
       ymGoal(isMassage ? 'massage_booking_created' : 'booking_created', { guest: true });
@@ -203,11 +215,19 @@ export function GuestBookingModal({ modelId, modelName, rateHourly, onClose, var
               </label>
             </div>
 
+            {!isMassage ? (
+              <BookingProgramPicker
+                programs={availablePrograms}
+                selectedIds={selectedIds}
+                onToggle={toggleProgram}
+              />
+            ) : null}
+
             {!isMassage && rateHourly && hours > 0 ? (
               <div className="flex items-center justify-between rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2">
                 <span className="font-body text-xs text-white/40">Ориентировочная стоимость</span>
                 <span className="font-display text-sm font-bold text-[#d4af37]">
-                  {(rateHourly * hours).toLocaleString('ru-RU')} ₽
+                  {isApprox && selectedIds.length > 0 ? 'от ' : ''}{totalAmount.toLocaleString('ru-RU')} ₽
                 </span>
               </div>
             ) : null}

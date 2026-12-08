@@ -7,6 +7,7 @@ import { api, type BookingRecord, type ReviewRecord, type TonEscrowClientView } 
 import { hasPaymentAttempt, markPaymentAttempt, trackPaymentReserved } from '@/lib/metrika';
 // import { EscrowPaymentModal } from '@/components/EscrowPaymentModal'; // TON-оплата временно отключена
 import { ReviewModal, REVIEW_CHARACTERISTICS } from '@/components/ReviewModal';
+import { BookingProgramsSummary } from '@/components/BookingProgramsSummary';
 import {
   ArrowLeft, Loader2, AlertCircle, CalendarDays, Clock,
   MapPin, Wallet, FileText, Copy, Check, ExternalLink, Star,
@@ -515,6 +516,13 @@ function BookingDetailContent() {
           </div>
         </div>
       </Section>
+
+      {/* Selected programs/addons (snapshot at booking time) */}
+      {booking.programs && booking.programs.length > 0 && (
+        <Section title="Программы и допуслуги">
+          <BookingProgramsSummary programs={booking.programs} />
+        </Section>
+      )}
 
       {/* Special requests */}
       {booking.specialRequests && (

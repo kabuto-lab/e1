@@ -9,7 +9,7 @@
 import { Injectable, NotFoundException, BadRequestException, ConflictException, ForbiddenException, Logger, Inject } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { eq, and, desc, inArray, notInArray, isNull } from 'drizzle-orm';
-import { bookings, escrowTransactions, modelProfiles, type Booking, type NewBooking } from '@escort/db';
+import { bookings, escrowTransactions, modelProfiles, modelPrograms, modelProfilePrograms, type Booking, type BookingProgramSnapshot, type NewBooking } from '@escort/db';
 import { ModelsService } from '../models/models.service';
 import { UsersService } from '../users/users.service';
 import { TelegramNotifyService, type TgNotifyEvent } from '../notifications/telegram-notify.service';
@@ -194,6 +194,52 @@ export class BookingsService {
   }
 
   /**
+   * Собрать снимки выбранных клиентом позиций справочника для брони.
+   * Позиция валидна, только если она активна И подключена этой моделью
+   * (model_profile_programs) — иначе 400: клиент мог прислать чужой/неактивный id.
+   * Снимок (название + цена) фиксируется в bookings.programs и дальше не меняется.
+   */
+  private async buildProgramSnapshots(modelId: string, programIds?: string[]): Promise<BookingProgramSnapshot[]> {
+    const uniqueIds = [...new Set(programIds ?? [])];
+    if (uniqueIds.length === 0) return [];
+
+    const rows = await this.db
+      .select({ program: modelPrograms })
+      .from(modelProfilePrograms)
+      .innerJoin(modelPrograms, eq(modelProfilePrograms.programId, modelPrograms.id))
+      .where(and(
+        eq(modelProfilePrograms.modelId, modelId),
+        eq(modelPrograms.isActive, true),
+        inArray(modelPrograms.id, uniqueIds),
+      ));
+
+    if (rows.length !== uniqueIds.length) {
+      throw new BadRequestException('Одна из выбранных программ недоступна у этой модели');
+    }
+
+    // Порядок — как в справочнике (sortOrder), чтобы везде отображалось одинаково.
+    return rows
+      .map((r: { program: typeof modelPrograms.$inferSelect }) => r.program)
+      .sort((a, b) => a.sortOrder - b.sortOrder)
+      .map((p) => ({
+        id: p.id,
+        slug: p.slug,
+        name: p.name,
+        russianName: p.russianName,
+        kind: p.kind,
+        category: p.category,
+        price: p.price,
+        priceFrom: p.priceFrom,
+        priceLabel: p.priceLabel,
+      }));
+  }
+
+  /** Сумма позиций с числовой ценой; «обсуждается лично» (price=NULL) в сумму не входит. */
+  private sumProgramPrices(programs: BookingProgramSnapshot[]): number {
+    return programs.reduce((acc, p) => acc + (p.price != null ? Number(p.price) : 0), 0);
+  }
+
+  /**
    * Создать новое бронирование
    */
   async createBooking(data: {
@@ -203,19 +249,24 @@ export class BookingsService {
     startTime: Date;
     durationHours: number;
     locationType?: 'incall' | 'outcall' | 'travel' | 'hotel' | 'dacha';
+    /** База: тариф × часы (считается контроллером по модели). Программы добавляются здесь. */
     totalAmount: string;
     platformFee?: string;
     modelPayout?: string;
     specialRequests?: string;
+    programIds?: string[];
   }): Promise<Booking> {
     if (data.durationHours < 1) {
       throw new BadRequestException('Duration must be at least 1 hour');
     }
     await this.assertNoOverlap(data.modelId, data.startTime, data.durationHours);
 
+    const programs = await this.buildProgramSnapshots(data.modelId, data.programIds);
+    const totalAmount = (Number(data.totalAmount) + this.sumProgramPrices(programs)).toFixed(2);
+
     const split = data.platformFee != null && data.modelPayout != null
       ? { platformFee: data.platformFee, modelPayout: data.modelPayout, managerPayout: null as string | null }
-      : await this.computeCommissionSplit(data.totalAmount, data.modelId);
+      : await this.computeCommissionSplit(totalAmount, data.modelId);
 
     const newBookings = await this.db.insert(bookings).values({
       clientId: data.clientId,
@@ -224,11 +275,12 @@ export class BookingsService {
       startTime: data.startTime,
       durationHours: data.durationHours,
       locationType: data.locationType,
-      totalAmount: data.totalAmount,
+      totalAmount,
       platformFee: split.platformFee,
       modelPayout: split.modelPayout,
       managerPayout: split.managerPayout,
       specialRequests: data.specialRequests,
+      programs: programs.length > 0 ? programs : null,
       status: 'draft',
     }).returning();
 
@@ -632,13 +684,19 @@ export class BookingsService {
     guestMessage?: string;
     startTime: Date;
     durationHours: number;
+    /** База: тариф × часы (считается сервером по модели, НЕ принимается от клиента). Программы добавляются здесь. */
     totalAmount: string;
     currency?: string;
+    programIds?: string[];
   }): Promise<Booking> {
     if (data.durationHours < 1) {
       throw new BadRequestException('Duration must be at least 1 hour');
     }
     await this.assertNoOverlap(data.modelId, data.startTime, data.durationHours);
+
+    const programs = await this.buildProgramSnapshots(data.modelId, data.programIds);
+    const totalAmount = (Number(data.totalAmount) + this.sumProgramPrices(programs)).toFixed(2);
+
     const rows = await this.db.insert(bookings).values({
       modelId: data.modelId,
       guestName: data.guestName,
@@ -647,8 +705,9 @@ export class BookingsService {
       guestMessage: data.guestMessage ?? null,
       startTime: data.startTime,
       durationHours: data.durationHours,
-      totalAmount: data.totalAmount,
+      totalAmount,
       currency: data.currency ?? 'RUB',
+      programs: programs.length > 0 ? programs : null,
       status: 'draft',
     }).returning();
     const booking = rows[0];

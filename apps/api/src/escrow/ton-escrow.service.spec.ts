@@ -32,6 +32,7 @@ function baseBooking(overrides: Partial<Booking> = {}): Booking {
     durationHours: 2,
     locationType: null,
     specialRequests: null,
+    programs: null,
     totalAmount: '100.00',
     platformFee: '0',
     modelPayout: '0',

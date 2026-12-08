@@ -385,6 +385,19 @@ export async function authFetch(url: string, init?: RequestInit): Promise<Respon
   return res;
 }
 
+/** Снимок выбранной при брони позиции справочника (см. BookingProgramSnapshot в @escort/db). */
+export interface BookingProgramSnapshot {
+  id: string;
+  slug: string;
+  name: string;
+  russianName: string | null;
+  kind: 'program' | 'addon';
+  category: string;
+  price: string | null;
+  priceFrom: boolean;
+  priceLabel: string | null;
+}
+
 export interface BookingRecord {
   id: string;
   clientId: string;
@@ -403,6 +416,8 @@ export interface BookingRecord {
   modelPayout?: string | null;
   currency?: string | null;
   specialRequests?: string | null;
+  /** Выбранные при брони программы/допуслуги (снимки справочника на момент заявки). */
+  programs?: BookingProgramSnapshot[] | null;
   proposedStartTime?: string | null;
   proposedByUserId?: string | null;
   refundRequestedAt?: string | null;
@@ -1060,6 +1075,7 @@ export const api = {
     durationHours: number;
     locationType?: 'incall' | 'outcall' | 'travel' | 'hotel' | 'dacha';
     specialRequests?: string;
+    programIds?: string[];
   }): Promise<BookingRecord> {
     const response = await authFetch(apiUrl('/bookings'), {
       method: 'POST',
@@ -1070,6 +1086,7 @@ export const api = {
         durationHours: data.durationHours,
         locationType: data.locationType,
         specialRequests: data.specialRequests,
+        programIds: data.programIds,
       }),
     });
     return handleResponse<BookingRecord>(response);
@@ -1284,7 +1301,7 @@ export const api = {
     guestMessage?: string;
     startTime: string;
     durationHours: number;
-    totalAmount?: string;
+    programIds?: string[];
   }): Promise<{ id: string }> {
     const response = await fetch(apiUrl('/bookings/guest'), {
       method: 'POST',

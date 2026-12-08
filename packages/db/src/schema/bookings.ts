@@ -2,10 +2,28 @@
  * Bookings - бронирования с state machine эскроу
  */
 
-import { pgTable, uuid, varchar, decimal, integer, timestamp, text, index } from 'drizzle-orm/pg-core';
+import { pgTable, uuid, varchar, decimal, integer, timestamp, text, jsonb, index } from 'drizzle-orm/pg-core';
 import { relations } from 'drizzle-orm';
 import { users } from './users';
 import { modelProfiles } from './model-profiles';
+
+/**
+ * Снимок выбранной при бронировании позиции справочника (model_programs).
+ * Хранится копией в bookings.programs: правки/удаление позиции в справочнике
+ * не должны менять уже оформленную бронь (название и цена фиксируются на момент заявки).
+ */
+export type BookingProgramSnapshot = {
+  id: string;
+  slug: string;
+  name: string;
+  russianName: string | null;
+  kind: 'program' | 'addon';
+  category: string;
+  /** decimal как строка (как везде в drizzle); NULL — «обсуждается лично», в сумму не входит. */
+  price: string | null;
+  priceFrom: boolean;
+  priceLabel: string | null;
+};
 
 export const bookings = pgTable(
   'bookings',
@@ -30,6 +48,9 @@ export const bookings = pgTable(
     locationType: varchar('location_type', { length: 20 }).$type<'incall' | 'outcall' | 'travel' | 'hotel' | 'dacha'>(),
     // locationEncrypted: pgBinary('location_encrypted'), // TODO: добавить позже
     specialRequests: text('special_requests'),
+
+    /** Выбранные клиентом программы/допуслуги — снимки позиций справочника на момент заявки. */
+    programs: jsonb('programs').$type<BookingProgramSnapshot[]>(),
 
     /** Предложенное исполнителем/менеджером время встречи (вместо запрошенного клиентом), статус time_proposed. */
     proposedStartTime: timestamp('proposed_start_time'),

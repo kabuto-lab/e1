@@ -16,7 +16,9 @@ import { api } from '@/lib/api-client';
 import { useOutsideClose } from '@/hooks/useOutsideClose';
 import { DatePickerDropdown } from '@/components/DatePickerDropdown';
 import { TimePickerDropdown } from '@/components/TimePickerDropdown';
+import { BookingProgramPicker, hasApproxSelected, sumSelectedPrograms } from '@/components/BookingProgramPicker';
 import { ymGoal } from '@/lib/metrika';
+import type { ModelProgram } from '@/types/model';
 
 const HOURS_OPTIONS = [1, 2, 3, 4, 6, 8, 12];
 
@@ -25,6 +27,8 @@ interface IProps {
   modelSlug: string;
   modelName: string;
   rateHourly?: number | null;
+  /** Активные программы/допуслуги, подключённые моделью (profile.programs). */
+  programs?: ModelProgram[];
   /** Статус доступности модели — учитывается при дизейбле дат/времени. */
   availabilityStatus?: string;
   /** "Свободна с" — ISO-дата, до которой бронь недоступна, если модель offline. */
@@ -34,15 +38,25 @@ interface IProps {
   onClose: () => void;
 }
 
-export function BookingTonModal({ modelId, modelName, rateHourly, availabilityStatus, nextAvailableAt, visible, onClose }: IProps) {
+export function BookingTonModal({ modelId, modelName, rateHourly, programs, availabilityStatus, nextAvailableAt, visible, onClose }: IProps) {
   const [date, setDate] = useState('');
   const [time, setTime] = useState('');
   const [hours, setHours] = useState(2);
   const [message, setMessage] = useState('');
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busyRanges, setBusyRanges] = useState<{ start: Date; end: Date }[]>([]);
+
+  const availablePrograms = useMemo(() => programs ?? [], [programs]);
+  const programsSum = sumSelectedPrograms(availablePrograms, selectedIds);
+  const isApprox = hasApproxSelected(availablePrograms, selectedIds);
+  const totalAmount = (rateHourly ?? 0) * hours + programsSum;
+
+  const toggleProgram = useCallback((id: string) => {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  }, []);
 
   const [hoursOpen, setHoursOpen] = useState(false);
   const hoursRef = useRef<HTMLDivElement>(null);
@@ -102,6 +116,7 @@ export function BookingTonModal({ modelId, modelName, rateHourly, availabilitySt
         startTime,
         durationHours: hours,
         specialRequests: message.trim() || undefined,
+        programIds: selectedIds.length > 0 ? selectedIds : undefined,
       });
       ymGoal('booking_created', { guest: false });
       setDone(true);
@@ -225,11 +240,17 @@ export function BookingTonModal({ modelId, modelName, rateHourly, availabilitySt
             </label>
           </div>
 
+          <BookingProgramPicker
+            programs={availablePrograms}
+            selectedIds={selectedIds}
+            onToggle={toggleProgram}
+          />
+
           {rateHourly && hours > 0 ? (
             <div className="flex items-center justify-between rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2">
               <span className="font-body text-xs text-white/40">Ориентировочная стоимость</span>
               <span className="font-display text-sm font-bold text-[#d4af37]">
-                {(rateHourly * hours).toLocaleString('ru-RU')} ₽
+                {isApprox && selectedIds.length > 0 ? 'от ' : ''}{totalAmount.toLocaleString('ru-RU')} ₽
               </span>
             </div>
           ) : null}

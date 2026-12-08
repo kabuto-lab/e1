@@ -1282,6 +1282,7 @@ export function ModelProfilePageClient({
           modelSlug={slug}
           modelName={profile.displayName}
           rateHourly={profile.rateHourly ?? null}
+          programs={profile.programs ?? []}
           availabilityStatus={profile.availabilityStatus}
           nextAvailableAt={profile.nextAvailableAt}
           visible={bookingModalVisible}
