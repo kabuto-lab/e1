@@ -114,6 +114,8 @@ function suggestSlug(name: string): string {
 export default function DashboardProgramsPage() {
   const { isWpAdmin: L } = useDashboardTheme();
   const t = dashboardTone(L);
+  /** Плейсхолдеры делаем заметно тише введённого текста — иначе их путают с данными. */
+  const ph = L ? 'placeholder:text-[#a7aaad]' : 'placeholder:text-white/25';
 
   const [programs, setPrograms] = useState<ModelProgram[]>([]);
   const [loading, setLoading] = useState(true);
@@ -414,7 +416,7 @@ export default function DashboardProgramsPage() {
                 <div className="sm:col-span-2">
                   <label className={`mb-1 block text-xs font-medium ${t.label}`}>Название *</label>
                   <input
-                    className={t.input}
+                    className={`${t.input} ${ph}`}
                     value={form.name}
                     onChange={(e) => setField('name', e.target.value)}
                     onBlur={() => {
@@ -429,7 +431,7 @@ export default function DashboardProgramsPage() {
                 <div>
                   <label className={`mb-1 block text-xs font-medium ${t.label}`}>Название на русском</label>
                   <input
-                    className={t.input}
+                    className={`${t.input} ${ph}`}
                     value={form.russianName}
                     onChange={(e) => setField('russianName', e.target.value)}
                     placeholder="Фирменное прикосновение"
@@ -441,7 +443,7 @@ export default function DashboardProgramsPage() {
                 <div>
                   <label className={`mb-1 block text-xs font-medium ${t.label}`}>Slug *</label>
                   <input
-                    className={t.input}
+                    className={`${t.input} ${ph}`}
                     value={form.slug}
                     onChange={(e) => setField('slug', e.target.value)}
                     placeholder="signature-touch"
@@ -475,7 +477,7 @@ export default function DashboardProgramsPage() {
                   <input
                     type="number"
                     min={0}
-                    className={t.input}
+                    className={`${t.input} ${ph}`}
                     value={form.price}
                     onChange={(e) => setField('price', e.target.value)}
                     placeholder="15000"
@@ -487,7 +489,7 @@ export default function DashboardProgramsPage() {
                 <div>
                   <label className={`mb-1 block text-xs font-medium ${t.label}`}>Подпись цены</label>
                   <input
-                    className={t.input}
+                    className={`${t.input} ${ph}`}
                     value={form.priceLabel}
                     onChange={(e) => setField('priceLabel', e.target.value)}
                     placeholder="Обсуждается лично"
@@ -507,7 +509,7 @@ export default function DashboardProgramsPage() {
                   <input
                     type="number"
                     min={0}
-                    className={t.input}
+                    className={`${t.input} ${ph}`}
                     value={form.durationMinutes}
                     onChange={(e) => setField('durationMinutes', e.target.value)}
                     placeholder="75"
@@ -519,7 +521,7 @@ export default function DashboardProgramsPage() {
                   <input
                     type="number"
                     min={0}
-                    className={t.input}
+                    className={`${t.input} ${ph}`}
                     value={form.mastersCount}
                     onChange={(e) => setField('mastersCount', e.target.value)}
                     placeholder="1"
@@ -530,7 +532,7 @@ export default function DashboardProgramsPage() {
                   <label className={`mb-1 block text-xs font-medium ${t.label}`}>Порядок сортировки</label>
                   <input
                     type="number"
-                    className={t.input}
+                    className={`${t.input} ${ph}`}
                     value={form.sortOrder}
                     onChange={(e) => setField('sortOrder', e.target.value)}
                     placeholder="0"
@@ -548,7 +550,7 @@ export default function DashboardProgramsPage() {
                 <div className="sm:col-span-2">
                   <label className={`mb-1 block text-xs font-medium ${t.label}`}>Описание</label>
                   <textarea
-                    className={t.textarea}
+                    className={`${t.textarea} ${ph}`}
                     rows={2}
                     value={form.description}
                     onChange={(e) => setField('description', e.target.value)}
@@ -578,7 +580,7 @@ export default function DashboardProgramsPage() {
                         <div className="mb-2 flex items-start gap-2">
                           <div className="min-w-0 flex-1">
                             <input
-                              className={t.input}
+                              className={`${t.input} ${ph}`}
                               value={s.title}
                               onChange={(e) => setSectionField(i, 'title', e.target.value)}
                               placeholder={`Раздел ${i + 1} — например, «Эротическая часть»`}
@@ -588,7 +590,7 @@ export default function DashboardProgramsPage() {
                             <input
                               type="number"
                               min={0}
-                              className={t.input}
+                              className={`${t.input} ${ph}`}
                               value={s.durationMinutes}
                               onChange={(e) => setSectionField(i, 'durationMinutes', e.target.value)}
                               placeholder="мин"
@@ -604,7 +606,7 @@ export default function DashboardProgramsPage() {
                           </button>
                         </div>
                         <textarea
-                          className={t.textarea}
+                          className={`${t.textarea} ${ph}`}
                           rows={3}
                           value={s.items}
                           onChange={(e) => setSectionField(i, 'items', e.target.value)}
