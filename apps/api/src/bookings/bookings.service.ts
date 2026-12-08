@@ -9,7 +9,7 @@
 import { Injectable, NotFoundException, BadRequestException, ConflictException, ForbiddenException, Logger, Inject } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { eq, and, desc, inArray, notInArray, isNull } from 'drizzle-orm';
-import { bookings, escrowTransactions, modelProfiles, modelPrograms, modelProfilePrograms, type Booking, type BookingProgramSnapshot, type NewBooking } from '@escort/db';
+import { bookings, escrowTransactions, modelProfiles, modelPrograms, modelProfilePrograms, users, type Booking, type BookingProgramSnapshot, type NewBooking } from '@escort/db';
 import { ModelsService } from '../models/models.service';
 import { UsersService } from '../users/users.service';
 import { TelegramNotifyService, type TgNotifyEvent } from '../notifications/telegram-notify.service';
@@ -722,23 +722,51 @@ export class BookingsService {
   }
 
   /**
-   * Все бронирования (admin/manager)
+   * Все бронирования (admin/manager) — с именем модели и логином клиента для списка в дашборде.
    */
-  async findAll(managerId?: string): Promise<Booking[]> {
-    if (!managerId) {
-      return this.db.select().from(bookings).orderBy(desc(bookings.createdAt));
-    }
-    const managerModels = await this.db
-      .select({ id: modelProfiles.id })
-      .from(modelProfiles)
-      .where(eq(modelProfiles.managerId, managerId));
-    if (managerModels.length === 0) return [];
-    const modelIds = managerModels.map((m: { id: string }) => m.id);
-    return this.db
-      .select()
+  async findAll(managerId?: string): Promise<(Booking & { modelName: string | null; modelSlug: string | null; clientLogin: string | null })[]> {
+    const baseQuery = () => this.db
+      .select({
+        booking: bookings,
+        modelName: modelProfiles.displayName,
+        modelSlug: modelProfiles.slug,
+        clientLogin: users.login,
+      })
       .from(bookings)
-      .where(inArray(bookings.modelId, modelIds))
+      .leftJoin(modelProfiles, eq(bookings.modelId, modelProfiles.id))
+      .leftJoin(users, eq(bookings.clientId, users.id))
       .orderBy(desc(bookings.createdAt));
+
+    let rows: { booking: Booking; modelName: string | null; modelSlug: string | null; clientLogin: string | null }[];
+    if (!managerId) {
+      rows = await baseQuery();
+    } else {
+      const managerModels = await this.db
+        .select({ id: modelProfiles.id })
+        .from(modelProfiles)
+        .where(eq(modelProfiles.managerId, managerId));
+      if (managerModels.length === 0) return [];
+      const modelIds = managerModels.map((m: { id: string }) => m.id);
+      rows = await this.db
+        .select({
+          booking: bookings,
+          modelName: modelProfiles.displayName,
+          modelSlug: modelProfiles.slug,
+          clientLogin: users.login,
+        })
+        .from(bookings)
+        .leftJoin(modelProfiles, eq(bookings.modelId, modelProfiles.id))
+        .leftJoin(users, eq(bookings.clientId, users.id))
+        .where(inArray(bookings.modelId, modelIds))
+        .orderBy(desc(bookings.createdAt));
+    }
+
+    return rows.map((r) => ({
+      ...r.booking,
+      modelName: r.modelName ?? null,
+      modelSlug: r.modelSlug ?? null,
+      clientLogin: r.clientLogin ?? null,
+    }));
   }
 
   /**

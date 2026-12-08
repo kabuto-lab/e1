@@ -343,21 +343,21 @@ export default function BookingsPage() {
                     {shortId(booking.id)}
                   </td>
                   <td className="px-6 py-4">
-                    <Link href={`/dashboard/models/${booking.modelId}/edit`} className={`font-mono text-xs ${t.link}`} title={booking.modelId}>
-                      {shortId(booking.modelId)}
+                    <Link href={`/dashboard/models/${booking.modelId}/edit`} className={`text-sm ${t.link}`} title={`ID: ${booking.modelId}`}>
+                      {booking.modelName ?? shortId(booking.modelId)}
                     </Link>
                   </td>
                   <td className="px-6 py-4">
                     {booking.clientId ? (
                       <Link
                         href={`/dashboard/messages?with=${booking.clientId}&modelId=${booking.modelId}`}
-                        className={`font-mono text-xs ${t.link}`}
-                        title="Написать клиенту"
+                        className={`text-sm ${t.link}`}
+                        title={`Написать клиенту · ID: ${booking.clientId}`}
                       >
-                        {shortId(booking.clientId)}
+                        {booking.clientLogin ?? shortId(booking.clientId)}
                       </Link>
                     ) : (
-                      <span className={`text-xs ${t.muted}`} title={booking.guestPhone ?? undefined}>
+                      <span className={`text-sm ${t.muted}`} title={booking.guestPhone ? `Гость · ${booking.guestPhone}` : 'Гость'}>
                         {booking.guestName ?? 'Гость'}
                       </span>
                     )}
