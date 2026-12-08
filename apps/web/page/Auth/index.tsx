@@ -25,6 +25,29 @@ export const Auth = () => {
 
     const roleParam = searchParams.get('role');
     const initialRole = (roleParam && ROLE_PARAM_VALUES[roleParam]) || Role.Client;
+    const [pendingRedirectUrl, setPendingRedirectUrl] = useState<string | null>(null);
+    const redirectTarget = (role: string) => {
+        const fromQuery = searchParams.get('redirect');
+        const target = fromQuery || pendingRedirectUrl;
+        if (!target || !target.startsWith('/')) return null;
+        const normalizedRole = role === 'moderator' ? 'moderator'
+            : role === 'admin' || role === 'manager' || role === 'employee' ? 'staff'
+            : role === 'model' ? 'model'
+            : 'client';
+        if (normalizedRole === 'staff') {
+            if (target.startsWith('/dashboard')) return target;
+            return '/dashboard';
+        }
+        if (normalizedRole === 'model') {
+            if (target.startsWith('/model')) return target;
+            return '/model';
+        }
+        if (normalizedRole === 'client') {
+            if (target.startsWith('/cabinet') || target.startsWith('/model') || target.startsWith('/dashboard')) return target;
+            return '/cabinet';
+        }
+        return '/dashboard/moderation';
+    };
 
     const [isLogin, setIsLogin] = useState(searchParams.get('tab') !== 'register');
     const [error, setError] = useState('');
@@ -84,6 +107,7 @@ export const Auth = () => {
                 if (!isLogin && data.recoveryCode) {
                     setRecoveryCode(data.recoveryCode);
                     setPendingRedirect({ role: data.user.role });
+                    setPendingRedirectUrl(redirectTarget(data.user.role));
                     login(data.accessToken, data.refreshToken, data.user);
                     return;
                 }
@@ -91,7 +115,10 @@ export const Auth = () => {
                 login(data.accessToken, data.refreshToken, data.user);
                 const r = data.user.role as Role;
 
-                if (r === Role.Moderator) router.push('/dashboard/moderation');
+                const target = redirectTarget(r);
+                if (target) {
+                    router.push(target);
+                } else if (r === Role.Moderator) router.push('/dashboard/moderation');
                 else if (r === Role.Admin || r === Role.Manager) router.push('/dashboard');
                 else if (r === Role.Model) router.push('/model');
                 else router.push('/cabinet');
@@ -110,10 +137,16 @@ export const Auth = () => {
     const handleRecoveryContinue = () => {
         if (!pendingRedirect) return;
 
+        const target = pendingRedirectUrl || redirectTarget(pendingRedirect.role);
+        if (target) {
+            router.push(target);
+            return;
+        }
+
         const r = pendingRedirect.role;
 
         if (r === 'moderator') router.push('/dashboard/moderation');
-        else if (r === 'admin' || r === 'manager') router.push('/dashboard');
+        else if (r === 'admin' || r === 'manager' || r === 'employee') router.push('/dashboard');
         else if (r === 'model') router.push('/model');
         else router.push('/cabinet');
     };
