@@ -299,19 +299,44 @@ export class BookingsService {
   }
 
   /**
+   * Имена для отображения брони (модель/клиент) — для деталки и списков.
+   */
+  private async getBookingDisplayNames(id: string): Promise<{ modelName: string | null; modelSlug: string | null; clientLogin: string | null }> {
+    const rows = await this.db
+      .select({
+        modelName: modelProfiles.displayName,
+        modelSlug: modelProfiles.slug,
+        clientLogin: users.login,
+      })
+      .from(bookings)
+      .leftJoin(modelProfiles, eq(bookings.modelId, modelProfiles.id))
+      .leftJoin(users, eq(bookings.clientId, users.id))
+      .where(eq(bookings.id, id))
+      .limit(1);
+    return {
+      modelName: rows[0]?.modelName ?? null,
+      modelSlug: rows[0]?.modelSlug ?? null,
+      clientLogin: rows[0]?.clientLogin ?? null,
+    };
+  }
+
+  /**
    * Найти бронирование по ID с проверкой доступа — владелец-клиент, модель/менеджер/сотрудник
    * этой брони, или admin. Раньше GET /bookings/:id отдавал любую бронь любому залогиненному
    * пользователю (IDOR) — теперь видимость та же, что и у assertCanManage, плюс клиент-владелец.
+   * Возвращает бронь с display-именами (modelName/modelSlug/clientLogin) для карточки.
    */
-  async findByIdForViewer(id: string, actorUserId: string, actorRole: string, actorModelProfileId: string | null): Promise<Booking> {
+  async findByIdForViewer(id: string, actorUserId: string, actorRole: string, actorModelProfileId: string | null): Promise<Booking & { modelName: string | null; modelSlug: string | null; clientLogin: string | null }> {
     const booking = await this.findById(id);
     if (!booking) {
       throw new NotFoundException('Booking not found');
     }
+    const names = await this.getBookingDisplayNames(id);
     if (booking.clientId === actorUserId) {
-      return booking;
+      return { ...booking, ...names };
     }
-    return this.assertCanManage(id, actorUserId, actorRole, actorModelProfileId);
+    const managed = await this.assertCanManage(id, actorUserId, actorRole, actorModelProfileId);
+    return { ...managed, ...names };
   }
 
   /**

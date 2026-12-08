@@ -7,7 +7,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
-import { Calendar, Clock, DollarSign, Check, X, Eye, Filter, ChevronDown, CalendarClock, RefreshCw, AlertTriangle, MessageSquare } from 'lucide-react';
+import { Calendar, Clock, DollarSign, Check, X, Eye, Filter, ChevronDown, CalendarClock, RefreshCw, AlertTriangle, MessageSquare, Sparkles } from 'lucide-react';
 import { useDashboardTheme } from '@/components/DashboardThemeContext';
 import { dashboardTone } from '@/lib/dashboard-tone';
 import { api, type BookingRecord } from '@/lib/api-client';
@@ -319,6 +319,7 @@ export default function BookingsPage() {
               <th className={`${t.th} px-6 py-4`}>Длительность</th>
               <th className={`${t.th} px-6 py-4 min-w-[130px]`}>Локация</th>
               <th className={`${t.th} px-6 py-4`}>Сумма</th>
+              <th className={`${t.th} px-6 py-4 text-center`}>Программы</th>
               <th className={`${t.th} px-6 py-4 min-w-[200px] text-center`}>Статус</th>
               <th className={`${t.th} px-6 py-4`}>Действия</th>
             </tr>
@@ -326,13 +327,13 @@ export default function BookingsPage() {
           <tbody>
             {isLoading ? (
               <tr>
-                <td colSpan={9} className={`px-6 py-12 text-center text-sm ${t.muted}`}>
+                <td colSpan={10} className={`px-6 py-12 text-center text-sm ${t.muted}`}>
                   Загрузка...
                 </td>
               </tr>
             ) : filteredBookings.length === 0 ? (
               <tr>
-                <td colSpan={9} className={`px-6 py-12 text-center text-sm ${t.muted}`}>
+                <td colSpan={10} className={`px-6 py-12 text-center text-sm ${t.muted}`}>
                   {bookings.length === 0 ? 'Бронирований пока нет' : 'Нет совпадений'}
                 </td>
               </tr>
@@ -376,6 +377,21 @@ export default function BookingsPage() {
                   </td>
                   <td className={`px-6 py-4 text-sm font-semibold ${accent}`}>
                     {parseFloat(booking.totalAmount).toLocaleString('ru-RU')} {booking.currency ?? '₽'}
+                  </td>
+                  <td className="px-6 py-4 text-center">
+                    {booking.programs && booking.programs.length > 0 ? (
+                      <span
+                        title={booking.programs.map((p) => p.russianName || p.name).join(', ')}
+                        className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
+                          L ? 'border-[#c8a951] bg-[#fdf6e3] text-[#8a6d1a]' : 'border-[#d4af37]/30 bg-[#d4af37]/10 text-[#d4af37]'
+                        }`}
+                      >
+                        <Sparkles className="h-3 w-3" />
+                        {booking.programs.length}
+                      </span>
+                    ) : (
+                      <span className={`text-xs ${t.muted}`}>—</span>
+                    )}
                   </td>
                   <td className="px-6 py-4 text-center">
                     <span className={`rounded-full border px-3 py-1 text-xs font-semibold ${getStatusColor(booking.status)}`}>
