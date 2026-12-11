@@ -6,7 +6,6 @@ import { requestTelegramApi } from '../notifications/telegram-http.util';
 import { SupportChatStore } from './support-chat.store';
 import { issueSupportOperatorToken, type OperatorIdentity, SUPPORT_OPERATOR_URL, SUPPORT_OPERATOR_USERNAME, verifySupportInitData, verifySupportOperatorToken } from './support-operator-auth';
 
-export const SUPPORT_TELEGRAM_HREF = 'https://t.me/love_manager_msk';
 export const SUPPORT_SESSION_SECONDS = 30 * 24 * 60 * 60;
 const TOKEN = /^[a-f0-9]{48}$/;
 const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
@@ -93,7 +92,7 @@ export class SupportChatService {
     let healthy = false;
     try { if (operator?.expectedUsername === SUPPORT_OPERATOR_USERNAME) healthy = await this.store.ready(); } catch { /* Fail closed on partial migrations. */ }
     return { available: healthy, operatorConnected: Boolean(healthy && operator?.boundAt
-      && operator.telegramUserId && DECIMAL_ID.test(operator.telegramUserId)), telegramHref: SUPPORT_TELEGRAM_HREF };
+      && operator.telegramUserId && DECIMAL_ID.test(operator.telegramUserId)) };
   }
 
   private async requireThread(token?: string) {

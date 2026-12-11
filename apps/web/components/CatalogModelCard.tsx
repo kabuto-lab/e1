@@ -118,7 +118,7 @@ export function CatalogModelCard({
   return (
     <article
       onClick={() => router.push(profileHref)}
-      className="pub-card pub-hover-gold group relative flex h-[440px] w-full cursor-pointer flex-col overflow-hidden rounded-[20px] shadow-[0_14px_36px_-22px_rgba(0,0,0,0.55)] transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_22px_44px_-20px_rgba(0,0,0,0.35)]"
+      className="pub-card pub-hover-gold group relative flex h-auto w-full cursor-pointer flex-col overflow-hidden rounded-[20px] shadow-[0_14px_36px_-22px_rgba(0,0,0,0.55)] transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_22px_44px_-20px_rgba(0,0,0,0.35)]"
     >
       {/* Шапка карточки: Имя, возраст + избранное */}
       <div className="flex h-[50px] shrink-0 items-center justify-between gap-2 px-4">
@@ -151,9 +151,10 @@ export function CatalogModelCard({
         </div>
       </div>
 
-      {/* Фото: настоящая ссылка поверх, предпросмотр по 9 зонам считается через onMouseMove без накладок */}
+      {/* Фото 3:4 (как в кабинете модели): фиксированное соотношение сторон, а не flex-1 внутри h-[440px] —
+          иначе на узких мобильных колонках фото вытягивалось в 9:16 */}
       <div
-        className="pub-surface-2 relative min-h-0 flex-1 overflow-hidden"
+        className="pub-surface-2 relative aspect-[3/4] w-full shrink-0 overflow-hidden"
         onMouseMove={(e) => {
           if (media.length <= 1) return;
           const rect = e.currentTarget.getBoundingClientRect();

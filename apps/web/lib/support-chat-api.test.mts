@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createSupportChatClient, isPublicSupportRoute, serializeSupportSession, SUPPORT_CHAT_TELEGRAM, SupportChatError, supportAttempt } from './support-chat-api.ts';
+import { createSupportChatClient, isPublicSupportRoute, serializeSupportSession, SupportChatError, supportAttempt } from './support-chat-api.ts';
 
 const id = 'a4d5fcee-5f5c-431c-b213-5f19862d6bc9';
 const messageId = 'c48b590b-206e-434d-85ce-fbc4ec83c4e6';
@@ -11,7 +11,7 @@ const mock = (callback: (path: string, init?: RequestInit) => Promise<Response>)
 
 test('public support sends only fixed same-origin requests and no account credentials', async () => {
   const calls: { path: string; init?: RequestInit }[] = [];
-  const api = createSupportChatClient(mock(async (path, init) => { calls.push({ path, init }); return json({ available: true, telegramHref: SUPPORT_CHAT_TELEGRAM }); }));
+  const api = createSupportChatClient(mock(async (path, init) => { calls.push({ path, init }); return json({ available: true }); }));
   await api.status();
   assert.equal(calls[0].path, '/api/support-chat/status');
   assert.equal(calls[0].init?.credentials, 'same-origin');
@@ -30,9 +30,9 @@ test('opening a guest session posts an empty JSON object and keeps HttpOnly-cook
   assert.equal(new Headers(init?.headers).get('cookie'), null);
 });
 
-test('a configured support destination cannot be replaced by an arbitrary response URL', async () => {
-  const api = createSupportChatClient(mock(async () => json({ available: false, telegramHref: 'https://evil.invalid/steal' })));
-  assert.deepEqual(await api.status(), { available: false, telegramHref: SUPPORT_CHAT_TELEGRAM });
+test('public support status exposes only availability flags', async () => {
+  const api = createSupportChatClient(mock(async () => json({ available: false })));
+  assert.deepEqual(await api.status(), { available: false });
 });
 
 test('a persisted visitor message is returned with its stable client identity', async () => {
@@ -141,9 +141,9 @@ test('closing the widget propagates cancellation to the network request', async 
 
 test('concurrent opens share one cookie bootstrap and only restart after it settles', async () => {
   let calls = 0;
-  let resolve!: (value: { available: boolean; telegramHref: string; messages: [] }) => void;
-  const first = new Promise<{ available: boolean; telegramHref: string; messages: [] }>(done => { resolve = done; });
-  const value = { available: true, telegramHref: SUPPORT_CHAT_TELEGRAM, messages: [] as [] };
+  let resolve!: (value: { available: boolean; messages: [] }) => void;
+  const first = new Promise<{ available: boolean; messages: [] }>(done => { resolve = done; });
+  const value = { available: true, messages: [] as [] };
   const open = serializeSupportSession(async () => { calls += 1; return calls === 1 ? first : value; });
   const a = open(); const b = open();
   assert.equal(a, b);
@@ -155,7 +155,7 @@ test('concurrent opens share one cookie bootstrap and only restart after it sett
 
 test('a failed bootstrap is released for a later explicit retry', async () => {
   let calls = 0;
-  const open = serializeSupportSession(async () => { calls += 1; if (calls === 1) throw new SupportChatError('offline'); return { available: true, telegramHref: SUPPORT_CHAT_TELEGRAM, messages: [] }; });
+  const open = serializeSupportSession(async () => { calls += 1; if (calls === 1) throw new SupportChatError('offline'); return { available: true, messages: [] }; });
   await assert.rejects(open());
   assert.equal((await open()).available, true);
   assert.equal(calls, 2);

@@ -75,7 +75,7 @@ describe('SupportChatService', () => {
 
   it('accepts guest support before binding and reports the operator connection honestly', async () => {
     const f = fixture(false);
-    expect(await f.service.getPublicStatus()).toEqual({ available: true, operatorConnected: false, telegramHref: 'https://t.me/love_manager_msk' });
+    expect(await f.service.getPublicStatus()).toEqual({ available: true, operatorConnected: false });
     expect(await f.service.openSession()).toMatchObject({ available: true, operatorConnected: false, messages: [] });
     expect(f.store.createThread).toHaveBeenCalled();
     f.operator.boundAt = new Date(); f.operator.telegramUserId = '-100123';
@@ -91,7 +91,7 @@ describe('SupportChatService', () => {
 
   it('does not advertise support when the bound operator configuration names another account', async () => {
     const f = fixture(); f.operator.expectedUsername = 'another_operator';
-    expect(await f.service.getPublicStatus()).toEqual({ available: false, operatorConnected: false, telegramHref: 'https://t.me/love_manager_msk' });
+    expect(await f.service.getPublicStatus()).toEqual({ available: false, operatorConnected: false });
     await expect(f.service.sendMessage(TOKEN, randomUUID(), 'Hello')).rejects.toBeInstanceOf(ServiceUnavailableException);
     expect(f.store.visitorMessage).not.toHaveBeenCalled(); expect(wire).not.toHaveBeenCalled();
   });

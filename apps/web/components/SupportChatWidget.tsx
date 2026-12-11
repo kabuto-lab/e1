@@ -14,7 +14,7 @@ const api = createSupportChatClient();
 const openSession = serializeSupportSession(() => api.session());
 type Phase = 'loading' | 'ready' | 'fallback' | 'error';
 const dateLabel = (value: string) => new Date(value).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
-const errorText = (error: unknown) => error instanceof SupportChatError ? error.message : 'Не удалось подключить чат. Попробуйте ещё раз или напишите в Telegram.';
+const errorText = (error: unknown) => error instanceof SupportChatError ? error.message : 'Не удалось подключить чат. Попробуйте ещё раз или напишите на почту поддержки.';
 
 export default function SupportChatWidget() {
   const pathname = usePathname();

@@ -4,7 +4,6 @@ import Link from 'next/link';
 import Logo from '@/components/Logo';
 import { useAuthOrGuest } from '@/components/AuthProvider';
 import { useMassageMode } from '@/hooks/useMassageMode';
-import { SUPPORT_TELEGRAM_DISPLAY, SUPPORT_TELEGRAM_HREF } from '@/lib/support-contacts';
 
 interface FooterProps {
   variant?: 'default' | 'home';
@@ -23,8 +22,7 @@ export function Footer({ variant = 'default' }: FooterProps) {
             <div>
               <Logo className="text-xl" />
               <p className="pub-text-muted mt-2 font-body text-sm">Проверенные анкеты моделей в Москве, Петербурге и Сочи</p>
-              <div className="pub-text-muted mt-4 flex flex-col gap-1.5 font-body text-sm sm:flex-row sm:gap-5">
-                <a href={SUPPORT_TELEGRAM_HREF} target="_blank" rel="noopener noreferrer" className="w-fit transition-colors hover:text-[#d4af37]">{SUPPORT_TELEGRAM_DISPLAY}</a>
+              <div className="pub-text-muted mt-4 flex flex-col gap-1.5 font-body text-sm">
                 <a href="mailto:ssuppor7mail@yandex.ru" className="w-fit break-all transition-colors hover:text-[#d4af37]">ssuppor7mail@yandex.ru</a>
               </div>
             </div>
@@ -89,9 +87,6 @@ export function Footer({ variant = 'default' }: FooterProps) {
           </a>
         </div>
         <div className="pub-text-faint mt-4 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 font-body text-[11px]">
-          <a href={SUPPORT_TELEGRAM_HREF} target="_blank" rel="noopener noreferrer" className="transition-colors hover:text-[#d4af37]">
-            {SUPPORT_TELEGRAM_DISPLAY}
-          </a>
           <a href="mailto:ssuppor7mail@yandex.ru" className="transition-colors hover:text-[#d4af37]">
             ssuppor7mail@yandex.ru
           </a>
