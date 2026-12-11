@@ -167,7 +167,8 @@ function ModelShell({ children }: { children: ReactNode }) {
       </button>
 
       <div className="lg:ml-64">
-        <main className="min-h-dvh p-4 pt-14 lg:p-6 lg:pt-6">
+        {/* pb-24/lg:pb-28 — запас снизу под плавающую кнопку «Поддержка» (~74px), чтобы не перекрывала «Далее» в мастере */}
+        <main className="min-h-dvh p-4 pb-24 pt-14 lg:p-6 lg:pb-28 lg:pt-6">
           <div className="mx-auto max-w-[900px]">{children}</div>
         </main>
       </div>
