@@ -198,14 +198,12 @@ test('self-profile full form does not overwrite separately saved contacts', asyn
 function catalogScreen() {
   const requests = [];
   const scope = {
-    URLSearchParams, selectedCity: '', selectedCountry: '',
-    filters: { availabilityStatus: '', verificationStatus: '', eliteStatus: false, orderBy: 'rating', order: 'desc',
-      ageMin: 0, ageMax: 0, limit: 15, offset: 30, district: '', heightMin: 0, heightMax: 0,
-      weightMin: 0, weightMax: 0, bustMin: 0, bustMax: 0, priceMin: 0, priceMax: 0 },
-    setSelectedCity(value) { scope.selectedCity = value; }, setSelectedCountry(value) { scope.selectedCountry = value; },
-    setFilters(update) { scope.filters = update(scope.filters); },
+    URLSearchParams, selectedCity: '',
+    query: { orderBy: 'rating', order: 'desc', limit: 15, offset: 30, onlyOnline: false },
+    setSelectedCity(value) { scope.selectedCity = value; },
+    setQuery(update) { scope.query = update(scope.query); },
     setLoading() {}, setCatalogError(value) { scope.error = value; },
-    setAllModels(value) { scope.models = value; }, setGeoModels() {}, setTotalCount(value) { scope.total = value; },
+    setAllModels(value) { scope.models = value; }, setTotalCount(value) { scope.total = value; },
     setStats(value) { scope.stats = value; }, processModel(value) { return value; }, apiUrl(value) { return value; },
     async fetch(value) {
       requests.push(value);
@@ -215,37 +213,31 @@ function catalogScreen() {
     },
   };
   return { scope, requests, select: realFunction('catalog', 'handleLocationSelect', scope),
-    reset: realFunction('catalog', 'resetAllFilters', scope), load: realFunction('catalog', 'loadModels', scope) };
+    load: realFunction('catalog', 'loadModels', scope) };
 }
 
 test('catalog city selection resets pagination and requests the server city filter with its total count', async () => {
   const page = catalogScreen();
-  page.select('', 'Казань');
+  page.select('', 'Сочи');
   await page.load();
   const query = new URL(page.requests.find((value) => value.startsWith('/models?')), 'http://local.invalid').searchParams;
-  assert.equal(query.get('city'), 'Казань');
-  assert.equal(query.get('country'), null);
+  assert.equal(query.get('city'), 'Сочи');
   assert.equal(query.get('offset'), null);
   assert.equal(query.get('limit'), '15');
-  assert.equal(page.scope.filters.offset, 0);
+  assert.equal(page.scope.query.offset, 0);
   assert.equal(page.scope.total, 17);
   assert.deepEqual(plain(page.scope.models), [{ id: 'city-result' }]);
   assert.equal(page.scope.error, null);
 });
 
-test('catalog reset clears city, ranges and offset before requesting the complete catalog', async () => {
+test('catalog switching back to all cities clears city and resets offset', async () => {
   const page = catalogScreen();
   page.select('', 'Сочи');
-  page.scope.filters.ageMin = 30;
-  page.scope.filters.priceMin = 5000;
-  page.scope.filters.offset = 15;
-  page.reset();
+  page.scope.query.offset = 15;
+  page.select('', '');
   await page.load();
   const query = new URL(page.requests.find((value) => value.startsWith('/models?')), 'http://local.invalid').searchParams;
   assert.equal(query.has('city'), false);
-  assert.equal(query.has('country'), false);
-  assert.equal(query.has('ageMin'), false);
   assert.equal(query.has('offset'), false);
-  assert.equal(page.scope.filters.priceMin, 0);
-  assert.equal(page.scope.filters.offset, 0);
+  assert.equal(page.scope.query.offset, 0);
 });

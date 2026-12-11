@@ -33,10 +33,10 @@ export const Hero = () => {
                     <div className="mx-auto max-w-[1200px] px-6 md:px-10">
                         <h1 className="font-display text-[1.75rem] font-bold leading-[1.12] text-white sm:text-[2.25rem] md:text-[3rem] lg:text-[3.75rem]">
                             Ваши желания. Ваш&nbsp;выбор.<br />
-                            <span className="text-gradient-gold">Наша защита.</span>
+                            <span className="text-gradient-gold">Проверенные анкеты.</span>
                         </h1>
                         <p className="mt-5 max-w-[34rem] font-body text-sm leading-relaxed text-white/70 md:mt-6 md:text-lg">
-                            Выбирайте девушек из каталога подтверждённых профилей и бронируйте встречи с защитой оплаты.
+                            Выбирайте моделей из каталога подтверждённых профилей и связывайтесь с ними напрямую.
                         </p>
                         {/* Кнопок и списка пунктов здесь больше нет — каталог идёт сразу следующей секцией. */}
                     </div>

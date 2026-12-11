@@ -150,13 +150,13 @@ export class ContactService {
 
     try {
       const topic = dto.subject?.trim();
-      const booking = dto.bookingNumber?.trim();
-      const metaText = [topic ? `Тема: ${topic}` : null, booking ? `Бронь: ${booking}` : null]
+      const modelLink = dto.modelLink?.trim();
+      const metaText = [topic ? `Тема: ${topic}` : null, modelLink ? `Анкета: ${modelLink}` : null]
         .filter(Boolean)
         .join('\n');
       const metaHtml = [
         topic ? `<p><strong>Тема:</strong> ${escapeHtml(topic)}</p>` : '',
-        booking ? `<p><strong>Бронь:</strong> ${escapeHtml(booking)}</p>` : '',
+        modelLink ? `<p><strong>Анкета:</strong> ${escapeHtml(modelLink)}</p>` : '',
       ].join('');
 
       await transporter.sendMail({

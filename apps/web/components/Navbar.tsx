@@ -2,6 +2,6 @@
 
 import { Header } from '@/components/Header';
 
-export function Navbar() {
-  return <Header variant="home" />;
+export function Navbar({ showCitySwitcher = false }: { showCitySwitcher?: boolean }) {
+  return <Header variant="home" showCitySwitcher={showCitySwitcher} />;
 }

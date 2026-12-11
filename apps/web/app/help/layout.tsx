@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 
 export const metadata: Metadata = {
   title: 'Вопросы и ответы — My Muse',
-  description: 'Как проходит бронирование, когда списываются деньги и что делать, если возникла проблема.',
+  description: 'Как выбрать проверенную анкету модели, связаться с ней напрямую и разместить свою анкету в каталоге.',
 };
 
 export default function HelpLayout({ children }: { children: ReactNode }) {

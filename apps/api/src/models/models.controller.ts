@@ -3,6 +3,7 @@
  */
 
 import { Controller, Get, Post, Put, Delete, Body, Param, Query, Res, UseGuards, Request, BadRequestException, NotFoundException, ForbiddenException } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
 import { IsString, IsOptional, IsNumber, IsEnum, IsArray, IsBoolean, IsUUID, MinLength, MaxLength, Min, ValidateNested, ArrayMaxSize } from 'class-validator';
@@ -311,16 +312,33 @@ export class ModelsController {
     return this.modelsService.sendContactRequestNotification(id, body.telegramId, body.telegramUsername);
   }
 
-  @Get(':slug')
-  @ApiOperation({ summary: 'Профиль модели по slug (только опубликованные и верифицированные)' })
-  @ApiResponse({ status: 200, description: 'Профиль найден' })
+  /** Строго до @Get(':slug') — телефон подгружается отдельно по клику «Показать телефон». */
+  @Get(':slug/phone')
+  @Throttle({ default: { limit: 20, ttl: 60000 } })
+  @ApiOperation({ summary: 'Публичный телефон модели (по клику на сайте, без привязки к брони)' })
+  @ApiResponse({ status: 200, description: 'Телефон модели или null, если не указан' })
   @ApiResponse({ status: 404, description: 'Профиль не найден' })
-  async getBySlug(@Param('slug') slug: string): Promise<ModelProfileWithPrograms> {
+  async getPublicPhone(@Param('slug') slug: string): Promise<{ phone: string | null }> {
     const profile = await this.modelsService.findBySlugPublic(slug);
     if (!profile) {
       throw new NotFoundException('Model profile not found');
     }
-    return this.withPrograms(profile);
+    return { phone: profile.contactPhone?.trim() || null };
+  }
+
+  @Get(':slug')
+  @ApiOperation({ summary: 'Профиль модели по slug (только опубликованные и верифицированные)' })
+  @ApiResponse({ status: 200, description: 'Профиль найден' })
+  @ApiResponse({ status: 404, description: 'Профиль не найден' })
+  async getBySlug(@Param('slug') slug: string) {
+    const profile = await this.modelsService.findBySlugPublic(slug);
+    if (!profile) {
+      throw new NotFoundException('Model profile not found');
+    }
+    // Телефон и email не отдаём в открытом JSON анкеты — телефон запрашивается по клику (/phone).
+    const withPrograms = await this.withPrograms(profile);
+    const { contactPhone: _phone, contactEmail: _email, ...publicProfile } = withPrograms;
+    return publicProfile;
   }
 
   @Post()

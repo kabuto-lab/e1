@@ -1,4 +1,4 @@
-import { ContactMethod, Role } from "@/enums";
+import { ContactMethod } from "@/enums";
 import { Check, ChevronDown } from 'lucide-react';
 import { useEffect, useRef, useState } from "react";
 import { CONTACT_METHOD_ICONS, CONTACT_METHOD_LABELS, CONTACT_METHOD_PLACEHOLDERS } from "./constants";
@@ -17,12 +17,8 @@ function RequirementItem({ met, children }: { met: boolean; children: React.Reac
 }
 
 interface IProps {
-    role: Role;
-    onChangeRole: (role: Role) => void;
     password: string;
     onChangePassword: (password: string) => void;
-    companyName: string;
-    onChangeCompanyName: (companyName: string) => void;
     contactMethod: ContactMethod;
     onChangeContactMethod: (contactMethod: ContactMethod) => void;
     contactValue: string;
@@ -31,7 +27,7 @@ interface IProps {
     onChangeRegLogin: (regLogin: string) => void;
 }
 
-export const RegfistrationForm = ({ role, onChangeRole, password, onChangePassword, companyName, onChangeCompanyName, contactMethod, onChangeContactMethod, contactValue, onChangeContactValue, regLogin, onChangeRegLogin }: IProps) => {
+export const RegfistrationForm = ({ password, onChangePassword, contactMethod, onChangeContactMethod, contactValue, onChangeContactValue, regLogin, onChangeRegLogin }: IProps) => {
     const [contactMethodOpen, setContactMethodOpen] = useState(false);
     const contactMethodRef = useRef<HTMLDivElement>(null);
 
@@ -59,29 +55,11 @@ export const RegfistrationForm = ({ role, onChangeRole, password, onChangePasswo
 
     return (
         <>
-            <div className="mb-4">
-                <label className="block font-body text-xs font-medium text-white/40 uppercase tracking-[0.08em] mb-2">
-                    Я регистрируюсь как
-                </label>
-                <div className="grid grid-cols-3 gap-2">
-                    {([
-                        [Role.Client, 'Клиент'],
-                        [Role.Model, 'Модель'],
-                        [Role.Manager, 'Менеджер'],
-                    ] as [Role, string][]).map(([r, label]) => (
-                        <button
-                            key={r}
-                            type="button"
-                            onClick={() => onChangeRole(r)}
-                            className={`rounded-lg border py-2 font-body text-xs sm:text-sm font-medium transition-all ${role === r
-                                ? 'border-[#d4af37]/40 bg-[#d4af37]/10 text-[#d4af37]'
-                                : 'border-white/[0.08] text-white/35 hover:border-white/20 hover:text-white/60'
-                                }`}
-                        >
-                            {label}
-                        </button>
-                    ))}
-                </div>
+            <div className="mb-5 rounded-lg border border-[#d4af37]/25 bg-[#d4af37]/[0.06] px-3.5 py-3">
+                <p className="font-body text-sm font-semibold text-[#d4af37]">Регистрация модели</p>
+                <p className="mt-0.5 font-body text-xs leading-relaxed text-white/40">
+                    Создайте аккаунт, чтобы заполнить анкету, загрузить фотографии и пройти верификацию.
+                </p>
             </div>
 
             <div className="mb-4">
@@ -134,7 +112,7 @@ export const RegfistrationForm = ({ role, onChangeRole, password, onChangePasswo
                 </div>
             </div>
 
-            {(role === Role.Model || role === Role.Manager) && (
+            {(
                 <div className="mb-4 space-y-3">
                     <div>
                         <label className="block font-body text-xs font-medium text-white/40 uppercase tracking-[0.08em] mb-2">
@@ -207,20 +185,6 @@ export const RegfistrationForm = ({ role, onChangeRole, password, onChangePasswo
                 </div>
             )}
 
-            {role === Role.Manager && (
-                <div className="mb-4">
-                    <label className="block font-body text-xs font-medium text-white/40 uppercase tracking-[0.08em] mb-2">
-                        Компания / агентство
-                    </label>
-                    <input
-                        type="text"
-                        value={companyName}
-                        onChange={(e) => onChangeCompanyName(e.target.value)}
-                        placeholder="Elite Agency"
-                        className="input"
-                    />
-                </div>
-            )}
         </>
     )
 }

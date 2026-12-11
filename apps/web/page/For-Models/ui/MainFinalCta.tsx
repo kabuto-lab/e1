@@ -25,20 +25,11 @@ export const MainFinalCta = () => (
 
             <div className="mt-2 flex flex-wrap items-center justify-center gap-4 max-[610px]:w-full max-[610px]:flex-col">
                 <Link
-                    href="/login?tab=register&role=model"
+                    href="/login?tab=register"
                     className="btn-primary btn-hero-frosted justify-center max-[610px]:w-full"
                     onClick={() => ymGoal('register_cta_click', { role: 'model', section: 'final_cta' })}
                 >
-                    <span className="site-header-cta-enter__label !text-[13px]">Я модель</span>
-                </Link>
-                {/* Вторая кнопка — тот же .btn-secondary, что «Добавить моделей» в карточке
-                    «Единый кабинет менеджера» и в герое страницы. */}
-                <Link
-                    href="/login?tab=register&role=manager"
-                    className="btn-secondary justify-center max-[610px]:w-full"
-                    onClick={() => ymGoal('register_cta_click', { role: 'manager', section: 'final_cta' })}
-                >
-                    <span className="site-header-cta-enter__label !text-[13px]">Я менеджер</span>
+                    <span className="site-header-cta-enter__label !text-[13px]">Разместить анкету</span>
                 </Link>
             </div>
 

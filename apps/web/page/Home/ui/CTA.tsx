@@ -7,15 +7,15 @@ export const CTA = () => {
     const isMassage = useMassageMode();
 
     return (
-        <section className="relative border-t border-white/[0.06] py-12 md:py-16">
+        <section className="pub-border relative border-t py-12 md:py-16">
             <div className="mx-auto max-w-[800px] px-6 text-center md:px-10">
-                <h2 className="font-display text-3xl font-bold leading-tight text-white md:text-4xl">
-                    {isMassage.enabled ? 'Готовы начать?' : 'Выберите модель и время встречи'}
+                <h2 className={`font-display text-3xl font-bold leading-tight md:text-4xl ${isMassage.enabled ? 'text-white' : 'pub-text'}`}>
+                    {isMassage.enabled ? 'Готовы начать?' : 'Выберите модель в своём городе'}
                 </h2>
-                <p className="mx-auto mb-8 mt-4 max-w-2xl font-body text-base leading-relaxed text-white/60 md:text-lg">
+                <p className={`mx-auto mb-8 mt-4 max-w-2xl font-body text-base leading-relaxed md:text-lg ${isMassage.enabled ? 'text-white/60' : 'pub-text-2'}`}>
                     {isMassage.enabled
                         ? 'Выберите мастера и забронируйте программу всего за несколько минут.'
-                        : 'Каталог открыт без регистрации. Создайте аккаунт, когда захотите управлять бронированием онлайн.'}
+                        : 'Каталог и контакты моделей открыты без регистрации. А если вы модель — создайте аккаунт и разместите свою анкету.'}
                 </p>
                 <div className="flex flex-wrap justify-center gap-4">
                     {isMassage.enabled ? (
@@ -32,7 +32,7 @@ export const CTA = () => {
                             </Link>
                             {/* Тот же .btn-secondary, что у кнопок в карточках и в финальном CTA страницы «Для моделей». */}
                             <Link href="/login?tab=register" className="btn-secondary">
-                                <span className="site-header-cta-enter__label !text-[13px]">Создать аккаунт</span>
+                                <span className="site-header-cta-enter__label !text-[13px]">Разместить анкету</span>
                             </Link>
                         </>
                     )}

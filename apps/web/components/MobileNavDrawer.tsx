@@ -247,7 +247,7 @@ export function MobileNavDrawer({ open, onOpenChange, items: itemsOverride }: IP
       <div
         ref={panelRef}
         id="mobile-drawer-panel"
-        className={`mobile-nav-drawer-panel absolute right-0 top-0 flex h-full w-[80vw] max-w-sm flex-col transition-transform duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)] touch-pan-y overflow-y-auto overscroll-contain pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[max(1.25rem,env(safe-area-inset-top))] pl-6 pr-5 ${open ? 'translate-x-0' : 'translate-x-full'}`}
+        className={`mobile-nav-drawer-panel pub-page absolute right-0 top-0 flex h-full w-[80vw] max-w-sm flex-col transition-transform duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)] touch-pan-y overflow-y-auto overscroll-contain pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[max(1.25rem,env(safe-area-inset-top))] pl-6 pr-5 ${open ? 'translate-x-0' : 'translate-x-full'}`}
         onTouchStart={onTouchStart}
         onTouchMove={onTouchMove}
         onTouchEnd={onTouchEnd}
@@ -257,7 +257,7 @@ export function MobileNavDrawer({ open, onOpenChange, items: itemsOverride }: IP
           className="pointer-events-none absolute left-2 top-1/2 h-10 w-1 -translate-y-1/2 rounded-sm bg-[#d4af37]/25"
           aria-hidden
         />
-        <div className="mb-8 border-b border-white/[0.08] pb-5">
+        <div className="mb-8 border-b pub-border pb-5">
           <Link
             href="/"
             onClick={close}
@@ -271,17 +271,17 @@ export function MobileNavDrawer({ open, onOpenChange, items: itemsOverride }: IP
               Меню
             </p>
             {user ? (
-              <p className="mt-2 truncate font-body text-sm text-white/70" title={user.email}>
+              <p className="mt-2 truncate font-body text-sm pub-text-2" title={user.email}>
                 {user.email}
               </p>
             ) : (
-              <p className="mt-2 font-body text-sm text-white/45">Гость</p>
+              <p className="mt-2 font-body text-sm pub-text-muted">Гость</p>
             )}
           </div>
           <button
             ref={closeBtnRef}
             type="button"
-            className="shrink-0 p-2 text-xl leading-none text-white/45 transition-colors hover:text-[#d4af37] focus:outline-none focus-visible:text-[#d4af37]"
+            className="shrink-0 p-2 text-xl leading-none pub-text-muted transition-colors hover:text-[#d4af37] focus:outline-none focus-visible:text-[#d4af37]"
             aria-label="Закрыть меню"
             onClick={close}
           >
@@ -339,7 +339,7 @@ export function MobileMenuTrigger({
       type="button"
       className={
         className ??
-        'relative flex h-11 w-11 shrink-0 flex-col items-center justify-center gap-[5px] rounded-xl bg-[rgba(6,6,8,0.88)] backdrop-blur-md xl:hidden focus:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]/40'
+        'relative flex h-11 w-11 shrink-0 flex-col items-center justify-center gap-[5px] pub-border pub-pill rounded-xl border backdrop-blur-md xl:hidden focus:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]/40'
       }
       aria-label={open ? 'Закрыть меню' : 'Открыть меню'}
       aria-expanded={open}

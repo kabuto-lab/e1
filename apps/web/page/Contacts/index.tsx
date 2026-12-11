@@ -12,7 +12,7 @@ const SUPPORT_EMAIL = 'ssuppor7mail@yandex.ru';
 const SUPPORT_HOURS = 'Ежедневно с 10:00 до 20:00 (МСК)';
 
 /** Темы обращения — по ТЗ страницы поддержки. */
-const SUBJECTS = ['Бронирование', 'Оплата', 'Отмена или спор', 'Профиль модели', 'Другой вопрос'] as const;
+const SUBJECTS = ['Анкета модели', 'Верификация', 'Размещение анкеты', 'Сотрудничество', 'Другой вопрос'] as const;
 
 const fieldCls =
     'w-full rounded-lg bg-white/[0.04] border border-white/[0.08] px-4 py-3 font-body text-sm text-white placeholder:text-white/20 focus:outline-none focus:border-[#d4af37]/40';
@@ -22,7 +22,7 @@ export const Contacts = () => {
     const [name, setName] = useState('');
     const [email, setEmail] = useState('');
     const [subject, setSubject] = useState('');
-    const [bookingNumber, setBookingNumber] = useState('');
+    const [modelLink, setModelLink] = useState('');
     const [message, setMessage] = useState('');
     const [error, setError] = useState('');
     const [success, setSuccess] = useState(false);
@@ -49,7 +49,7 @@ export const Contacts = () => {
                     name: name.trim(),
                     email: email.trim(),
                     subject,
-                    bookingNumber: bookingNumber.trim() || undefined,
+                    modelLink: modelLink.trim() || undefined,
                     message: message.trim(),
                 }),
             });
@@ -64,7 +64,7 @@ export const Contacts = () => {
             setName('');
             setEmail('');
             setSubject('');
-            setBookingNumber('');
+            setModelLink('');
             setMessage('');
         } catch {
             setError('Не удалось отправить сообщение. Попробуйте ещё раз или свяжитесь с нами другим способом.');
@@ -81,7 +81,7 @@ export const Contacts = () => {
                     Поддержка My Muse
                 </h1>
                 <p className="mt-4 font-body text-base leading-relaxed text-white/60">
-                    Поможем с бронированием, оплатой и вопросами по работе платформы.
+                    Поможем с вопросами по работе каталога, верификацией и размещением анкет.
                 </p>
             </header>
 
@@ -225,17 +225,17 @@ export const Contacts = () => {
                             </div>
 
                             <div>
-                                <label htmlFor="contact-booking" className={labelCls}>
-                                    Номер бронирования <span className="text-white/25">(необязательно)</span>
+                                <label htmlFor="contact-model-link" className={labelCls}>
+                                    Ссылка на анкету <span className="text-white/25">(необязательно)</span>
                                 </label>
                                 <input
-                                    id="contact-booking"
+                                    id="contact-model-link"
                                     type="text"
-                                    maxLength={64}
-                                    value={bookingNumber}
-                                    onChange={(e) => setBookingNumber(e.target.value)}
+                                    maxLength={200}
+                                    value={modelLink}
+                                    onChange={(e) => setModelLink(e.target.value)}
                                     className={fieldCls}
-                                    placeholder="Например, из письма или кабинета"
+                                    placeholder="https://…/models/anna"
                                 />
                             </div>
                         </div>

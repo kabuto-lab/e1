@@ -9,7 +9,8 @@ import EditableInfoRow from '@/components/EditableInfoRow';
 import { SelectDropdown } from '@/components/SelectDropdown';
 import { buildCityOptions } from '@/lib/cities';
 import { NumberStepperInput } from '@/components/NumberStepperInput';
-import { Check, AlertCircle, Loader2, X, Plus, User as UserIcon, Mail, Phone, Send, MessageCircle } from 'lucide-react';
+import Link from 'next/link';
+import { Check, AlertCircle, ChevronLeft, ChevronRight, Loader2, X, Plus, User as UserIcon, Mail, Phone, Send, MessageCircle } from 'lucide-react';
 import { ModelProfile, ModelProgram } from '@/types/model';
 import { ModelProgramSelectorCard } from '@/components/ModelProgramSelectorCard';
 
@@ -54,6 +55,15 @@ const VERIFICATION_COLOR: Record<string, string> = {
   verified: 'border-emerald-400/25 bg-emerald-400/10 text-emerald-300',
   rejected: 'border-red-400/25 bg-red-400/10 text-red-300',
 };
+
+const STEPS = [
+  { id: 'contacts', label: 'Контакты', title: 'Контакты для связи' },
+  { id: 'main', label: 'Основное', title: 'Основная информация' },
+  { id: 'params', label: 'Параметры', title: 'Параметры и город' },
+  { id: 'rates', label: 'Расценки', title: 'Расценки' },
+  { id: 'programs', label: 'Программы', title: 'Программы и услуги' },
+  { id: 'finish', label: 'Языки и теги', title: 'Языки и характер' },
+] as const;
 
 function TagInput({
   tags,
@@ -165,6 +175,7 @@ export default function ModelProfilePage() {
   const [me, setMe] = useState<Awaited<ReturnType<typeof api.getMe>> | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [step, setStep] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [languages, setLanguages] = useState<string[]>([]);
   const [psychotypeTags, setPsychotypeTags] = useState<string[]>([]);
@@ -288,12 +299,78 @@ export default function ModelProfilePage() {
     );
   }
 
+  const currentStep = STEPS[step];
+  const isLastStep = step === STEPS.length - 1;
+
+  const goNext = () => {
+    setError(null);
+    setStep((s) => Math.min(STEPS.length - 1, s + 1));
+    if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+  const goPrev = () => {
+    setError(null);
+    setStep((s) => Math.max(0, s - 1));
+    if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const saveButton = (
+    <button
+      type="submit"
+      disabled={saving}
+      className={`flex items-center gap-1.5 rounded-lg px-4 py-2.5 text-sm font-semibold transition-all disabled:opacity-50 ${
+        hasChanges
+          ? 'bg-gradient-to-r from-[#d4af37] to-[#b8941f] text-black hover:shadow-lg'
+          : 'border border-white/[0.08] bg-transparent text-gray-400 hover:border-white/20 hover:text-white'
+      }`}
+    >
+      {saving ? (
+        <>
+          <Loader2 className="h-4 w-4 animate-spin" />
+          Сохранение…
+        </>
+      ) : hasChanges ? (
+        'Сохранить'
+      ) : (
+        <>
+          <Check className="h-4 w-4" /> Сохранено
+        </>
+      )}
+    </button>
+  );
+
+  const navBar = (
+    <div className="flex items-center justify-between gap-3 border-t border-white/[0.06] pt-4">
+      <button
+        type="button"
+        onClick={goPrev}
+        disabled={step === 0 || saving}
+        className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.1] px-4 py-2.5 font-body text-sm font-medium text-white/70 transition-colors hover:border-white/25 hover:text-white disabled:pointer-events-none disabled:opacity-30"
+      >
+        <ChevronLeft className="h-4 w-4" aria-hidden />
+        Назад
+      </button>
+      <div className="flex items-center gap-2">
+        {step > 0 ? saveButton : null}
+        {!isLastStep ? (
+          <button
+            type="button"
+            onClick={goNext}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#d4af37] px-5 py-2.5 font-body text-sm font-semibold text-black transition-colors hover:bg-[#c49a2b]"
+          >
+            Далее
+            <ChevronRight className="h-4 w-4" aria-hidden />
+          </button>
+        ) : null}
+      </div>
+    </div>
+  );
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="font-display text-2xl font-bold text-white">Мой профиль</h1>
-          <p className="mt-1 font-body text-sm text-white/35">Редактируйте анкету и нажмите «Сохранить».</p>
+          <h1 className="font-display text-2xl font-bold text-white">Моя анкета</h1>
+          <p className="mt-1 font-body text-sm text-white/35">Заполняйте профиль по шагам — каждый блок сохраняется отдельно.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <span className={`rounded-full border px-3 py-1 font-body text-xs font-medium ${VERIFICATION_COLOR[profile.verificationStatus] ?? VERIFICATION_COLOR.pending}`}>
@@ -305,285 +382,327 @@ export default function ModelProfilePage() {
         </div>
       </div>
 
-      <Section title="Контакты">
-        <p className="-mt-2 font-body text-[11px] text-white/25">
-          Телефон, Email, Telegram и Whatsapp показываются клиенту только после успешной оплаты эскроу.
-        </p>
-        <div className="space-y-3">
-          <InfoRow icon={UserIcon} label="Логин" value={me?.login || '-'} />
-          <EditableInfoRow
-            icon={Phone}
-            label="Телефон"
-            value={profile.contactPhone}
-            inputType="tel"
-            placeholder="+7 900 000-00-00"
-            onSave={async (v) => {
-              const updated = await api.updateMyModelProfile(profile.id, { contactPhone: v || null });
-              setProfile(updated);
-            }}
-          />
-          <EditableInfoRow
-            icon={Mail}
-            label="Email"
-            value={profile.contactEmail}
-            inputType="email"
-            placeholder="your@email.com"
-            onSave={async (v) => {
-              const updated = await api.updateMyModelProfile(profile.id, { contactEmail: v || null });
-              setProfile(updated);
-            }}
-          />
-          <EditableInfoRow
-            icon={Send}
-            label="Telegram"
-            value={profile.contactTelegram}
-            placeholder="@username"
-            onSave={async (v) => {
-              const updated = await api.updateMyModelProfile(profile.id, { contactTelegram: v || null });
-              setProfile(updated);
-            }}
-          />
-          <EditableInfoRow
-            icon={MessageCircle}
-            label="Whatsapp"
-            value={profile.contactWhatsapp}
-            inputType="tel"
-            placeholder="+7 900 000-00-00"
-            onSave={async (v) => {
-              const updated = await api.updateMyModelProfile(profile.id, { contactWhatsapp: v || null });
-              setProfile(updated);
-            }}
+      {/* Шаги заполнения анкеты */}
+      <div className="rounded-2xl border border-white/[0.06] bg-[#141414]/80 p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="font-body text-xs text-white/35">
+            Шаг {step + 1} из {STEPS.length} · <span className="font-medium text-white/80">{currentStep.title}</span>
+          </p>
+          <p className="font-body text-[11px] text-white/30">
+            {hasChanges ? 'Есть несохранённые изменения' : 'Изменения сохранены'}
+          </p>
+        </div>
+        <div className="mt-3 h-1 w-full overflow-hidden rounded-full bg-white/[0.06]">
+          <div
+            className="h-full rounded-full bg-[#d4af37] transition-all duration-300"
+            style={{ width: `${((step + 1) / STEPS.length) * 100}%` }}
           />
         </div>
-      </Section>
+        <div className="mt-4 flex gap-1.5 overflow-x-auto pb-1 scrollbar-hide">
+          {STEPS.map((s, i) => {
+            const active = i === step;
+            const done = i < step;
+            return (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => { setError(null); setStep(i); }}
+                aria-current={active ? 'step' : undefined}
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 font-body text-xs font-medium transition-colors ${
+                  active
+                    ? 'bg-[#d4af37] text-black'
+                    : done
+                      ? 'border border-[#d4af37]/30 bg-[#d4af37]/10 text-[#d4af37]'
+                      : 'border border-white/[0.08] text-white/40 hover:border-white/20 hover:text-white/70'
+                }`}
+              >
+                {done ? <Check className="h-3 w-3" aria-hidden /> : <span className="tabular-nums opacity-70">{i + 1}</span>}
+                {s.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
 
       {error && (
-        <div className="flex items-center gap-2 rounded-xl border border-red-500/20 bg-red-500/5 px-4 py-3">
-          <AlertCircle className="h-4 w-4 shrink-0 text-red-400" />
+        <div className="flex items-start gap-2 rounded-xl border border-red-500/20 bg-red-500/5 px-4 py-3">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
           <p className="flex-1 font-body text-sm text-red-300">{error}</p>
-          <button type="button" onClick={() => setError(null)} className="text-red-400/50 hover:text-red-400">
+          <button type="button" onClick={() => setError(null)} className="text-red-400/50 hover:text-red-400" aria-label="Закрыть ошибку">
             <X className="h-4 w-4" />
           </button>
         </div>
       )}
 
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-        <Section title="Основная информация">
-          <div>
-            <label className={LABEL}>Имя / псевдоним</label>
-            <input {...register('displayName')} className={INPUT} placeholder="Например: Анна" />
-          </div>
-          <div>
-            <label className={LABEL}>Биография</label>
-            <textarea
-              {...register('biography')}
-              rows={5}
-              className={INPUT + ' resize-none'}
-              placeholder="Расскажите о себе, своих интересах и о том, как вам нравится проводить время с клиентами…"
-            />
-          </div>
-        </Section>
+      {/* Шаг 1 — Контакты (сохраняются по строке) */}
+      {step === 0 ? (
+        <div className="space-y-5">
+          <Section title="Контакты для связи">
+            <p className="-mt-2 font-body text-xs leading-relaxed text-white/35">
+              Телефон показывается посетителям на странице вашей анкеты по кнопке «Показать телефон». Нажмите на карандаш, чтобы изменить значение.
+            </p>
+            <div className="space-y-4">
+              <InfoRow icon={UserIcon} label="Логин" value={me?.login || '-'} />
+              <EditableInfoRow
+                icon={Phone}
+                label="Телефон"
+                value={profile.contactPhone}
+                inputType="tel"
+                placeholder="+7 900 000-00-00"
+                onSave={async (v) => {
+                  const updated = await api.updateMyModelProfile(profile.id, { contactPhone: v || null });
+                  setProfile(updated);
+                }}
+              />
+              <EditableInfoRow
+                icon={Mail}
+                label="Email"
+                value={profile.contactEmail}
+                inputType="email"
+                placeholder="your@email.com"
+                onSave={async (v) => {
+                  const updated = await api.updateMyModelProfile(profile.id, { contactEmail: v || null });
+                  setProfile(updated);
+                }}
+              />
+              <EditableInfoRow
+                icon={Send}
+                label="Telegram"
+                value={profile.contactTelegram}
+                placeholder="@username"
+                onSave={async (v) => {
+                  const updated = await api.updateMyModelProfile(profile.id, { contactTelegram: v || null });
+                  setProfile(updated);
+                }}
+              />
+              <EditableInfoRow
+                icon={MessageCircle}
+                label="Whatsapp"
+                value={profile.contactWhatsapp}
+                inputType="tel"
+                placeholder="+7 900 000-00-00"
+                onSave={async (v) => {
+                  const updated = await api.updateMyModelProfile(profile.id, { contactWhatsapp: v || null });
+                  setProfile(updated);
+                }}
+              />
+            </div>
+          </Section>
+          {navBar}
+        </div>
+      ) : (
+        <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+          {step === 1 ? (
+            <Section title="Основная информация">
+              <div>
+                <label className={LABEL}>Имя / псевдоним</label>
+                <input {...register('displayName')} className={INPUT} placeholder="Например: Анна" />
+              </div>
+              <div>
+                <label className={LABEL}>Биография</label>
+                <textarea
+                  {...register('biography')}
+                  rows={6}
+                  className={INPUT + ' resize-none'}
+                  placeholder="Расскажите о себе, своих интересах и о том, как вам нравится проводить время с клиентами…"
+                />
+              </div>
+            </Section>
+          ) : null}
 
-        <Section title="Расценки">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label className={LABEL}>За час (₽)</label>
-              <NumberStepperInput
-                value={formData.rateHourly ? Number(formData.rateHourly) : undefined}
-                onChange={(v) => setValue('rateHourly', v as any, { shouldDirty: true })}
-                min={0}
-                max={100000}
-                step={500}
-                placeholder="5 000"
-              />
-            </div>
-            <div>
-              <label className={LABEL}>Ночь (₽)</label>
-              <NumberStepperInput
-                value={formData.rateOvernight ? Number(formData.rateOvernight) : undefined}
-                onChange={(v) => setValue('rateOvernight', v as any, { shouldDirty: true })}
-                min={0}
-                max={500000}
-                step={1000}
-                placeholder="25 000"
-              />
-            </div>
-          </div>
-        </Section>
-
-        <Section title="Параметры">
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <div>
-              <label className={LABEL}>Возраст</label>
-              <NumberStepperInput
-                value={formData.physicalAttributes?.age}
-                onChange={(v) => setValue('physicalAttributes.age', v, { shouldDirty: true })}
-                min={18}
-                max={99}
-                placeholder="25"
-              />
-            </div>
-            <div>
-              <label className={LABEL}>Рост (см)</label>
-              <NumberStepperInput
-                value={formData.physicalAttributes?.height}
-                onChange={(v) => setValue('physicalAttributes.height', v, { shouldDirty: true })}
-                min={140}
-                max={220}
-                placeholder="168"
-              />
-            </div>
-            <div>
-              <label className={LABEL}>Вес (кг)</label>
-              <NumberStepperInput
-                value={formData.physicalAttributes?.weight}
-                onChange={(v) => setValue('physicalAttributes.weight', v, { shouldDirty: true })}
-                min={35}
-                max={150}
-                placeholder="55"
-              />
-            </div>
-            <div>
-              <label className={LABEL}>Грудь (размер)</label>
-              <NumberStepperInput
-                value={formData.physicalAttributes?.bustSize}
-                onChange={(v) => setValue('physicalAttributes.bustSize', v, { shouldDirty: true })}
-                min={1}
-                max={10}
-                placeholder="3"
-              />
-            </div>
-            <div>
-              <label className={LABEL}>Тип груди</label>
-              <SelectDropdown
-                value={formData.physicalAttributes?.bustType ?? ''}
-                onChange={(v) => setValue('physicalAttributes.bustType', v as any, { shouldDirty: true })}
-                options={[{ value: '', label: '—' }, ...BUST_TYPES]}
-              />
-            </div>
-            <div>
-              <label className={LABEL}>Фигура</label>
-              <SelectDropdown
-                value={formData.physicalAttributes?.bodyType ?? ''}
-                onChange={(v) => setValue('physicalAttributes.bodyType', v as any, { shouldDirty: true })}
-                options={[{ value: '', label: '—' }, ...BODY_TYPES]}
-              />
-            </div>
-            <div>
-              <label className={LABEL}>Темперамент</label>
-              <SelectDropdown
-                value={formData.physicalAttributes?.temperament ?? ''}
-                onChange={(v) => setValue('physicalAttributes.temperament', v as any, { shouldDirty: true })}
-                options={[{ value: '', label: '—' }, ...TEMPERAMENTS]}
-              />
-            </div>
-            <div>
-              <label className={LABEL}>Сексуальность</label>
-              <SelectDropdown
-                value={formData.physicalAttributes?.sexuality ?? ''}
-                onChange={(v) => setValue('physicalAttributes.sexuality', v as any, { shouldDirty: true })}
-                options={[{ value: '', label: '—' }, ...SEXUALITIES]}
-              />
-            </div>
-            <div>
-              <label className={LABEL}>Цвет волос</label>
-              <input {...register('physicalAttributes.hairColor')} className={INPUT} placeholder="Брюнетка" />
-            </div>
-            <div>
-              <label className={LABEL}>Цвет глаз</label>
-              <input {...register('physicalAttributes.eyeColor')} className={INPUT} placeholder="Карие" />
-            </div>
-            <div>
-              <label className={LABEL}>Город</label>
-              {/* Город — селект из lib/cities.ts (2026-11-24); свободный ввод только в TG-боте
-              <input {...register('physicalAttributes.city')} className={INPUT} placeholder="Москва" />
-              */}
-              <SelectDropdown
-                value={formData.physicalAttributes?.city ?? ''}
-                onChange={(v) => setValue('physicalAttributes.city', v, { shouldDirty: true })}
-                options={buildCityOptions(formData.physicalAttributes?.city)}
-              />
-            </div>
-            <div>
-              <label className={LABEL}>Страна</label>
-              <input {...register('physicalAttributes.country')} className={INPUT} placeholder="Россия" />
-            </div>
-          </div>
-        </Section>
-
-        <Section title="Программы и услуги">
-          <p className="-mt-2 font-body text-[11px] leading-relaxed text-white/35">
-            Отметьте всё, с чем работаете. Любые программы и дополнения исключают интим. Нажмите на знак вопроса, чтобы посмотреть состав и условия.
-          </p>
-          {programCatalog.length === 0 ? (
-            <p className="font-body text-sm text-white/30">Загрузка списка…</p>
-          ) : (
-            (['program', 'addon'] as const).map((kind) => (
-              <div key={kind} className="space-y-2.5">
-                <h3 className="font-display text-[11px] font-semibold uppercase tracking-wide text-white/45">
-                  {kind === 'program' ? 'Программы' : 'Дополнительные услуги'}
-                </h3>
-                <div className="grid grid-cols-1 items-start gap-2 md:grid-cols-2">
-                  {programCatalog.filter((program) => program.kind === kind).map((program) => (
-                    <ModelProgramSelectorCard
-                      key={program.id}
-                      program={program}
-                      checked={selectedProgramIds.includes(program.id)}
-                      onToggle={() => toggleProgram(program.id)}
-                    />
-                  ))}
+          {step === 2 ? (
+            <Section title="Параметры и город">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                <div>
+                  <label className={LABEL}>Город</label>
+                  <SelectDropdown
+                    value={formData.physicalAttributes?.city ?? ''}
+                    onChange={(v) => setValue('physicalAttributes.city', v, { shouldDirty: true })}
+                    options={buildCityOptions(formData.physicalAttributes?.city)}
+                  />
+                </div>
+                <div>
+                  <label className={LABEL}>Возраст</label>
+                  <NumberStepperInput
+                    value={formData.physicalAttributes?.age}
+                    onChange={(v) => setValue('physicalAttributes.age', v, { shouldDirty: true })}
+                    min={18}
+                    max={99}
+                    placeholder="25"
+                  />
+                </div>
+                <div>
+                  <label className={LABEL}>Рост (см)</label>
+                  <NumberStepperInput
+                    value={formData.physicalAttributes?.height}
+                    onChange={(v) => setValue('physicalAttributes.height', v, { shouldDirty: true })}
+                    min={140}
+                    max={220}
+                    placeholder="168"
+                  />
+                </div>
+                <div>
+                  <label className={LABEL}>Вес (кг)</label>
+                  <NumberStepperInput
+                    value={formData.physicalAttributes?.weight}
+                    onChange={(v) => setValue('physicalAttributes.weight', v, { shouldDirty: true })}
+                    min={35}
+                    max={150}
+                    placeholder="55"
+                  />
+                </div>
+                <div>
+                  <label className={LABEL}>Грудь (размер)</label>
+                  <NumberStepperInput
+                    value={formData.physicalAttributes?.bustSize}
+                    onChange={(v) => setValue('physicalAttributes.bustSize', v, { shouldDirty: true })}
+                    min={1}
+                    max={10}
+                    placeholder="3"
+                  />
+                </div>
+                <div>
+                  <label className={LABEL}>Тип груди</label>
+                  <SelectDropdown
+                    value={formData.physicalAttributes?.bustType ?? ''}
+                    onChange={(v) => setValue('physicalAttributes.bustType', v as any, { shouldDirty: true })}
+                    options={[{ value: '', label: '—' }, ...BUST_TYPES]}
+                  />
+                </div>
+                <div>
+                  <label className={LABEL}>Фигура</label>
+                  <SelectDropdown
+                    value={formData.physicalAttributes?.bodyType ?? ''}
+                    onChange={(v) => setValue('physicalAttributes.bodyType', v as any, { shouldDirty: true })}
+                    options={[{ value: '', label: '—' }, ...BODY_TYPES]}
+                  />
+                </div>
+                <div>
+                  <label className={LABEL}>Темперамент</label>
+                  <SelectDropdown
+                    value={formData.physicalAttributes?.temperament ?? ''}
+                    onChange={(v) => setValue('physicalAttributes.temperament', v as any, { shouldDirty: true })}
+                    options={[{ value: '', label: '—' }, ...TEMPERAMENTS]}
+                  />
+                </div>
+                <div>
+                  <label className={LABEL}>Сексуальность</label>
+                  <SelectDropdown
+                    value={formData.physicalAttributes?.sexuality ?? ''}
+                    onChange={(v) => setValue('physicalAttributes.sexuality', v as any, { shouldDirty: true })}
+                    options={[{ value: '', label: '—' }, ...SEXUALITIES]}
+                  />
+                </div>
+                <div>
+                  <label className={LABEL}>Цвет волос</label>
+                  <input {...register('physicalAttributes.hairColor')} className={INPUT} placeholder="Брюнетка" />
+                </div>
+                <div>
+                  <label className={LABEL}>Цвет глаз</label>
+                  <input {...register('physicalAttributes.eyeColor')} className={INPUT} placeholder="Карие" />
+                </div>
+                <div>
+                  <label className={LABEL}>Страна</label>
+                  <input {...register('physicalAttributes.country')} className={INPUT} placeholder="Россия" />
                 </div>
               </div>
-            ))
-          )}
-        </Section>
+            </Section>
+          ) : null}
 
-        <Section title="Языки общения">
-          <TagInput
-            tags={languages}
-            onChange={(v) => { setLanguages(v); setTagsDirty(true); }}
-            placeholder="Язык (Enter)"
-            suggestions={COMMON_LANGUAGES}
-          />
-        </Section>
+          {step === 3 ? (
+            <Section title="Расценки">
+              <p className="-mt-2 font-body text-xs leading-relaxed text-white/35">
+                Укажите стоимость часа и ночи в рублях. Точную сумму с учётом программ клиент увидит при оформлении.
+              </p>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label className={LABEL}>За час (₽)</label>
+                  <NumberStepperInput
+                    value={formData.rateHourly ? Number(formData.rateHourly) : undefined}
+                    onChange={(v) => setValue('rateHourly', v as any, { shouldDirty: true })}
+                    min={0}
+                    max={100000}
+                    step={500}
+                    placeholder="5 000"
+                  />
+                </div>
+                <div>
+                  <label className={LABEL}>Ночь (₽)</label>
+                  <NumberStepperInput
+                    value={formData.rateOvernight ? Number(formData.rateOvernight) : undefined}
+                    onChange={(v) => setValue('rateOvernight', v as any, { shouldDirty: true })}
+                    min={0}
+                    max={500000}
+                    step={1000}
+                    placeholder="25 000"
+                  />
+                </div>
+              </div>
+            </Section>
+          ) : null}
 
-        <Section title="Теги психотипа">
-          <TagInput
-            tags={psychotypeTags}
-            onChange={(v) => { setPsychotypeTags(v); setTagsDirty(true); }}
-            placeholder="Тег (Enter)"
-          />
-          <p className="font-body text-[11px] text-white/25">Описывают характер: спокойная, игривая, интеллектуальная…</p>
-        </Section>
+          {step === 4 ? (
+            <Section title="Программы и услуги">
+              <p className="-mt-2 font-body text-xs leading-relaxed text-white/35">
+                Отметьте всё, с чем работаете. Любые программы и дополнения исключают интим. Нажмите на знак вопроса, чтобы посмотреть состав и условия.
+              </p>
+              {programCatalog.length === 0 ? (
+                <p className="font-body text-sm text-white/30">Загрузка списка…</p>
+              ) : (
+                (['program', 'addon'] as const).map((kind) => (
+                  <div key={kind} className="space-y-2.5">
+                    <h3 className="font-display text-[11px] font-semibold uppercase tracking-wide text-white/45">
+                      {kind === 'program' ? 'Программы' : 'Дополнительные услуги'}
+                    </h3>
+                    <div className="grid grid-cols-1 items-start gap-2 md:grid-cols-2">
+                      {programCatalog.filter((program) => program.kind === kind).map((program) => (
+                        <ModelProgramSelectorCard
+                          key={program.id}
+                          program={program}
+                          checked={selectedProgramIds.includes(program.id)}
+                          onToggle={() => toggleProgram(program.id)}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                ))
+              )}
+            </Section>
+          ) : null}
 
-        <div className="flex items-center justify-end pt-2">
-          <button
-            type="submit"
-            disabled={saving}
-            className={`flex items-center gap-1.5 rounded px-5 py-2 text-sm font-semibold transition-all disabled:opacity-50 ${
-              hasChanges
-                ? 'bg-gradient-to-r from-[#d4af37] to-[#b8941f] text-black hover:shadow-lg'
-                : 'border border-white/[0.08] bg-transparent text-gray-400 hover:border-white/20 hover:text-white'
-            }`}
-          >
-            {saving ? (
-              <>
-                <div className="h-3 w-3 animate-spin rounded-full border-2 border-black/30 border-t-black" />
-                Сохранение
-              </>
-            ) : hasChanges ? (
-              <>
-                <div className="h-1.5 w-1.5 rounded-full bg-current opacity-80" />
-                Сохранить
-              </>
-            ) : (
-              <>
-                <Check className="h-3.5 w-3.5" /> Сохранено
-              </>
-            )}
-          </button>
-        </div>
-      </form>
+          {step === 5 ? (
+            <>
+              <Section title="Языки общения">
+                <TagInput
+                  tags={languages}
+                  onChange={(v) => { setLanguages(v); setTagsDirty(true); }}
+                  placeholder="Язык (Enter)"
+                  suggestions={COMMON_LANGUAGES}
+                />
+              </Section>
+              <Section title="Теги психотипа">
+                <TagInput
+                  tags={psychotypeTags}
+                  onChange={(v) => { setPsychotypeTags(v); setTagsDirty(true); }}
+                  placeholder="Тег (Enter)"
+                />
+                <p className="font-body text-[11px] text-white/25">Описывают характер: спокойная, игривая, интеллектуальная…</p>
+              </Section>
+              {profile.slug ? (
+                <Link
+                  href={`/models/${profile.slug}`}
+                  target="_blank"
+                  className="inline-flex items-center gap-1.5 font-body text-sm font-medium text-[#d4af37] transition-colors hover:text-[#f5e6b8]"
+                >
+                  Открыть мою анкету на сайте →
+                </Link>
+              ) : null}
+            </>
+          ) : null}
+
+          {navBar}
+        </form>
+      )}
     </div>
   );
 }

@@ -72,6 +72,7 @@ export default function EditableInfoRow({
               className="min-w-0 flex-1 rounded-lg border border-[#d4af37]/30 bg-white/[0.04] px-3 py-1.5 font-body text-sm text-white outline-none placeholder:text-white/20 focus:border-[#d4af37]/50"
             />
             <button
+              type="button"
               onClick={save}
               disabled={saving}
               className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#d4af37] text-black transition-opacity hover:opacity-90 disabled:opacity-40"
@@ -79,6 +80,7 @@ export default function EditableInfoRow({
               {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
             </button>
             <button
+              type="button"
               onClick={cancelEdit}
               className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] text-white/40 transition-colors hover:text-white"
             >
@@ -99,6 +101,7 @@ export default function EditableInfoRow({
         <p className="mt-0.5 truncate font-body text-sm text-white/80">{value || '-'}</p>
       </div>
       <button
+        type="button"
         onClick={startEdit}
         className="opacity-0 group-hover:opacity-100 rounded-lg p-1 text-white/30 transition-all hover:text-[#d4af37]"
         title={`Изменить: ${label}`}

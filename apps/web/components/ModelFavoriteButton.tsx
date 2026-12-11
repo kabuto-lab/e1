@@ -12,6 +12,9 @@ interface IProps {
   displayName: string;
   modelId?: string;
   className?: string;
+  /** Показывать гостю — избранное сохраняется в localStorage (как на референсе) */
+  allowGuest?: boolean;
+  size?: 'sm' | 'md';
 }
 
 export function ModelFavoriteButton({
@@ -19,6 +22,8 @@ export function ModelFavoriteButton({
   displayName,
   modelId,
   className = '',
+  allowGuest = false,
+  size = 'md',
 }: IProps) {
   const { user } = useAuth();
   const [on, setOn] = useState(false);
@@ -46,7 +51,7 @@ export function ModelFavoriteButton({
     setOn(next);
     if (next) ymGoal('favorite_add', modelId ? { modelId } : { slug });
 
-    if (modelId) {
+    if (user?.role === 'client' && modelId) {
       setBusy(true);
       try {
         if (next) {
@@ -62,20 +67,25 @@ export function ModelFavoriteButton({
     } else {
       toggleFavoriteModel(slug, displayName);
     }
-  }, [busy, on, modelId, slug, displayName]);
+  }, [busy, on, modelId, slug, displayName, user?.role]);
 
-  if (user?.role !== 'client') return null;
+  if (!allowGuest && user?.role !== 'client') return null;
 
   return (
     <button
       type="button"
-      onClick={toggle}
+      onClick={(e) => {
+        e.stopPropagation();
+        void toggle();
+      }}
       disabled={busy}
-      className={`inline-flex items-center justify-center rounded-full border border-white/[0.12] bg-black/55 p-[10px] text-[#d4af37] backdrop-blur-sm transition-colors hover:border-[#d4af37]/45 hover:bg-black/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]/45 disabled:opacity-60 ${className}`}
+      className={`inline-flex items-center justify-center rounded-full pub-fav-btn border backdrop-blur-md transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]/45 disabled:opacity-60 ${
+        size === 'sm' ? 'h-8 w-8' : 'h-10 w-10'
+      } ${className}`}
       aria-label={on ? 'Убрать из избранного' : 'В избранное'}
       title={on ? 'В избранном' : 'В избранное'}
     >
-      <Heart className={`h-5 w-5 ${on ? 'fill-[#d4af37]' : ''}`} strokeWidth={2} aria-hidden />
+      <Heart className={`${size === 'sm' ? 'h-4 w-4' : 'h-5 w-5'} ${on ? 'fill-[#d4af37]' : ''}`} strokeWidth={2} aria-hidden />
     </button>
   );
 }

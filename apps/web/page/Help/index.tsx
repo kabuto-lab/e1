@@ -28,10 +28,10 @@ export const Help = () => (
       {/* Блок 1. Первый экран */}
       <header>
         <h1 className="font-display text-3xl font-bold leading-tight text-white md:text-4xl">
-          Бронирование, оплата и безопасная сделка
+          Вопросы и ответы
         </h1>
         <p className="mt-4 font-body text-base leading-relaxed text-white/60">
-          Как проходит встреча, когда списываются деньги и что делать, если возникла проблема.
+          Как выбрать проверенную анкету, связаться с моделью и разместить свою анкету в каталоге.
         </p>
       </header>
 
@@ -66,7 +66,7 @@ export const Help = () => (
             Не нашли ответ?
           </h2>
           <p className="mt-3 font-body text-sm leading-relaxed text-white/60 md:text-base">
-            Напишите в поддержку. Если вопрос связан со встречей, укажите номер бронирования.
+            Напишите в поддержку. Если вопрос связан с конкретной анкетой, приложите ссылку на неё.
           </p>
         </div>
         <Link href="/contacts" className="btn-primary shrink-0 justify-center">

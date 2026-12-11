@@ -7,6 +7,7 @@ import Logo from '@/components/Logo';
 import { MobileNavDrawer, MobileMenuTrigger } from '@/components/MobileNavDrawer';
 import { useAuthOrGuest } from '@/components/AuthProvider';
 import { useMassageMode } from '@/hooks/useMassageMode';
+import { CitySwitcher } from '@/components/CitySwitcher';
 import type { PublicMobileNavItem } from '@/lib/public-mobile-nav';
 
 /** Основной режим: одно и то же меню на всех публичных страницах (главная и внутренние). */
@@ -45,7 +46,7 @@ function SiteHeaderCrumbs({
           ? 'flex min-w-0 flex-1 items-center gap-2'
           : 'flex shrink-0 items-center gap-2';
         const textCommon =
-          'font-body text-[13px] font-bold leading-normal text-white/90 transition-colors hover:text-white md:text-[14px] whitespace-nowrap';
+          'font-body text-[13px] font-bold leading-normal pub-text-2 transition-colors hover:opacity-100 md:text-[14px] whitespace-nowrap';
         /* flex-1 min-w-0 + truncate: полный текст, пока есть место; «…» только когда ряд сжат (до отступа под бургер) */
         const textLast = `${textCommon} min-w-0 flex-1 truncate`;
         const textMid = `${textCommon} shrink-0`;
@@ -109,10 +110,10 @@ function DesktopNav({
             key={link.href}
             href={link.href}
             onClick={(e) => onAnchor(e, link.href)}
-            className={`site-header-nav-link font-body text-[13px] font-medium uppercase leading-none tracking-[0.12em] transition-colors duration-200 focus:outline-none focus-visible:text-[#f5e6b8] ${
+            className={`site-header-nav-link font-body text-[13px] font-medium uppercase leading-none tracking-[0.12em] transition-colors duration-200 focus:outline-none ${
               isActive
-                ? 'text-[#d4af37] site-header-nav-link--active'
-                : 'text-white/75 hover:text-[#f5e6b8]'
+                ? 'pub-gold site-header-nav-link--active'
+                : 'pub-text-2 pub-hover-text-gold'
             }`}
           >
             {link.label}
@@ -128,10 +129,13 @@ export function Header({
   segment,
   /** Слот справа от золотой кнопки «Войти» / «Вход» (только md+), вне капсулы меню */
   afterLoginCta,
+  /** Переключатель городов каталога (Москва / Петербург / Сочи) — на публичных страницах моделей */
+  showCitySwitcher = false,
 }: {
   variant: 'home' | 'page';
   segment?: { crumbs: SiteHeaderCrumb[]; hint?: ReactNode };
   afterLoginCta?: ReactNode;
+  showCitySwitcher?: boolean;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -177,7 +181,11 @@ export function Header({
 
   const leftCluster = (
     <div className="relative z-[11] flex min-w-0 flex-1 items-center md:gap-3">
-      <div className="site-header-mobile-brand-capsule xl:hidden">
+      <div
+        className={`site-header-mobile-brand-capsule xl:hidden ${
+          showCitySwitcher && !massage.enabled ? 'site-header-mobile-brand-capsule--with-city' : ''
+        }`}
+      >
         <Link href="/" className="-translate-y-px shrink-0 text-xl leading-none" aria-label="На главную">
           <Logo />
         </Link>
@@ -195,7 +203,7 @@ export function Header({
       <header
         className={`pointer-events-none fixed inset-x-0 top-0 z-[100] w-full shadow-none border-b transition-[background,border-color] duration-300 ease-out ${
           scrolled
-            ? 'bg-[rgba(6,6,8,0.84)] backdrop-blur-xl border-white/[0.05]'
+            ? 'pub-header-bar backdrop-blur-xl border-b'
             : 'bg-transparent border-transparent'
         }`}
         data-site-header={variant}
@@ -221,6 +229,11 @@ export function Header({
                 </div>
                 {/* Меню в шапке показываем только с xl: ниже 1280px ряд не помещается вместе с CTA-кнопками,
                     и меню уезжает в бургер (MobileNavDrawer), который виден до xl включительно. */}
+                {showCitySwitcher && !massage.enabled ? (
+                  <div className="shrink-0">
+                    <CitySwitcher variant="header" defaultCity="" syncUrl breakpoint="md" />
+                  </div>
+                ) : null}
                 <div className="hidden shrink-0 xl:block">
                   <div className="site-header-nav-capsule shrink-0 !pt-[16px]">
                     <DesktopNav items={navItems} onAnchor={handleAnchor} pathname={pathname} />
@@ -257,7 +270,12 @@ export function Header({
             </div>
 
             {/* max-xl: shrink-0 — только ширина кнопки; иначе flex-1 делил шапку пополам и крошки усечены «раньше» бургера. До xl бургер — единственный доступ к меню. */}
-            <div className="relative z-[11] flex shrink-0 justify-end md:flex-1">
+            <div className="relative z-[11] flex shrink-0 items-center justify-end gap-2 md:flex-1">
+              {showCitySwitcher && !massage.enabled ? (
+                <div className="xl:hidden">
+                  <CitySwitcher variant="header" defaultCity="" syncUrl allowAll breakpoint="xl" />
+                </div>
+              ) : null}
               <MobileMenuTrigger open={menuOpen} onClick={() => setMenuOpen((o) => !o)} />
             </div>
           </div>

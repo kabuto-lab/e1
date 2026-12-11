@@ -276,18 +276,20 @@ function authForm(page, responsePromise, { isLogin = false, role = 'client' } = 
   return { submit: () => form.props.onSubmit({ preventDefault() {} }), loginCalls, requests, redirects };
 }
 
-test('the real registration handler waits for successful server creation before sending client/model goals', async () => {
-  for (const role of ['client', 'model']) {
+test('the real registration handler always registers a model and waits for server creation before sending goals', async () => {
+  // Даже если в URL передан ?role=client, самостоятельная регистрация создаёт только модель.
+  for (const roleParam of ['client', 'model', 'manager']) {
     const page = browser();
     let respond;
     const pending = new Promise(resolve => { respond = resolve; });
-    const form = authForm(page, pending, { role });
+    const form = authForm(page, pending, { role: roleParam });
     const action = form.submit();
     assert.deepEqual(page.goals(), []);
     assert.equal(form.requests[0].url, '/api/auth/register');
-    respond({ ok: true, json: async () => ({ accessToken: 'fixture-access', refreshToken: 'fixture-refresh', user: { role } }) });
+    assert.equal(JSON.parse(form.requests[0].init.body).role, 'model');
+    respond({ ok: true, json: async () => ({ accessToken: 'fixture-access', refreshToken: 'fixture-refresh', user: { role: 'model' } }) });
     await action;
-    assert.deepEqual(page.goals(), ['register', role === 'client' ? 'client_register_success' : 'model_register_success']);
+    assert.deepEqual(page.goals(), ['register', 'model_register_success']);
     assert.equal(form.loginCalls.length, 1);
   }
 });

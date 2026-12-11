@@ -1701,8 +1701,8 @@ export default function EditModelPage() {
           </section>
 
           <section className={t.formSection}>
-            <h2 className={`mb-4 text-xs font-bold uppercase tracking-wide ${L ? 'text-[#1d2327]' : 'text-gray-400'}`} style={L ? undefined : { fontFamily: 'Unbounded, sans-serif' }}>Контакты (после оплаты)</h2>
-            <p className={`mb-3 text-[9px] ${L ? 'text-[#646970]' : 'text-gray-500'}`}>Показываются клиенту только после успешной оплаты эскроу</p>
+            <h2 className={`mb-4 text-xs font-bold uppercase tracking-wide ${L ? 'text-[#1d2327]' : 'text-gray-400'}`} style={L ? undefined : { fontFamily: 'Unbounded, sans-serif' }}>Контакты</h2>
+            <p className={`mb-3 text-[9px] ${L ? 'text-[#646970]' : 'text-gray-500'}`}>Телефон показывается посетителю анкеты по кнопке «Показать телефон»</p>
             <div className="grid grid-cols-1 gap-3">
               <div>
                 <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#50575e]' : 'text-gray-400'}`}>Telegram (@username или ссылка)</label>
