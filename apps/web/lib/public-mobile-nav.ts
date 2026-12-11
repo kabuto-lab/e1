@@ -9,7 +9,8 @@ export type MobileNavIcon =
   | 'contacts'
   | 'help'
   | 'dashboard'
-  | 'login';
+  | 'login'
+  | 'heart';
 
 export interface PublicMobileNavItem {
   href: string;

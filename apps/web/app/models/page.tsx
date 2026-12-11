@@ -1,17 +1,24 @@
-import { ModelsClientPage } from './ModelsClientPage';
-import { serverFetchModelsWithTotal, serverFetchModelStats } from '@/lib/api-server';
+import { ModelsCatalogPageClient } from './ModelsCatalogPageClient';
+import { serverFetchModelsWithTotal } from '@/lib/api-server';
+import { DEFAULT_CATALOG_CITY, normalizeCatalogCity } from '@/lib/cities';
 
-export default async function ModelsPage() {
-  const [initialCatalog, initialStats] = await Promise.all([
-    serverFetchModelsWithTotal('orderBy=rating&order=desc&limit=15'),
-    serverFetchModelStats(),
-  ]);
+export default async function ModelsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ city?: string }>;
+}) {
+  const params = await searchParams;
+  const city = normalizeCatalogCity(params?.city) || DEFAULT_CATALOG_CITY;
+  const query = `orderBy=rating&order=desc&limit=20&city=${encodeURIComponent(city)}`;
+
+  // При сбое SSR передаём undefined — клиент сам подгрузит каталог при монтировании.
+  const catalog = await serverFetchModelsWithTotal(query);
 
   return (
-    <ModelsClientPage
-      initialModels={initialCatalog?.items as any}
-      initialStats={initialStats}
-      initialTotalCount={initialCatalog?.total}
+    <ModelsCatalogPageClient
+      initialModels={catalog?.items as any}
+      initialTotal={catalog?.total ?? 0}
+      initialCity={city}
     />
   );
 }

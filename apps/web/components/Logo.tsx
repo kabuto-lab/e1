@@ -79,7 +79,7 @@ export default function Logo({ className = '' }: { className?: string }) {
         const isHovered = hovered === i;
         const isLit = textLogoBlink && hovered === null && activeIdx === i;
 
-        const color = isHovered || isLit ? '#f5e6a3' : '#d4af37';
+        const color = isHovered || isLit ? 'var(--pub-gold-hover, #f5e6a3)' : 'var(--pub-gold-text, #d4af37)';
         const shadow =
           isHovered || isLit
             ? '0 0 14px rgba(212,175,55,0.8), 0 0 28px rgba(212,175,55,0.35)'

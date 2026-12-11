@@ -56,39 +56,52 @@ test('successful SSR keeps the API pagination total', async () => {
 
 test('SSR failure passes no initialModels so the existing mount effect fetches automatically', async () => {
   const { default: page } = load('app/models/page.tsx', {
-    './ModelsClientPage': { ModelsClientPage: () => null },
-    '@/lib/api-server': { serverFetchModelsWithTotal: async () => null, serverFetchModelStats: async () => ({ total: 0 }) },
+    './ModelsCatalogPageClient': { ModelsCatalogPageClient: () => null },
+    '@/lib/api-server': { serverFetchModelsWithTotal: async () => null },
   });
-  const element = await page();
+  const element = await page({ searchParams: Promise.resolve({}) });
   assert.equal(element.props.initialModels, undefined);
-  assert.equal(element.props.initialTotalCount, undefined);
+  assert.equal(element.props.initialTotal, 0);
 });
 
 test('successful empty SSR is not converted into an unavailable request', async () => {
   const { default: page } = load('app/models/page.tsx', {
-    './ModelsClientPage': { ModelsClientPage: () => null },
-    '@/lib/api-server': { serverFetchModelsWithTotal: async () => ({ items: [], total: 0 }), serverFetchModelStats: async () => ({ total: 0 }) },
+    './ModelsCatalogPageClient': { ModelsCatalogPageClient: () => null },
+    '@/lib/api-server': { serverFetchModelsWithTotal: async () => ({ items: [], total: 0 }) },
   });
-  const element = await page();
+  const element = await page({ searchParams: Promise.resolve({ city: 'Сочи' }) });
   assert.equal(element.props.initialModels.length, 0);
-  assert.equal(element.props.initialTotalCount, 0);
+  assert.equal(element.props.initialTotal, 0);
 });
 
 test('server-provided profiles are visible in the first HTML render before effects or filters', () => {
-  const { ModelsClientPage } = load('app/models/ModelsClientPage.tsx', {
-    'next/image': { __esModule: true, default: ({ src, alt }) => React.createElement('img', { src, alt }) },
+  const { ModelsCatalogPageClient } = load('app/models/ModelsCatalogPageClient.tsx', {
+    './ModelsClientPage': { ModelsClientPage: () => null },
     'next/link': { __esModule: true, default: ({ href, children }) => React.createElement('a', { href }, children) },
-    'next/navigation': { useRouter: () => ({ push() {} }) },
-    '@/components/Header': { Header: () => null },
-    '@/components/LocationSidebar': { LocationSidebar: () => null },
-    '@/components/SelectDropdown': { SelectDropdown: () => null },
-    '@/components/GuestBookingModal': { GuestBookingModal: () => null },
+    'next/navigation': { usePathname: () => '/models' },
+    '@/components/CatalogModelCard': {
+      CatalogModelCard: ({ model }) => React.createElement('a', { href: `/models/${model.slug}` }, model.displayName),
+    },
+    '@/components/Navbar': { Navbar: () => null },
+    '@/components/Footer': { Footer: () => null },
     '@/components/AuthProvider': { useAuth: () => ({ user: null, loading: false }) },
     '@/hooks/useMassageMode': { useMassageMode: () => ({ enabled: false, catalogMode: 'open' }) },
+    '@/page/Home/ui': { CTA: () => null },
+    '@/page/Home/ui/TrustContent': { HomeFAQ: () => null, HowItWorks: () => null, Support: () => null, Verification: () => null },
     '@/lib/api-client': { __esModule: true, default: {}, api: {} },
   });
-  const fixture = { id: 'catalog-fixture', slug: 'catalog-fixture', displayName: 'Catalog fixture', userId: 'fixture-owner', managerId: null, verificationStatus: 'verified', eliteStatus: false, availabilityStatus: 'online', rateHourly: null, rateOvernight: null, psychotypeTags: [], languages: [], mainPhotoUrl: null, physicalAttributes: null, ratingReliability: '0', totalMeetings: 0, photoCount: 0, videoWalkthroughUrl: null, createdAt: '2026-01-01T00:00:00Z' };
-  const html = renderToStaticMarkup(React.createElement(ModelsClientPage, { initialModels: [fixture], initialTotalCount: 1 }));
+  const fixture = { id: 'catalog-fixture', slug: 'catalog-fixture', displayName: 'Catalog fixture', userId: 'fixture-owner', managerId: null };
+  const html = renderToStaticMarkup(
+    React.createElement(ModelsCatalogPageClient, { initialModels: [fixture], initialTotal: 1, initialCity: 'Москва' }),
+  );
   assert.match(html, /href="\/models\/catalog-fixture"/);
   assert.match(html, /Catalog fixture/);
+});
+
+test('header has no duplicate city switcher and catalog keeps city filter pills', () => {
+  const headerSource = fs.readFileSync(path.join(web, 'components/Header.tsx'), 'utf8');
+  assert.doesNotMatch(headerSource, /CitySwitcher/);
+  assert.match(headerSource, /интим-услуги запрещены/);
+  assert.match(headerSource, /только эротический массаж/);
+  assert.doesNotMatch(headerSource, /Проверенные анкеты/);
 });

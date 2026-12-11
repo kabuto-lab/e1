@@ -20,7 +20,7 @@ export default async function HomePage({
   return (
     <Home
       initialCatalog={fallbackPreview}
-      initialModels={(catalog?.items as any) ?? []}
+      initialModels={catalog?.items as any}
       initialTotal={catalog?.total ?? 0}
       initialCity={city}
     />

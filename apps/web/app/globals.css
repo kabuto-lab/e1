@@ -67,9 +67,10 @@
   --ease-exit: cubic-bezier(0.25, 0.1, 0.25, 1);
   --ease-move: cubic-bezier(0.4, 0, 0.2, 1);
 
-  /* Единая шапка: высота ряда (fixed, отступ контента) */
-  --site-header-inner: 5.5rem;
-  --site-header-height: var(--site-header-inner);
+  /* Единая шапка: полоса предупреждений + основной ряд (fixed, отступ контента) */
+  --site-header-strip: 1.875rem;
+  --site-header-inner: 4.5rem;
+  --site-header-height: calc(var(--site-header-strip) + var(--site-header-inner));
 }
 
 /* ============================================
@@ -1230,7 +1231,9 @@ small {
   --pub-surface: #161412;
   --pub-surface-2: #131110;
   --pub-elevated: #231c11;
-  --pub-header-bg: rgba(8, 8, 10, 0.86);
+  --pub-header-bg: rgba(12, 10, 8, 0.92);
+  --pub-header-strip-bg: #1f1d1b;
+  --pub-header-strip-text: rgba(255, 255, 255, 0.78);
   --pub-drawer-bg: #141210;
   --pub-border: rgba(255, 255, 255, 0.07);
   --pub-border-strong: rgba(255, 255, 255, 0.13);
@@ -1242,6 +1245,7 @@ small {
   --pub-text-faint: rgba(255, 255, 255, 0.3);
   --pub-gold: #d4af37;
   --pub-gold-text: #d4af37;
+  --pub-gold-hover: #f5e6a3;
   --pub-gold-soft: rgba(212, 175, 55, 0.1);
   --pub-gold-border: rgba(212, 175, 55, 0.28);
   --pub-on-gold: #000000;
@@ -1256,7 +1260,9 @@ small {
     --pub-surface: #ffffff;
     --pub-surface-2: #f6f2eb;
     --pub-elevated: #fbf1de;
-    --pub-header-bg: rgba(250, 248, 244, 0.9);
+    --pub-header-bg: rgba(247, 242, 233, 0.94);
+    --pub-header-strip-bg: #2b2926;
+    --pub-header-strip-text: rgba(255, 255, 255, 0.82);
     --pub-drawer-bg: #ffffff;
     --pub-border: rgba(28, 22, 14, 0.09);
     --pub-border-strong: rgba(28, 22, 14, 0.17);
@@ -1268,6 +1274,7 @@ small {
     --pub-text-faint: rgba(27, 23, 18, 0.36);
     --pub-gold: #d4af37;
     --pub-gold-text: #94700f;
+    --pub-gold-hover: #b8941f;
     --pub-gold-soft: rgba(212, 175, 55, 0.14);
     --pub-gold-border: rgba(176, 134, 24, 0.32);
     --pub-on-gold: #1b1712;
@@ -1281,6 +1288,11 @@ small {
 .pub-surface-2 { background-color: var(--pub-surface-2); }
 .pub-elevated { background-color: var(--pub-elevated); }
 .pub-header-bar { background-color: var(--pub-header-bg); border-color: var(--pub-border); }
+.pub-header-strip {
+  background-color: var(--pub-header-strip-bg);
+  color: var(--pub-header-strip-text);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
 .pub-drawer { background-color: var(--pub-drawer-bg); }
 .pub-border { border-color: var(--pub-border); }
 .pub-border-strong { border-color: var(--pub-border-strong); }

@@ -76,6 +76,12 @@ function NavIcon({ name, className }: { name: MobileNavIcon; className?: string 
           <line x1="15" y1="12" x2="3" y2="12" />
         </svg>
       );
+    case 'heart':
+      return (
+        <svg viewBox="0 0 24 24" aria-hidden {...common}>
+          <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+        </svg>
+      );
     default:
       return null;
   }
@@ -296,7 +302,7 @@ export function MobileNavDrawer({ open, onOpenChange, items: itemsOverride }: IP
                 <Link
                   href={item.href}
                   onClick={(e) => handleLinkClick(e, item.href)}
-                  className="group relative flex items-center gap-4 border-b border-white/[0.06] py-4 pl-0.5 font-display text-[clamp(1.05rem,4vw,1.35rem)] font-semibold tracking-tight text-white transition-colors duration-200 hover:text-[#d4af37] focus:outline-none focus-visible:text-[#d4af37]"
+                  className="group pub-border pub-text pub-hover-text-gold relative flex items-center gap-4 border-b py-4 pl-0.5 font-display text-[clamp(1.05rem,4vw,1.35rem)] font-semibold tracking-tight transition-colors duration-200 hover:text-[#d4af37] focus:outline-none focus-visible:text-[#d4af37]"
                   style={{
                     opacity: open ? 1 : 0,
                     transform: open ? 'translateX(0)' : 'translateX(28px)',
@@ -319,7 +325,7 @@ export function MobileNavDrawer({ open, onOpenChange, items: itemsOverride }: IP
             ))}
           </ul>
         </nav>
-        <p className="mt-auto pt-8 font-body text-[11px] tracking-wide text-white/35">My Muse</p>
+        <p className="pub-text-faint mt-auto pt-8 font-body text-[11px] tracking-wide">My Muse</p>
       </div>
     </div>
   );
@@ -337,10 +343,7 @@ export function MobileMenuTrigger({
   return (
     <button
       type="button"
-      className={
-        className ??
-        'relative flex h-11 w-11 shrink-0 flex-col items-center justify-center gap-[5px] pub-border pub-pill rounded-xl border backdrop-blur-md xl:hidden focus:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]/40'
-      }
+      className={`relative flex h-11 w-11 shrink-0 flex-col items-center justify-center gap-[5px] pub-border pub-pill rounded-xl border backdrop-blur-md focus:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]/40 ${className ?? 'xl:hidden'}`}
       aria-label={open ? 'Закрыть меню' : 'Открыть меню'}
       aria-expanded={open}
       aria-controls="mobile-drawer-panel"
