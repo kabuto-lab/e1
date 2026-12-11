@@ -13,7 +13,7 @@ import type { PublicMobileNavItem } from '@/lib/public-mobile-nav';
 
 /** Основной режим: одно и то же меню на всех публичных страницах (главная и внутренние). */
 const MAIN_NAV = [
-  { href: '/models', label: 'Каталог' },
+  { href: '/#catalog', label: 'Каталог' },
   { href: '/for-models', label: 'Для моделей' },
   { href: '/help', label: 'FAQ' },
   { href: '/contacts', label: 'Поддержка' },
@@ -22,66 +22,9 @@ const MAIN_NAV = [
 /** Массажный режим: свой короткий набор («Мастера», «Контакты»), без «Вопросов и ответов». */
 const MASSAGE_NAV = [
   { href: '/', label: 'О нас' },
-  { href: '/models', label: 'Мастера' },
+  { href: '/#catalog', label: 'Мастера' },
   { href: '/contacts', label: 'Контакты' },
 ] as const;
-
-export type SiteHeaderCrumb = { href?: string; label: string };
-
-function SiteHeaderCrumbs({
-  crumbs,
-  hint,
-  className,
-}: {
-  crumbs: SiteHeaderCrumb[];
-  hint?: ReactNode;
-  className?: string;
-}) {
-  if (!crumbs.length && !hint) return null;
-  const lastIdx = crumbs.length - 1;
-  const inner = (
-    <>
-      {crumbs.map((c, i) => {
-        const isLast = i === lastIdx;
-        const segmentRow = isLast
-          ? 'flex min-w-0 flex-1 items-center gap-1.5'
-          : 'flex shrink-0 items-center gap-1.5';
-        const textCommon =
-          'font-body text-[12px] font-medium leading-normal pub-text-2 transition-colors hover:opacity-100 whitespace-nowrap';
-        const textLast = `${textCommon} min-w-0 flex-1 truncate`;
-        const textMid = `${textCommon} shrink-0`;
-        return (
-          <span key={`${i}-${c.label}`} className={segmentRow}>
-            <span className="shrink-0 pub-text-faint" aria-hidden>
-              /
-            </span>
-            {c.href ? (
-              <Link href={c.href} className={isLast ? textLast : textMid} title={isLast ? c.label : undefined}>
-                {c.label}
-              </Link>
-            ) : (
-              <span className={isLast ? textLast : textMid} title={isLast ? c.label : undefined}>
-                {c.label}
-              </span>
-            )}
-          </span>
-        );
-      })}
-      {hint ? <span className="ml-1 min-w-0 shrink truncate whitespace-nowrap">{hint}</span> : null}
-    </>
-  );
-  if (crumbs.length) {
-    return (
-      <nav
-        className={`flex min-w-0 max-w-full flex-nowrap items-center gap-x-1.5 gap-y-1 ${className ?? ''}`}
-        aria-label="Хлебные крошки"
-      >
-        {inner}
-      </nav>
-    );
-  }
-  return <div className={`flex min-w-0 max-w-full flex-nowrap items-center gap-x-1.5 ${className ?? ''}`}>{inner}</div>;
-}
 
 function HeaderWarningStrip() {
   const items = [
@@ -118,7 +61,12 @@ function DesktopNav({
   return (
     <nav className="flex flex-nowrap items-center gap-x-4 2xl:gap-x-5" aria-label="Основное меню">
       {items.map((link) => {
-        const isActive = link.href === '/' ? pathname === '/' : pathname.startsWith(link.href);
+        const isActive =
+          link.href === '/#catalog'
+            ? pathname === '/' || pathname.startsWith('/models')
+            : link.href === '/'
+              ? pathname === '/'
+              : pathname.startsWith(link.href);
         return (
           <Link
             key={link.href}
@@ -188,12 +136,10 @@ function HeaderAction({
 
 export function Header({
   variant,
-  segment,
   /** Слот справа от кнопки входа/кабинета (только md+), например правка анкеты для админа */
   afterLoginCta,
 }: {
   variant: 'home' | 'page';
-  segment?: { crumbs: SiteHeaderCrumb[]; hint?: ReactNode };
   afterLoginCta?: ReactNode;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -208,7 +154,7 @@ export function Header({
   const navItems = massage.enabled ? MASSAGE_NAV : MAIN_NAV;
   const mobileItems: PublicMobileNavItem[] | undefined = !massage.enabled
     ? [
-        { href: '/models', label: 'Каталог', icon: 'models' },
+        { href: '/#catalog', label: 'Каталог', icon: 'models' },
         { href: '/for-models', label: 'Разместить анкету', icon: 'dashboard' },
         { href: '/help', label: 'FAQ', icon: 'help' },
         { href: '/contacts', label: 'Поддержка', icon: 'contacts' },
@@ -231,12 +177,9 @@ export function Header({
     if (!el) return;
     e.preventDefault();
     el.scrollIntoView({ behavior: 'smooth' });
+    window.history.replaceState(null, '', href);
     setMenuOpen(false);
   };
-
-  const crumbs = segment?.crumbs ?? [];
-  const crumbHint = segment?.hint;
-  const showCrumbs = variant === 'page' && (crumbs.length > 0 || Boolean(crumbHint));
 
   return (
     <div className="site-header-slot">
@@ -252,11 +195,6 @@ export function Header({
             {/* Логотип + меню (как в референсе: слева бренд, рядом разделы) */}
             <div className="flex min-w-0 items-center gap-5 xl:gap-6">
               <BrandLogo />
-              {showCrumbs ? (
-                <div className={`hidden min-w-0 flex-1 md:block ${crumbs.length > 1 ? 'max-w-[14rem] xl:max-w-[18rem]' : 'max-w-[10rem]'}`}>
-                  <SiteHeaderCrumbs crumbs={crumbs} hint={crumbHint} />
-                </div>
-              ) : null}
               <div className="hidden shrink-0 xl:block">
                 <DesktopNav items={navItems} onAnchor={handleAnchor} pathname={pathname} />
               </div>

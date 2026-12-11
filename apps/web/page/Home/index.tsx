@@ -22,7 +22,6 @@ export const Home = ({ initialCatalog, initialModels, initialTotal, initialCity 
     if (!massage.enabled) {
         return (
             <ModelsCatalogView
-                mode="preview"
                 initialModels={initialModels}
                 initialTotal={initialTotal}
                 initialCity={initialCity}

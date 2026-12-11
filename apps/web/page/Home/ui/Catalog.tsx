@@ -144,7 +144,7 @@ export const Catalog = ({ initialCatalog }: IProps) => {
                         ) : null}
                     </div>
                     <Link
-                        href="/models"
+                        href="/#catalog"
                         className="group inline-flex items-center gap-1.5 font-body text-sm font-medium uppercase tracking-wider text-[#d4af37] transition-colors duration-200 hover:text-[#f5e6b8]"
                     >
                         Открыть каталог
@@ -170,7 +170,7 @@ export const Catalog = ({ initialCatalog }: IProps) => {
                         ) : !masters.length ? (
                             <p className="col-span-full text-center font-body text-sm text-white/35 py-8">
                                 Пока нет опубликованных мастеров — откройте{' '}
-                                <Link href="/models" className="font-medium text-[#d4af37] transition-colors duration-200 hover:text-[#f5e6b8]">
+                                <Link href="/#catalog" className="font-medium text-[#d4af37] transition-colors duration-200 hover:text-[#f5e6b8]">
                                     каталог
                                 </Link>
                                 .
@@ -227,7 +227,7 @@ export const Catalog = ({ initialCatalog }: IProps) => {
                     ) : !catalogPreview.length ? (
                         <p className="col-span-full text-center font-body text-sm text-white/35 py-8">
                             Пока нет опубликованных анкет — откройте{' '}
-                            <Link href="/models" className="font-medium text-[#d4af37] transition-colors duration-200 hover:text-[#f5e6b8]">
+                            <Link href="/#catalog" className="font-medium text-[#d4af37] transition-colors duration-200 hover:text-[#f5e6b8]">
                                 каталог
                             </Link>
                             .

@@ -252,7 +252,7 @@ export function ModelProfilePageClient({
     if (typeof window !== 'undefined' && window.history.length > 1) {
       router.back();
     } else {
-      router.push('/models');
+      router.push('/#catalog');
     }
   }, [router]);
 
@@ -444,7 +444,7 @@ export function ModelProfilePageClient({
     if (masterLoading) {
       return (
         <div className="flex min-h-screen flex-col bg-[#0a0a0a] pt-[var(--site-header-height)]">
-          <Header variant="page" segment={{ crumbs: [{ label: 'Загрузка…' }] }} />
+          <Header variant="page" />
           <div className="flex flex-1 items-center justify-center">
             <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#d4af37]/30 border-t-[#d4af37]" />
           </div>
@@ -454,10 +454,10 @@ export function ModelProfilePageClient({
     if (masterError || !master) {
       return (
         <div className="flex min-h-screen flex-col bg-[#0a0a0a] pt-[var(--site-header-height)]">
-          <Header variant="page" segment={{ crumbs: [{ href: '/models', label: 'Мастера' }] }} />
+          <Header variant="page" />
           <div className="flex flex-1 flex-col items-center justify-center gap-4">
             <div className="font-display text-lg text-white/60">{masterError || 'Мастер не найден'}</div>
-            <Link href="/models" className="btn-secondary">Вернуться к мастерам</Link>
+            <Link href="/#catalog" className="btn-secondary">Вернуться к мастерам</Link>
           </div>
         </div>
       );
@@ -471,10 +471,7 @@ export function ModelProfilePageClient({
           : 'Свободен';
     return (
       <div className="flex min-h-screen flex-col bg-[#0a0a0a] pt-[var(--site-header-height)]">
-        <Header
-          variant="page"
-          segment={{ crumbs: [{ href: '/models', label: 'Мастера' }, { label: master.displayName }] }}
-        />
+        <Header variant="page" />
         <div className="mx-auto w-full max-w-[1000px] px-6 py-10">
           <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
             <div
@@ -564,10 +561,7 @@ export function ModelProfilePageClient({
   if (loading) {
     return (
       <div className="flex min-h-screen flex-col bg-[#0a0a0a] pt-[var(--site-header-height)]">
-        <Header
-          variant="page"
-          segment={{ crumbs: [{ label: 'Загрузка…' }] }}
-        />
+        <Header variant="page" />
         <div className="flex flex-1 items-center justify-center">
           <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#d4af37]/30 border-t-[#d4af37]" />
         </div>
@@ -578,10 +572,10 @@ export function ModelProfilePageClient({
   if (error || !profile) {
     return (
       <div className="flex min-h-screen flex-col bg-[#0a0a0a] pt-[var(--site-header-height)]">
-        <Header variant="page" segment={{ crumbs: [{ href: '/models', label: 'Модели' }] }} />
+        <Header variant="page" />
         <div className="flex flex-1 flex-col items-center justify-center gap-4">
           <div className="font-display text-lg text-white/60">{error || 'Модель не найдена'}</div>
-          <Link href="/models" className="btn-secondary">
+          <Link href="/#catalog" className="btn-secondary">
             Вернуться к моделям
           </Link>
         </div>
@@ -937,9 +931,6 @@ export function ModelProfilePageClient({
     <div className="pub-page min-h-[100dvh]">
       <Header
         variant="page"
-        segment={{
-          crumbs: [{ label: profile.displayName }],
-        }}
         afterLoginCta={
           isAdmin ? (
             <Link
@@ -958,11 +949,11 @@ export function ModelProfilePageClient({
           <nav className="pub-text-faint mb-5 flex items-center gap-2 font-body text-xs" aria-label="Хлебные крошки">
             <Link href="/" className="transition-opacity hover:opacity-100">Главная</Link>
             <span>/</span>
-            <Link href="/models" className="transition-opacity hover:opacity-100">Модели</Link>
+            <Link href="/#catalog" className="transition-opacity hover:opacity-100">Модели</Link>
             {city ? (
               <>
                 <span>/</span>
-                <Link href={`/models?city=${encodeURIComponent(city)}`} className="transition-opacity hover:opacity-100">{city}</Link>
+                <Link href={`/?city=${encodeURIComponent(city)}#catalog`} className="transition-opacity hover:opacity-100">{city}</Link>
               </>
             ) : null}
             <span>/</span>
@@ -1017,7 +1008,7 @@ export function ModelProfilePageClient({
                   </h1>
                   <p className="pub-text-muted mt-1 font-body text-[15px]">
                     {city ? (
-                      <Link href={`/models?city=${encodeURIComponent(city)}`} className="transition-opacity hover:opacity-100">
+                      <Link href={`/?city=${encodeURIComponent(city)}#catalog`} className="transition-opacity hover:opacity-100">
                         {city}
                       </Link>
                     ) : (

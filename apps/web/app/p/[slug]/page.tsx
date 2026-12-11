@@ -59,7 +59,7 @@ export default async function PublicCmsPage({
 
   return (
     <div className="flex min-h-screen flex-col bg-[#0a0a0a] pt-[var(--site-header-height)]">
-      <Header variant="page" segment={{ crumbs: [{ label: page.title }] }} />
+      <Header variant="page" />
       {isSandbox ? (
         <main className="w-full">
           <SandboxRenderer sections={(page.content as { sections: unknown[] }).sections} />

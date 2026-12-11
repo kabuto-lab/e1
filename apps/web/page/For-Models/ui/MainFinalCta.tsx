@@ -34,7 +34,7 @@ export const MainFinalCta = () => (
             </div>
 
             <Link
-                href="/models"
+                href="/#catalog"
                 className="mt-2 inline-flex items-center gap-2 font-body text-sm font-medium text-[#d4af37] underline-offset-4 hover:underline"
             >
                 Посмотреть каталог

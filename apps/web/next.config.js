@@ -69,6 +69,12 @@ const nextConfig = {
     : {}),
   // Docker: produce minimal self-contained .next/standalone bundle
   ...(isDocker ? { output: 'standalone' } : {}),
+  async redirects() {
+    return [
+      // Каталог живёт на главной (`/#catalog`); старые ссылки /models?city=... ведут туда же с сохранением query.
+      { source: '/models', destination: '/#catalog', permanent: true },
+    ];
+  },
   async rewrites() {
     /** Same-origin прокси для внешних картинок (WebGL + crossOrigin, старые URL в localStorage). */
     const picProxy = { source: '/pic-proxy/:path*', destination: 'https://picsum.photos/:path*' };

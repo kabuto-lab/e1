@@ -31,7 +31,7 @@ export function Footer({ variant = 'default' }: FooterProps) {
 
             <div className="flex gap-8 sm:gap-12 md:gap-16">
               <nav aria-label="Навигация в подвале" className="pub-text-2 flex flex-col items-start gap-2.5 font-body text-sm">
-                <Link href="/models" className="transition-colors hover:text-[#d4af37]">Каталог</Link>
+                <Link href="/#catalog" className="transition-colors hover:text-[#d4af37]">Каталог</Link>
                 <Link href="/for-models" className="transition-colors hover:text-[#d4af37]">Для моделей</Link>
                 <Link href="/help" className="transition-colors hover:text-[#d4af37]">FAQ</Link>
                 <Link href="/contacts" className="transition-colors hover:text-[#d4af37]">Поддержка</Link>
@@ -65,7 +65,7 @@ export function Footer({ variant = 'default' }: FooterProps) {
             </p>
           </div>
           <nav className="pub-text-muted flex items-center gap-6 font-body text-xs">
-            <Link href="/models" className="transition-colors hover:text-[#d4af37]">
+            <Link href="/#catalog" className="transition-colors hover:text-[#d4af37]">
                 {isMassageMode.enabled ? "Мастера" : "Каталог"}
             </Link>
             <Link href="/contacts" className="transition-colors hover:text-[#d4af37]">Поддержка</Link>

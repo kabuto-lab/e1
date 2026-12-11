@@ -10,7 +10,7 @@ interface IProps {
 
 export const RecoveryCode = ({ recoveryCode, recoveryCopied, setRecoveryCopied, handleRecoveryContinue }: IProps) => (
     <div className="flex min-h-screen flex-col bg-[#0a0a0a] pt-[var(--site-header-height)]">
-        <Header variant="page" segment={{ crumbs: [{ label: 'Регистрация' }] }} />
+        <Header variant="page" />
         <main className="flex flex-1 items-center justify-center p-3 sm:p-6">
             <div className="w-full max-w-md">
                 <div className="card !bg-[#141414]/80 backdrop-blur-xl !border-white/[0.06] p-6 sm:p-10 hover:!translate-y-0 text-center">

@@ -9,7 +9,7 @@ export const CITIES = ['Москва', 'Санкт-Петербург', 'Каз�
 export type City = (typeof CITIES)[number];
 
 /**
- * Города в переключателе шапки, на главной и в каталоге (`/models`).
+ * Города в фильтре каталога на главной (`/#catalog`).
  * Казань остаётся в `CITIES` для форм анкеты, но в публичный ряд не выводится.
  */
 export const CATALOG_CITIES = ['Москва', 'Санкт-Петербург', 'Сочи'] as const satisfies readonly City[];

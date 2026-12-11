@@ -92,7 +92,7 @@ export const Hero = () => {
 
                 {/* CTA */}
                 <div className="flex flex-wrap items-center gap-4">
-                    <Link href="/models" className="btn-primary btn-hero-frosted">
+                    <Link href="/#catalog" className="btn-primary btn-hero-frosted">
                         <span className="site-header-cta-enter__label !text-[13px]">
                             {isMassage.enabled ? 'Выбрать программу' : 'Смотреть каталог'}
                         </span>

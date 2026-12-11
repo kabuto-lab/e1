@@ -20,14 +20,14 @@ export const CTA = () => {
                 <div className="flex flex-wrap justify-center gap-4">
                     {isMassage.enabled ? (
                         <>
-                            <Link href="/models" className="site-header-cta-enter !px-8 !py-3.5">
+                            <Link href="/#catalog" className="site-header-cta-enter !px-8 !py-3.5">
                                 <span className="site-header-cta-enter__label">Выбрать мастера</span>
                             </Link>
-                            <Link href="/models" className="btn-secondary btn-hero-frosted-secondary">Мастера</Link>
+                            <Link href="/#catalog" className="btn-secondary btn-hero-frosted-secondary">Мастера</Link>
                         </>
                     ) : (
                         <>
-                            <Link href="/models" className="site-header-cta-enter !px-8 !py-3.5">
+                            <Link href="/#catalog" className="site-header-cta-enter !px-8 !py-3.5">
                                 <span className="site-header-cta-enter__label">Открыть каталог</span>
                             </Link>
                             {/* Тот же .btn-secondary, что у кнопок в карточках и в финальном CTA страницы «Для моделей». */}

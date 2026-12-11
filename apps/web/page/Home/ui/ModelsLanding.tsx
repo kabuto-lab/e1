@@ -1,8 +1,6 @@
 'use client';
 
-import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowRight } from 'lucide-react';
 import { CitySwitcher } from '@/components/CitySwitcher';
 import { CatalogModelCard, type CatalogCardModel } from '@/components/CatalogModelCard';
 import { useAuth } from '@/components/AuthProvider';
@@ -16,19 +14,14 @@ interface ModelsLandingProps {
   initialModels?: CatalogCardModel[];
   initialTotal: number;
   initialCity: CatalogCity;
-  /**
-   * preview — главная: первые 20 анкет + кнопка перехода во весь каталог.
-   * full — /models: тот же hero и сетка, но с постраничной навигацией по всем анкетам.
-   */
-  mode?: 'preview' | 'full';
 }
 
 /**
- * Главная страница в стиле референса: заголовок города, переключатель города
- * и сетка анкет (без Журнала, Трендов, Салонов и блока «Свежачок»).
+ * Каталог на главной: заголовок города, переключатель города, сетка анкет и пагинация
+ * (без Журнала, Трендов, Салонов и блока «Свежачок»).
  * Предупреждения 18+ / массаж / запрет интима живут в верхней полосе Header.
  */
-export function ModelsLanding({ initialModels, initialTotal, initialCity, mode = 'preview' }: ModelsLandingProps) {
+export function ModelsLanding({ initialModels, initialTotal, initialCity }: ModelsLandingProps) {
   const { user } = useAuth();
   const [city, setCity] = useCatalogCity({ defaultCity: initialCity, syncUrl: true });
   const [models, setModels] = useState<CatalogCardModel[]>(initialModels ?? []);
@@ -89,7 +82,6 @@ export function ModelsLanding({ initialModels, initialTotal, initialCity, mode =
     void loadCatalog(city, offset);
   }, [city, offset, initialCity, loadCatalog]);
 
-  const catalogHref = city ? `/models?city=${encodeURIComponent(city)}` : '/models';
   const currentPage = Math.floor(offset / PAGE_SIZE) + 1;
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
@@ -181,21 +173,7 @@ export function ModelsLanding({ initialModels, initialTotal, initialCity, mode =
               })}
             </div>
 
-            {mode === 'preview' ? (
-              <div className="mt-10 flex flex-col items-center gap-3">
-                <Link
-                  href={catalogHref}
-                  className="group pub-btn-primary !rounded-full !px-7 !py-3.5 !text-sm inline-flex items-center gap-2.5"
-                >
-                  {city ? `Все модели — ${city}` : 'Все модели каталога'}
-                  {total > models.length ? <span className="tabular-nums opacity-70">({total})</span> : null}
-                  <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" aria-hidden />
-                </Link>
-                <p className="pub-text-faint font-body text-xs">
-                  В каталоге доступны фильтры по возрасту, росту, параметрам и стоимости
-                </p>
-              </div>
-            ) : totalPages > 1 ? (
+            {totalPages > 1 ? (
               <CatalogPagination page={currentPage} totalPages={totalPages} onPageChange={goToPage} />
             ) : null}
           </>

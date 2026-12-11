@@ -9,20 +9,16 @@ import { ModelsLanding } from '@/page/Home/ui/ModelsLanding';
 import { HomeFAQ, HowItWorks, Support, Verification } from '@/page/Home/ui/TrustContent';
 
 /**
- * Единый вид каталога для `/` и `/models`:
- * одинаковые шапка, hero с городами, сетка карточек и нижние блоки.
- * Отличается только низ сетки: на главной — кнопка «Все модели», на /models — пагинация.
+ * Главная страница с каталогом: шапка, hero с городами, сетка карточек с пагинацией и нижние блоки.
  */
 export function ModelsCatalogView({
   initialModels,
   initialTotal,
   initialCity,
-  mode = 'preview',
 }: {
   initialModels?: CatalogCardModel[];
   initialTotal: number;
   initialCity: CatalogCity;
-  mode?: 'preview' | 'full';
 }) {
   return (
     <div className="pub-page">
@@ -31,7 +27,6 @@ export function ModelsCatalogView({
         initialModels={initialModels}
         initialTotal={initialTotal}
         initialCity={initialCity}
-        mode={mode}
       />
       <Verification />
       <HowItWorks />

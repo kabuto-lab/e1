@@ -256,7 +256,7 @@ function BookingsContent() {
       ) : bookings.length === 0 ? (
         <div className="rounded-xl border border-white/[0.06] bg-[#141414] px-6 py-12 text-center">
           <p className="text-white/40 text-sm">Броней пока нет</p>
-          <Link href="/models" className="mt-4 inline-block rounded-lg bg-[#d4af37] px-5 py-2 text-sm font-medium text-black hover:opacity-90">
+          <Link href="/#catalog" className="mt-4 inline-block rounded-lg bg-[#d4af37] px-5 py-2 text-sm font-medium text-black hover:opacity-90">
             Перейти в каталог
           </Link>
         </div>
