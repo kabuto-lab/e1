@@ -9,7 +9,6 @@ import { useAuth } from '@/components/AuthProvider';
 import { api } from '@/lib/api-client';
 import {
   User,
-  Calendar,
   Images,
   Settings,
   LogOut,
@@ -19,17 +18,16 @@ import {
   Radio,
   MessageSquare,
   Quote,
-  Wallet,
   BarChart3,
+  LifeBuoy,
 } from 'lucide-react';
+import { openSupportChat } from '@/lib/support-chat-api';
 
 const NAV: { href: string; label: string; icon: React.ElementType; exact?: boolean }[] = [
   { href: '/model', label: 'Главная', icon: Home, exact: true },
   { href: '/model/profile', label: 'Профиль', icon: User },
   { href: '/model/photos', label: 'Фото', icon: Images },
   { href: '/model/status', label: 'Статус', icon: Radio },
-  { href: '/model/bookings', label: 'Мои брони', icon: Calendar },
-  { href: '/model/earnings', label: 'Заработок', icon: Wallet },
   { href: '/model/stats', label: 'Статистика', icon: BarChart3 },
   { href: '/model/reviews', label: 'Отзывы', icon: Quote },
   { href: '/model/messages', label: 'Сообщения', icon: MessageSquare },
@@ -41,10 +39,8 @@ function ModelShell({ children }: { children: ReactNode }) {
   const { user, logout } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [unreadMessagesCount, setUnreadMessagesCount] = useState(0);
-  const [actionableBookingsCount, setActionableBookingsCount] = useState(0);
 
-  // Бейджи в сайдбаре — непрочитанные диалоги и новые заявки (draft), ждущие подтверждения/
-  // отклонения. Поллинг раз в 30с, как в cabinet/layout.tsx и dashboard/layout.tsx.
+  // Бейдж в сайдбаре — непрочитанные диалоги. Поллинг раз в 30с.
   useEffect(() => {
     if (!user) return;
     let cancelled = false;
@@ -54,12 +50,6 @@ function ModelShell({ children }: { children: ReactNode }) {
         if (!cancelled) setUnreadMessagesCount(convs.filter((c) => c.unread).length);
       } catch {
         if (!cancelled) setUnreadMessagesCount(0);
-      }
-      try {
-        const rows = await api.getMyModelBookings();
-        if (!cancelled) setActionableBookingsCount(rows.filter((b) => b.status === 'draft').length);
-      } catch {
-        if (!cancelled) setActionableBookingsCount(0);
       }
     };
     load();
@@ -72,7 +62,6 @@ function ModelShell({ children }: { children: ReactNode }) {
 
   const badgeCountForHref: Record<string, number> = {
     '/model/messages': unreadMessagesCount,
-    '/model/bookings': actionableBookingsCount,
   };
 
   const linkClass = (active: boolean) =>
@@ -148,6 +137,14 @@ function ModelShell({ children }: { children: ReactNode }) {
           >
             <LogOut className="h-4 w-4" />
             Выйти
+          </button>
+          <button
+            type="button"
+            onClick={() => { setSidebarOpen(false); openSupportChat(); }}
+            className="mb-2 flex w-full items-center justify-center gap-2 rounded-lg border border-white/[0.08] px-4 py-2.5 font-body text-sm text-white/70 transition-colors hover:border-[#d4af37]/30 hover:text-[#d4af37]"
+          >
+            <LifeBuoy className="h-4 w-4" />
+            Поддержка
           </button>
           <Link
             href="/"

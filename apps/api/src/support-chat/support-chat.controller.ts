@@ -2,7 +2,7 @@ import { BadRequestException, Body, Controller, ForbiddenException, Get, Header,
 import { ConfigService } from '@nestjs/config';
 import { ArrayMaxSize, IsArray, IsOptional, IsString, IsUUID, Length } from 'class-validator';
 import type { Request, Response } from 'express';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { JwtAuthGuard, type RequestWithUser } from '../auth/guards/jwt-auth.guard';
 import { Role, Roles, RolesGuard } from '../auth/guards/roles.guard';
 import { Throttle } from '../security/rate-limit.config';
 import { SUPPORT_SESSION_SECONDS, SupportChatService } from './support-chat.service';
@@ -146,6 +146,53 @@ export class SupportChatController {
   operatorRead(@Req() req: Request, @Param('id') id: string, @Body() body: ReadSupportMessagesDto) {
     this.origin(req);
     return this.service.operatorRead(req.headers.authorization, id, body?.messageIds);
+  }
+
+  @Get('staff/threads')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN, Role.MODERATOR, Role.MANAGER)
+  @Header('Cache-Control', 'no-store')
+  @Throttle({ default: { limit: 60, ttl: 60000 } })
+  staffThreads(@Query('limit') limit?: string, @Query('cursor') cursor?: string, @Query('q') q?: string) {
+    return this.service.staffThreads(limit, cursor, q);
+  }
+
+  @Get('staff/threads/:id/messages')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN, Role.MODERATOR, Role.MANAGER)
+  @Header('Cache-Control', 'no-store')
+  @Throttle({ default: { limit: 60, ttl: 60000 } })
+  staffHistory(@Param('id') id: string, @Query('before') before?: string, @Query('limit') limit?: string) {
+    return this.service.staffHistory('', id, before, limit);
+  }
+
+  @Post('staff/threads/:id/messages')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN, Role.MODERATOR, Role.MANAGER)
+  @Header('Cache-Control', 'no-store')
+  @Throttle({ default: { limit: 30, ttl: 60000 } })
+  staffSend(@Req() req: RequestWithUser, @Param('id') id: string, @Body() body: SendSupportMessageDto) {
+    const user = req.user!;
+    return this.service.staffSend(user.userId, user.email || 'Поддержка', id, body?.clientMessageId, body?.text);
+  }
+
+  @Post('staff/threads/:id/read')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN, Role.MODERATOR, Role.MANAGER)
+  @Header('Cache-Control', 'no-store')
+  @Throttle({ default: { limit: 60, ttl: 60000 } })
+  staffRead(@Req() req: RequestWithUser, @Param('id') id: string, @Body() body: ReadSupportMessagesDto) {
+    const user = req.user!;
+    return this.service.staffRead(user.userId, user.email || 'Поддержка', id, body?.messageIds);
+  }
+
+  @Get('staff/unread-count')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN, Role.MODERATOR, Role.MANAGER)
+  @Header('Cache-Control', 'no-store')
+  @Throttle({ default: { limit: 60, ttl: 60000 } })
+  staffUnreadCount() {
+    return this.service.staffUnreadCount();
   }
 
   @Post('admin/operator-link')

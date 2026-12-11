@@ -11,8 +11,6 @@ import {
   Home,
   Heart,
   Quote,
-  Calendar,
-  CreditCard,
   MessageSquare,
   Settings,
   LogOut,
@@ -20,17 +18,17 @@ import {
   X,
   User,
   LayoutGrid,
+  LifeBuoy,
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
+import { openSupportChat } from '@/lib/support-chat-api';
 
 const NAV = [
   { href: '/#catalog', label: 'Каталог', icon: LayoutGrid },
   { href: '/cabinet', label: 'Главная', icon: Home },
   { href: '/cabinet/profile', label: 'Профиль', icon: User },
   { href: '/cabinet/favorites', label: 'Избранное', icon: Heart },
-  { href: '/cabinet/bookings', label: 'Встречи', icon: Calendar },
   { href: '/cabinet/reviews', label: 'Отзывы', icon: Quote },
-  { href: '/cabinet/payments', label: 'Оплаты', icon: CreditCard },
   { href: '/cabinet/messages', label: 'Сообщения', icon: MessageSquare },
   { href: '/cabinet/settings', label: 'Настройки', icon: Settings },
 ] as const;
@@ -41,15 +39,13 @@ function CabinetShell({ children }: { children: ReactNode }) {
   const { user, logout } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [unreadMessagesCount, setUnreadMessagesCount] = useState(0);
-  const [actionableBookingsCount, setActionableBookingsCount] = useState(0);
 
   useEffect(() => {
     if (!user) return;
     if (user.role === 'model') router.replace('/model');
   }, [user, router]);
 
-  // Бейджи в сайдбаре — непрочитанные диалоги и брони, ждущие реакции клиента (time_proposed).
-  // Поллинг раз в 30с, как в dashboard/layout.tsx (тот же паттерн для staff-бейджей).
+  // Бейдж в сайдбаре — непрочитанные диалоги. Поллинг раз в 30с.
   useEffect(() => {
     if (!user) return;
     let cancelled = false;
@@ -59,12 +55,6 @@ function CabinetShell({ children }: { children: ReactNode }) {
         if (!cancelled) setUnreadMessagesCount(convs.filter((c) => c.unread).length);
       } catch {
         if (!cancelled) setUnreadMessagesCount(0);
-      }
-      try {
-        const rows = await api.getMyBookings();
-        if (!cancelled) setActionableBookingsCount(rows.filter((b) => b.status === 'time_proposed').length);
-      } catch {
-        if (!cancelled) setActionableBookingsCount(0);
       }
     };
     load();
@@ -77,7 +67,6 @@ function CabinetShell({ children }: { children: ReactNode }) {
 
   const badgeCountForHref: Record<string, number> = {
     '/cabinet/messages': unreadMessagesCount,
-    '/cabinet/bookings': actionableBookingsCount,
   };
 
   const linkClass = (active: boolean) =>
@@ -153,6 +142,14 @@ function CabinetShell({ children }: { children: ReactNode }) {
           >
             <LogOut className="h-4 w-4" />
             Выйти
+          </button>
+          <button
+            type="button"
+            onClick={() => { setSidebarOpen(false); openSupportChat(); }}
+            className="mb-2 flex w-full items-center justify-center gap-2 rounded-lg border border-white/[0.08] px-4 py-2.5 font-body text-sm text-white/70 transition-colors hover:border-[#d4af37]/30 hover:text-[#d4af37]"
+          >
+            <LifeBuoy className="h-4 w-4" />
+            Поддержка
           </button>
           <Link
             href="/"

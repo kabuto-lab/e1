@@ -20,7 +20,14 @@ export class SupportChatError extends Error {
   constructor(message: string, status = 0) { super(message); this.name = 'SupportChatError'; this.status = status; }
 }
 
-function protocolError(): never { throw new SupportChatError('Чат временно недоступен. Попробуйте ещё раз или напишите на почту поддержки.'); }
+export const SUPPORT_OPEN_EVENT = 'mymuse:open-support';
+
+/** Открыть плавающий виджет чата поддержки с любой страницы (шапка, сайдбар, /contacts). */
+export function openSupportChat(): void {
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(SUPPORT_OPEN_EVENT));
+}
+
+function protocolError(): never { throw new SupportChatError('Чат временно недоступен. Попробуйте ещё раз чуть позже.'); }
 function record(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return protocolError();
   return value as Record<string, unknown>;
@@ -57,7 +64,8 @@ export function supportAttempt(text: string, previous: SupportSendAttempt | null
 }
 
 export function isPublicSupportRoute(pathname: string): boolean {
-  return !/^\/(?:dashboard|cabinet|model|admin|support\/operator)(?:\/|$)/.test(pathname) && pathname !== '/admin-login';
+  // Гостям, моделям и клиентам чат доступен везде; в дашборде сотрудники отвечают сами (/dashboard/support).
+  return !/^\/(?:dashboard|admin|support\/operator)(?:\/|$)/.test(pathname) && pathname !== '/admin-login';
 }
 
 export function supportVisitorName(value: string): string {
@@ -104,9 +112,9 @@ export function createSupportChatClient(fetcher: typeof fetch = fetch) {
         403: 'Не удалось подтвердить запрос. Обновите страницу и попробуйте ещё раз.',
         409: 'Не удалось подтвердить отправку. Сначала проверьте сообщения в чате.',
         429: 'Слишком много запросов. Подождите немного и попробуйте ещё раз.',
-        503: 'Оператор пока недоступен в чате. Попробуйте позже или напишите на почту поддержки.',
+        503: 'Оператор пока недоступен в чате. Попробуйте позже.',
       };
-      throw new SupportChatError(messages[response.status] ?? 'Чат временно недоступен. Попробуйте ещё раз или напишите на почту поддержки.', response.status);
+      throw new SupportChatError(messages[response.status] ?? 'Чат временно недоступен. Попробуйте ещё раз чуть позже.', response.status);
     }
     const raw = await response.text();
     if (raw.length > 500_000) return protocolError();

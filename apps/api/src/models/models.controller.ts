@@ -98,11 +98,12 @@ class UpdateModelProfileDto {
   @IsOptional() @IsBoolean() isPublished?: boolean;
   /** Пустая строка — сбросить главное фото в профиле */
   @IsOptional() @IsString() mainPhotoUrl?: string;
-  /** Контакт менеджера (показывается клиенту после оплаты эскроу) */
-  @IsOptional() @IsString() contactTelegram?: string;
-  @IsOptional() @IsString() contactPhone?: string;
-  @IsOptional() @IsString() contactWhatsapp?: string;
-  @IsOptional() @IsString() contactEmail?: string;
+  /** Публичные контакты модели (телефон открывается по клику, мессенджеры — плитками) */
+  @IsOptional() @IsString() @MaxLength(120) contactTelegram?: string;
+  @IsOptional() @IsString() @MaxLength(40) contactPhone?: string;
+  @IsOptional() @IsString() @MaxLength(40) contactWhatsapp?: string;
+  @IsOptional() @IsString() @MaxLength(120) contactMax?: string;
+  @IsOptional() @IsString() @MaxLength(255) contactEmail?: string;
   /** Доля менеджера (0..1) от 95%-пула; только ADMIN может её менять (см. update() ниже). */
   @IsOptional() @IsString() managerCommissionRate?: string;
   /** Комиссия площадки (0..1) для этой модели; только ADMIN/MODERATOR может её менять (см. update() ниже). */
@@ -157,26 +158,47 @@ export class ModelsController {
   @ApiQuery({ name: 'country', required: false, type: String, description: 'Точное совпадение с physicalAttributes.country' })
   @ApiQuery({ name: 'ageMin', required: false, type: Number })
   @ApiQuery({ name: 'ageMax', required: false, type: Number })
+  @ApiQuery({ name: 'heightMin', required: false, type: Number })
+  @ApiQuery({ name: 'heightMax', required: false, type: Number })
+  @ApiQuery({ name: 'weightMin', required: false, type: Number })
+  @ApiQuery({ name: 'weightMax', required: false, type: Number })
+  @ApiQuery({ name: 'bustMin', required: false, type: Number })
+  @ApiQuery({ name: 'bustMax', required: false, type: Number })
+  @ApiQuery({ name: 'priceMin', required: false, type: Number })
+  @ApiQuery({ name: 'priceMax', required: false, type: Number })
   @ApiQuery({ name: 'limit', required: false, type: Number })
   @ApiQuery({ name: 'offset', required: false, type: Number })
-  @ApiQuery({ name: 'orderBy', required: false, enum: ['rating', 'createdAt', 'displayName'] })
+  @ApiQuery({ name: 'orderBy', required: false, enum: ['rating', 'createdAt', 'displayName', 'price'] })
   @ApiQuery({ name: 'order', required: false, enum: ['asc', 'desc'] })
   async getCatalog(
     @Query() query: any,
     @Res({ passthrough: true }) res: Response,
   ): Promise<CatalogModelProfile[]> {
+    const nonNeg = (v: unknown): number | undefined => {
+      if (v === undefined || v === null || v === '') return undefined;
+      const n = Number(v);
+      return Number.isFinite(n) && n >= 0 ? n : undefined;
+    };
     const filters = {
-      search: query.search ? String(query.search) : undefined,
+      search: query.search ? String(query.search).slice(0, 80) : undefined,
       availabilityStatus: query.availabilityStatus,
       verificationStatus: query.verificationStatus,
       eliteStatus: query.eliteStatus === 'true',
       city: query.city || undefined,
       country: query.country || undefined,
-      ageMin: query.ageMin ? parseInt(query.ageMin) : undefined,
-      ageMax: query.ageMax ? parseInt(query.ageMax) : undefined,
-      limit: query.limit ? parseInt(query.limit) : 50,
-      offset: query.offset ? parseInt(query.offset) : 0,
-      orderBy: query.orderBy as 'rating' | 'createdAt' | 'displayName',
+      ageMin: nonNeg(query.ageMin),
+      ageMax: nonNeg(query.ageMax),
+      heightMin: nonNeg(query.heightMin),
+      heightMax: nonNeg(query.heightMax),
+      weightMin: nonNeg(query.weightMin),
+      weightMax: nonNeg(query.weightMax),
+      bustMin: nonNeg(query.bustMin),
+      bustMax: nonNeg(query.bustMax),
+      priceMin: nonNeg(query.priceMin),
+      priceMax: nonNeg(query.priceMax),
+      limit: Math.min(100, Math.max(1, parseInt(query.limit) || 50)),
+      offset: Math.max(0, parseInt(query.offset) || 0),
+      orderBy: query.orderBy as 'rating' | 'createdAt' | 'displayName' | 'price',
       order: query.order as 'asc' | 'desc',
     };
 

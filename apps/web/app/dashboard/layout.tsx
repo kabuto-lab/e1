@@ -17,8 +17,6 @@ import {
   LayoutDashboard,
   Users,
   UserCheck,
-  Calendar,
-  DollarSign,
   Shield,
   Ban,
   Settings,
@@ -34,11 +32,12 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Sparkles,
-  Wallet,
   BarChart3,
   Send,
   ListChecks,
+  LifeBuoy,
 } from 'lucide-react';
+import { supportStaffApi } from '@/lib/support-staff-api';
 
 interface DashboardLayoutProps {
   children: React.ReactNode;
@@ -63,8 +62,8 @@ function DashboardShell({ children }: { children: ReactNode }) {
   const [showDebugger, setShowDebugger] = useState(false);
   const [logs, setLogs] = useState<DebugLog[]>([]);
   const [profileCount, setProfileCount] = useState(0);
-  const [newBookingsCount, setNewBookingsCount] = useState(0);
   const [unreadMessagesCount, setUnreadMessagesCount] = useState(0);
+  const [supportUnreadCount, setSupportUnreadCount] = useState(0);
   const [newModerationCount, setNewModerationCount] = useState(0);
   const [adminModerationCount, setAdminModerationCount] = useState(0);
 
@@ -80,14 +79,12 @@ function DashboardShell({ children }: { children: ReactNode }) {
     { name: 'Мастера',      href: '/dashboard/masters',    icon: Sparkles,        adminOnly: true    },
     { name: 'Программы',    href: '/dashboard/programs',   icon: ListChecks,      adminOnly: true    },
     { name: 'Медиатека',    href: '/dashboard/media',      icon: ImageIcon,       shared: true       },
-    { name: 'Бронирования', href: '/dashboard/bookings',   icon: Calendar,        shared: true,      employeeVisible: true },
-    { name: 'Заработок',    href: '/dashboard/earnings',   icon: Wallet,          managerOnly: true  },
     { name: 'Статистика',   href: '/dashboard/statistics', icon: BarChart3,       managerOnly: true  },
-    { name: 'Выплаты',      href: '/dashboard/payouts',    icon: DollarSign,      shared: true,      employeeVisible: true, employeeFlag: 'canManagePayouts' },
     { name: 'Сотрудники',   href: '/dashboard/employees',  icon: UserCheck,       managerOnly: true  },
     { name: 'Telegram-аккаунты', href: '/dashboard/telegram-accounts', icon: Send, managerOnly: true, employeeVisible: true },
     { name: 'Модерация',    href: '/dashboard/team-inbox', icon: Shield,          managerOnly: true, employeeVisible: true },
     { name: 'Сообщения',   href: '/dashboard/messages',   icon: MessageSquare,   shared: true,      employeeVisible: true },
+    { name: 'Поддержка',    href: '/dashboard/support',    icon: LifeBuoy,        shared: true    },
     { name: 'Модерация',    href: '/dashboard/moderation', icon: Shield,          adminOnly: true    },
     { name: 'Пользователи', href: '/dashboard/users',      icon: UserCheck,       adminOnly: true    },
     { name: 'Чёрный список', href: '/dashboard/blacklist', icon: Ban,             adminOnly: true    },
@@ -142,9 +139,8 @@ function DashboardShell({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('debug-log' as any, handleDebugLog as any);
   }, []);
 
-  // Бейджи «новое» на пунктах «Бронирования» (новые заявки, status=draft), «Сообщения»
-  // (непрочитанные диалоги), «Модерация» у менеджера/сотрудника (незакреплённые обращения —
-  // новый клиент, которого ещё никто не взял в работу) и «Модерация» у admin/moderator
+  // Бейджи «новое» на пунктах «Сообщения» (непрочитанные диалоги), «Модерация» у
+  // менеджера/сотрудника (незакреплённые обращения) и «Модерация» у admin/moderator
   // (анкеты+медиа+отзывы, ожидающие решения) — те же данные, что сами страницы, просто счётчик.
   useEffect(() => {
     if (!user || user.role === 'client' || user.role === 'model') return;
@@ -153,16 +149,16 @@ function DashboardShell({ children }: { children: ReactNode }) {
     let cancelled = false;
     const load = async () => {
       try {
-        const bookings = await api.listBookings();
-        if (!cancelled) setNewBookingsCount(bookings.filter((b) => b.status === 'draft').length);
-      } catch {
-        if (!cancelled) setNewBookingsCount(0);
-      }
-      try {
         const conversations = await api.getConversations();
         if (!cancelled) setUnreadMessagesCount(conversations.filter((c) => c.unread).length);
       } catch {
         if (!cancelled) setUnreadMessagesCount(0);
+      }
+      try {
+        const support = await supportStaffApi.unreadCount();
+        if (!cancelled) setSupportUnreadCount(support.count);
+      } catch {
+        if (!cancelled) setSupportUnreadCount(0);
       }
       if (isManagerOrEmployee) {
         try {
@@ -201,8 +197,8 @@ function DashboardShell({ children }: { children: ReactNode }) {
   }, [user, pathname]);
 
   const navBadgeCount = (href: string): number => {
-    if (href === '/dashboard/bookings') return newBookingsCount;
     if (href === '/dashboard/messages') return unreadMessagesCount;
+    if (href === '/dashboard/support') return supportUnreadCount;
     if (href === '/dashboard/team-inbox') return newModerationCount;
     if (href === '/dashboard/moderation') return adminModerationCount;
     return 0;

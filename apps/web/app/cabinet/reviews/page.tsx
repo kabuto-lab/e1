@@ -4,7 +4,7 @@ import { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { Star, Loader2 } from 'lucide-react';
 import { api, type ReviewRecord } from '@/lib/api-client';
-import { REVIEW_CHARACTERISTICS } from '@/components/ReviewModal';
+import { REVIEW_CHARACTERISTICS } from '@/lib/review-characteristics';
 
 const MODERATION_LABEL: Record<ReviewRecord['moderationStatus'], string> = {
   pending: 'На модерации',

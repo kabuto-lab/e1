@@ -35,6 +35,15 @@ type CatalogFilters = {
   country?: string;
   ageMin?: number;
   ageMax?: number;
+  heightMin?: number;
+  heightMax?: number;
+  weightMin?: number;
+  weightMax?: number;
+  bustMin?: number;
+  bustMax?: number;
+  /** Фильтр по часовой ставке rateHourly (₽/час). */
+  priceMin?: number;
+  priceMax?: number;
   /** Публичный каталог: только опубликованные. Для дашборда админа — все анкеты. */
   includeDrafts?: boolean;
   /** Подстрока в displayName, регистронезависимо (дашборд «Мои модели» — поиск по имени). */
@@ -43,7 +52,7 @@ type CatalogFilters = {
   isPublished?: boolean;
   limit?: number;
   offset?: number;
-  orderBy?: 'rating' | 'createdAt' | 'displayName';
+  orderBy?: 'rating' | 'createdAt' | 'displayName' | 'price';
   order?: 'asc' | 'desc';
 };
 
@@ -162,7 +171,7 @@ export class ModelsService {
     managerId?: string;
     userId?: string | null;
     isPublished?: boolean;
-    contactMethod?: 'phone' | 'telegram' | 'email' | 'whatsapp';
+    contactMethod?: 'phone' | 'telegram' | 'email' | 'whatsapp' | 'max';
     contactValue?: string;
   }): Promise<ModelProfile> {
     if (data.slug) {
@@ -197,6 +206,7 @@ export class ModelsService {
       telegram: 'contactTelegram',
       email: 'contactEmail',
       whatsapp: 'contactWhatsapp',
+      max: 'contactMax',
     };
     const contactFields =
       data.contactMethod && data.contactValue
@@ -314,12 +324,16 @@ export class ModelsService {
       conditions.push(sql`${modelProfiles.physicalAttributes}->>'country' = ${filters.country}`);
     }
 
-    if (filters?.ageMin) {
-      conditions.push(sql`(${modelProfiles.physicalAttributes}->>'age')::int >= ${filters.ageMin}`);
-    }
+    this.pushNumericJsonbRange(conditions, 'age', filters?.ageMin, filters?.ageMax);
+    this.pushNumericJsonbRange(conditions, 'height', filters?.heightMin, filters?.heightMax);
+    this.pushNumericJsonbRange(conditions, 'weight', filters?.weightMin, filters?.weightMax);
+    this.pushNumericJsonbRange(conditions, 'bustSize', filters?.bustMin, filters?.bustMax);
 
-    if (filters?.ageMax) {
-      conditions.push(sql`(${modelProfiles.physicalAttributes}->>'age')::int <= ${filters.ageMax}`);
+    if (filters?.priceMin != null && Number.isFinite(filters.priceMin)) {
+      conditions.push(sql`${modelProfiles.rateHourly} >= ${filters.priceMin}`);
+    }
+    if (filters?.priceMax != null && Number.isFinite(filters.priceMax)) {
+      conditions.push(sql`${modelProfiles.rateHourly} <= ${filters.priceMax}`);
     }
 
     const publicCatalogOnly = !filters?.managerId && !filters?.includeDrafts;
@@ -337,6 +351,16 @@ export class ModelsService {
     return conditions;
   }
 
+  /** Безопасный диапазон по числовому полю JSONB: строки/пустые значения в старых анкетах не роняют запрос. */
+  private pushNumericJsonbRange(conditions: any[], key: string, min?: number, max?: number): void {
+    const hasMin = min != null && Number.isFinite(min);
+    const hasMax = max != null && Number.isFinite(max);
+    if (!hasMin && !hasMax) return;
+    const expr = sql`CASE WHEN jsonb_typeof(${modelProfiles.physicalAttributes}->${key}) = 'number' THEN (${modelProfiles.physicalAttributes}->>${key})::numeric WHEN coalesce(${modelProfiles.physicalAttributes}->>${key}, '') ~ '^[0-9]+(\\.[0-9]+)?$' THEN (${modelProfiles.physicalAttributes}->>${key})::numeric ELSE NULL END`;
+    if (hasMin) conditions.push(sql`${expr} >= ${min}`);
+    if (hasMax) conditions.push(sql`${expr} <= ${max}`);
+  }
+
   /**
    * Получить каталог моделей с фильтрацией
    */
@@ -345,13 +369,20 @@ export class ModelsService {
 
     // Sorting
     const orderFunc = filters?.order === 'asc' ? asc : desc;
-    let orderByColumn;
+    let orderByColumn: any = null;
+    let rawOrder: ReturnType<typeof sql> | null = null;
     switch (filters?.orderBy) {
       case 'rating':
         orderByColumn = modelProfiles.ratingReliability;
         break;
       case 'createdAt':
         orderByColumn = modelProfiles.createdAt;
+        break;
+      case 'price':
+        // Анкеты без указанной ставки — в конец. ASC/DESC обязан идти ДО NULLS LAST.
+        rawOrder = filters?.order === 'asc'
+          ? sql`${modelProfiles.rateHourly} ASC NULLS LAST`
+          : sql`${modelProfiles.rateHourly} DESC NULLS LAST`;
         break;
       case 'displayName':
       default:
@@ -370,7 +401,7 @@ export class ModelsService {
     }
 
     return await qb
-      .orderBy(orderFunc(orderByColumn))
+      .orderBy(rawOrder ?? orderFunc(orderByColumn))
       .limit(limit)
       .offset(offset);
   }

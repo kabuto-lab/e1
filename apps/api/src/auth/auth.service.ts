@@ -29,7 +29,7 @@ export class AuthService {
     password: string,
     role: 'model' = 'model',
     userData?: {
-      contactMethod?: 'phone' | 'telegram' | 'email' | 'whatsapp';
+      contactMethod?: 'phone' | 'telegram' | 'email' | 'whatsapp' | 'max';
       contactValue?: string;
     },
   ) {

@@ -5,7 +5,7 @@ import { X } from 'lucide-react';
 import { useDashboardTheme } from '@/components/DashboardThemeContext';
 import { dashboardTone } from '@/lib/dashboard-tone';
 import { agencyReviewsApi } from '@/lib/agency-reviews-api';
-import { REVIEW_CHARACTERISTICS } from '@/components/ReviewModal';
+import { REVIEW_CHARACTERISTICS } from '@/lib/review-characteristics';
 
 /** Сегодня в локальном часовом поясе — YYYY-MM-DD для <input type="date">. */
 function localTodayIso(): string {

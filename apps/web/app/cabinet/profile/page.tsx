@@ -1,14 +1,13 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import Link from 'next/link';
 import { api, authFetch } from '@/lib/api-client';
 import { apiUrl } from '@/lib/api-url';
 import EditableInfoRow from '@/components/EditableInfoRow';
 import {
   Loader2, AlertCircle, Calendar,
-  CheckCircle2, Send, Settings, Trophy,
-  Globe, Heart, ChevronRight, Pencil, Check, X,
+  CheckCircle2, Send, Trophy,
+  Globe, Heart, Pencil, Check, X,
   User as UserIcon, Phone, Mail, MessageCircle, Building2, Clock, XCircle,
 } from 'lucide-react';
 
@@ -70,16 +69,6 @@ const PSYCHOTYPE_ICON: Record<string, string> = {
   dominant: '⚡', intellectual: '🧠', playful: '🎲',
   romantic: '🌹', adventurous: '🏔', light: '✨',
 };
-
-function StatCard({ label, value, sub }: { label: string; value: string | number; sub?: string }) {
-  return (
-    <div className="flex flex-col gap-1 rounded-xl border border-white/[0.06] bg-white/[0.02] px-4 py-3">
-      <p className="font-body text-xs text-white/30">{label}</p>
-      <p className="font-display text-xl font-bold text-white">{value}</p>
-      {sub && <p className="font-body text-[11px] text-white/20">{sub}</p>}
-    </div>
-  );
-}
 
 function Section({ title, action, children }: {
   title: string;
@@ -326,7 +315,6 @@ export default function CabinetProfilePage() {
   const avatarLetters = me.fullName?.trim()
     ? me.fullName.trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase()
     : (me.login ? me.login.slice(0, 2).toUpperCase() : (me.email ? initials(me.email) : '?'));
-  const cancellationRate = clientProfile?.cancellationRate ? Number(clientProfile.cancellationRate) : 0;
   const langs: string[] = clientProfile?.preferences?.languages ?? [];
 
   return (
@@ -427,25 +415,6 @@ export default function CabinetProfilePage() {
         )}
       </div>
 
-      {/* ── Stats ── */}
-      {clientProfile && (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <StatCard label="Встреч" value={clientProfile.totalBookings ?? 0} />
-          <StatCard label="Успешных" value={clientProfile.successfulMeetings ?? 0} />
-          <StatCard
-            label="Рейтинг"
-            value={clientProfile.trustScore && Number(clientProfile.trustScore) > 0
-              ? `${(Number(clientProfile.trustScore) * 100).toFixed(0)}%`
-              : '—'}
-            sub={clientProfile.trustScore && Number(clientProfile.trustScore) > 0 ? 'доверия' : undefined}
-          />
-          <StatCard
-            label="Отмены"
-            value={cancellationRate > 0 ? `${(cancellationRate * 100).toFixed(0)}%` : '0%'}
-          />
-        </div>
-      )}
-
       {/* ── Psychotype ── */}
       {clientProfile?.psychotype && (
         <Section title="Психотип">
@@ -541,57 +510,6 @@ export default function CabinetProfilePage() {
             }}
           />
         </div>
-      </Section>
-
-      {/* ── Telegram ── */}
-      <Section
-        title="Telegram"
-        action={
-          <Link href="/cabinet/settings" className="flex items-center gap-1 font-body text-xs text-white/30 hover:text-white/60 transition-colors">
-            <Settings className="h-3.5 w-3.5" />
-            Управление
-          </Link>
-        }
-      >
-        {me.telegram.linked ? (
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#229ED9]/10">
-              <svg className="h-4 w-4 text-[#229ED9]" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm5.894 8.221-1.97 9.28c-.145.658-.537.818-1.084.508l-3-2.21-1.447 1.394c-.16.16-.295.295-.605.295l.213-3.053 5.56-5.023c.242-.213-.054-.333-.373-.12L8.32 13.617l-2.96-.924c-.643-.204-.657-.643.136-.953l11.57-4.461c.537-.194 1.006.131.828.942z"/>
-              </svg>
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="font-body text-sm font-medium text-white">
-                {me.telegram.telegramUsername ? `@${me.telegram.telegramUsername}` : `ID: ${me.telegram.telegramId}`}
-              </p>
-              {me.telegram.telegramLinkedAt && (
-                <p className="font-body text-xs text-white/25">
-                  Привязан {new Date(me.telegram.telegramLinkedAt).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}
-                </p>
-              )}
-            </div>
-            <span className="flex shrink-0 items-center gap-1 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2.5 py-1 font-body text-xs text-emerald-400">
-              <CheckCircle2 className="h-3 w-3" />
-              Привязан
-            </span>
-          </div>
-        ) : (
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/[0.04]">
-                <Send className="h-4 w-4 text-white/20" />
-              </div>
-              <p className="font-body text-sm text-white/40">Telegram не привязан</p>
-            </div>
-            <Link
-              href="/cabinet/settings"
-              className="flex shrink-0 items-center gap-1.5 rounded-xl border border-[#229ED9]/30 bg-[#229ED9]/10 px-4 py-2 font-body text-sm font-medium text-[#229ED9] transition-colors hover:bg-[#229ED9]/15"
-            >
-              Привязать
-              <ChevronRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
-        )}
       </Section>
 
       {/* ── Subscription upgrade prompt ── */}

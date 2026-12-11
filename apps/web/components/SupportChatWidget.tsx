@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import { ArrowDown, LoaderCircle, MessageCircle, RotateCw, Send, UserRound, X } from 'lucide-react';
 import { ymGoal } from '@/lib/metrika';
 import { createSupportChatClient, isPublicSupportRoute, serializeSupportSession, SupportChatError, supportAttempt,
-  type SupportConversation, type SupportMessage, type SupportSendAttempt } from '@/lib/support-chat-api';
+  SUPPORT_OPEN_EVENT, type SupportConversation, type SupportMessage, type SupportSendAttempt } from '@/lib/support-chat-api';
 import styles from './support-chat.module.css';
 
 const api = createSupportChatClient();
@@ -14,7 +14,7 @@ const api = createSupportChatClient();
 const openSession = serializeSupportSession(() => api.session());
 type Phase = 'loading' | 'ready' | 'fallback' | 'error';
 const dateLabel = (value: string) => new Date(value).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
-const errorText = (error: unknown) => error instanceof SupportChatError ? error.message : 'Не удалось подключить чат. Попробуйте ещё раз или напишите на почту поддержки.';
+const errorText = (error: unknown) => error instanceof SupportChatError ? error.message : 'Не удалось подключить чат. Попробуйте ещё раз чуть позже.';
 
 export default function SupportChatWidget() {
   const pathname = usePathname();
@@ -155,6 +155,19 @@ export default function SupportChatWidget() {
     if (!visible && open) close();
   }, [visible, open, close]);
 
+  // Кнопки «Поддержка» в шапке, кабинетах и на /contacts открывают виджет событием.
+  useEffect(() => {
+    if (!visible) return;
+    const handler = () => {
+      ymGoal('support_widget_open', { location: 'support_button' });
+      setOpen(true);
+      setChannel('chat');
+      setPhase('loading');
+    };
+    window.addEventListener(SUPPORT_OPEN_EVENT, handler);
+    return () => window.removeEventListener(SUPPORT_OPEN_EVENT, handler);
+  }, [visible]);
+
   const send = async () => {
     if (busy.current || phase !== 'ready' || !draft.trim()) return;
     const version = generation.current;
@@ -246,9 +259,9 @@ export default function SupportChatWidget() {
           </> : null}
         </section>
       )}
-      <button ref={launcher} type="button" className={styles.launcher} aria-expanded={open} aria-controls="mymuse-support-chat" aria-label={open ? 'Закрыть «Уточнить детали»' : 'Открыть «Уточнить детали»'}
+      <button ref={launcher} type="button" className={styles.launcher} aria-expanded={open} aria-controls="mymuse-support-chat" aria-label={open ? 'Закрыть «Поддержка»' : 'Открыть «Поддержка»'}
         onClick={() => { if (open) close(); else { ymGoal('support_widget_open', { location: 'floating_widget' }); setOpen(true); setChannel('chat'); setPhase('loading'); } }}>
-        {open ? <X size={22} aria-hidden="true" /> : <MessageCircle size={22} strokeWidth={1.8} aria-hidden="true" />}<span>Уточнить детали</span>
+        {open ? <X size={22} aria-hidden="true" /> : <MessageCircle size={22} strokeWidth={1.8} aria-hidden="true" />}<span>Поддержка</span>
       </button>
     </div>
   );

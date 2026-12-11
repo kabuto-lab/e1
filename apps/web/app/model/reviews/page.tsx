@@ -3,7 +3,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { Star, Loader2, AlertCircle, Flag, X } from 'lucide-react';
 import { api } from '@/lib/api-client';
-import { REVIEW_CHARACTERISTICS } from '@/components/ReviewModal';
+import { REVIEW_CHARACTERISTICS } from '@/lib/review-characteristics';
 import { SelectDropdown } from '@/components/SelectDropdown';
 import { ModelProfile } from '@/types/model';
 

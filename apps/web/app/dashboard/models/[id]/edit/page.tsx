@@ -42,7 +42,7 @@ import { dashboardTone } from '@/lib/dashboard-tone';
 import { useAuth } from '@/components/AuthProvider';
 import { AgencyReviewDialog } from '@/components/AgencyReviewDialog';
 import { agencyReviewsApi } from '@/lib/agency-reviews-api';
-import { REVIEW_CHARACTERISTICS } from '@/components/ReviewModal';
+import { REVIEW_CHARACTERISTICS } from '@/lib/review-characteristics';
 import { ModelProfileMediaModal } from '@/components/ModelProfileMediaModal';
 import { SelectDropdown } from '@/components/SelectDropdown';
 import { buildCityOptions } from '@/lib/cities';
@@ -87,6 +87,7 @@ interface ModelProfile {
   contactTelegram?: string | null;
   contactPhone?: string | null;
   contactWhatsapp?: string | null;
+  contactMax?: string | null;
   mainPhotoUrl?: string;
   createdAt: string;
   updatedAt: string;
@@ -270,6 +271,7 @@ export default function EditModelPage() {
       setValue('contactTelegram', data.contactTelegram || '');
       setValue('contactPhone', data.contactPhone || '');
       setValue('contactWhatsapp', data.contactWhatsapp || '');
+      setValue('contactMax', data.contactMax || '');
 
       setMainPhoto(data.mainPhotoUrl || '');
       setSelectedProgramIds((data.programs ?? []).map((program: ModelProgram) => program.id));
@@ -621,6 +623,7 @@ export default function EditModelPage() {
       cleanedData.contactTelegram = data.contactTelegram?.trim() || null;
       cleanedData.contactPhone = data.contactPhone?.trim() || null;
       cleanedData.contactWhatsapp = data.contactWhatsapp?.trim() || null;
+      cleanedData.contactMax = data.contactMax?.trim() || null;
       cleanedData.programIds = selectedProgramIds;
 
       const token = localStorage.getItem('accessToken');
@@ -1715,6 +1718,10 @@ export default function EditModelPage() {
               <div>
                 <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#50575e]' : 'text-gray-400'}`}>WhatsApp (отдельный, если другой)</label>
                 <input {...register('contactWhatsapp')} form="edit-model-form" className={t.inputXs} placeholder="+7 900 000-00-00" />
+              </div>
+              <div>
+                <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#50575e]' : 'text-gray-400'}`}>MAX (username или ссылка max.ru)</label>
+                <input {...register('contactMax')} form="edit-model-form" className={t.inputXs} placeholder="https://max.ru/… или @username" />
               </div>
             </div>
           </section>

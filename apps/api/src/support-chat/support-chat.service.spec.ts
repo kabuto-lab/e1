@@ -83,17 +83,42 @@ describe('SupportChatService', () => {
   });
 
   it('falls back safely when the support schema is not installed', async () => {
-    const f = fixture(); f.store.operator.mockRejectedValue(new Error('database connection details must not be logged'));
+    const f = fixture(); f.store.ready.mockRejectedValue(new Error('database connection details must not be logged'));
     const warning = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     try { expect((await f.service.getPublicStatus()).available).toBe(false); expect(warning).toHaveBeenCalledWith('Support chat unavailable; check schema and database health.'); }
     finally { warning.mockRestore(); }
   });
 
-  it('does not advertise support when the bound operator configuration names another account', async () => {
+  it('keeps on-site support available even when the Telegram operator binding names another account', async () => {
     const f = fixture(); f.operator.expectedUsername = 'another_operator';
-    expect(await f.service.getPublicStatus()).toEqual({ available: false, operatorConnected: false });
-    await expect(f.service.sendMessage(TOKEN, randomUUID(), 'Hello')).rejects.toBeInstanceOf(ServiceUnavailableException);
-    expect(f.store.visitorMessage).not.toHaveBeenCalled(); expect(wire).not.toHaveBeenCalled();
+    expect(await f.service.getPublicStatus()).toEqual({ available: true, operatorConnected: true });
+    const sent = await f.service.sendMessage(TOKEN, randomUUID(), 'Hello');
+    expect(sent.available).toBe(true);
+    expect(sent.message.text).toBe('Hello');
+    expect(f.store.visitorMessage).toHaveBeenCalled();
+  });
+
+  it('serves on-site visitors and staff replies without TELEGRAM_BOT_TOKEN at all', async () => {
+    const f = fixture(); (f.config as unknown as { get: (key: string) => string | undefined }).get = () => undefined;
+    expect(await f.service.getPublicStatus()).toEqual({ available: true, operatorConnected: false });
+    const opened = await f.service.openSession();
+    expect(opened.token).toMatch(/^[a-f0-9]{48}$/);
+    const sent = await f.service.sendMessage(TOKEN, randomUUID(), 'Нужна помощь');
+    expect(sent.available).toBe(true);
+    expect(sent.message.deliveryStatus).toBe('pending');
+    expect(wire).not.toHaveBeenCalled();
+
+    (f.store as any).sendOperatorMessage = jest.fn().mockResolvedValue({
+      id: randomUUID(), clientMessageId: randomUUID(), sender: 'operator', content: 'Здравствуйте!', createdAt: new Date(), deliveryStatus: 'none',
+    });
+    (f.store as any).readOperatorMessages = jest.fn().mockResolvedValue(0);
+    (f.store as any).unreadTotal = jest.fn().mockResolvedValue(3);
+    const reply = await f.service.staffSend('staff-1', 'admin@mymuse.local', f.thread.id, randomUUID(), 'Здравствуйте!');
+    expect(reply.message.sender).toBe('operator');
+    expect((f.store as any).sendOperatorMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ sub: 'staff-1', revision: 'staff' }), f.thread.id, expect.any(String), 'Здравствуйте!', { skipOperatorLock: true },
+    );
+    expect(await f.service.staffUnreadCount()).toEqual({ count: 3 });
   });
 
   it('creates only a hashed session secret and never contacts Telegram on open', async () => {

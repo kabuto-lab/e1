@@ -486,6 +486,16 @@ export default function ModelProfilePage() {
                   setProfile(updated);
                 }}
               />
+              <EditableInfoRow
+                icon={MessageCircle}
+                label="MAX"
+                value={profile.contactMax}
+                placeholder="https://max.ru/… или @username"
+                onSave={async (v) => {
+                  const updated = await api.updateMyModelProfile(profile.id, { contactMax: v || null });
+                  setProfile(updated);
+                }}
+              />
             </div>
           </Section>
           {navBar}

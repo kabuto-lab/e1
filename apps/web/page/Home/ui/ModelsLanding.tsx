@@ -1,14 +1,25 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { SlidersHorizontal } from 'lucide-react';
 import { CitySwitcher } from '@/components/CitySwitcher';
 import { CatalogModelCard, type CatalogCardModel } from '@/components/CatalogModelCard';
+import { CatalogFiltersPanel } from '@/components/CatalogFiltersPanel';
+import { SelectDropdown } from '@/components/SelectDropdown';
 import { useAuth } from '@/components/AuthProvider';
 import { useCatalogCity } from '@/hooks/useCatalogCity';
 import { apiUrl } from '@/lib/api-url';
 import { CATALOG_CITY_STORAGE_KEY, type CatalogCity } from '@/lib/cities';
+import {
+  buildCatalogParams,
+  CATALOG_SORTS,
+  countActiveFilters,
+  DEFAULT_CATALOG_FILTERS,
+  type CatalogFilterState,
+} from '@/lib/catalog-filters';
 
 const PAGE_SIZE = 20;
+const FILTER_DEBOUNCE_MS = 350;
 
 interface ModelsLandingProps {
   initialModels?: CatalogCardModel[];
@@ -17,13 +28,15 @@ interface ModelsLandingProps {
 }
 
 /**
- * Каталог на главной: заголовок города, переключатель города, сетка анкет и пагинация
- * (без Журнала, Трендов, Салонов и блока «Свежачок»).
- * Предупреждения 18+ / массаж / запрет интима живут в верхней полосе Header.
+ * Каталог на главной: заголовок города, переключатель города, боковые фильтры с поиском
+ * (на мобиле — bottom-sheet), сетка анкет и пагинация (без Журнала, Трендов и Салонов).
  */
 export function ModelsLanding({ initialModels, initialTotal, initialCity }: ModelsLandingProps) {
   const { user } = useAuth();
   const [city, setCity] = useCatalogCity({ defaultCity: initialCity, syncUrl: true });
+  const [filters, setFilters] = useState<CatalogFilterState>(DEFAULT_CATALOG_FILTERS);
+  const [debouncedFilters, setDebouncedFilters] = useState<CatalogFilterState>(DEFAULT_CATALOG_FILTERS);
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [models, setModels] = useState<CatalogCardModel[]>(initialModels ?? []);
   const [total, setTotal] = useState(initialTotal);
   const [offset, setOffset] = useState(0);
@@ -34,18 +47,18 @@ export function ModelsLanding({ initialModels, initialTotal, initialCity }: Mode
   const requestId = useRef(0);
   const gridRef = useRef<HTMLElement>(null);
 
-  const loadCatalog = useCallback(async (nextCity: string, nextOffset: number) => {
+  // Дебаунс ввода в фильтрах (поиск по имени, диапазоны) — не дёргаем API на каждый символ.
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedFilters(filters), FILTER_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [filters]);
+
+  const loadCatalog = useCallback(async (nextCity: string, nextOffset: number, activeFilters: CatalogFilterState = DEFAULT_CATALOG_FILTERS) => {
     const id = ++requestId.current;
     setLoading(true);
     setError(null);
     try {
-      const params = new URLSearchParams({
-        orderBy: 'rating',
-        order: 'desc',
-        limit: String(PAGE_SIZE),
-      });
-      if (nextOffset > 0) params.set('offset', String(nextOffset));
-      if (nextCity) params.set('city', nextCity);
+      const params = buildCatalogParams(activeFilters, nextCity, nextOffset, PAGE_SIZE);
       const res = await fetch(apiUrl(`/models?${params.toString()}`));
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const items = (await res.json()) as CatalogCardModel[];
@@ -69,21 +82,42 @@ export function ModelsLanding({ initialModels, initialTotal, initialCity }: Mode
     if (offset !== 0) setOffset(0);
   }
 
+  const filtersKey = JSON.stringify(debouncedFilters);
+  const [prevFiltersKey, setPrevFiltersKey] = useState(filtersKey);
+  if (prevFiltersKey !== filtersKey) {
+    setPrevFiltersKey(filtersKey);
+    if (offset !== 0) setOffset(0);
+  }
+
   useEffect(() => {
     if (skipFirst.current) {
       skipFirst.current = false;
-      // Если на клиенте в localStorage сохранён другой город — сразу подгружаем его.
+      // Если на клиенте в localStorage сохранён другой город или применены фильтры — подгружаем.
       try {
         const stored = window.localStorage.getItem(CATALOG_CITY_STORAGE_KEY);
-        if (stored === city && city !== initialCity) void loadCatalog(city, 0);
+        if ((stored === city && city !== initialCity) || filtersKey !== JSON.stringify(DEFAULT_CATALOG_FILTERS)) {
+          void loadCatalog(city, offset, debouncedFilters);
+        }
       } catch { /* ignore */ }
       return;
     }
-    void loadCatalog(city, offset);
-  }, [city, offset, initialCity, loadCatalog]);
+    void loadCatalog(city, offset, debouncedFilters);
+  }, [city, offset, initialCity, loadCatalog, debouncedFilters, filtersKey]);
+
+  useEffect(() => {
+    if (!mobileFiltersOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setMobileFiltersOpen(false); };
+    document.addEventListener('keydown', onKey);
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = '';
+    };
+  }, [mobileFiltersOpen]);
 
   const currentPage = Math.floor(offset / PAGE_SIZE) + 1;
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const activeFilterCount = countActiveFilters(filters);
 
   const goToPage = (page: number) => {
     const nextOffset = Math.max(0, (page - 1) * PAGE_SIZE);
@@ -95,20 +129,20 @@ export function ModelsLanding({ initialModels, initialTotal, initialCity }: Mode
 
   return (
     <div className="pub-page">
-      <section className="relative pub-border border-b pb-7 pt-[calc(var(--site-header-height)+24px)] md:pb-8 md:pt-[calc(var(--site-header-height)+32px)]">
+      <section className="relative pub-border border-b pb-6 pt-[calc(var(--site-header-height)+20px)] md:pb-7 md:pt-[calc(var(--site-header-height)+28px)]">
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,var(--pub-gold-soft),transparent_60%)]" />
         <div className="relative mx-auto max-w-[1280px] px-4 md:px-8">
           <div className="flex flex-col gap-4">
             <div className="min-w-0">
-              <h1 className="pub-text font-display text-3xl font-bold leading-tight md:text-[38px]">
+              <h1 className="pub-text font-display text-3xl font-bold leading-tight md:text-[36px]">
                 Модели{city ? <span className="pub-gold"> — {city}</span> : ''}
               </h1>
-              <p className="pub-text-muted mt-2.5 max-w-2xl font-body text-sm leading-relaxed md:text-[15px]">
-                {loading
+              <p className="pub-text-muted mt-2 max-w-2xl font-body text-sm leading-relaxed">
+                {loading && models.length === 0
                   ? 'Загружаем анкеты…'
                   : total > 0
                     ? `${total} ${pluralModels(total)} · фотографии, параметры, программы и отзывы в каждой анкете.`
-                    : 'Выберите город, чтобы посмотреть анкеты, фотографии и программы.'}
+                    : 'Выберите город или настройте фильтры, чтобы найти анкету.'}
               </p>
             </div>
           </div>
@@ -118,67 +152,126 @@ export function ModelsLanding({ initialModels, initialTotal, initialCity }: Mode
             defaultCity={initialCity}
             syncUrl
             allowAll
-            className="mt-5 md:mt-6"
+            className="mt-4 md:mt-5"
           />
         </div>
       </section>
 
-      <section ref={gridRef} id="catalog" className="mx-auto max-w-[1280px] scroll-mt-28 px-4 py-7 md:px-8 md:py-9" aria-label="Анкеты моделей">
-        {loading ? (
-          <div className="grid grid-cols-2 gap-3 min-[560px]:grid-cols-3 min-[900px]:grid-cols-4 xl:grid-cols-5 md:gap-5">
-            {Array.from({ length: 10 }).map((_, i) => (
-              <div key={i} className="h-[440px] animate-pulse rounded-[20px] pub-card">
-                <div className="h-[50px]" />
-                <div className="mx-0 h-[290px] pub-surface-2" />
-              </div>
-            ))}
-          </div>
-        ) : error ? (
-          <div className="pub-card rounded-2xl py-16 text-center">
-            <p className="font-body text-sm text-amber-600 dark:text-amber-200">{error}</p>
-          </div>
-        ) : models.length === 0 ? (
-          <div className="pub-card rounded-2xl px-6 py-16 text-center">
-            <h2 className="pub-text font-display text-xl font-semibold">
-              В городе {city || 'выбранном городе'} пока нет анкет
-            </h2>
-            <p className="pub-text-muted mx-auto mt-3 max-w-md font-body text-sm leading-relaxed">
-              Мы добавляем новые профили. Попробуйте выбрать другой город или посмотреть весь каталог.
-            </p>
-            <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-              <button
-                type="button"
-                onClick={() => setCity('')}
-                className="pub-btn-secondary !rounded-full !px-5 !py-2.5 !text-sm"
-              >
-                Показать все города
-              </button>
-            </div>
-          </div>
-        ) : (
-          <>
-            <div className="grid grid-cols-2 gap-3 min-[560px]:grid-cols-3 min-[900px]:grid-cols-4 xl:grid-cols-5 md:gap-5">
-              {models.map((model) => {
-                const role = user?.role;
-                const canEdit = Boolean(
-                  user &&
-                    (role === 'admin' ||
-                      role === 'moderator' ||
-                      (role === 'model' && model.userId === user.id) ||
-                      (role === 'manager' && model.managerId === user.id) ||
-                      (role === 'employee' && user.employeeAccess?.canEditModels)),
-                );
-                const editHref = role === 'model' ? '/model/profile' : `/dashboard/models/${model.id}/edit`;
-                return <CatalogModelCard key={model.id} model={model} canEdit={canEdit} editHref={editHref} />;
-              })}
-            </div>
-
-            {totalPages > 1 ? (
-              <CatalogPagination page={currentPage} totalPages={totalPages} onPageChange={goToPage} />
+      <section ref={gridRef} id="catalog" className="mx-auto max-w-[1280px] scroll-mt-28 px-4 py-6 md:px-8 md:py-8" aria-label="Анкеты моделей">
+        {/* Мобильная панель: кнопка фильтров + сортировка */}
+        <div className="mb-4 flex items-center gap-2 lg:hidden">
+          <button
+            type="button"
+            onClick={() => setMobileFiltersOpen(true)}
+            className="pub-border pub-pill pub-text inline-flex h-10 shrink-0 items-center gap-2 rounded-full border px-4 font-body text-sm font-medium"
+            aria-expanded={mobileFiltersOpen}
+          >
+            <SlidersHorizontal className="pub-gold h-4 w-4" strokeWidth={2} aria-hidden />
+            Фильтры
+            {activeFilterCount > 0 ? (
+              <span className="flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-[#d4af37] px-1 text-[10px] font-bold text-black">
+                {activeFilterCount}
+              </span>
             ) : null}
-          </>
-        )}
+          </button>
+          <div className="min-w-0 flex-1">
+            <SelectDropdown
+              size="md"
+              value={filters.sort}
+              onChange={(sort) => setFilters((f) => ({ ...f, sort: sort as CatalogFilterState['sort'] }))}
+              options={CATALOG_SORTS.map((s) => ({ value: s.value, label: s.label }))}
+            />
+          </div>
+        </div>
+
+        <div className="grid gap-5 lg:grid-cols-[236px_minmax(0,1fr)] xl:grid-cols-[250px_minmax(0,1fr)] xl:gap-6">
+          <CatalogFiltersPanel
+            value={filters}
+            onChange={setFilters}
+            resultCount={total}
+            loading={loading}
+          />
+
+          <div className="min-w-0">
+            {loading && models.length === 0 ? (
+              <div className="grid grid-cols-2 gap-3 min-[560px]:grid-cols-3 md:gap-4 xl:grid-cols-4">
+                {Array.from({ length: 8 }).map((_, i) => (
+                  <div key={i} className="h-[380px] animate-pulse rounded-[20px] pub-card">
+                    <div className="h-[46px]" />
+                    <div className="mx-0 h-[250px] pub-surface-2" />
+                  </div>
+                ))}
+              </div>
+            ) : error ? (
+              <div className="pub-card rounded-2xl py-16 text-center">
+                <p className="font-body text-sm text-amber-600 dark:text-amber-200">{error}</p>
+              </div>
+            ) : models.length === 0 ? (
+              <div className="pub-card rounded-2xl px-6 py-16 text-center">
+                <h2 className="pub-text font-display text-xl font-semibold">
+                  {activeFilterCount > 0 ? 'По выбранным фильтрам ничего не найдено' : `В городе ${city || 'выбранном городе'} пока нет анкет`}
+                </h2>
+                <p className="pub-text-muted mx-auto mt-3 max-w-md font-body text-sm leading-relaxed">
+                  {activeFilterCount > 0
+                    ? 'Попробуйте расширить диапазон параметров или сбросить фильтры.'
+                    : 'Мы добавляем новые профили. Попробуйте выбрать другой город или посмотреть весь каталог.'}
+                </p>
+                <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+                  {activeFilterCount > 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => setFilters(DEFAULT_CATALOG_FILTERS)}
+                      className="pub-btn-primary !rounded-full !px-5 !py-2.5 !text-sm"
+                    >
+                      Сбросить фильтры
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    onClick={() => setCity('')}
+                    className="pub-btn-secondary !rounded-full !px-5 !py-2.5 !text-sm"
+                  >
+                    Показать все города
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <>
+                <div className={`grid grid-cols-2 gap-3 min-[560px]:grid-cols-3 md:gap-4 xl:grid-cols-4 ${loading ? 'opacity-60 transition-opacity' : 'transition-opacity'}`}>
+                  {models.map((model) => {
+                    const role = user?.role;
+                    const canEdit = Boolean(
+                      user &&
+                        (role === 'admin' ||
+                          role === 'moderator' ||
+                          (role === 'model' && model.userId === user.id) ||
+                          (role === 'manager' && model.managerId === user.id) ||
+                          (role === 'employee' && user.employeeAccess?.canEditModels)),
+                    );
+                    const editHref = role === 'model' ? '/model/profile' : `/dashboard/models/${model.id}/edit`;
+                    return <CatalogModelCard key={model.id} model={model} canEdit={canEdit} editHref={editHref} />;
+                  })}
+                </div>
+
+                {totalPages > 1 ? (
+                  <CatalogPagination page={currentPage} totalPages={totalPages} onPageChange={goToPage} />
+                ) : null}
+              </>
+            )}
+          </div>
+        </div>
       </section>
+
+      {mobileFiltersOpen ? (
+        <CatalogFiltersPanel
+          mobile
+          value={filters}
+          onChange={setFilters}
+          resultCount={total}
+          loading={loading}
+          onClose={() => setMobileFiltersOpen(false)}
+        />
+      ) : null}
     </div>
   );
 }

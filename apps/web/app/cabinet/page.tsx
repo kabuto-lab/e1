@@ -1,14 +1,12 @@
 import Link from 'next/link';
-import { User, Heart, Calendar, Wallet, MessageSquare, Quote, Settings } from 'lucide-react';
+import { User, Heart, MessageSquare, Quote, Settings } from 'lucide-react';
 
 const SECTIONS = [
   { href: '/cabinet/profile', icon: User, title: 'Профиль', desc: 'Личные данные и контакты' },
   { href: '/cabinet/favorites', icon: Heart, title: 'Избранное', desc: 'Сохранённые анкеты' },
-  { href: '/cabinet/bookings', icon: Calendar, title: 'Встречи', desc: 'Заявки и бронирования' },
-  { href: '/cabinet/payments', icon: Wallet, title: 'Оплаты', desc: 'Эскроу и история' },
-  { href: '/cabinet/messages', icon: MessageSquare, title: 'Сообщения', desc: 'Переписка' },
+  { href: '/cabinet/messages', icon: MessageSquare, title: 'Сообщения', desc: 'Переписка с моделями' },
   { href: '/cabinet/reviews', icon: Quote, title: 'Отзывы', desc: 'Ваши отзывы об анкетах' },
-  { href: '/cabinet/settings', icon: Settings, title: 'Настройки', desc: 'Telegram' },
+  { href: '/cabinet/settings', icon: Settings, title: 'Настройки', desc: 'Сессии и безопасность' },
 ];
 
 export default function CabinetHomePage() {
@@ -17,7 +15,7 @@ export default function CabinetHomePage() {
       <div>
         <h1 className="font-display text-2xl font-bold text-white md:text-3xl">Личный кабинет</h1>
         <p className="mt-2 font-body text-sm text-white/40">
-          Здесь собраны избранные анкеты, ваши встречи, оплаты, сообщения и настройки аккаунта.
+          Здесь собраны избранные анкеты, сообщения, отзывы и настройки аккаунта.
         </p>
       </div>
 

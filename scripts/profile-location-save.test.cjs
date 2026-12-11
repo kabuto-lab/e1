@@ -195,10 +195,21 @@ test('self-profile full form does not overwrite separately saved contacts', asyn
   assert.deepEqual(page.errors, []);
 });
 
+function catalogFiltersModule() {
+  const filename = path.join(root, 'apps/web/lib/catalog-filters.ts');
+  const compiled = ts.transpileModule(fs.readFileSync(filename, 'utf8'), {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+  });
+  const mod = { exports: {} };
+  vm.runInNewContext(`(function(exports, module){ ${compiled.outputText}\n})(mod.exports, mod);`, { mod, URLSearchParams });
+  return mod.exports;
+}
+
 function catalogScreen() {
   const requests = [];
+  const { buildCatalogParams, DEFAULT_CATALOG_FILTERS } = catalogFiltersModule();
   const scope = {
-    URLSearchParams, PAGE_SIZE: 20, requestId: { current: 0 },
+    URLSearchParams, PAGE_SIZE: 20, requestId: { current: 0 }, buildCatalogParams, DEFAULT_CATALOG_FILTERS,
     setLoading() {}, setError(value) { scope.error = value; },
     setModels(value) { scope.models = value; }, setTotal(value) { scope.total = value; },
     apiUrl(value) { return value; },
@@ -213,7 +224,7 @@ function catalogScreen() {
 
 test('catalog city selection requests the server city filter from offset 0 with its total count', async () => {
   const page = catalogScreen();
-  await page.loadCatalog('Сочи', 0);
+  await page.loadCatalog('Сочи', 0, page.scope.DEFAULT_CATALOG_FILTERS);
   const query = new URL(page.requests.find((value) => value.startsWith('/models?')), 'http://local.invalid').searchParams;
   assert.equal(query.get('city'), 'Сочи');
   assert.equal(query.get('offset'), null);

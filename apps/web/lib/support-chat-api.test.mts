@@ -102,9 +102,9 @@ test('bounded history rejects unexpectedly large responses', async () => {
   await assert.rejects(api.messages(), SupportChatError);
 });
 
-test('the current public route is not mistaken for the private model cabinet', () => {
-  for (const route of ['/', '/models', '/models/anna', '/login', '/contacts']) assert.equal(isPublicSupportRoute(route), true, route);
-  for (const route of ['/dashboard', '/dashboard/messages', '/model/messages', '/cabinet', '/admin-login', '/support/operator', '/support/operator/thread']) assert.equal(isPublicSupportRoute(route), false, route);
+test('the current public route is not mistaken for the staff dashboard', () => {
+  for (const route of ['/', '/models', '/models/anna', '/login', '/contacts', '/model', '/model/messages', '/cabinet', '/cabinet/messages']) assert.equal(isPublicSupportRoute(route), true, route);
+  for (const route of ['/dashboard', '/dashboard/messages', '/dashboard/support', '/admin-login', '/support/operator', '/support/operator/thread']) assert.equal(isPublicSupportRoute(route), false, route);
 });
 
 test('guest name update posts only a trimmed name and preserves cookie-only session authority', async () => {

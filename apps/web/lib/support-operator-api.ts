@@ -1,6 +1,5 @@
 import type { SupportMessage, SupportSendAttempt } from './support-chat-api';
 
-export const SUPPORT_OPERATOR_BOT = 'https://t.me/my_muze_bot';
 export interface OperatorSession { accessToken: string; expiresAt: string; operator: { displayName: string; username: string } }
 export interface SupportThread { id: string; visitorName: string | null; displayName: string; lastMessage: SupportMessage | null; updatedAt: string; unreadCount: number }
 export interface ThreadPage { items: SupportThread[]; nextCursor: string | null }

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import Logo from '@/components/Logo';
 import { useAuthOrGuest } from '@/components/AuthProvider';
 import { useMassageMode } from '@/hooks/useMassageMode';
+import { openSupportChat } from '@/lib/support-chat-api';
 
 interface FooterProps {
   variant?: 'default' | 'home';
@@ -23,7 +24,9 @@ export function Footer({ variant = 'default' }: FooterProps) {
               <Logo className="text-xl" />
               <p className="pub-text-muted mt-2 font-body text-sm">Проверенные анкеты моделей в Москве, Петербурге и Сочи</p>
               <div className="pub-text-muted mt-4 flex flex-col gap-1.5 font-body text-sm">
-                <a href="mailto:ssuppor7mail@yandex.ru" className="w-fit break-all transition-colors hover:text-[#d4af37]">ssuppor7mail@yandex.ru</a>
+                <button type="button" onClick={openSupportChat} className="w-fit text-left transition-colors hover:text-[#d4af37]">
+                  Написать в поддержку в чате на сайте
+                </button>
               </div>
             </div>
 
@@ -87,9 +90,9 @@ export function Footer({ variant = 'default' }: FooterProps) {
           </a>
         </div>
         <div className="pub-text-faint mt-4 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 font-body text-[11px]">
-          <a href="mailto:ssuppor7mail@yandex.ru" className="transition-colors hover:text-[#d4af37]">
-            ssuppor7mail@yandex.ru
-          </a>
+          <button type="button" onClick={openSupportChat} className="transition-colors hover:text-[#d4af37]">
+            Написать в поддержку в чате на сайте
+          </button>
         </div>
       </div>
     </footer>

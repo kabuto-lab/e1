@@ -3,7 +3,8 @@
 import { useState, useEffect, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Ban, Heart, Info, LayoutDashboard, LogIn, Sparkles, UserPlus } from 'lucide-react';
+import { Ban, Heart, Info, LayoutDashboard, LifeBuoy, LogIn, Sparkles, UserPlus } from 'lucide-react';
+import { openSupportChat } from '@/lib/support-chat-api';
 import Logo from '@/components/Logo';
 import { MobileNavDrawer, MobileMenuTrigger } from '@/components/MobileNavDrawer';
 import { useAuthOrGuest } from '@/components/AuthProvider';
@@ -102,25 +103,23 @@ function BrandLogo() {
 
 function HeaderAction({
   href,
+  onClick,
   icon: Icon,
   top,
   bottom,
   className = '',
   title,
 }: {
-  href: string;
+  href?: string;
+  onClick?: () => void;
   icon: typeof Heart;
   top: string;
   bottom: string;
   className?: string;
   title?: string;
 }) {
-  return (
-    <Link
-      href={href}
-      title={title ?? `${top} ${bottom}`}
-      className={`group items-center gap-2 rounded-lg px-1.5 py-1 transition-colors hover:bg-[var(--pub-gold-soft)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]/40 ${className}`}
-    >
+  const inner = (
+    <>
       <Icon
         className="pub-gold h-5 w-5 shrink-0 transition-transform duration-200 group-hover:scale-105 md:h-[22px] md:w-[22px]"
         strokeWidth={1.8}
@@ -130,6 +129,20 @@ function HeaderAction({
         <span className="pub-text font-body text-[12px] font-semibold whitespace-nowrap">{top}</span>
         <span className="pub-text-muted font-body text-[10.5px] whitespace-nowrap tabular-nums">{bottom}</span>
       </span>
+    </>
+  );
+  const cls = `group items-center gap-2 rounded-lg px-1.5 py-1 transition-colors hover:bg-[var(--pub-gold-soft)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]/40 ${className}`;
+  const label = title ?? `${top} ${bottom}`;
+  if (onClick) {
+    return (
+      <button type="button" onClick={onClick} title={label} className={cls}>
+        {inner}
+      </button>
+    );
+  }
+  return (
+    <Link href={href ?? '/'} title={label} className={cls}>
+      {inner}
     </Link>
   );
 }
@@ -210,6 +223,14 @@ export function Header({
                     top="Разместить"
                     bottom="анкету"
                     className="hidden lg:inline-flex"
+                  />
+                  <HeaderAction
+                    onClick={openSupportChat}
+                    icon={LifeBuoy}
+                    top="Поддержка"
+                    bottom="чат на сайте"
+                    className="hidden lg:inline-flex"
+                    title="Написать в поддержку в чате на сайте"
                   />
                   <HeaderAction
                     href={privateAreaHref}

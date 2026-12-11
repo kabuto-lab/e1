@@ -129,6 +129,7 @@ interface ModelProfile {
   contactTelegram: string | null;
   contactPhone: string | null;
   contactWhatsapp: string | null;
+  contactMax: string | null;
   contactEmail: string | null;
   videoWalkthroughUrl: string | null;
   nextAvailableAt: string | null;

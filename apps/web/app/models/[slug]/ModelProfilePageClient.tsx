@@ -11,8 +11,9 @@ import { agencyReviewsApi } from '@/lib/agency-reviews-api';
 import { isConfirmedBookingReview, loadProfileReviewCatalog, stripAgencySuffix } from '@/lib/agency-reviews';
 import { useAuth } from '@/components/AuthProvider';
 import { ModelFavoriteButton } from '@/components/ModelFavoriteButton';
-import { REVIEW_CHARACTERISTICS } from '@/components/ReviewModal';
-import { Cake, Check, Clock, Copy, Heart, MapPin, MessageCircle, Pencil, Phone, Play, Ruler, Send, Weight, X } from 'lucide-react';
+import { REVIEW_CHARACTERISTICS } from '@/lib/review-characteristics';
+import { Cake, Check, Clock, Copy, Heart, MapPin, MessageCircle, MessageSquare, Pencil, Phone, Play, Ruler, Send, Weight, X } from 'lucide-react';
+import { normalizeMaxUrl, normalizeTelegramUrl, normalizeWhatsappUrl } from '@/lib/model-contacts';
 import { Footer } from '@/components/Footer';
 import type { HeroSliderTypography } from '@/lib/hero-slider-typography';
 import { publicMediaUrl } from '@/lib/public-media-url';
@@ -51,6 +52,9 @@ interface ModelProfile {
   };
   rateHourly?: number;
   rateOvernight?: number;
+  contactTelegram?: string | null;
+  contactWhatsapp?: string | null;
+  contactMax?: string | null;
   mainPhotoUrl?: string;
   heroSliderTypography?: HeroSliderTypography | null;
   programs?: ModelProgram[];
@@ -272,11 +276,6 @@ export function ModelProfilePageClient({
       '/dashboard/messages';
     router.push(`${base}?with=${profile.userId}`);
   }, [authUser, profile, router]);
-
-  const openContactChoice = useCallback(() => {
-    if (profile?.id) api.recordModelContactEvent(profile.id, 'click');
-    handleMessageModel();
-  }, [profile?.id, handleMessageModel]);
 
   /** Показать телефон по клику (как на референсе) — без привязки к брони. */
   const handleRevealPhone = useCallback(async () => {
@@ -550,7 +549,6 @@ export function ModelProfilePageClient({
           <GuestBookingModal
             modelId={master.id}
             modelName={master.displayName}
-            variant="massage"
             onClose={() => setShowMasterBooking(false)}
           />
         ) : null}
@@ -743,7 +741,7 @@ export function ModelProfilePageClient({
       return (
         <div className="pub-card pub-text-muted flex h-[50px] w-full max-w-[420px] items-center gap-2.5 rounded-2xl px-4 font-body text-sm">
           <Phone className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden />
-          Телефон не указан — напишите в Telegram или чат на сайте
+          Телефон не указан — напишите в чат на сайте или мессенджер
         </div>
       );
     }
@@ -771,26 +769,66 @@ export function ModelProfilePageClient({
     );
   };
 
-  const renderMessengerTiles = () => (
-    <div className="grid max-w-[420px] grid-cols-2 gap-3">
-      <button
-        type="button"
-        onClick={openContactChoice}
-        className="pub-border-gold pub-tile pub-hover-gold flex h-[96px] flex-col items-center justify-center gap-2 rounded-2xl border-2 transition-colors"
-      >
-        <Send className="pub-gold h-7 w-7" strokeWidth={1.7} aria-hidden />
-        <span className="pub-text-2 font-body text-[13px]">Telegram</span>
-      </button>
-      <button
-        type="button"
-        onClick={handleMessageModel}
-        className="pub-border-gold pub-tile pub-hover-gold flex h-[96px] flex-col items-center justify-center gap-2 rounded-2xl border-2 transition-colors"
-      >
-        <MessageCircle className="pub-gold h-7 w-7" strokeWidth={1.7} aria-hidden />
-        <span className="pub-text-2 font-body text-[13px]">Чат на сайте</span>
-      </button>
-    </div>
-  );
+  const renderMessengerTiles = () => {
+    const telegramUrl = normalizeTelegramUrl(profile.contactTelegram);
+    const maxUrl = normalizeMaxUrl(profile.contactMax);
+    const whatsappUrl = normalizeWhatsappUrl(profile.contactWhatsapp);
+
+    const tileClass =
+      'pub-border-gold pub-tile pub-hover-gold flex h-[96px] flex-col items-center justify-center gap-2 rounded-2xl border-2 transition-colors';
+
+    return (
+      <div className="grid max-w-[420px] grid-cols-2 gap-3">
+        <button
+          type="button"
+          onClick={handleMessageModel}
+          className={tileClass}
+        >
+          <MessageCircle className="pub-gold h-7 w-7" strokeWidth={1.7} aria-hidden />
+          <span className="pub-text-2 font-body text-[13px]">Чат на сайте</span>
+        </button>
+
+        {telegramUrl ? (
+          <a
+            href={telegramUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => api.recordModelContactEvent(profile.id, 'telegram')}
+            className={tileClass}
+          >
+            <Send className="pub-gold h-7 w-7" strokeWidth={1.7} aria-hidden />
+            <span className="pub-text-2 font-body text-[13px]">Telegram</span>
+          </a>
+        ) : null}
+
+        {maxUrl ? (
+          <a
+            href={maxUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => api.recordModelContactEvent(profile.id, 'click')}
+            className={tileClass}
+          >
+            <MessageSquare className="pub-gold h-7 w-7" strokeWidth={1.7} aria-hidden />
+            <span className="pub-text-2 font-body text-[13px]">MAX</span>
+          </a>
+        ) : null}
+
+        {whatsappUrl ? (
+          <a
+            href={whatsappUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => api.recordModelContactEvent(profile.id, 'click')}
+            className={tileClass}
+          >
+            <Phone className="pub-gold h-7 w-7" strokeWidth={1.7} aria-hidden />
+            <span className="pub-text-2 font-body text-[13px]">WhatsApp</span>
+          </a>
+        ) : null}
+      </div>
+    );
+  };
 
   const renderPrimaryAttrs = (large = false) => {
     if (!primaryAttrs.length) return null;

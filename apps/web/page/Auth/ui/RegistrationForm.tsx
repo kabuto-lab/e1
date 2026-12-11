@@ -141,7 +141,7 @@ export const RegfistrationForm = ({ password, onChangePassword, contactMethod, o
 
                             {contactMethodOpen && (
                                 <div className="absolute z-20 mt-2 w-full overflow-hidden rounded-lg border border-white/[0.08] bg-[#141414] shadow-[0_16px_40px_rgba(0,0,0,0.5)]">
-                                    {(['phone', 'telegram', 'email', 'whatsapp'] as ContactMethod[]).map((m) => {
+                                    {(['phone', 'telegram', 'email', 'whatsapp', 'max'] as ContactMethod[]).map((m) => {
                                         const Icon = CONTACT_METHOD_ICONS[m];
                                         const active = contactMethod === m;
                                         return (
