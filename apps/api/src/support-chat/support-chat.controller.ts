@@ -21,7 +21,7 @@ export function readSupportCookie(header: string | undefined, name: string): str
   return /^[a-f0-9]{48}$/.test(value) ? value : undefined;
 }
 
-export function assertSupportOrigin(origin: string | undefined, production: boolean, localOrigin?: string): void {
+export function assertSupportOrigin(origin: string | undefined, production: boolean, localOrigin?: string, extraOrigins?: string[]): void {
   const allowed = new Set(['https://mymuseclub.com', 'https://www.mymuseclub.com']);
   if (!production) {
     for (const host of ['localhost', '127.0.0.1']) {
@@ -33,6 +33,14 @@ export function assertSupportOrigin(origin: string | undefined, production: bool
         if (parsed.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(parsed.hostname)
             && !parsed.username && !parsed.password && !parsed.search && !parsed.hash && parsed.pathname === '/') allowed.add(parsed.origin);
       } catch { /* Invalid development configuration does not widen access. */ }
+    }
+    // Dev-туннели (например, ngrok): берём только явно перечисленные origin из ALLOWED_ORIGINS.
+    for (const value of extraOrigins ?? []) {
+      try {
+        const parsed = new URL(value.trim());
+        if ((parsed.protocol === 'https:' || parsed.protocol === 'http:')
+            && !parsed.username && !parsed.password && !parsed.search && !parsed.hash && parsed.pathname === '/') allowed.add(parsed.origin);
+      } catch { /* Ignore malformed entries. */ }
     }
   }
   if (!origin || !allowed.has(origin)) throw new ForbiddenException('Откройте чат на сайте MyMuse и повторите запрос.');
@@ -72,7 +80,10 @@ export class SupportChatController {
 
   private production() { return this.config.get<string>('NODE_ENV') === 'production'; }
   private cookie(req: Request) { return readSupportCookie(req.headers.cookie, supportCookieName(this.production())); }
-  private origin(req: Request) { assertSupportOrigin(req.headers.origin, this.production(), this.config.get<string>('FRONTEND_URL')); }
+  private origin(req: Request) {
+    const extra = (this.config.get<string>('ALLOWED_ORIGINS') ?? '').split(',').map((value) => value.trim()).filter(Boolean);
+    assertSupportOrigin(req.headers.origin, this.production(), this.config.get<string>('FRONTEND_URL'), extra);
+  }
 
   @Get('status')
   @Header('Cache-Control', 'no-store')

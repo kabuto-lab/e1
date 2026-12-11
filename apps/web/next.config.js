@@ -29,6 +29,10 @@ const nextConfig = {
   // Workaround for Next.js monorepo devtools/runtime manifest instability on Windows.
   // Disables dev indicator/devtools launcher that triggers segment-explorer module lookups.
   devIndicators: false,
+  // Dev-only: доступ к dev-серверу через ngrok-туннель (иначе Next 15 блокирует /_next/* и HMR).
+  ...(process.env.NODE_ENV !== 'production'
+    ? { allowedDevOrigins: ['*.ngrok-free.app', '*.ngrok.app'] }
+    : {}),
   /** Чтобы <img crossOrigin> / WebGL могли читать ответы прокси картинок в Chromium. */
   async headers() {
     return [
