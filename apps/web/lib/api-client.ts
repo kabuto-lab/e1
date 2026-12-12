@@ -1460,6 +1460,29 @@ export const api = {
     });
     return handleResponse<ModelWallet>(r);
   },
+
+  async getMyPlacement(): Promise<PlacementOverview> {
+    const r = await authFetch(apiUrl('/model/placement'));
+    return handleResponse<PlacementOverview>(r);
+  },
+
+  async quotePlacement(selection: PlacementSelection): Promise<PlacementQuote> {
+    const r = await authFetch(apiUrl('/model/placement/quote'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(selection),
+    });
+    return handleResponse<PlacementQuote>(r);
+  },
+
+  async purchasePlacement(selection: PlacementSelection): Promise<PlacementOverview> {
+    const r = await authFetch(apiUrl('/model/placement/purchase'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(selection),
+    });
+    return handleResponse<PlacementOverview>(r);
+  },
 };
 
 export interface WalletTopupPreset {
@@ -1492,6 +1515,46 @@ export interface ModelWallet {
   simulationEnabled: boolean;
   recentTopups: WalletTopupItem[];
   transactions: WalletTransactionItem[];
+}
+
+export type PlacementKind = 'day' | 'hour';
+
+export interface PlacementSelection {
+  kind: PlacementKind;
+  dates?: string[];
+  hours?: string[];
+}
+
+export interface PlacementSlotItem {
+  id: string;
+  kind: PlacementKind;
+  startsAt: string;
+  endsAt: string;
+  priceKopecks: number;
+}
+
+export interface PlacementQuote {
+  kind: PlacementKind;
+  isPremium: boolean;
+  unitPriceKopecks: number;
+  requestedCount: number;
+  newSlotsCount: number;
+  alreadyPaidCount: number;
+  totalKopecks: number;
+  balanceKopecks: number;
+  enoughBalance: boolean;
+}
+
+export interface PlacementOverview extends PlacementQuote {
+  profileId: string;
+  dayPriceKopecks: number;
+  hourPriceKopecks: number;
+  maxDaysPerPurchase: number;
+  maxHoursPerPurchase: number;
+  isActiveNow: boolean;
+  activeSlotEndsAt: string | null;
+  paidThroughAt: string | null;
+  upcomingSlots: PlacementSlotItem[];
 }
 
 export default api;

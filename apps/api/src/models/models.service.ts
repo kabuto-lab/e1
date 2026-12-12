@@ -7,6 +7,7 @@ import { Inject } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { eq, and, ilike, desc, asc, count, sql, inArray } from 'drizzle-orm';
 import {
+  modelPlacementSlots,
   modelProfiles,
   modelPrograms,
   modelProfilePrograms,
@@ -261,7 +262,7 @@ export class ModelsService {
     return found[0] || null;
   }
 
-  /** Публичная карточка: только опубликовано и verified */
+  /** Публичная карточка: только опубликовано, verified и внутри оплаченного окна показа (E2). */
   async findBySlugPublic(slug: string): Promise<ModelProfile | null> {
     const found = await this.db
       .select()
@@ -272,10 +273,16 @@ export class ModelsService {
           eq(modelProfiles.isPublished, true),
           eq(modelProfiles.verificationStatus, 'verified'),
           sql`NOT EXISTS (SELECT 1 FROM ${users} WHERE ${users.id} = ${modelProfiles.userId} AND ${users.status} IN ('blacklisted', 'suspended'))`,
+          this.activePlacementCondition(),
         ),
       )
       .limit(1);
     return found[0] || null;
+  }
+
+  /** Анкета видна публично только при наличии оплаченного окна, включающего текущий момент (E2). */
+  private activePlacementCondition() {
+    return sql`EXISTS (SELECT 1 FROM ${modelPlacementSlots} WHERE ${modelPlacementSlots.modelProfileId} = ${modelProfiles.id} AND ${modelPlacementSlots.startsAt} <= now() AND ${modelPlacementSlots.endsAt} > now())`;
   }
 
   /**
@@ -344,6 +351,8 @@ export class ModelsService {
       conditions.push(
         sql`NOT EXISTS (SELECT 1 FROM ${users} WHERE ${users.id} = ${modelProfiles.userId} AND ${users.status} IN ('blacklisted', 'suspended'))`,
       );
+      // Только анкеты с активным оплаченным окном показа (E2)
+      conditions.push(this.activePlacementCondition());
     }
 
     return conditions;

@@ -1,6 +1,8 @@
 import {
   BadRequestException,
   ForbiddenException,
+  HttpException,
+  HttpStatus,
   Inject,
   Injectable,
   Logger,
@@ -9,7 +11,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'crypto';
-import { desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import {
   walletAccounts,
   walletTopups,
@@ -203,6 +205,48 @@ export class WalletService {
     if (!topup || topup.userId !== userId) throw new NotFoundException('Заявка не найдена');
     await this.confirmTopup(topup.id, `dev_${randomUUID()}`);
     return this.getWallet(userId);
+  }
+
+  /**
+   * Атомарное списание с баланса внутри транзакции вызывающего сервиса.
+   * Условие balance_kopecks >= amount гарантирует отсутствие минуса даже при параллельных списаниях.
+   */
+  async debit(params: {
+    tx: any;
+    userId: string;
+    amountKopecks: number;
+    type: 'placement_charge' | 'boost_charge';
+    idempotencyKey: string;
+    description: string;
+  }): Promise<{ balanceAfterKopecks: number }> {
+    const { tx, userId, amountKopecks, type, idempotencyKey, description } = params;
+    if (!Number.isInteger(amountKopecks) || amountKopecks <= 0) {
+      throw new BadRequestException('Сумма списания должна быть положительной');
+    }
+    await tx.insert(walletAccounts).values({ userId, balanceKopecks: 0 }).onConflictDoNothing();
+    const [account] = await tx
+      .update(walletAccounts)
+      .set({
+        balanceKopecks: sql`${walletAccounts.balanceKopecks} - ${amountKopecks}`,
+        updatedAt: new Date(),
+      })
+      .where(and(eq(walletAccounts.userId, userId), sql`${walletAccounts.balanceKopecks} >= ${amountKopecks}`))
+      .returning();
+
+    if (!account) {
+      throw new HttpException('Недостаточно средств на балансе. Пополните баланс, чтобы оплатить размещение.', HttpStatus.PAYMENT_REQUIRED);
+    }
+
+    await tx.insert(walletTransactions).values({
+      userId,
+      type,
+      amountKopecks: -amountKopecks,
+      balanceAfterKopecks: account.balanceKopecks,
+      idempotencyKey,
+      description,
+    });
+
+    return { balanceAfterKopecks: account.balanceKopecks };
   }
 
   /** Идемпотентное зачисление: блокирует строку заявки, обновляет баланс и пишет topup + bonus в журнал. */

@@ -20,6 +20,7 @@ import {
   BarChart3,
   LifeBuoy,
   Wallet,
+  CalendarClock,
 } from 'lucide-react';
 import { openSupportChat } from '@/lib/support-chat-api';
 
@@ -27,6 +28,7 @@ const NAV: { href: string; label: string; icon: React.ElementType; exact?: boole
   { href: '/model', label: 'Главная', icon: Home, exact: true },
   { href: '/model/profile', label: 'Профиль', icon: User },
   { href: '/model/wallet', label: 'Баланс', icon: Wallet },
+  { href: '/model/placement', label: 'Размещение', icon: CalendarClock },
   { href: '/model/photos', label: 'Фото', icon: Images },
   { href: '/model/status', label: 'Статус', icon: Radio },
   { href: '/model/stats', label: 'Статистика', icon: BarChart3 },

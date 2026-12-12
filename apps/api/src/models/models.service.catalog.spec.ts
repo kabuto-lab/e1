@@ -5,6 +5,7 @@ import { ModelsService } from './models.service';
 function sqlText(node: unknown): string {
   if (node instanceof SQL) return node.queryChunks.map((c) => sqlText(c)).join('');
   if (Array.isArray(node)) return node.map(sqlText).join('');
+  if (node && typeof node === 'object' && Symbol.for('drizzle:Name') in node) return String((node as any)[Symbol.for('drizzle:Name')]);
   if (node && typeof node === 'object' && 'value' in node) return String((node as { value: unknown }).value);
   if (node && typeof node === 'object' && 'name' in node) return String((node as { name: unknown }).name);
   return '';
@@ -94,5 +95,29 @@ describe('Catalog filters — controller parsing and service SQL', () => {
 
     await service.getCatalog({ orderBy: 'price', order: 'desc' });
     expect(sqlText(capturedOrder)).toContain('DESC NULLS LAST');
+  });
+
+  it('public catalog and public slug lookup require an active paid placement slot', async () => {
+    let capturedWhere: unknown;
+    const chain: any = {
+      from: () => chain,
+      where: (w: unknown) => { capturedWhere = w; return chain; },
+      orderBy: () => chain,
+      limit: () => chain,
+      offset: () => Promise.resolve([]),
+      then: (resolve: (rows: unknown[]) => unknown) => Promise.resolve([]).then(resolve),
+    };
+    const db = { select: () => chain };
+    const service = new ModelsService(db as any, {} as any, {} as any);
+
+    await service.getCatalog();
+    expect(sqlText(capturedWhere)).toContain('model_placement_slots');
+
+    capturedWhere = undefined;
+    await service.getCatalog({ includeDrafts: true });
+    expect(capturedWhere).toBeUndefined();
+
+    await service.findBySlugPublic('anna');
+    expect(sqlText(capturedWhere)).toContain('model_placement_slots');
   });
 });

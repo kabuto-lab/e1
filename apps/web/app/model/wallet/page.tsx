@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import {
   AlertCircle,
@@ -117,11 +118,19 @@ export default function ModelWalletPage() {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="font-display text-2xl font-bold text-white">Баланс</h1>
-        <p className="mt-1 font-body text-sm text-white/35">
-          С баланса списывается размещение анкеты: 300 ₽/сутки или 20 ₽/час (Премиум ×2).
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="font-display text-2xl font-bold text-white">Баланс</h1>
+          <p className="mt-1 font-body text-sm text-white/35">
+            С баланса оплачивается размещение анкеты: 300 ₽/сутки или 20 ₽/час (Премиум ×2).
+          </p>
+        </div>
+        <Link
+          href="/model/placement"
+          className="rounded-lg border border-[#d4af37]/30 bg-[#d4af37]/10 px-3 py-2 font-body text-xs font-semibold text-[#d4af37] transition-colors hover:bg-[#d4af37]/20"
+        >
+          Оплатить размещение →
+        </Link>
       </div>
 
       {error ? (

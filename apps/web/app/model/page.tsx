@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
-import { User, Calendar, Images, Radio, Settings, AlertCircle, Loader2, Clock, XCircle, MessageSquare, Upload, CheckCircle2, X, FileText, Video } from 'lucide-react';
+import { User, Calendar, CalendarClock, Images, Radio, Settings, AlertCircle, Loader2, Clock, XCircle, MessageSquare, Upload, CheckCircle2, X, FileText, Video } from 'lucide-react';
 import { api, resolveUploadMimeType } from '@/lib/api-client';
 import { ModelProfile } from '@/types/model';
 import { AVAILABILITY_LABEL } from '@/lib/availability';
@@ -12,6 +12,7 @@ import { VideoGestureRecorder } from '@/components/VideoGestureRecorder';
 import Image from 'next/image';
 const SECTIONS = [
   { href: '/model/profile', icon: User, title: 'Профиль', desc: 'Имя, биография, ставки, параметры' },
+  { href: '/model/placement', icon: CalendarClock, title: 'Размещение', desc: 'Оплата дней и часов показа в каталоге' },
   { href: '/model/photos', icon: Images, title: 'Фото', desc: 'Портфолио и главное фото' },
   { href: '/model/status', icon: Radio, title: 'Статус', desc: 'Доступность: онлайн / занята / офлайн' },
   { href: '/model/messages', icon: MessageSquare, title: 'Сообщения', desc: 'Переписка с клиентами' },
