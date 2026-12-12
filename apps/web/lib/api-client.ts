@@ -132,66 +132,6 @@ export interface BlacklistHistoryEntry extends BlacklistEntry {
   restoredByLogin: string | null;
 }
 
-/** Ответ GET /escrow/ton/booking/:bookingId (клиент брони или staff). */
-export interface TonEscrowClientView {
-  id: string;
-  bookingId: string;
-  paymentProvider: string;
-  status: string;
-  amountHeld: string;
-  currency?: string | null;
-  expectedAmountAtomic?: string | null;
-  receivedAmountAtomic?: string | null;
-  assetDecimals?: number | null;
-  network?: string | null;
-  jettonMasterAddress?: string | null;
-  treasuryAddress?: string | null;
-  expectedMemo?: string | null;
-  clientRefundAddress?: string | null;
-  fundedTxHash?: string | null;
-  releaseTxHash?: string | null;
-  refundTxHash?: string | null;
-  confirmations: number;
-  expectedAmountHuman?: string | null;
-  receivedAmountHuman?: string | null;
-  fundedAt?: string | null;
-  holdUntil?: string | null;
-  releasedAt?: string | null;
-  refundedAt?: string | null;
-  releaseTrigger?: string | null;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export type PayoutRequestStatus = 'pending' | 'approved' | 'paid' | 'rejected';
-export type PayoutRequestMethod = 'bank' | 'ton_wallet';
-
-export interface PayoutBalance {
-  earned: string;
-  paid: string;
-  pending: string;
-  available: string;
-}
-
-export interface PayoutRequest {
-  id: string;
-  userId: string;
-  amount: string;
-  status: PayoutRequestStatus;
-  note: string | null;
-  method: PayoutRequestMethod;
-  requisites: string | null;
-  tonWalletAddress: string | null;
-  usdtRubRateAtApproval: string | null;
-  usdtAmountAtomic: string | null;
-  tonTxHash: string | null;
-  processedByUserId: string | null;
-  processedAt: string | null;
-  requestedAt: string;
-  createdAt: string;
-  updatedAt: string;
-}
-
 /** Активное Telegram-обращение команды (см. TelegramRelayService.getTeamInboxThreads). */
 export interface TelegramRelayThreadItem {
   threadId: string;
@@ -385,101 +325,8 @@ export async function authFetch(url: string, init?: RequestInit): Promise<Respon
   return res;
 }
 
-/** Снимок выбранной при брони позиции справочника (см. BookingProgramSnapshot в @escort/db). */
-export interface BookingProgramSnapshot {
-  id: string;
-  slug: string;
-  name: string;
-  russianName: string | null;
-  kind: 'program' | 'addon';
-  category: string;
-  price: string | null;
-  priceFrom: boolean;
-  priceLabel: string | null;
-}
-
-export interface BookingRecord {
-  id: string;
-  /** NULL у гостевых заявок (5.16) — клиент без аккаунта, см. guestName/guestPhone. */
-  clientId: string | null;
-  guestName?: string | null;
-  guestPhone?: string | null;
-  modelId: string;
-  modelName?: string | null;
-  modelSlug?: string | null;
-  modelUserId?: string | null;
-  managerId?: string | null;
-  modelManagerUserId?: string | null;
-  /** Логин клиента (списки броней для staff); NULL у гостевых заявок. */
-  clientLogin?: string | null;
-  status: 'draft' | 'time_proposed' | 'pending_payment' | 'escrow_funded' | 'confirmed' | 'in_progress' | 'completed' | 'disputed' | 'declined' | 'refunded' | 'cancelled';
-  startTime: string;
-  durationHours: number;
-  locationType?: string | null;
-  totalAmount: string;
-  platformFee?: string | null;
-  modelPayout?: string | null;
-  currency?: string | null;
-  specialRequests?: string | null;
-  /** Выбранные при брони программы/допуслуги (снимки справочника на момент заявки). */
-  programs?: BookingProgramSnapshot[] | null;
-  proposedStartTime?: string | null;
-  proposedByUserId?: string | null;
-  refundRequestedAt?: string | null;
-  refundRequestedReason?: string | null;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface ReviewRecord {
-  id: string;
-  clientId: string;
-  modelId: string;
-  modelName?: string;
-  modelSlug?: string | null;
-  bookingId: string | null;
-  rating: number;
-  comment: string | null;
-  characteristics: string[] | null;
-  isPublic: boolean | null;
-  isVerified: boolean | null;
-  moderationStatus: 'pending' | 'approved' | 'rejected';
-  moderationReason: string | null;
-  complaintStatus: 'none' | 'open' | 'resolved';
-  complaintReason: string | null;
-  complaintComment: string | null;
-  complaintResolution: 'dismissed' | 'redacted' | 'deleted' | null;
-  createdAt: string;
-  updatedAt: string;
-}
-
 // API Client
 export const api = {
-  // ============================================
-  // ESCROW (TON USDT)
-  // ============================================
-
-  async getTonEscrowByBooking(bookingId: string): Promise<TonEscrowClientView> {
-    const response = await authFetch(
-      apiUrl(`/escrow/ton/booking/${encodeURIComponent(bookingId)}`),
-    );
-    if (response.status === 404 || response.status === 403) {
-      let message = `HTTP ${response.status}`;
-      try {
-        const raw = await response.text();
-        const j = JSON.parse(raw) as { message?: string | string[] };
-        message =
-          (Array.isArray(j?.message) ? j.message[0] : j?.message) || message;
-      } catch {
-        // keep default message
-      }
-      const err = new Error(message) as Error & { statusCode: number };
-      err.statusCode = response.status;
-      throw err;
-    }
-    return handleResponse<TonEscrowClientView>(response);
-  },
-
   // ============================================
   // PROFILES
   // ============================================
@@ -541,6 +388,14 @@ export const api = {
     return handleResponse<Profile[]>(response);
   },
 
+  /** Продвигаемые анкеты для блока на главной (буст «Главная + частные»). */
+  async getPromotedModels(city?: string, limit = 8): Promise<Profile[]> {
+    const params = new URLSearchParams({ limit: String(limit) });
+    if (city) params.set('city', city);
+    const response = await fetch(apiUrl(`/models/promoted?${params.toString()}`));
+    return handleResponse<Profile[]>(response);
+  },
+
   async getMyModels(limit?: number): Promise<Profile[]> {
     const qs = limit ? `?limit=${limit}` : '';
     const response = await authFetch(apiUrl(`/models/my${qs}`));
@@ -573,28 +428,6 @@ export const api = {
   async listManagers(): Promise<Array<{ id: string; login: string | null; email: string | null }>> {
     const response = await authFetch(apiUrl('/users/managers'));
     return handleResponse(response);
-  },
-
-  /** Задать долю менеджера у модели (admin/moderator). ratePercent — 0..100, null — сбросить в 0. */
-  async updateModelManagerShare(modelId: string, ratePercent: number | null): Promise<ModelProfile> {
-    const managerCommissionRate = ratePercent != null ? (ratePercent / 100).toFixed(3) : '0';
-    const response = await authFetch(apiUrl(`/models/${modelId}`), {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ managerCommissionRate }),
-    });
-    return handleResponse<ModelProfile>(response);
-  },
-
-  /** Задать комиссию площадки для модели (admin/moderator). ratePercent — 0..100, null — сбросить на дефолт (5%). */
-  async updateModelPlatformShare(modelId: string, ratePercent: number | null): Promise<ModelProfile> {
-    const platformCommissionRate = ratePercent != null ? (ratePercent / 100).toFixed(3) : null;
-    const response = await authFetch(apiUrl(`/models/${modelId}`), {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ platformCommissionRate }),
-    });
-    return handleResponse<ModelProfile>(response);
   },
 
   /** Удалить анкету модели (Admin — любую, Manager — только свою). */
@@ -681,7 +514,7 @@ export const api = {
   async updateMyModelProfile(id: string, data: Partial<Pick<ModelProfile,
     'displayName' | 'biography' | 'rateHourly' | 'rateOvernight' |
     'languages' | 'psychotypeTags' | 'physicalAttributes' | 'isPublished' |
-    'contactTelegram' | 'contactPhone' | 'contactWhatsapp' | 'contactEmail'
+    'contactTelegram' | 'contactPhone' | 'contactWhatsapp' | 'contactMax' | 'contactEmail'
   >> & { programIds?: string[] }): Promise<ModelProfile> {
     const response = await authFetch(apiUrl(`/models/${id}`), {
       method: 'PUT',
@@ -919,8 +752,6 @@ export const api = {
   async getModerationQueue(): Promise<{
     profiles: unknown[];
     media: unknown[];
-    reviews: unknown[];
-    disputedReviews: unknown[];
   }> {
     const response = await authFetch(apiUrl('/models/moderation/queue'));
     return handleResponse(response);
@@ -957,33 +788,6 @@ export const api = {
     return handleResponse(response);
   },
 
-  async moderateReview(
-    reviewId: string,
-    moderationStatus: 'approved' | 'rejected',
-    moderationReason?: string,
-  ): Promise<unknown> {
-    const response = await authFetch(apiUrl(`/models/moderation/reviews/${reviewId}`), {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ moderationStatus, moderationReason }),
-    });
-    return handleResponse(response);
-  },
-
-  /** Разрешить жалобу модели на отзыв (admin/manager/moderator). */
-  async resolveReviewComplaint(
-    reviewId: string,
-    resolution: 'dismissed' | 'redacted' | 'deleted',
-    redactedComment?: string,
-  ): Promise<unknown> {
-    const response = await authFetch(apiUrl(`/models/moderation/reviews/${reviewId}/complaint`), {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ resolution, redactedComment }),
-    });
-    return handleResponse(response);
-  },
-
   async approveProfileMedia(mediaId: string): Promise<unknown> {
     const response = await authFetch(apiUrl(`/profiles/media/${mediaId}/approve`), {
       method: 'PUT',
@@ -1001,232 +805,6 @@ export const api = {
       }),
     });
     return handleResponse(response);
-  },
-
-  /** Отзывы по модели (JWT + refresh как у остального дашборда). */
-  async getModelReviews(
-    modelId: string,
-    limit = 100,
-  ): Promise<
-    | { accessMode: 'list'; reviews: unknown[] }
-    | { accessMode: 'summary'; averageRating: string; totalReviews: number }
-    | null
-  > {
-    const response = await authFetch(apiUrl(`/reviews/model/${modelId}?limit=${limit}`));
-    if (response.status === 401 || response.status === 403) return null;
-    if (!response.ok) return null;
-    return response.json();
-  },
-
-  /** Публичные одобренные отзывы модели (для анкеты; без JWT, доступно гостям). */
-  async getPublicModelReviews(modelId: string, limit = 20): Promise<{
-    averageRating: string;
-    totalReviews: number;
-    reviews: Array<{
-      id: string;
-      rating: number;
-      comment: string | null;
-      characteristics: string[];
-      isVerified: boolean;
-      createdAt: string;
-      clientLabel: string;
-    }>;
-  }> {
-    const response = await fetch(apiUrl(`/reviews/public/model/${modelId}?limit=${limit}`));
-    return handleResponse(response);
-  },
-
-  /** Отзывы, оставленные текущим клиентом (для его личного кабинета). */
-  async getMyReviews(): Promise<ReviewRecord[]> {
-    const response = await authFetch(apiUrl('/reviews/my'));
-    return handleResponse(response);
-  },
-
-  /** Оставить отзыв после завершённой встречи (client). */
-  async createReview(data: {
-    bookingId: string;
-    modelId: string;
-    rating: number;
-    comment?: string;
-    characteristics?: string[];
-    isAnonymous?: boolean;
-  }): Promise<ReviewRecord> {
-    const response = await authFetch(apiUrl('/reviews'), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data),
-    });
-    return handleResponse(response);
-  },
-
-  /** Пожаловаться на отзыв о себе (model). */
-  async fileReviewComplaint(reviewId: string, reason: string, comment?: string): Promise<ReviewRecord> {
-    const response = await authFetch(apiUrl(`/reviews/${reviewId}/complaint`), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ reason, comment }),
-    });
-    return handleResponse(response);
-  },
-
-  // ============================================
-  // BOOKING + TON ESCROW FLOW
-  // ============================================
-
-  /** Создать заявку на бронирование (авторизованный клиент) — сумма считается сервером от тарифа модели */
-  async createBookingForModel(data: {
-    modelId: string;
-    startTime: string;
-    durationHours: number;
-    locationType?: 'incall' | 'outcall' | 'travel' | 'hotel' | 'dacha';
-    specialRequests?: string;
-    programIds?: string[];
-  }): Promise<BookingRecord> {
-    const response = await authFetch(apiUrl('/bookings'), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        modelId: data.modelId,
-        startTime: data.startTime,
-        durationHours: data.durationHours,
-        locationType: data.locationType,
-        specialRequests: data.specialRequests,
-        programIds: data.programIds,
-      }),
-    });
-    return handleResponse<BookingRecord>(response);
-  },
-
-  /** Создать TON USDT эскроу intent (сумма считается сервером по курсу USDT/RUB и цене брони) */
-  async createTonIntent(bookingId: string, clientRefundAddress: string): Promise<TonEscrowClientView> {
-    const response = await authFetch(apiUrl('/escrow/ton/intent'), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ bookingId, clientRefundAddress }),
-    });
-    return handleResponse<TonEscrowClientView>(response);
-  },
-
-  /** Статус TON эскроу для бронирования */
-  async getTonEscrowStatus(bookingId: string): Promise<TonEscrowClientView> {
-    const response = await authFetch(
-      apiUrl(`/escrow/ton/booking/${encodeURIComponent(bookingId)}`),
-    );
-    return handleResponse<TonEscrowClientView>(response);
-  },
-
-  /** TON: завершить без прямой отправки — сумма остаётся на hot wallet, выплата через очередь payouts. Роли admin/manager */
-  async settleTonEscrow(escrowTransactionId: string, note?: string): Promise<TonEscrowClientView> {
-    const response = await authFetch(apiUrl(`/escrow/ton/${escrowTransactionId}/settle`), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ note }),
-    });
-    return handleResponse<TonEscrowClientView>(response);
-  },
-
-  /** TON: вернуть клиенту (на сохранённый clientRefundAddress) и зафиксировать возврат. Роли admin/manager */
-  async broadcastRefundTonEscrow(escrowTransactionId: string, cancellationReason?: string): Promise<TonEscrowClientView> {
-    const response = await authFetch(apiUrl(`/escrow/ton/${escrowTransactionId}/broadcast-refund`), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ cancellationReason }),
-    });
-    return handleResponse<TonEscrowClientView>(response);
-  },
-
-  /** DEV ONLY: эмуляция оплаты эскроу — API отвечает 404 вне NODE_ENV=development. */
-  async devSimulateEscrowFund(bookingId: string): Promise<{ booking: BookingRecord }> {
-    const response = await authFetch(apiUrl('/escrow/dev/simulate-fund'), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ bookingId }),
-    });
-    return handleResponse<{ booking: BookingRecord }>(response);
-  },
-
-  /** Создать заказ T-Bank (Init, двухстадийный) на полную сумму брони — редиректить на paymentUrl */
-  async createTbankOrder(bookingId: string): Promise<{ escrowTransactionId: string; paymentUrl: string }> {    const response = await authFetch(apiUrl('/escrow/tbank/create'), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ bookingId }),
-    });
-    return handleResponse<{ escrowTransactionId: string; paymentUrl: string }>(response);
-  },
-
-  /** Статус T-Bank эскроу для бронирования */
-  async getTbankEscrowStatus(bookingId: string): Promise<TonEscrowClientView> {
-    const response = await authFetch(
-      apiUrl(`/escrow/tbank/booking/${encodeURIComponent(bookingId)}`),
-    );
-    return handleResponse<TonEscrowClientView>(response);
-  },
-
-  /** T-Bank: списать холд (Confirm) и завершить встречу — роли admin/manager */
-  async releaseTbankEscrow(escrowTransactionId: string): Promise<TonEscrowClientView> {
-    const response = await authFetch(apiUrl(`/escrow/tbank/${escrowTransactionId}/release`), {
-      method: 'POST',
-    });
-    return handleResponse<TonEscrowClientView>(response);
-  },
-
-  /** T-Bank: снять холд (Cancel) до списания — роли admin/manager */
-  async refundTbankEscrow(escrowTransactionId: string, cancellationReason?: string): Promise<TonEscrowClientView> {
-    const response = await authFetch(apiUrl(`/escrow/tbank/${escrowTransactionId}/refund`), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ cancellationReason }),
-    });
-    return handleResponse<TonEscrowClientView>(response);
-  },
-
-  // ============================================
-  // PAYOUTS — баланс и заявки на вывод (модель/менеджер), очередь admin/moderator
-  // ============================================
-
-  /** Баланс заработанного (модель/менеджер): заработано/выплачено/в ожидании/доступно */
-  async getPayoutBalance(): Promise<PayoutBalance> {
-    const response = await authFetch(apiUrl('/payouts/balance'));
-    return handleResponse<PayoutBalance>(response);
-  },
-
-  /** Создать заявку на вывод (не больше доступного баланса) — банком или в TON-кошелёк */
-  async createPayoutRequest(
-    amount: string,
-    method: PayoutRequestMethod,
-    requisitesOrAddress: string,
-  ): Promise<PayoutRequest> {
-    const body =
-      method === 'bank'
-        ? { amount, method, requisites: requisitesOrAddress }
-        : { amount, method, tonWalletAddress: requisitesOrAddress };
-    const response = await authFetch(apiUrl('/payouts/requests'), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    });
-    return handleResponse<PayoutRequest>(response);
-  },
-
-  /** Список заявок — модель/менеджер видят свои, admin/moderator видят все */
-  async getPayoutRequests(status?: PayoutRequestStatus): Promise<PayoutRequest[]> {
-    const qs = status ? `?status=${encodeURIComponent(status)}` : '';
-    const response = await authFetch(apiUrl(`/payouts/requests${qs}`));
-    return handleResponse<PayoutRequest[]>(response);
-  },
-
-  /** Одобрить/отклонить/отметить выплаченной (admin/moderator) */
-  async transitionPayoutRequest(
-    id: string,
-    status: 'approved' | 'rejected' | 'paid',
-    note?: string,
-  ): Promise<PayoutRequest> {
-    const response = await authFetch(apiUrl(`/payouts/requests/${id}/transition`), {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status, note }),
-    });
-    return handleResponse<PayoutRequest>(response);
   },
 
   // ============================================
@@ -1259,40 +837,6 @@ export const api = {
     }).catch(() => { });
   },
 
-  /** Контакты менеджера — только после funded эскроу */
-  async getModelContacts(slug: string): Promise<{
-    contactTelegram: string | null;
-    contactPhone: string | null;
-    contactWhatsapp: string | null;
-  }> {
-    const response = await authFetch(apiUrl(`/models/${encodeURIComponent(slug)}/contacts`));
-    return handleResponse(response);
-  },
-
-  // ============================================
-  // BOOKINGS
-  // ============================================
-
-  async getMyBookings(): Promise<BookingRecord[]> {
-    const response = await authFetch(apiUrl('/bookings'));
-    return handleResponse<BookingRecord[]>(response);
-  },
-
-  async getBookingById(id: string): Promise<BookingRecord> {
-    const response = await authFetch(apiUrl(`/bookings/${id}`));
-    return handleResponse<BookingRecord>(response);
-  },
-
-  async getMyModelBookings(): Promise<BookingRecord[]> {
-    const response = await authFetch(apiUrl('/bookings/as-model'));
-    return handleResponse<BookingRecord[]>(response);
-  },
-
-  async listBookings(): Promise<BookingRecord[]> {
-    const response = await authFetch(apiUrl('/bookings/all'));
-    return handleResponse<BookingRecord[]>(response);
-  },
-
   async getServerFavorites(): Promise<{ id: string; modelId: string; slug: string; displayName: string; mainPhotoUrl: string | null; createdAt: string }[]> {
     const response = await authFetch(apiUrl('/clients/me/favorites'));
     return handleResponse(response);
@@ -1305,81 +849,6 @@ export const api = {
 
   async removeServerFavorite(modelId: string): Promise<void> {
     await authFetch(apiUrl(`/clients/me/favorites/${modelId}`), { method: 'DELETE' });
-  },
-
-  async createGuestBooking(data: {
-    modelId: string;
-    guestName: string;
-    guestPhone: string;
-    guestEmail?: string;
-    guestMessage?: string;
-    startTime: string;
-    durationHours: number;
-    programIds?: string[];
-  }): Promise<{ id: string }> {
-    const response = await fetch(apiUrl('/bookings/guest'), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data),
-    });
-    return handleResponse<{ id: string }>(response);
-  },
-
-  /** Занятые интервалы модели (публично, для UI создания брони — дизейблить даты/время) */
-  async getModelBusySlots(modelId: string): Promise<{ start: string; end: string }[]> {
-    const response = await fetch(apiUrl(`/bookings/model/${modelId}/busy-slots`));
-    return handleResponse<{ start: string; end: string }[]>(response);
-  },
-
-  /** Подтвердить заявку (исполнитель или её менеджер) — до оплаты */
-  async confirmBooking(id: string): Promise<BookingRecord> {
-    const response = await authFetch(apiUrl(`/bookings/${id}/confirm`), { method: 'POST' });
-    return handleResponse<BookingRecord>(response);
-  },
-
-  /** Отклонить заявку (исполнитель или её менеджер) — до оплаты, с необязательной причиной */
-  async declineBooking(id: string, reason?: string): Promise<BookingRecord> {
-    const response = await authFetch(apiUrl(`/bookings/${id}/decline`), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ reason }),
-    });
-    return handleResponse<BookingRecord>(response);
-  },
-
-  /** Предложить другое время встречи (исполнитель или её менеджер) */
-  async proposeBookingTime(id: string, proposedStartTime: string): Promise<BookingRecord> {
-    const response = await authFetch(apiUrl(`/bookings/${id}/propose-time`), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ proposedStartTime }),
-    });
-    return handleResponse<BookingRecord>(response);
-  },
-
-  /** Клиент принимает предложенное время встречи */
-  async acceptProposedTime(id: string): Promise<BookingRecord> {
-    const response = await authFetch(apiUrl(`/bookings/${id}/accept-proposed-time`), { method: 'POST' });
-    return handleResponse<BookingRecord>(response);
-  },
-
-  async cancelBooking(id: string, reason?: string): Promise<BookingRecord> {
-    const response = await authFetch(apiUrl(`/bookings/${id}/cancel`), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ reason }),
-    });
-    return handleResponse<BookingRecord>(response);
-  },
-
-  /** Клиент запрашивает возврат по уже оплаченной (escrow_funded) брони — без прямой отмены */
-  async requestBookingRefund(id: string, reason?: string): Promise<BookingRecord> {
-    const response = await authFetch(apiUrl(`/bookings/${id}/request-refund`), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ reason }),
-    });
-    return handleResponse<BookingRecord>(response);
   },
 
   async getPlatformSettings(): Promise<Record<string, unknown>> {
@@ -1950,6 +1419,176 @@ export const api = {
     });
     return handleResponse(r);
   },
+
+  async getMyWallet(): Promise<ModelWallet> {
+    const r = await authFetch(apiUrl('/model/wallet'));
+    return handleResponse<ModelWallet>(r);
+  },
+
+  async createWalletTopup(amountKopecks: number): Promise<{
+    topupId: string;
+    paymentUrl?: string;
+    simulationAvailable: boolean;
+  }> {
+    const r = await authFetch(apiUrl('/model/wallet/topup'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ amountKopecks }),
+    });
+    return handleResponse(r);
+  },
+
+  async simulateWalletTopup(topupId: string): Promise<ModelWallet> {
+    const r = await authFetch(apiUrl('/model/wallet/dev/simulate-topup'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ topupId }),
+    });
+    return handleResponse<ModelWallet>(r);
+  },
+
+  async getMyPlacement(): Promise<PlacementOverview> {
+    const r = await authFetch(apiUrl('/model/placement'));
+    return handleResponse<PlacementOverview>(r);
+  },
+
+  async quotePlacement(selection: PlacementSelection): Promise<PlacementQuote> {
+    const r = await authFetch(apiUrl('/model/placement/quote'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(selection),
+    });
+    return handleResponse<PlacementQuote>(r);
+  },
+
+  async purchasePlacement(selection: PlacementSelection): Promise<PlacementOverview> {
+    const r = await authFetch(apiUrl('/model/placement/purchase'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(selection),
+    });
+    return handleResponse<PlacementOverview>(r);
+  },
+
+  async getMyBoosts(): Promise<BoostOverview> {
+    const r = await authFetch(apiUrl('/model/boosts'));
+    return handleResponse<BoostOverview>(r);
+  },
+
+  async purchaseBoost(selection: BoostPurchaseSelection): Promise<BoostPurchaseResult> {
+    const r = await authFetch(apiUrl('/model/boosts/purchase'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(selection),
+    });
+    return handleResponse<BoostPurchaseResult>(r);
+  },
 };
+
+export interface WalletTopupPreset {
+  amountKopecks: number;
+  bonusKopecks: number;
+}
+
+export interface WalletTransactionItem {
+  id: string;
+  type: 'topup' | 'bonus' | 'placement_charge' | 'boost_charge' | 'adjustment';
+  amountKopecks: number;
+  balanceAfterKopecks: number;
+  description: string;
+  createdAt: string;
+}
+
+export interface WalletTopupItem {
+  id: string;
+  orderId: string;
+  amountKopecks: number;
+  bonusKopecks: number;
+  status: 'pending' | 'succeeded' | 'failed';
+  paymentUrl: string | null;
+  createdAt: string;
+}
+
+export interface ModelWallet {
+  balanceKopecks: number;
+  bonusGrid: WalletTopupPreset[];
+  simulationEnabled: boolean;
+  recentTopups: WalletTopupItem[];
+  transactions: WalletTransactionItem[];
+}
+
+export type PlacementKind = 'day' | 'hour';
+
+export interface PlacementSelection {
+  kind: PlacementKind;
+  dates?: string[];
+  hours?: string[];
+}
+
+export interface PlacementSlotItem {
+  id: string;
+  kind: PlacementKind;
+  startsAt: string;
+  endsAt: string;
+  priceKopecks: number;
+}
+
+export interface PlacementQuote {
+  kind: PlacementKind;
+  isPremium: boolean;
+  unitPriceKopecks: number;
+  requestedCount: number;
+  newSlotsCount: number;
+  alreadyPaidCount: number;
+  totalKopecks: number;
+  balanceKopecks: number;
+  enoughBalance: boolean;
+}
+
+export interface PlacementOverview extends PlacementQuote {
+  profileId: string;
+  dayPriceKopecks: number;
+  hourPriceKopecks: number;
+  maxDaysPerPurchase: number;
+  maxHoursPerPurchase: number;
+  isActiveNow: boolean;
+  activeSlotEndsAt: string | null;
+  paidThroughAt: string | null;
+  upcomingSlots: PlacementSlotItem[];
+}
+
+export type BoostTier = 'catalog' | 'home';
+export type BoostDurationHours = 3 | 6 | 12;
+
+export interface BoostItem {
+  id: string;
+  tier: BoostTier;
+  durationHours: BoostDurationHours;
+  startsAt: string;
+  endsAt: string;
+  priceKopecks: number;
+  createdAt: string;
+}
+
+export interface BoostOverview {
+  profileId: string;
+  balanceKopecks: number;
+  placementActive: boolean;
+  placementEndsAt: string | null;
+  priceGrid: Record<BoostTier, Record<BoostDurationHours, number>>;
+  activeBoosts: BoostItem[];
+  historyBoosts: BoostItem[];
+}
+
+export interface BoostPurchaseSelection {
+  tier: BoostTier;
+  hours: BoostDurationHours;
+}
+
+export interface BoostPurchaseResult {
+  boost: BoostItem;
+  clampedToPlacement: boolean;
+  overview: BoostOverview;
+}
 
 export default api;

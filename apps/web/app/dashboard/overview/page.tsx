@@ -7,7 +7,7 @@ import { ProtectedRoute } from '@/components/ProtectedRoute';
 import { apiUrl } from '@/lib/api-url';
 import { authFetch } from '@/lib/api-client';
 import {
-  Users, CalendarDays, Clock, CheckCircle2, XCircle,
+  Users, Clock, CheckCircle2, XCircle,
   Plus, ArrowRight,
 } from 'lucide-react';
 
@@ -36,7 +36,6 @@ function ManagerMainPageContent() {
   const { user } = useAuth();
   const [profile, setProfile] = useState<ManagerProfile | null>(null);
   const [modelsCount, setModelsCount] = useState<number>(0);
-  const [bookingsCount, setBookingsCount] = useState<number>(0);
 
   useEffect(() => {
     const load = () => {
@@ -51,11 +50,6 @@ function ManagerMainPageContent() {
           if (total != null) return setModelsCount(parseInt(total, 10));
           return r.json().then((data: unknown[]) => setModelsCount(Array.isArray(data) ? data.length : 0));
         })
-        .catch(() => null);
-
-      authFetch(apiUrl('/bookings/all'))
-        .then(r => r.json())
-        .then((data: unknown[]) => setBookingsCount(Array.isArray(data) ? data.length : 0))
         .catch(() => null);
     };
 
@@ -133,7 +127,7 @@ function ManagerMainPageContent() {
           <div className="font-body text-sm">
             <p className="font-medium text-amber-300">Аккаунт на проверке</p>
             <p className="mt-0.5 text-amber-300/50">
-              Администратор рассмотрит заявку в ближайшее время. До одобрения создание моделей и броней недоступно.
+              Администратор рассмотрит заявку в ближайшее время. До одобрения создание моделей недоступно.
             </p>
           </div>
         </div>
@@ -152,7 +146,7 @@ function ManagerMainPageContent() {
       )}
 
       {/* ── Stats ── */}
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="flex flex-col gap-3 rounded-2xl border border-white/[0.06] bg-[#141414] px-5 py-4">
           <div className="flex items-center gap-2">
             <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#d4af37]/10">
@@ -161,15 +155,6 @@ function ManagerMainPageContent() {
             <span className="font-body text-xs text-white/35">Моделей</span>
           </div>
           <p className="font-display text-3xl font-bold text-white">{modelsCount}</p>
-        </div>
-        <div className="flex flex-col gap-3 rounded-2xl border border-white/[0.06] bg-[#141414] px-5 py-4">
-          <div className="flex items-center gap-2">
-            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#d4af37]/10">
-              <CalendarDays className="h-3.5 w-3.5 text-[#d4af37]" />
-            </div>
-            <span className="font-body text-xs text-white/35">Бронирований</span>
-          </div>
-          <p className="font-display text-3xl font-bold text-white">{bookingsCount}</p>
         </div>
       </div>
 
@@ -204,19 +189,6 @@ function ManagerMainPageContent() {
                 <Users className="h-3.5 w-3.5 text-white/40 group-hover:text-[#d4af37]" />
               </div>
               <span className="font-body text-sm text-white/60 group-hover:text-white/90">Мои модели</span>
-            </div>
-            <ArrowRight className="h-3.5 w-3.5 text-white/20 transition-colors group-hover:text-[#d4af37]/60" />
-          </Link>
-
-          <Link
-            href="/dashboard/bookings"
-            className="group flex items-center justify-between rounded-xl border border-white/[0.06] px-4 py-3 transition-colors hover:border-[#d4af37]/20 hover:bg-[#d4af37]/[0.03]"
-          >
-            <div className="flex items-center gap-3">
-              <div className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/[0.06] bg-white/[0.02] transition-colors group-hover:border-[#d4af37]/20 group-hover:bg-[#d4af37]/10">
-                <CalendarDays className="h-3.5 w-3.5 text-white/40 group-hover:text-[#d4af37]" />
-              </div>
-              <span className="font-body text-sm text-white/60 group-hover:text-white/90">Бронирования</span>
             </div>
             <ArrowRight className="h-3.5 w-3.5 text-white/20 transition-colors group-hover:text-[#d4af37]/60" />
           </Link>

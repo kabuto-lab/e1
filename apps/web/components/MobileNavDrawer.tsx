@@ -76,6 +76,12 @@ function NavIcon({ name, className }: { name: MobileNavIcon; className?: string 
           <line x1="15" y1="12" x2="3" y2="12" />
         </svg>
       );
+    case 'heart':
+      return (
+        <svg viewBox="0 0 24 24" aria-hidden {...common}>
+          <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+        </svg>
+      );
     default:
       return null;
   }
@@ -247,7 +253,7 @@ export function MobileNavDrawer({ open, onOpenChange, items: itemsOverride }: IP
       <div
         ref={panelRef}
         id="mobile-drawer-panel"
-        className={`mobile-nav-drawer-panel absolute right-0 top-0 flex h-full w-[80vw] max-w-sm flex-col transition-transform duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)] touch-pan-y overflow-y-auto overscroll-contain pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[max(1.25rem,env(safe-area-inset-top))] pl-6 pr-5 ${open ? 'translate-x-0' : 'translate-x-full'}`}
+        className={`mobile-nav-drawer-panel pub-page absolute right-0 top-0 flex h-full w-[80vw] max-w-sm flex-col transition-transform duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)] touch-pan-y overflow-y-auto overscroll-contain pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[max(1.25rem,env(safe-area-inset-top))] pl-6 pr-5 ${open ? 'translate-x-0' : 'translate-x-full'}`}
         onTouchStart={onTouchStart}
         onTouchMove={onTouchMove}
         onTouchEnd={onTouchEnd}
@@ -257,7 +263,7 @@ export function MobileNavDrawer({ open, onOpenChange, items: itemsOverride }: IP
           className="pointer-events-none absolute left-2 top-1/2 h-10 w-1 -translate-y-1/2 rounded-sm bg-[#d4af37]/25"
           aria-hidden
         />
-        <div className="mb-8 border-b border-white/[0.08] pb-5">
+        <div className="mb-8 border-b pub-border pb-5">
           <Link
             href="/"
             onClick={close}
@@ -271,17 +277,17 @@ export function MobileNavDrawer({ open, onOpenChange, items: itemsOverride }: IP
               Меню
             </p>
             {user ? (
-              <p className="mt-2 truncate font-body text-sm text-white/70" title={user.email}>
+              <p className="mt-2 truncate font-body text-sm pub-text-2" title={user.email}>
                 {user.email}
               </p>
             ) : (
-              <p className="mt-2 font-body text-sm text-white/45">Гость</p>
+              <p className="mt-2 font-body text-sm pub-text-muted">Гость</p>
             )}
           </div>
           <button
             ref={closeBtnRef}
             type="button"
-            className="shrink-0 p-2 text-xl leading-none text-white/45 transition-colors hover:text-[#d4af37] focus:outline-none focus-visible:text-[#d4af37]"
+            className="shrink-0 p-2 text-xl leading-none pub-text-muted transition-colors hover:text-[#d4af37] focus:outline-none focus-visible:text-[#d4af37]"
             aria-label="Закрыть меню"
             onClick={close}
           >
@@ -296,7 +302,7 @@ export function MobileNavDrawer({ open, onOpenChange, items: itemsOverride }: IP
                 <Link
                   href={item.href}
                   onClick={(e) => handleLinkClick(e, item.href)}
-                  className="group relative flex items-center gap-4 border-b border-white/[0.06] py-4 pl-0.5 font-display text-[clamp(1.05rem,4vw,1.35rem)] font-semibold tracking-tight text-white transition-colors duration-200 hover:text-[#d4af37] focus:outline-none focus-visible:text-[#d4af37]"
+                  className="group pub-border pub-text pub-hover-text-gold relative flex items-center gap-4 border-b py-4 pl-0.5 font-display text-[clamp(1.05rem,4vw,1.35rem)] font-semibold tracking-tight transition-colors duration-200 hover:text-[#d4af37] focus:outline-none focus-visible:text-[#d4af37]"
                   style={{
                     opacity: open ? 1 : 0,
                     transform: open ? 'translateX(0)' : 'translateX(28px)',
@@ -319,7 +325,7 @@ export function MobileNavDrawer({ open, onOpenChange, items: itemsOverride }: IP
             ))}
           </ul>
         </nav>
-        <p className="mt-auto pt-8 font-body text-[11px] tracking-wide text-white/35">My Muse</p>
+        <p className="pub-text-faint mt-auto pt-8 font-body text-[11px] tracking-wide">My Muse</p>
       </div>
     </div>
   );
@@ -337,10 +343,7 @@ export function MobileMenuTrigger({
   return (
     <button
       type="button"
-      className={
-        className ??
-        'relative flex h-11 w-11 shrink-0 flex-col items-center justify-center gap-[5px] rounded-xl bg-[rgba(6,6,8,0.88)] backdrop-blur-md xl:hidden focus:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]/40'
-      }
+      className={`relative flex h-11 w-11 shrink-0 flex-col items-center justify-center gap-[5px] pub-border pub-pill rounded-xl border backdrop-blur-md focus:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]/40 ${className ?? 'xl:hidden'}`}
       aria-label={open ? 'Закрыть меню' : 'Открыть меню'}
       aria-expanded={open}
       aria-controls="mobile-drawer-panel"

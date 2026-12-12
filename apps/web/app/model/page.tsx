@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
-import { User, Calendar, Images, Radio, Settings, AlertCircle, Loader2, Clock, XCircle, MessageSquare, Quote, Upload, CheckCircle2, X, FileText, Video } from 'lucide-react';
+import { User, Calendar, CalendarClock, Images, Radio, Settings, AlertCircle, Loader2, Clock, XCircle, MessageSquare, Upload, CheckCircle2, X, FileText, Video } from 'lucide-react';
 import { api, resolveUploadMimeType } from '@/lib/api-client';
 import { ModelProfile } from '@/types/model';
 import { AVAILABILITY_LABEL } from '@/lib/availability';
@@ -12,12 +12,11 @@ import { VideoGestureRecorder } from '@/components/VideoGestureRecorder';
 import Image from 'next/image';
 const SECTIONS = [
   { href: '/model/profile', icon: User, title: 'Профиль', desc: 'Имя, биография, ставки, параметры' },
-  { href: '/model/bookings', icon: Calendar, title: 'Мои брони', desc: 'Заявки и история встреч' },
+  { href: '/model/placement', icon: CalendarClock, title: 'Размещение', desc: 'Оплата дней и часов показа в каталоге' },
   { href: '/model/photos', icon: Images, title: 'Фото', desc: 'Портфолио и главное фото' },
   { href: '/model/status', icon: Radio, title: 'Статус', desc: 'Доступность: онлайн / занята / офлайн' },
-  { href: '/model/messages', icon: MessageSquare, title: 'Сообщения', desc: 'Переписка' },
-  { href: '/model/reviews', icon: Quote, title: 'Отзывы', desc: 'Отзывы клиентов о вас' },
-  { href: '/model/settings', icon: Settings, title: 'Настройки', desc: 'Telegram и уведомления' },
+  { href: '/model/messages', icon: MessageSquare, title: 'Сообщения', desc: 'Переписка с клиентами' },
+  { href: '/model/settings', icon: Settings, title: 'Настройки', desc: 'Сессии и безопасность' },
 ];
 
 const AVAILABILITY_COLOR: Record<ModelProfile['availabilityStatus'], string> = {
@@ -41,8 +40,6 @@ export default function ModelDashboardPage() {
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [meetingsCount, setMeetingsCount] = useState<number | null>(null);
-  const [averageRating, setAverageRating] = useState<string | null>(null);
   const [verificationPhotoUrl, setVerificationPhotoUrl] = useState<string | null>(null);
   const [verificationVideoUrl, setVerificationVideoUrl] = useState<string | null>(null);
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
@@ -70,14 +67,6 @@ export default function ModelDashboardPage() {
       .then((p) => {
         setProfile(p);
         if (!p) return;
-        // totalMeetings/ratingReliability в самой анкете нигде не пересчитываются —
-        // берём реальные цифры из брони и отзывов напрямую.
-        api.getMyModelBookings()
-          .then((bookings) => setMeetingsCount(bookings.filter((b) => b.status === 'completed').length))
-          .catch(() => setMeetingsCount(0));
-        api.getPublicModelReviews(p.id)
-          .then((r) => setAverageRating(r.averageRating))
-          .catch(() => setAverageRating('0.00'));
         refreshVerificationPhoto(p.id);
         refreshVerificationVideo(p.id);
       })
@@ -141,7 +130,7 @@ export default function ModelDashboardPage() {
             {loading ? 'Кабинет модели' : (profile?.displayName ?? 'Кабинет модели')}
           </h1>
           <p className="mt-2 font-body text-sm text-white/40">
-            Управление анкетой, бронями и настройками.
+            Управление анкетой, фотографиями, сообщениями и настройками.
           </p>
         </div>
 
@@ -336,9 +325,7 @@ export default function ModelDashboardPage() {
       )}
 
       {!loading && profile && (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[repeat(4,minmax(0,auto))]">
-          <Stat label="Встреч" value={meetingsCount != null ? String(meetingsCount) : '…'} />
-          <Stat label="Рейтинг" value={averageRating != null ? Number(averageRating).toFixed(1) : '…'} />
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Stat
             label="Верификация"
             value={VERIFICATION_LABEL[profile.verificationStatus]}

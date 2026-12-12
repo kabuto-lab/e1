@@ -1,0 +1,120 @@
+import { BadRequestException, HttpException, HttpStatus } from '@nestjs/common';
+import { PlacementService } from './placement.service';
+import { PLACEMENT_DAY_PRICE_KOPECKS, PLACEMENT_HOUR_PRICE_KOPECKS } from './placement.constants';
+
+function makeDb(options: {
+  balanceKopecks?: number;
+  programPrices?: string[];
+  existingStarts?: Date[];
+  onDebit?: (amount: number) => void;
+  onInsertSlots?: (rows: unknown[]) => void;
+}) {
+  const existing = options.existingStarts ?? [];
+  let currentBalance = options.balanceKopecks ?? 0;
+  const profile = { id: 'profile-1', userId: 'user-1', slug: 'anna' };
+  const select = jest.fn((projection?: unknown) => {
+    const chain: any = {
+      from: (table: any) => {
+        const tableName = table?.[Symbol.for('drizzle:Name')] ?? '';
+        chain.innerJoin = () => chain;
+        chain.limit = () => Promise.resolve(tableName === 'model_placement_slots' && !projection ? [] : [profile]);
+        chain.orderBy = () => chain;
+        chain.for = () => chain;
+        chain.where = () => chain;
+        chain.then = (resolve: (rows: unknown[]) => unknown) => {
+          if (tableName === 'model_profile_programs') return Promise.resolve((options.programPrices ?? []).map((price) => ({ price }))).then(resolve);
+          if (tableName === 'wallet_accounts') return Promise.resolve([{ userId: 'user-1', balanceKopecks: currentBalance }]).then(resolve);
+          if (tableName === 'model_placement_slots') return Promise.resolve(existing.map((startsAt) => ({ startsAt }))).then(resolve);
+          return Promise.resolve([profile]).then(resolve);
+        };
+        return chain;
+      },
+    };
+    return chain;
+  });
+  const tx: any = {
+    select,
+    insert: () => ({
+      values: (rows: unknown[]) => {
+        options.onInsertSlots?.(Array.isArray(rows) ? rows : [rows]);
+        return Promise.resolve();
+      },
+    }),
+  };
+  const db: any = {
+    select,
+    transaction: (fn: (tx: unknown) => unknown) => fn(tx),
+  };
+  const walletService = {
+    debit: jest.fn(async ({ amountKopecks }: { amountKopecks: number }) => {
+      if (currentBalance < amountKopecks) {
+        throw new HttpException('Недостаточно средств на балансе', HttpStatus.PAYMENT_REQUIRED);
+      }
+      currentBalance -= amountKopecks;
+      options.onDebit?.(amountKopecks);
+      return { balanceAfterKopecks: currentBalance };
+    }),
+  };
+  return { db, walletService, service: new PlacementService(db, walletService as any) };
+}
+
+describe('PlacementService', () => {
+  it('quotes 2 future MSK days at 300 ₽/day for a regular model', async () => {
+    const tomorrow = new Date(Date.now() + 48 * 3600_000).toISOString().slice(0, 10);
+    const dayAfter = new Date(Date.now() + 72 * 3600_000).toISOString().slice(0, 10);
+    const { service, walletService } = makeDb({ balanceKopecks: 100_000 });
+    const quote = await service.quote('user-1', { kind: 'day', dates: [tomorrow, dayAfter] });
+    expect(quote.isPremium).toBe(false);
+    expect(quote.unitPriceKopecks).toBe(PLACEMENT_DAY_PRICE_KOPECKS);
+    expect(quote.newSlotsCount).toBe(2);
+    expect(quote.totalKopecks).toBe(60_000);
+    expect(quote.enoughBalance).toBe(true);
+    expect(walletService.debit).not.toHaveBeenCalled();
+  });
+
+  it('doubles placement price for Premium (base program >= 15 000 ₽)', async () => {
+    const { service } = makeDb({ balanceKopecks: 200_000, programPrices: ['14999.00', '15000.00'] });
+    const overview = await service.getOverview('user-1');
+    expect(overview.isPremium).toBe(true);
+    expect(overview.dayPriceKopecks).toBe(60_000);
+    expect(overview.hourPriceKopecks).toBe(40_00);
+
+    const quote = await service.quote('user-1', { kind: 'hour', hours: [new Date(Date.now() + 3600_000).toISOString()] });
+    expect(quote.unitPriceKopecks).toBe(PLACEMENT_HOUR_PRICE_KOPECKS * 2);
+  });
+
+  it('charges wallet and inserts slots atomically on purchase; re-purchase is idempotent', async () => {
+    const tomorrow = new Date(Date.now() + 48 * 3600_000).toISOString().slice(0, 10);
+    const dayAfter = new Date(Date.now() + 72 * 3600_000).toISOString().slice(0, 10);
+    const tomorrowStart = new Date(`${tomorrow}T00:00:00+03:00`);
+    const inserted: unknown[] = [];
+    const debits: number[] = [];
+    const { service } = makeDb({
+      balanceKopecks: 100_000,
+      existingStarts: [tomorrowStart],
+      onDebit: (amount) => debits.push(amount),
+      onInsertSlots: (rows) => inserted.push(...rows),
+    });
+
+    const overview = await service.purchase('user-1', { kind: 'day', dates: [tomorrow, dayAfter] });
+    expect(debits).toEqual([30_000]); // только за новый день
+    expect(inserted).toHaveLength(1);
+    expect(overview.balanceKopecks).toBe(70_000);
+  });
+
+  it('throws 402 when balance is insufficient and does not insert slots', async () => {
+    const tomorrow = new Date(Date.now() + 48 * 3600_000).toISOString().slice(0, 10);
+    const dayAfter = new Date(Date.now() + 72 * 3600_000).toISOString().slice(0, 10);
+    const inserted: unknown[] = [];
+    const { service } = makeDb({ balanceKopecks: 40_000, onInsertSlots: (rows) => inserted.push(...rows) });
+
+    await expect(service.purchase('user-1', { kind: 'day', dates: [tomorrow, dayAfter] })).rejects.toMatchObject({ status: 402 });
+    expect(inserted).toHaveLength(0);
+  });
+
+  it('rejects empty or fully past selections', async () => {
+    const { service } = makeDb({ balanceKopecks: 100_000 });
+    await expect(service.quote('user-1', { kind: 'day', dates: [] })).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.quote('user-1', { kind: 'hour', hours: ['2020-01-01T10:00:00Z'] })).rejects.toBeInstanceOf(BadRequestException);
+  });
+});

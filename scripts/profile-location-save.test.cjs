@@ -12,7 +12,7 @@ const files = {
   create: 'apps/web/app/dashboard/models/create/page.tsx',
   edit: 'apps/web/app/dashboard/models/[id]/edit/page.tsx',
   self: 'apps/web/app/model/profile/page.tsx',
-  catalog: 'apps/web/app/models/ModelsClientPage.tsx',
+  catalog: 'apps/web/page/Home/ui/ModelsLanding.tsx',
 };
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
@@ -195,57 +195,51 @@ test('self-profile full form does not overwrite separately saved contacts', asyn
   assert.deepEqual(page.errors, []);
 });
 
-function catalogScreen() {
-  const requests = [];
-  const scope = {
-    URLSearchParams, selectedCity: '', selectedCountry: '',
-    filters: { availabilityStatus: '', verificationStatus: '', eliteStatus: false, orderBy: 'rating', order: 'desc',
-      ageMin: 0, ageMax: 0, limit: 15, offset: 30, district: '', heightMin: 0, heightMax: 0,
-      weightMin: 0, weightMax: 0, bustMin: 0, bustMax: 0, priceMin: 0, priceMax: 0 },
-    setSelectedCity(value) { scope.selectedCity = value; }, setSelectedCountry(value) { scope.selectedCountry = value; },
-    setFilters(update) { scope.filters = update(scope.filters); },
-    setLoading() {}, setCatalogError(value) { scope.error = value; },
-    setAllModels(value) { scope.models = value; }, setGeoModels() {}, setTotalCount(value) { scope.total = value; },
-    setStats(value) { scope.stats = value; }, processModel(value) { return value; }, apiUrl(value) { return value; },
-    async fetch(value) {
-      requests.push(value);
-      const stats = value === '/models/stats';
-      return { ok: true, headers: { get(name) { return name === 'X-Total-Count' ? '17' : null; } },
-        async json() { return stats ? { total: 37, online: 3, verified: 37, elite: 0 } : [{ id: 'city-result' }]; } };
-    },
-  };
-  return { scope, requests, select: realFunction('catalog', 'handleLocationSelect', scope),
-    reset: realFunction('catalog', 'resetAllFilters', scope), load: realFunction('catalog', 'loadModels', scope) };
+function catalogFiltersModule() {
+  const filename = path.join(root, 'apps/web/lib/catalog-filters.ts');
+  const compiled = ts.transpileModule(fs.readFileSync(filename, 'utf8'), {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+  });
+  const mod = { exports: {} };
+  vm.runInNewContext(`(function(exports, module){ ${compiled.outputText}\n})(mod.exports, mod);`, { mod, URLSearchParams });
+  return mod.exports;
 }
 
-test('catalog city selection resets pagination and requests the server city filter with its total count', async () => {
+function catalogScreen() {
+  const requests = [];
+  const { buildCatalogParams, DEFAULT_CATALOG_FILTERS } = catalogFiltersModule();
+  const scope = {
+    URLSearchParams, PAGE_SIZE: 20, requestId: { current: 0 }, buildCatalogParams, DEFAULT_CATALOG_FILTERS,
+    setLoading() {}, setError(value) { scope.error = value; },
+    setModels(value) { scope.models = value; }, setTotal(value) { scope.total = value; },
+    apiUrl(value) { return value; },
+    async fetch(value) {
+      requests.push(value);
+      return { ok: true, headers: { get(name) { return name === 'X-Total-Count' ? '17' : null; } },
+        async json() { return [{ id: 'city-result' }]; } };
+    },
+  };
+  return { scope, requests, loadCatalog: realFunction('catalog', 'loadCatalog', scope) };
+}
+
+test('catalog city selection requests the server city filter from offset 0 with its total count', async () => {
   const page = catalogScreen();
-  page.select('', 'Казань');
-  await page.load();
+  await page.loadCatalog('Сочи', 0, page.scope.DEFAULT_CATALOG_FILTERS);
   const query = new URL(page.requests.find((value) => value.startsWith('/models?')), 'http://local.invalid').searchParams;
-  assert.equal(query.get('city'), 'Казань');
-  assert.equal(query.get('country'), null);
+  assert.equal(query.get('city'), 'Сочи');
   assert.equal(query.get('offset'), null);
-  assert.equal(query.get('limit'), '15');
-  assert.equal(page.scope.filters.offset, 0);
+  assert.equal(query.get('limit'), '20');
   assert.equal(page.scope.total, 17);
   assert.deepEqual(plain(page.scope.models), [{ id: 'city-result' }]);
   assert.equal(page.scope.error, null);
 });
 
-test('catalog reset clears city, ranges and offset before requesting the complete catalog', async () => {
+test('catalog switching back to all cities clears city and resets offset on city change', async () => {
   const page = catalogScreen();
-  page.select('', 'Сочи');
-  page.scope.filters.ageMin = 30;
-  page.scope.filters.priceMin = 5000;
-  page.scope.filters.offset = 15;
-  page.reset();
-  await page.load();
+  await page.loadCatalog('', 0);
   const query = new URL(page.requests.find((value) => value.startsWith('/models?')), 'http://local.invalid').searchParams;
   assert.equal(query.has('city'), false);
-  assert.equal(query.has('country'), false);
-  assert.equal(query.has('ageMin'), false);
   assert.equal(query.has('offset'), false);
-  assert.equal(page.scope.filters.priceMin, 0);
-  assert.equal(page.scope.filters.offset, 0);
+  const landingSource = fs.readFileSync(path.join(root, files.catalog), 'utf8');
+  assert.match(landingSource, /if \(prevCity !== city\) \{[\s\S]*?setOffset\(0\)/);
 });

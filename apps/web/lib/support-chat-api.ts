@@ -1,5 +1,3 @@
-export const SUPPORT_CHAT_TELEGRAM = 'https://t.me/love_manager_msk';
-
 export type SupportDeliveryStatus = 'pending' | 'sent' | 'failed' | 'unknown' | 'none';
 export interface SupportMessage {
   id: string;
@@ -9,7 +7,7 @@ export interface SupportMessage {
   createdAt: string;
   deliveryStatus: SupportDeliveryStatus;
 }
-export interface SupportStatus { available: boolean; telegramHref: string; operatorConnected?: boolean }
+export interface SupportStatus { available: boolean; operatorConnected?: boolean }
 export interface SupportConversation extends SupportStatus { messages: SupportMessage[]; visitorName?: string | null }
 export interface SupportSendResult extends SupportStatus { message: SupportMessage }
 export interface SupportSendAttempt { clientMessageId: string; text: string }
@@ -22,16 +20,22 @@ export class SupportChatError extends Error {
   constructor(message: string, status = 0) { super(message); this.name = 'SupportChatError'; this.status = status; }
 }
 
-function protocolError(): never { throw new SupportChatError('Чат временно недоступен. Попробуйте ещё раз или напишите в Telegram.'); }
+export const SUPPORT_OPEN_EVENT = 'mymuse:open-support';
+
+/** Открыть плавающий виджет чата поддержки с любой страницы (шапка, сайдбар, /contacts). */
+export function openSupportChat(): void {
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(SUPPORT_OPEN_EVENT));
+}
+
+function protocolError(): never { throw new SupportChatError('Чат временно недоступен. Попробуйте ещё раз чуть позже.'); }
 function record(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return protocolError();
   return value as Record<string, unknown>;
 }
 function status(value: Record<string, unknown>): SupportStatus {
   if (typeof value.available !== 'boolean') return protocolError();
-  // The support destination is product configuration, never a server-controlled redirect.
   if (value.operatorConnected !== undefined && typeof value.operatorConnected !== 'boolean') return protocolError();
-  return { available: value.available, telegramHref: SUPPORT_CHAT_TELEGRAM,
+  return { available: value.available,
     ...(value.operatorConnected === undefined ? {} : { operatorConnected: value.operatorConnected }) };
 }
 function message(value: unknown): SupportMessage {
@@ -60,7 +64,8 @@ export function supportAttempt(text: string, previous: SupportSendAttempt | null
 }
 
 export function isPublicSupportRoute(pathname: string): boolean {
-  return !/^\/(?:dashboard|cabinet|model|admin|support\/operator)(?:\/|$)/.test(pathname) && pathname !== '/admin-login';
+  // Гостям, моделям и клиентам чат доступен везде; в дашборде сотрудники отвечают сами (/dashboard/support).
+  return !/^\/(?:dashboard|admin|support\/operator)(?:\/|$)/.test(pathname) && pathname !== '/admin-login';
 }
 
 export function supportVisitorName(value: string): string {
@@ -103,13 +108,13 @@ export function createSupportChatClient(fetcher: typeof fetch = fetch) {
     if (!response.ok) {
       const messages: Record<number, string> = {
         400: 'Проверьте сообщение. Можно отправить до 2000 символов.',
-        401: 'Сессия чата закончилась. Подключитесь заново или напишите в Telegram.',
+        401: 'Сессия чата закончилась. Подключитесь заново.',
         403: 'Не удалось подтвердить запрос. Обновите страницу и попробуйте ещё раз.',
         409: 'Не удалось подтвердить отправку. Сначала проверьте сообщения в чате.',
         429: 'Слишком много запросов. Подождите немного и попробуйте ещё раз.',
-        503: 'Оператор пока недоступен в чате. Можно написать в Telegram.',
+        503: 'Оператор пока недоступен в чате. Попробуйте позже.',
       };
-      throw new SupportChatError(messages[response.status] ?? 'Чат временно недоступен. Попробуйте ещё раз или напишите в Telegram.', response.status);
+      throw new SupportChatError(messages[response.status] ?? 'Чат временно недоступен. Попробуйте ещё раз чуть позже.', response.status);
     }
     const raw = await response.text();
     if (raw.length > 500_000) return protocolError();

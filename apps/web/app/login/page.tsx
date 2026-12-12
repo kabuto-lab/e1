@@ -19,7 +19,7 @@ export default function LoginPage() {
   
   return (
     <div className="flex min-h-screen flex-col bg-[#0a0a0a] pt-[var(--site-header-height)]">
-      <Header variant="page" segment={{ crumbs: [{ label: 'Вход' }] }} />
+      <Header variant="page" />
       <Suspense fallback={null}>
         <Auth />
       </Suspense>

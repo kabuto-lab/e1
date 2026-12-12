@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 
 export const metadata: Metadata = {
   title: 'Поддержка — My Muse',
-  description: 'Поможем с бронированием, оплатой и вопросами по работе платформы.',
+  description: 'Поможем с вопросами по работе каталога, верификацией и размещением анкет моделей.',
 };
 
 export default function ContactsLayout({ children }: { children: ReactNode }) {

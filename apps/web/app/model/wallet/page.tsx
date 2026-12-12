@@ -1,0 +1,289 @@
+'use client';
+
+import Link from 'next/link';
+import { useCallback, useEffect, useState } from 'react';
+import {
+  AlertCircle,
+  ArrowDownLeft,
+  CheckCircle2,
+  Clock3,
+  Gift,
+  Loader2,
+  Megaphone,
+  Sparkles,
+  Wallet,
+} from 'lucide-react';
+import { api, type ModelWallet, type WalletTransactionItem } from '@/lib/api-client';
+
+function formatRubles(kopecks: number): string {
+  return Math.round(kopecks / 100).toLocaleString('ru-RU');
+}
+
+function formatDate(value: string): string {
+  return new Date(value).toLocaleString('ru-RU', {
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+const TX_ICON: Record<WalletTransactionItem['type'], typeof Gift> = {
+  topup: ArrowDownLeft,
+  bonus: Gift,
+  placement_charge: Clock3,
+  boost_charge: Megaphone,
+  adjustment: Sparkles,
+};
+
+export default function ModelWalletPage() {
+  const [wallet, setWallet] = useState<ModelWallet | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [selected, setSelected] = useState<number | null>(null);
+  const [paying, setPaying] = useState(false);
+  const [simulatingId, setSimulatingId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      const data = await api.getMyWallet();
+      setWallet(data);
+      setSelected((prev) => prev ?? data.bonusGrid[0]?.amountKopecks ?? null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Не удалось загрузить баланс');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+    const params = new URLSearchParams(window.location.search);
+    const payment = params.get('payment');
+    if (payment === 'success') {
+      setNotice('Оплата прошла. Баланс обновится автоматически после подтверждения банка (обычно до минуты).');
+      window.setTimeout(() => void load(), 2000);
+    } else if (payment === 'fail') {
+      setNotice('Оплата не завершена — деньги не списаны. Можно попробовать ещё раз.');
+    }
+  }, [load]);
+
+  const handleTopup = async () => {
+    if (!selected || paying) return;
+    setError(null);
+    setNotice(null);
+    setPaying(true);
+    try {
+      const result = await api.createWalletTopup(selected);
+      if (result.paymentUrl) {
+        window.location.href = result.paymentUrl;
+        return;
+      }
+      if (result.simulationAvailable) {
+        setNotice('T-Bank не настроен в dev-режиме — заявка создана, можно эмулировать оплату.');
+        await load();
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Не удалось создать платёж');
+    } finally {
+      setPaying(false);
+    }
+  };
+
+  const handleSimulate = async (topupId: string) => {
+    setError(null);
+    setSimulatingId(topupId);
+    try {
+      const updated = await api.simulateWalletTopup(topupId);
+      setWallet(updated);
+      setNotice('Оплата эмулирована: сумма и бонус зачислены на баланс.');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Не удалось эмулировать оплату');
+    } finally {
+      setSimulatingId(null);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex min-h-[50vh] items-center justify-center text-white/40">
+        <Loader2 className="h-6 w-6 animate-spin" />
+      </div>
+    );
+  }
+
+  const pendingTopups = wallet?.recentTopups.filter((t) => t.status === 'pending') ?? [];
+  const selectedPreset = wallet?.bonusGrid.find((p) => p.amountKopecks === selected);
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="font-display text-2xl font-bold text-white">Баланс</h1>
+          <p className="mt-1 font-body text-sm text-white/35">
+            С баланса оплачивается размещение анкеты: 300 ₽/сутки или 20 ₽/час (Премиум ×2).
+          </p>
+        </div>
+        <Link
+          href="/model/placement"
+          className="rounded-lg border border-[#d4af37]/30 bg-[#d4af37]/10 px-3 py-2 font-body text-xs font-semibold text-[#d4af37] transition-colors hover:bg-[#d4af37]/20"
+        >
+          Оплатить размещение →
+        </Link>
+      </div>
+
+      {error ? (
+        <div className="flex items-start gap-2 rounded-xl border border-red-500/20 bg-red-500/5 px-4 py-3">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
+          <p className="flex-1 font-body text-sm text-red-300">{error}</p>
+        </div>
+      ) : null}
+
+      {notice ? (
+        <div className="flex items-start gap-2 rounded-xl border border-emerald-400/20 bg-emerald-400/5 px-4 py-3">
+          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" />
+          <p className="flex-1 font-body text-sm text-emerald-200">{notice}</p>
+        </div>
+      ) : null}
+
+      {/* Текущий остаток */}
+      <section className="rounded-2xl border border-[#d4af37]/20 bg-gradient-to-br from-[#1c1910] to-[#141414] p-5 sm:p-6">
+        <div className="flex items-center gap-2 font-body text-xs uppercase tracking-wide text-white/40">
+          <Wallet className="h-4 w-4 text-[#d4af37]" />
+          Текущий баланс
+        </div>
+        <p className="mt-2 font-display text-4xl font-bold tabular-nums text-white">
+          {formatRubles(wallet?.balanceKopecks ?? 0)} <span className="text-[#d4af37]">₽</span>
+        </p>
+        {wallet && wallet.balanceKopecks < 30000 ? (
+          <p className="mt-2 font-body text-xs text-amber-200/70">
+            Баланса меньше 300 ₽ — при нуле анкета автоматически скрывается из каталога.
+          </p>
+        ) : null}
+      </section>
+
+      {/* Пополнение */}
+      <section className="rounded-2xl border border-white/[0.06] bg-[#141414]/80 p-4 sm:p-5">
+        <h2 className="font-display text-sm font-semibold uppercase tracking-wide text-white/60">
+          Пополнить баланс
+        </h2>
+        <p className="mt-1 font-body text-xs text-white/35">
+          Чем больше сумма пополнения, тем больше бонус от My Muse.
+        </p>
+
+        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+          {wallet?.bonusGrid.map((preset) => {
+            const active = selected === preset.amountKopecks;
+            return (
+              <button
+                key={preset.amountKopecks}
+                type="button"
+                onClick={() => setSelected(preset.amountKopecks)}
+                className={`flex flex-col items-start rounded-xl border p-3 text-left transition-all ${
+                  active
+                    ? 'border-[#d4af37] bg-[#d4af37]/10 shadow-[0_0_0_1px_#d4af37]'
+                    : 'border-white/[0.08] bg-white/[0.02] hover:border-white/20'
+                }`}
+              >
+                <span className={`font-display text-lg font-bold tabular-nums ${active ? 'text-[#d4af37]' : 'text-white'}`}>
+                  {formatRubles(preset.amountKopecks)} ₽
+                </span>
+                <span className="mt-0.5 inline-flex items-center gap-1 font-body text-xs font-medium text-emerald-300">
+                  <Gift className="h-3 w-3" />
+                  +{formatRubles(preset.bonusKopecks)} ₽ бонус
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => void handleTopup()}
+          disabled={!selected || paying}
+          className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#d4af37] to-[#b8941f] px-4 py-3 font-body text-sm font-semibold text-black transition-all hover:shadow-lg disabled:opacity-50 sm:w-auto sm:px-8"
+        >
+          {paying ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+          {selectedPreset
+            ? `Пополнить на ${formatRubles(selectedPreset.amountKopecks)} ₽ (+${formatRubles(selectedPreset.bonusKopecks)} ₽)`
+            : 'Выберите сумму'}
+        </button>
+      </section>
+
+      {/* Ожидающие оплаты заявки (dev-эмуляция или повторный переход в банк) */}
+      {pendingTopups.length > 0 ? (
+        <section className="space-y-2.5 rounded-2xl border border-amber-300/15 bg-amber-300/[0.03] p-4 sm:p-5">
+          <h2 className="font-display text-sm font-semibold text-amber-200">Ожидают оплаты</h2>
+          {pendingTopups.map((topup) => (
+            <div
+              key={topup.id}
+              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.06] bg-[#141414] p-3"
+            >
+              <div>
+                <p className="font-body text-sm font-medium text-white">
+                  {formatRubles(topup.amountKopecks)} ₽ <span className="text-emerald-300">+{formatRubles(topup.bonusKopecks)} ₽</span>
+                </p>
+                <p className="font-body text-[11px] text-white/30">{formatDate(topup.createdAt)} · {topup.orderId}</p>
+              </div>
+              <div className="flex gap-2">
+                {topup.paymentUrl ? (
+                  <a
+                    href={topup.paymentUrl}
+                    className="rounded-lg border border-white/10 px-3 py-2 font-body text-xs font-medium text-white/80 hover:border-white/25"
+                  >
+                    Оплатить
+                  </a>
+                ) : null}
+                {wallet?.simulationEnabled ? (
+                  <button
+                    type="button"
+                    onClick={() => void handleSimulate(topup.id)}
+                    disabled={simulatingId === topup.id}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#d4af37] px-3 py-2 font-body text-xs font-semibold text-black hover:bg-[#c49a2b] disabled:opacity-50"
+                  >
+                    {simulatingId === topup.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+                    Эмулировать оплату (dev)
+                  </button>
+                ) : null}
+              </div>
+            </div>
+          ))}
+        </section>
+      ) : null}
+
+      {/* История операций */}
+      <section className="rounded-2xl border border-white/[0.06] bg-[#141414]/80 p-4 sm:p-5">
+        <h2 className="font-display text-sm font-semibold uppercase tracking-wide text-white/60">
+          История операций
+        </h2>
+        {!wallet?.transactions.length ? (
+          <p className="mt-4 font-body text-sm text-white/30">Операций пока нет.</p>
+        ) : (
+          <ul className="mt-3 divide-y divide-white/[0.05]">
+            {wallet.transactions.map((tx) => {
+              const Icon = TX_ICON[tx.type] ?? Sparkles;
+              const positive = tx.amountKopecks >= 0;
+              return (
+                <li key={tx.id} className="flex items-center gap-3 py-3">
+                  <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${positive ? 'bg-emerald-400/10 text-emerald-300' : 'bg-white/[0.05] text-white/60'}`}>
+                    <Icon className="h-4 w-4" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-body text-sm text-white/85">{tx.description}</p>
+                    <p className="font-body text-[11px] text-white/30">
+                      {formatDate(tx.createdAt)} · остаток {formatRubles(tx.balanceAfterKopecks)} ₽
+                    </p>
+                  </div>
+                  <span className={`shrink-0 font-body text-sm font-semibold tabular-nums ${positive ? 'text-emerald-300' : 'text-white/80'}`}>
+                    {positive ? '+' : '−'}{formatRubles(Math.abs(tx.amountKopecks))} ₽
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}

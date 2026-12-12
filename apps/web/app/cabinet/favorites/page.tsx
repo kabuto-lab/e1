@@ -79,7 +79,7 @@ export default function CabinetFavoritesPage() {
           <Star className="mx-auto mb-3 h-8 w-8 text-white/20" />
           <p className="font-body text-white/45">Пока пусто.</p>
           <Link
-            href="/models"
+            href="/#catalog"
             className="mt-4 inline-block font-body text-sm font-medium text-[#d4af37] hover:underline"
           >
             Перейти к каталогу

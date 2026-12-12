@@ -9,7 +9,6 @@ import { useAuth } from '@/components/AuthProvider';
 import { api } from '@/lib/api-client';
 import {
   User,
-  Calendar,
   Images,
   Settings,
   LogOut,
@@ -18,20 +17,23 @@ import {
   Home,
   Radio,
   MessageSquare,
-  Quote,
-  Wallet,
   BarChart3,
+  LifeBuoy,
+  Wallet,
+  CalendarClock,
+  Megaphone,
 } from 'lucide-react';
+import { openSupportChat } from '@/lib/support-chat-api';
 
 const NAV: { href: string; label: string; icon: React.ElementType; exact?: boolean }[] = [
   { href: '/model', label: 'Главная', icon: Home, exact: true },
   { href: '/model/profile', label: 'Профиль', icon: User },
+  { href: '/model/wallet', label: 'Баланс', icon: Wallet },
+  { href: '/model/placement', label: 'Размещение', icon: CalendarClock },
+  { href: '/model/boosts', label: 'Продвижение', icon: Megaphone },
   { href: '/model/photos', label: 'Фото', icon: Images },
   { href: '/model/status', label: 'Статус', icon: Radio },
-  { href: '/model/bookings', label: 'Мои брони', icon: Calendar },
-  { href: '/model/earnings', label: 'Заработок', icon: Wallet },
   { href: '/model/stats', label: 'Статистика', icon: BarChart3 },
-  { href: '/model/reviews', label: 'Отзывы', icon: Quote },
   { href: '/model/messages', label: 'Сообщения', icon: MessageSquare },
   { href: '/model/settings', label: 'Настройки', icon: Settings },
 ];
@@ -41,10 +43,8 @@ function ModelShell({ children }: { children: ReactNode }) {
   const { user, logout } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [unreadMessagesCount, setUnreadMessagesCount] = useState(0);
-  const [actionableBookingsCount, setActionableBookingsCount] = useState(0);
 
-  // Бейджи в сайдбаре — непрочитанные диалоги и новые заявки (draft), ждущие подтверждения/
-  // отклонения. Поллинг раз в 30с, как в cabinet/layout.tsx и dashboard/layout.tsx.
+  // Бейдж в сайдбаре — непрочитанные диалоги. Поллинг раз в 30с.
   useEffect(() => {
     if (!user) return;
     let cancelled = false;
@@ -54,12 +54,6 @@ function ModelShell({ children }: { children: ReactNode }) {
         if (!cancelled) setUnreadMessagesCount(convs.filter((c) => c.unread).length);
       } catch {
         if (!cancelled) setUnreadMessagesCount(0);
-      }
-      try {
-        const rows = await api.getMyModelBookings();
-        if (!cancelled) setActionableBookingsCount(rows.filter((b) => b.status === 'draft').length);
-      } catch {
-        if (!cancelled) setActionableBookingsCount(0);
       }
     };
     load();
@@ -72,7 +66,6 @@ function ModelShell({ children }: { children: ReactNode }) {
 
   const badgeCountForHref: Record<string, number> = {
     '/model/messages': unreadMessagesCount,
-    '/model/bookings': actionableBookingsCount,
   };
 
   const linkClass = (active: boolean) =>
@@ -149,6 +142,14 @@ function ModelShell({ children }: { children: ReactNode }) {
             <LogOut className="h-4 w-4" />
             Выйти
           </button>
+          <button
+            type="button"
+            onClick={() => { setSidebarOpen(false); openSupportChat(); }}
+            className="mb-2 flex w-full items-center justify-center gap-2 rounded-lg border border-white/[0.08] px-4 py-2.5 font-body text-sm text-white/70 transition-colors hover:border-[#d4af37]/30 hover:text-[#d4af37]"
+          >
+            <LifeBuoy className="h-4 w-4" />
+            Поддержка
+          </button>
           <Link
             href="/"
             className="mt-3 flex items-center justify-center gap-2 rounded-lg bg-[#d4af37]/10 px-4 py-2.5 text-sm font-medium text-[#d4af37] hover:bg-[#d4af37]/20"
@@ -170,7 +171,8 @@ function ModelShell({ children }: { children: ReactNode }) {
       </button>
 
       <div className="lg:ml-64">
-        <main className="min-h-dvh p-4 pt-14 lg:p-6 lg:pt-6">
+        {/* pb-24/lg:pb-28 — запас снизу под плавающую кнопку «Поддержка» (~74px), чтобы не перекрывала «Далее» в мастере */}
+        <main className="min-h-dvh p-4 pb-24 pt-14 lg:p-6 lg:pb-28 lg:pt-6">
           <div className="mx-auto max-w-[900px]">{children}</div>
         </main>
       </div>

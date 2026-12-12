@@ -83,6 +83,8 @@ export const modelProfiles = pgTable(
       eyeColor?: string;
       city?: string;
       country?: string;
+      district?: string;
+      metro?: string;
     }>(),
 
     // Stats
@@ -104,10 +106,11 @@ export const modelProfiles = pgTable(
       metaColor?: string;
     }>(),
 
-    // Contacts (shown only after escrow funded)
+    // Contacts (phone reveals on click; Telegram/WhatsApp/MAX — public messenger tiles)
     contactTelegram: varchar('contact_telegram', { length: 120 }),
     contactPhone: varchar('contact_phone', { length: 40 }),
     contactWhatsapp: varchar('contact_whatsapp', { length: 40 }),
+    contactMax: varchar('contact_max', { length: 120 }),
     contactEmail: varchar('contact_email', { length: 255 }),
 
     // Publication
@@ -138,8 +141,6 @@ export const modelProfilesRelations = relations(modelProfiles, ({ one, many }) =
     fields: [modelProfiles.managerId],
     references: [users.id],
   }),
-  bookings: many(bookings),
-  reviews: many(reviews),
   mediaFiles: many(mediaFiles),
 }));
 
@@ -148,6 +149,4 @@ export type ModelProfile = typeof modelProfiles.$inferSelect;
 export type NewModelProfile = typeof modelProfiles.$inferInsert;
 
 // Forward imports for relations
-import { bookings } from './bookings';
-import { reviews } from './reviews';
 import { mediaFiles } from './media';

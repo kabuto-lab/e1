@@ -70,37 +70,26 @@ export const Hero: FC<IProps> = ({ mode }) => {
                     <div className={`relative mx-auto w-full max-w-[1400px] pb-14 pt-[calc(var(--site-header-height)+2.5rem)] sm:pb-16 md:pb-24 md:pt-[calc(var(--site-header-height)+4rem)] ${MAIN_FULL_BLEED_GUTTER_CLASS}`}>
                         <div className="max-w-[700px]">
                             <span className="inline-block font-body text-[10px] font-semibold uppercase tracking-[0.2em] text-[#d4af37]/75 border border-[#d4af37]/35 rounded px-3 py-1 md:text-[11px]">
-                                Для моделей и менеджеров
+                                Для моделей
                             </span>
 
                             <h1 className="mt-6 font-display text-[1.75rem] font-extrabold leading-[1.12] text-white drop-shadow-md sm:text-[2.25rem] md:text-[3rem] lg:text-[3.5rem]">
-                                Договорённость о встрече ещё не гарантирует оплату
+                                Разместите анкету и получайте обращения напрямую
                             </h1>
 
                             <p className="mt-5 max-w-[600px] font-body text-sm leading-relaxed text-white/70 md:text-lg">
-                                Клиент может обещать оплату, а после встречи отказаться платить. В My Muse сумма
-                                резервируется на его карте заранее — при бронировании.
+                                Бесплатный просмотр для клиентов. Размещение в каталоге Москвы, Петербурга и Сочи:
+                                мы проверяем личность и фотографии, а клиенты связываются с вами напрямую.
                             </p>
 
                             <div className="mt-7 flex flex-wrap items-center gap-4 max-[610px]:w-full max-[610px]:flex-col">
                                 <Link
-                                    href="/login?tab=register&role=model"
+                                    href="/login?tab=register"
                                     className="btn-primary btn-hero-frosted justify-center max-[610px]:w-full"
                                     onClick={() => ymGoal('register_cta_click', { role: 'model', section: 'hero' })}
                                 >
                                     <span className="site-header-cta-enter__label !text-[13px]">
                                         Разместить анкету
-                                    </span>
-                                </Link>
-                                {/* Вторая кнопка — тот же .btn-secondary, что «Добавить моделей»
-                                    в карточке «Единый кабинет менеджера» на этой же странице. */}
-                                <Link
-                                    href="/login?tab=register&role=manager"
-                                    className="btn-secondary justify-center max-[610px]:w-full"
-                                    onClick={() => ymGoal('register_cta_click', { role: 'manager', section: 'hero' })}
-                                >
-                                    <span className="site-header-cta-enter__label !text-[13px]">
-                                        Добавить моделей
                                     </span>
                                 </Link>
                             </div>

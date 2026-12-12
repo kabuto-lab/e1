@@ -5,13 +5,14 @@
 import { Injectable, NotFoundException, ConflictException, ForbiddenException, BadRequestException } from '@nestjs/common';
 import { Inject } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { eq, and, ilike, desc, asc, count, sql, inArray } from 'drizzle-orm';
+import { eq, and, ilike, desc, asc, count, exists, sql, inArray } from 'drizzle-orm';
 import {
+  mediaFiles,
+  modelBoosts,
+  modelPlacementSlots,
   modelProfiles,
   modelPrograms,
   modelProfilePrograms,
-  bookings,
-  escrowTransactions,
   users,
   employeeProfiles,
   userTelegramAccounts,
@@ -20,6 +21,12 @@ import {
   type ModelProgram,
 } from '@escort/db';
 import { UsersService } from '../users/users.service';
+import { PREMIUM_MIN_PROGRAM_PRICE_KOPECKS } from '../placement/placement.constants';
+
+/** Экранирование спецсимволов LIKE (% и _), чтобы поиск по подстроке работал буквально. */
+function escapeLikePattern(term: string): string {
+  return `%${term.trim().replace(/[\\%_]/g, '\\$&')}%`;
+}
 
 const LOGIN_ALPHABET = '23456789';
 const PASSWORD_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
@@ -35,6 +42,23 @@ type CatalogFilters = {
   country?: string;
   ageMin?: number;
   ageMax?: number;
+  heightMin?: number;
+  heightMax?: number;
+  weightMin?: number;
+  weightMax?: number;
+  bustMin?: number;
+  bustMax?: number;
+  /** Фильтр по часовой ставке rateHourly (₽/час). */
+  priceMin?: number;
+  priceMax?: number;
+  /** Подстрока в physicalAttributes.district или physicalAttributes.metro. */
+  districtOrMetro?: string;
+  /** Только Премиум-анкеты (активная базовая программа от 15 000 ₽). */
+  premiumOnly?: boolean;
+  /** Только анкеты с одобренным публичным видео. */
+  hasVideoOnly?: boolean;
+  /** Анкеты, где подключена хотя бы одна из выбранных активных программ. */
+  programIds?: string[];
   /** Публичный каталог: только опубликованные. Для дашборда админа — все анкеты. */
   includeDrafts?: boolean;
   /** Подстрока в displayName, регистронезависимо (дашборд «Мои модели» — поиск по имени). */
@@ -43,7 +67,7 @@ type CatalogFilters = {
   isPublished?: boolean;
   limit?: number;
   offset?: number;
-  orderBy?: 'rating' | 'createdAt' | 'displayName';
+  orderBy?: 'rating' | 'createdAt' | 'displayName' | 'price';
   order?: 'asc' | 'desc';
 };
 
@@ -162,7 +186,7 @@ export class ModelsService {
     managerId?: string;
     userId?: string | null;
     isPublished?: boolean;
-    contactMethod?: 'phone' | 'telegram' | 'email' | 'whatsapp';
+    contactMethod?: 'phone' | 'telegram' | 'email' | 'whatsapp' | 'max';
     contactValue?: string;
   }): Promise<ModelProfile> {
     if (data.slug) {
@@ -197,6 +221,7 @@ export class ModelsService {
       telegram: 'contactTelegram',
       email: 'contactEmail',
       whatsapp: 'contactWhatsapp',
+      max: 'contactMax',
     };
     const contactFields =
       data.contactMethod && data.contactValue
@@ -253,7 +278,7 @@ export class ModelsService {
     return found[0] || null;
   }
 
-  /** Публичная карточка: только опубликовано и verified */
+  /** Публичная карточка: только опубликовано, verified и внутри оплаченного окна показа (E2). */
   async findBySlugPublic(slug: string): Promise<ModelProfile | null> {
     const found = await this.db
       .select()
@@ -264,10 +289,32 @@ export class ModelsService {
           eq(modelProfiles.isPublished, true),
           eq(modelProfiles.verificationStatus, 'verified'),
           sql`NOT EXISTS (SELECT 1 FROM ${users} WHERE ${users.id} = ${modelProfiles.userId} AND ${users.status} IN ('blacklisted', 'suspended'))`,
+          this.activePlacementCondition(),
         ),
       )
       .limit(1);
     return found[0] || null;
+  }
+
+  /** Анкета видна публично только при наличии оплаченного окна, включающего текущий момент (E2). */
+  private activePlacementCondition() {
+    return sql`EXISTS (SELECT 1 FROM ${modelPlacementSlots} WHERE ${modelPlacementSlots.modelProfileId} = ${modelProfiles.id} AND ${modelPlacementSlots.startsAt} <= now() AND ${modelPlacementSlots.endsAt} > now())`;
+  }
+
+  /** Активный буст продвижения (E3); при указании tier — только этого типа. */
+  private activeBoostCondition(tier?: 'catalog' | 'home') {
+    const tierFilter = tier ? sql`AND ${modelBoosts.tier} = ${tier}` : sql``;
+    return sql`EXISTS (SELECT 1 FROM ${modelBoosts} WHERE ${modelBoosts.modelProfileId} = ${modelProfiles.id} AND ${modelBoosts.startsAt} <= now() AND ${modelBoosts.endsAt} > now() ${tierFilter})`;
+  }
+
+  /** Базовая опубликованная и верифицированная анкета владельца с активным аккаунтом и оплаченным показом. */
+  private publicVisibilityConditions() {
+    return [
+      eq(modelProfiles.isPublished, true),
+      eq(modelProfiles.verificationStatus, 'verified'),
+      sql`NOT EXISTS (SELECT 1 FROM ${users} WHERE ${users.id} = ${modelProfiles.userId} AND ${users.status} IN ('blacklisted', 'suspended'))`,
+      this.activePlacementCondition(),
+    ];
   }
 
   /**
@@ -314,27 +361,79 @@ export class ModelsService {
       conditions.push(sql`${modelProfiles.physicalAttributes}->>'country' = ${filters.country}`);
     }
 
-    if (filters?.ageMin) {
-      conditions.push(sql`(${modelProfiles.physicalAttributes}->>'age')::int >= ${filters.ageMin}`);
+    this.pushNumericJsonbRange(conditions, 'age', filters?.ageMin, filters?.ageMax);
+    this.pushNumericJsonbRange(conditions, 'height', filters?.heightMin, filters?.heightMax);
+    this.pushNumericJsonbRange(conditions, 'weight', filters?.weightMin, filters?.weightMax);
+    this.pushNumericJsonbRange(conditions, 'bustSize', filters?.bustMin, filters?.bustMax);
+
+    if (filters?.priceMin != null && Number.isFinite(filters.priceMin)) {
+      conditions.push(sql`${modelProfiles.rateHourly} >= ${filters.priceMin}`);
+    }
+    if (filters?.priceMax != null && Number.isFinite(filters.priceMax)) {
+      conditions.push(sql`${modelProfiles.rateHourly} <= ${filters.priceMax}`);
     }
 
-    if (filters?.ageMax) {
-      conditions.push(sql`(${modelProfiles.physicalAttributes}->>'age')::int <= ${filters.ageMax}`);
+    if (filters?.districtOrMetro?.trim()) {
+      const pattern = escapeLikePattern(filters.districtOrMetro);
+      conditions.push(
+        sql`(${modelProfiles.physicalAttributes}->>'district' ILIKE ${pattern} ESCAPE '\\' OR ${modelProfiles.physicalAttributes}->>'metro' ILIKE ${pattern} ESCAPE '\\')`,
+      );
+    }
+
+    if (filters?.premiumOnly) {
+      conditions.push(sql`EXISTS (
+        SELECT 1 FROM ${modelProfilePrograms}
+        INNER JOIN ${modelPrograms} ON ${modelPrograms.id} = ${modelProfilePrograms.programId}
+        WHERE ${modelProfilePrograms.modelId} = ${modelProfiles.id}
+          AND ${modelPrograms.kind} = 'program'
+          AND ${modelPrograms.isActive} = true
+          AND ${modelPrograms.price} >= ${PREMIUM_MIN_PROGRAM_PRICE_KOPECKS / 100}
+      )`);
+    }
+
+    if (filters?.hasVideoOnly) {
+      conditions.push(sql`EXISTS (
+        SELECT 1 FROM ${mediaFiles}
+        WHERE ${mediaFiles.modelId} = ${modelProfiles.id}
+          AND ${mediaFiles.fileType} = 'video'
+          AND ${mediaFiles.moderationStatus} = 'approved'
+          AND ${mediaFiles.isPublicVisible} IS NOT FALSE
+      )`);
+    }
+
+    if (filters?.programIds && filters.programIds.length > 0) {
+      conditions.push(
+        exists(
+          this.db
+            .select({ id: modelProfilePrograms.programId })
+            .from(modelProfilePrograms)
+            .innerJoin(modelPrograms, eq(modelPrograms.id, modelProfilePrograms.programId))
+            .where(and(
+              eq(modelProfilePrograms.modelId, modelProfiles.id),
+              eq(modelPrograms.isActive, true),
+              inArray(modelProfilePrograms.programId, filters.programIds),
+            )),
+        ),
+      );
     }
 
     const publicCatalogOnly = !filters?.managerId && !filters?.includeDrafts;
     if (publicCatalogOnly) {
-      conditions.push(eq(modelProfiles.isPublished, true));
-      // Гости не должны видеть анкеты до верификации (публикация ≠ verified)
-      conditions.push(eq(modelProfiles.verificationStatus, 'verified'));
-      // Заблокированная/приостановленная модель не должна светиться в публичном каталоге,
-      // хотя её аккаунт и анкета остаются в БД (см. BlacklistService.addToBlacklist).
-      conditions.push(
-        sql`NOT EXISTS (SELECT 1 FROM ${users} WHERE ${users.id} = ${modelProfiles.userId} AND ${users.status} IN ('blacklisted', 'suspended'))`,
-      );
+      // Гости не должны видеть черновики, неверифицированные, заблокированные анкеты и анкеты без оплаченного показа.
+      conditions.push(...this.publicVisibilityConditions());
     }
 
     return conditions;
+  }
+
+  /** Безопасный диапазон по числовому полю JSONB: строки/пустые значения в старых анкетах не роняют запрос. */
+  private pushNumericJsonbRange(conditions: any[], key: string, min?: number, max?: number): void {
+    const hasMin = min != null && Number.isFinite(min);
+    const hasMax = max != null && Number.isFinite(max);
+    if (!hasMin && !hasMax) return;
+    const expr = sql`CASE WHEN jsonb_typeof(${modelProfiles.physicalAttributes}->${key}) = 'number' THEN (${modelProfiles.physicalAttributes}->>${key})::numeric WHEN coalesce(${modelProfiles.physicalAttributes}->>${key}, '') ~ '^[0-9]+(\\.[0-9]+)?$' THEN (${modelProfiles.physicalAttributes}->>${key})::numeric ELSE NULL END`;
+    if (hasMin) conditions.push(sql`${expr} >= ${min}`);
+    if (hasMax) conditions.push(sql`${expr} <= ${max}`);
   }
 
   /**
@@ -345,13 +444,20 @@ export class ModelsService {
 
     // Sorting
     const orderFunc = filters?.order === 'asc' ? asc : desc;
-    let orderByColumn;
+    let orderByColumn: any = null;
+    let rawOrder: ReturnType<typeof sql> | null = null;
     switch (filters?.orderBy) {
       case 'rating':
         orderByColumn = modelProfiles.ratingReliability;
         break;
       case 'createdAt':
         orderByColumn = modelProfiles.createdAt;
+        break;
+      case 'price':
+        // Анкеты без указанной ставки — в конец. ASC/DESC обязан идти ДО NULLS LAST.
+        rawOrder = filters?.order === 'asc'
+          ? sql`${modelProfiles.rateHourly} ASC NULLS LAST`
+          : sql`${modelProfiles.rateHourly} DESC NULLS LAST`;
         break;
       case 'displayName':
       default:
@@ -362,6 +468,10 @@ export class ModelsService {
 
     const limit = filters?.limit ?? 50;
     const offset = filters?.offset ?? 0;
+    const isPublicCatalog = !filters?.managerId && !filters?.includeDrafts;
+    // На дефолтной выдаче (по рейтингу) продвигаемые анкеты идут первыми (E3);
+    // при явном выборе сортировки (цена/имя/новые) уважаем выбор пользователя.
+    const boostFirst = isPublicCatalog && (!filters?.orderBy || filters.orderBy === 'rating');
 
     let qb = this.db.select().from(modelProfiles);
 
@@ -369,10 +479,33 @@ export class ModelsService {
       qb = qb.where(and(...conditions));
     }
 
+    const secondaryOrder = rawOrder ?? orderFunc(orderByColumn);
+    const orderings = boostFirst
+      ? [desc(this.activeBoostCondition()), secondaryOrder, desc(modelProfiles.createdAt)]
+      : [secondaryOrder];
+
     return await qb
-      .orderBy(orderFunc(orderByColumn))
+      .orderBy(...orderings)
       .limit(limit)
       .offset(offset);
+  }
+
+  /** Продвигаемые анкеты для блока на главной (активный буст «Главная + частные» + оплаченный показ). */
+  async findPromotedPublic(city?: string, limit = 8): Promise<ModelProfile[]> {
+    const conditions = [
+      ...this.publicVisibilityConditions(),
+      this.activeBoostCondition('home'),
+    ];
+    if (city?.trim()) {
+      conditions.push(sql`${modelProfiles.physicalAttributes}->>'city' = ${city.trim()}`);
+    }
+
+    return this.db
+      .select()
+      .from(modelProfiles)
+      .where(and(...conditions))
+      .orderBy(desc(modelProfiles.createdAt))
+      .limit(Math.min(24, Math.max(1, limit)));
   }
 
   /** Общее число моделей, подходящих под те же фильтры, что и getCatalog() (без limit/offset) — для пагинации. */
@@ -694,20 +827,6 @@ export class ModelsService {
    * Удалить профиль
    */
   async deleteProfile(id: string): Promise<void> {
-    // Брони без эскроу-транзакций (draft/declined/cancelled-до-оплаты) каскадно удалятся вместе
-    // с анкетой. Брони, по которым уже шли деньги, — нет: финансовая история должна сохраниться,
-    // поэтому наличие хотя бы одной такой брони блокирует удаление анкеты целиком.
-    const [{ value: transactedBookings }] = await this.db
-      .select({ value: count() })
-      .from(bookings)
-      .innerJoin(escrowTransactions, eq(escrowTransactions.bookingId, bookings.id))
-      .where(eq(bookings.modelId, id));
-    if (Number(transactedBookings) > 0) {
-      throw new ConflictException(
-        'Нельзя удалить анкету — по её броням проходили эскроу-транзакции (финансовая история должна сохраниться). Снимите анкету с публикации вместо удаления.',
-      );
-    }
-
     const deleted = await this.db.delete(modelProfiles).where(eq(modelProfiles.id, id)).returning();
     if (!deleted || deleted.length === 0) {
       throw new NotFoundException('Profile not found');
@@ -737,55 +856,6 @@ export class ModelsService {
       online:   Number(row.online),
       verified: Number(row.verified),
       elite:    Number(row.elite),
-    };
-  }
-
-  /**
-   * Контакты менеджера — только если у пользователя есть funded/confirmed бронирование для этой модели
-   */
-  async getContactsForUser(
-    slug: string,
-    userId: string,
-  ): Promise<{ contactTelegram: string | null; contactPhone: string | null; contactWhatsapp: string | null; contactEmail: string | null } | null> {
-    const profile = await this.findBySlugPublic(slug);
-    if (!profile) return null;
-
-    // Ищем бронирование этого клиента для этой модели с нужным статусом.
-    // 'completed' сюда намеренно не входит — как только встреча завершена (см. release()
-    // в TbankEscrowService/TonEscrowService, который ставит booking → completed), контакты
-    // больше не нужны и скрываются, даже если бронь не отменялась/не возвращалась.
-    const UNLOCKED_BOOKING_STATUSES = ['escrow_funded', 'confirmed', 'in_progress'];
-    const userBookings = await this.db
-      .select({ id: bookings.id, status: bookings.status })
-      .from(bookings)
-      .where(and(eq(bookings.clientId, userId), eq(bookings.modelId, profile.id)))
-      .limit(20);
-
-    const hasFundedBooking = userBookings.some((b: any) =>
-      UNLOCKED_BOOKING_STATUSES.includes(b.status),
-    );
-
-    // Если нет подходящего бронирования — проверяем через escrow напрямую
-    if (!hasFundedBooking) {
-      // Дополнительно ищем через escrow_transactions (для TON: статус funded+).
-      // 'released' сюда не входит — это уже завершённая встреча (см. комментарий выше).
-      const FUNDED_ESCROW = ['funded', 'hold_period', 'disputed_hold'];
-      const escrows = await this.db
-        .select({ status: escrowTransactions.status, bookingId: escrowTransactions.bookingId })
-        .from(escrowTransactions)
-        .innerJoin(bookings, eq(escrowTransactions.bookingId, bookings.id))
-        .where(and(eq(bookings.clientId, userId), eq(bookings.modelId, profile.id)))
-        .limit(20);
-
-      const hasFundedEscrow = escrows.some((e: any) => FUNDED_ESCROW.includes(e.status));
-      if (!hasFundedEscrow) return null;
-    }
-
-    return {
-      contactTelegram: (profile as any).contactTelegram ?? null,
-      contactPhone: (profile as any).contactPhone ?? null,
-      contactWhatsapp: (profile as any).contactWhatsapp ?? null,
-      contactEmail: (profile as any).contactEmail ?? null,
     };
   }
 }

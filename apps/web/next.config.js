@@ -29,6 +29,10 @@ const nextConfig = {
   // Workaround for Next.js monorepo devtools/runtime manifest instability on Windows.
   // Disables dev indicator/devtools launcher that triggers segment-explorer module lookups.
   devIndicators: false,
+  // Dev-only: доступ к dev-серверу через ngrok-туннель (иначе Next 15 блокирует /_next/* и HMR).
+  ...(process.env.NODE_ENV !== 'production'
+    ? { allowedDevOrigins: ['*.ngrok-free.app', '*.ngrok.app'] }
+    : {}),
   /** Чтобы <img crossOrigin> / WebGL могли читать ответы прокси картинок в Chromium. */
   async headers() {
     return [
@@ -69,6 +73,12 @@ const nextConfig = {
     : {}),
   // Docker: produce minimal self-contained .next/standalone bundle
   ...(isDocker ? { output: 'standalone' } : {}),
+  async redirects() {
+    return [
+      // Каталог живёт на главной (`/#catalog`); старые ссылки /models?city=... ведут туда же с сохранением query.
+      { source: '/models', destination: '/#catalog', permanent: true },
+    ];
+  },
   async rewrites() {
     /** Same-origin прокси для внешних картинок (WebGL + crossOrigin, старые URL в localStorage). */
     const picProxy = { source: '/pic-proxy/:path*', destination: 'https://picsum.photos/:path*' };

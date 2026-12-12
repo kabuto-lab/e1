@@ -12,19 +12,10 @@ import { LoginForm } from "./ui/LoginForm";
 import { RecoveryCode } from "./ui/RecoveryCode";
 import { RegfistrationForm } from "./ui/RegistrationForm";
 
-const ROLE_PARAM_VALUES: Record<string, Role> = {
-    model: Role.Model,
-    manager: Role.Manager,
-    client: Role.Client,
-};
-
 export const Auth = () => {
     const { login } = useAuth();
     const router = useRouter();
     const searchParams = useSearchParams();
-
-    const roleParam = searchParams.get('role');
-    const initialRole = (roleParam && ROLE_PARAM_VALUES[roleParam]) || Role.Client;
     const [pendingRedirectUrl, setPendingRedirectUrl] = useState<string | null>(null);
     const redirectTarget = (role: string) => {
         const fromQuery = searchParams.get('redirect');
@@ -53,7 +44,8 @@ export const Auth = () => {
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
 
-    const [role, setRole] = useState<Role>(initialRole);
+    // Самостоятельная регистрация доступна только моделям.
+    const role = Role.Model;
     const [contactMethod, setContactMethod] = useState<ContactMethod>(ContactMethod.Telegram);
     const [contactValue, setContactValue] = useState('');
 
@@ -61,7 +53,6 @@ export const Auth = () => {
     const [password, setPassword] = useState('');
 
     const [regLogin, setRegLogin] = useState('');
-    const [companyName, setCompanyName] = useState('');
 
     const [recoveryCode, setRecoveryCode] = useState<string | null>(null);
     const [recoveryCopied, setRecoveryCopied] = useState(false);
@@ -81,8 +72,7 @@ export const Auth = () => {
                     ? { identifier, password }
                     : {
                         login: regLogin.trim(), password, role,
-                        ...((role === Role.Model || role === Role.Manager) && contactValue.trim() ? { contactMethod, contactValue: contactValue.trim() } : {}),
-                        ...(role === Role.Manager ? { companyName } : {}),
+                        ...(contactValue.trim() ? { contactMethod, contactValue: contactValue.trim() } : {}),
                     }
                 ),
             });
@@ -201,12 +191,8 @@ export const Auth = () => {
                             />
                         ) : (
                             <RegfistrationForm
-                                role={role}
-                                onChangeRole={setRole}
                                 password={password}
                                 onChangePassword={setPassword}
-                                companyName={companyName}
-                                onChangeCompanyName={setCompanyName}
                                 contactMethod={contactMethod}
                                 onChangeContactMethod={setContactMethod}
                                 contactValue={contactValue}

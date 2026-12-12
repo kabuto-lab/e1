@@ -52,11 +52,11 @@ export const HowItWorks: FC<IProps> = ({ mode }) => {
                 <div className="relative grid grid-cols-5 gap-4 max-[900px]:grid-cols-1 max-[900px]:gap-10">
                     <div className="absolute left-[10%] right-[10%] top-[23px] h-px bg-[#d4af37]/15 max-[900px]:hidden" />
 
-                    <Step step={1} text="Создаёте анкету или добавляете несколько моделей" />
+                    <Step step={1} text="Создаёте анкету и заполняете параметры" />
                     <Step step={2} text="Проходите модерацию и верификацию" />
-                    <Step step={3} text="Получаете сообщения и бронирования от клиентов" />
-                    <Step step={4} text="Клиент оплачивает через платформу" />
-                    <Step step={5} text="Оформляется выплата исполнителю или менеджеру" />
+                    <Step step={3} text="Пополняете баланс с бонусом" />
+                    <Step step={4} text="Оплачиваете дни или часы показа в каталоге" />
+                    <Step step={5} text="Получаете обращения напрямую от клиентов" />
                 </div>
             )}
         </div>

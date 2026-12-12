@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Logger, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Logger, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createHmac, randomUUID } from 'node:crypto';
 import { requestTelegramApi } from '../notifications/telegram-http.util';
@@ -75,7 +75,7 @@ describe('SupportChatService', () => {
 
   it('accepts guest support before binding and reports the operator connection honestly', async () => {
     const f = fixture(false);
-    expect(await f.service.getPublicStatus()).toEqual({ available: true, operatorConnected: false, telegramHref: 'https://t.me/love_manager_msk' });
+    expect(await f.service.getPublicStatus()).toEqual({ available: true, operatorConnected: false });
     expect(await f.service.openSession()).toMatchObject({ available: true, operatorConnected: false, messages: [] });
     expect(f.store.createThread).toHaveBeenCalled();
     f.operator.boundAt = new Date(); f.operator.telegramUserId = '-100123';
@@ -83,17 +83,42 @@ describe('SupportChatService', () => {
   });
 
   it('falls back safely when the support schema is not installed', async () => {
-    const f = fixture(); f.store.operator.mockRejectedValue(new Error('database connection details must not be logged'));
+    const f = fixture(); f.store.ready.mockRejectedValue(new Error('database connection details must not be logged'));
     const warning = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     try { expect((await f.service.getPublicStatus()).available).toBe(false); expect(warning).toHaveBeenCalledWith('Support chat unavailable; check schema and database health.'); }
     finally { warning.mockRestore(); }
   });
 
-  it('does not advertise support when the bound operator configuration names another account', async () => {
+  it('keeps on-site support available even when the Telegram operator binding names another account', async () => {
     const f = fixture(); f.operator.expectedUsername = 'another_operator';
-    expect(await f.service.getPublicStatus()).toEqual({ available: false, operatorConnected: false, telegramHref: 'https://t.me/love_manager_msk' });
-    await expect(f.service.sendMessage(TOKEN, randomUUID(), 'Hello')).rejects.toBeInstanceOf(ServiceUnavailableException);
-    expect(f.store.visitorMessage).not.toHaveBeenCalled(); expect(wire).not.toHaveBeenCalled();
+    expect(await f.service.getPublicStatus()).toEqual({ available: true, operatorConnected: true });
+    const sent = await f.service.sendMessage(TOKEN, randomUUID(), 'Hello');
+    expect(sent.available).toBe(true);
+    expect(sent.message.text).toBe('Hello');
+    expect(f.store.visitorMessage).toHaveBeenCalled();
+  });
+
+  it('serves on-site visitors and staff replies without TELEGRAM_BOT_TOKEN at all', async () => {
+    const f = fixture(); (f.config as unknown as { get: (key: string) => string | undefined }).get = () => undefined;
+    expect(await f.service.getPublicStatus()).toEqual({ available: true, operatorConnected: false });
+    const opened = await f.service.openSession();
+    expect(opened.token).toMatch(/^[a-f0-9]{48}$/);
+    const sent = await f.service.sendMessage(TOKEN, randomUUID(), 'Нужна помощь');
+    expect(sent.available).toBe(true);
+    expect(sent.message.deliveryStatus).toBe('pending');
+    expect(wire).not.toHaveBeenCalled();
+
+    (f.store as any).sendOperatorMessage = jest.fn().mockResolvedValue({
+      id: randomUUID(), clientMessageId: randomUUID(), sender: 'operator', content: 'Здравствуйте!', createdAt: new Date(), deliveryStatus: 'none',
+    });
+    (f.store as any).readOperatorMessages = jest.fn().mockResolvedValue(0);
+    (f.store as any).unreadTotal = jest.fn().mockResolvedValue(3);
+    const reply = await f.service.staffSend('staff-1', 'admin@mymuse.local', f.thread.id, randomUUID(), 'Здравствуйте!');
+    expect(reply.message.sender).toBe('operator');
+    expect((f.store as any).sendOperatorMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ sub: 'staff-1', revision: 'staff' }), f.thread.id, expect.any(String), 'Здравствуйте!', { skipOperatorLock: true },
+    );
+    expect(await f.service.staffUnreadCount()).toEqual({ count: 3 });
   });
 
   it('creates only a hashed session secret and never contacts Telegram on open', async () => {
@@ -236,6 +261,13 @@ describe('Support chat HTTP boundaries', () => {
     expect(() => assertSupportOrigin('http://127.0.0.1:3001', false)).not.toThrow();
     expect(() => assertSupportOrigin('http://localhost:5173', false, 'http://localhost:5173')).not.toThrow();
     expect(() => assertSupportOrigin('https://evil.example', false, 'https://evil.example')).toThrow();
+  });
+  it('allows explicitly listed dev tunnel origins and wildcards from ALLOWED_ORIGINS only outside production', () => {
+    const extra = ['https://15f4-31-130-130-17.ngrok-free.app', 'https://*.ngrok.app', 'not a url'];
+    expect(() => assertSupportOrigin('https://15f4-31-130-130-17.ngrok-free.app', false, undefined, extra)).not.toThrow();
+    expect(() => assertSupportOrigin('https://new-tunnel.ngrok.app', false, undefined, extra)).not.toThrow();
+    expect(() => assertSupportOrigin('https://other.ngrok-free.app', false, undefined, extra)).toThrow();
+    expect(() => assertSupportOrigin('https://new-tunnel.ngrok.app', true, undefined, extra)).toThrow();
   });
   it('rejects duplicate or malformed cookies, never accepts a foreign cookie name', () => {
     expect(readSupportCookie(`other=123; __Host-mymuse_support=${TOKEN}`, '__Host-mymuse_support')).toBe(TOKEN);

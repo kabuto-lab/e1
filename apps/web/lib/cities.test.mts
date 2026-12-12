@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CATALOG_CITIES, CITIES, buildCityOptions } from './cities.ts';
+import { CATALOG_CITIES, CITIES, buildCityOptions, normalizeCatalogCity } from './cities.ts';
 
 const BASE_OPTIONS = [
   { value: '', label: 'Не указан' },
@@ -38,9 +38,21 @@ test('пробелы по краям значимы — «Москва » не �
   assert.deepEqual(options[5], { value: 'Москва ', label: 'Москва  (не из списка)' });
 });
 
-test('CATALOG_CITIES — временно только Москва и подмножество CITIES', () => {
-  assert.deepEqual([...CATALOG_CITIES], ['Москва']);
+test('CATALOG_CITIES — Москва, Санкт-Петербург, Сочи и подмножество CITIES', () => {
+  assert.deepEqual([...CATALOG_CITIES], ['Москва', 'Санкт-Петербург', 'Сочи']);
   for (const c of CATALOG_CITIES) {
     assert.ok((CITIES as readonly string[]).includes(c));
   }
+});
+
+test('normalizeCatalogCity — канонические имена, алиасы и неизвестные значения', () => {
+  assert.equal(normalizeCatalogCity('Москва'), 'Москва');
+  assert.equal(normalizeCatalogCity('msk'), 'Москва');
+  assert.equal(normalizeCatalogCity('Питер'), 'Санкт-Петербург');
+  assert.equal(normalizeCatalogCity('spb'), 'Санкт-Петербург');
+  assert.equal(normalizeCatalogCity('сочи'), 'Сочи');
+  assert.equal(normalizeCatalogCity('Казань'), '');
+  assert.equal(normalizeCatalogCity(''), '');
+  assert.equal(normalizeCatalogCity(null), '');
+  assert.equal(normalizeCatalogCity(undefined), '');
 });

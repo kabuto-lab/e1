@@ -21,59 +21,54 @@ const VERIFICATION_CHECKS: { Icon: LucideIcon; title: string; text: string }[] =
 const STEPS = [
   {
     number: '01',
-    title: 'Выберите модель',
-    body: 'Откройте профиль и выберите удобное время.',
+    title: 'Выберите город и модель',
+    body: 'Откройте каталог Москвы, Петербурга или Сочи и посмотрите проверенные анкеты.',
   },
   {
     number: '02',
-    title: 'Забронируйте встречу',
-    body: 'Сумма резервируется на карте, но не списывается.',
+    title: 'Изучите программы и цены',
+    body: 'В анкете — фотографии, параметры, стоимость часа и состав программ.',
   },
   {
     number: '03',
-    title: 'Встретьтесь',
-    body: 'Если что-то не так — поддержка поможет разобраться.',
-  },
-  {
-    number: '04',
-    title: 'Оплата — после встречи',
-    body: 'После проверки сотрудник спишет сумму с резерва.',
+    title: 'Свяжитесь напрямую',
+    body: 'Нажмите «Показать телефон» или напишите модели в Telegram либо в чат на сайте.',
   },
 ];
 
-/**
- * «Безопасная сделка»: объединённый блок «Защита для клиента и модели» + «От выбора до оплаты —
- * четыре шага» — раньше были двумя отдельными секциями (Protection/DealSteps), общий заголовок
- * был только у первой. Карточки и шаги — тот же контент, просто под одной крышей.
- */
-export function SafeDeal() {
+/** Блок «Как это работает» — выбор анкеты и прямая связь с моделью без бронирования на сайте. */
+export function HowItWorks() {
   return (
-    <section id="steps" className="scroll-mt-24 border-t border-white/[0.06] py-12 md:py-16">
+    <section id="steps" className="pub-border scroll-mt-24 border-t py-12 md:py-16">
       <div className="mx-auto max-w-[1200px] px-6 md:px-10">
         <div className="mx-auto mb-10 max-w-2xl text-center md:mb-14">
-          <p className="font-body text-xs font-semibold uppercase tracking-[0.18em] text-[#d4af37]">Понятные условия</p>
-          <h2 className="mt-3 font-display text-3xl font-bold leading-tight text-white md:text-4xl">Спокойнее, когда условия понятны обеим сторонам</h2>
+          <p className="pub-gold font-body text-xs font-semibold uppercase tracking-[0.18em]">Как это работает</p>
+          <h2 className="pub-text mt-3 font-display text-3xl font-bold leading-tight md:text-4xl">От выбора анкеты до связи — три простых шага</h2>
         </div>
 
         <div className="grid gap-5 md:grid-cols-2">
-          <article className="rounded-xl border border-white/[0.08] bg-white/[0.025] p-6 md:p-8">
-            <p className="font-body text-xs font-semibold uppercase tracking-[0.14em] text-[#d4af37]">Для клиента</p>
-            <h3 className="mt-3 font-display text-xl font-semibold text-white">Деньги резервируются до встречи</h3>
-            <p className="mt-3 font-body text-sm leading-relaxed text-white/60">При оплате картой сумма сначала резервируется. После встречи сотрудник My Muse проверяет бронирование и вручную инициирует списание по условиям оферты.</p>
+          <article className="pub-card rounded-xl p-6 md:p-8">
+            <p className="pub-gold font-body text-xs font-semibold uppercase tracking-[0.14em]">Для клиента</p>
+            <h3 className="pub-text mt-3 font-display text-xl font-semibold">Проверенные анкеты и открытые контакты</h3>
+            <p className="pub-text-2 mt-3 font-body text-sm leading-relaxed">
+              Мы проверяем личность модели и фотографии до публикации. Телефон и Telegram указаны в анкете — вы связываетесь с моделью напрямую, без посредников и предоплаты на сайте.
+            </p>
           </article>
-          <article className="rounded-xl border border-white/[0.08] bg-white/[0.025] p-6 md:p-8">
-            <p className="font-body text-xs font-semibold uppercase tracking-[0.14em] text-[#d4af37]">Для модели</p>
-            <h3 className="mt-3 font-display text-xl font-semibold text-white">Сумма зарезервирована заранее</h3>
-            <p className="mt-3 font-body text-sm leading-relaxed text-white/60">До встречи клиент резервирует сумму оплаты. После проверки бронирования сотрудник My Muse завершает оплату согласно условиям сделки.</p>
-            <Link href="/for-models" className="mt-5 inline-flex font-body text-sm font-medium text-[#d4af37] transition-colors duration-200 hover:text-[#f5e6b8]">Условия для моделей</Link>
+          <article className="pub-card rounded-xl p-6 md:p-8">
+            <p className="pub-gold font-body text-xs font-semibold uppercase tracking-[0.14em]">Для модели</p>
+            <h3 className="pub-text mt-3 font-display text-xl font-semibold">Размещение анкеты в каталоге</h3>
+            <p className="pub-text-2 mt-3 font-body text-sm leading-relaxed">
+              Зарегистрируйтесь как модель, заполните анкету по шагам и пройдите верификацию. Выберите дни или часы показа — и анкета появится в каталоге вашего города.
+            </p>
+            <Link href="/for-models" className="pub-gold mt-5 inline-flex font-body text-sm font-medium transition-opacity hover:opacity-80">Условия для моделей</Link>
           </article>
         </div>
 
-        <div className="mx-auto mt-14 mb-10 max-w-2xl text-center md:mt-20 md:mb-14">
-          <h3 className="font-display text-2xl font-bold leading-tight text-white md:text-3xl">Как проходит сделка</h3>
+        <div className="mx-auto mb-10 mt-14 max-w-2xl text-center md:mb-14 md:mt-20">
+          <h3 className="pub-text font-display text-2xl font-bold leading-tight md:text-3xl">Как найти модель</h3>
         </div>
 
-        <ol className="grid gap-8 lg:grid-cols-4 lg:gap-6">
+        <ol className="grid gap-8 lg:grid-cols-3 lg:gap-6">
           {STEPS.map((step, index) => {
             const isLast = index === STEPS.length - 1;
             return (
@@ -82,7 +77,7 @@ export function SafeDeal() {
                   <>
                     <span
                       aria-hidden
-                      className="absolute left-6 top-12 -bottom-8 w-px -translate-x-1/2 bg-gradient-to-b from-[#d4af37]/35 to-[#d4af37]/15 lg:hidden"
+                      className="absolute -bottom-8 left-6 top-12 w-px -translate-x-1/2 bg-gradient-to-b from-[#d4af37]/35 to-[#d4af37]/15 lg:hidden"
                     />
                     <span
                       aria-hidden
@@ -90,13 +85,12 @@ export function SafeDeal() {
                     />
                   </>
                 )}
-                <span className="relative z-10 flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-[#d4af37]/30 bg-[#0a0a0a] font-display text-sm font-bold tabular-nums text-[#d4af37]">
+                <span className="pub-surface relative z-10 flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-[#d4af37]/30 font-display text-sm font-bold tabular-nums text-[#d4af37]">
                   {step.number}
                 </span>
                 <div className="pt-1 lg:mt-6 lg:w-full lg:pt-0 lg:text-center">
-                  <h3 className="font-display text-base font-semibold leading-snug text-white">{step.title}</h3>
-                  {/* Описания ≤ ~50 символов — в колонке ~260px (lg) укладываются в две строки; balance выравнивает их длину. */}
-                  <p className="mt-2 font-body text-sm leading-relaxed text-white/60 lg:text-balance">{step.body}</p>
+                  <h3 className="pub-text font-display text-base font-semibold leading-snug">{step.title}</h3>
+                  <p className="pub-text-2 mt-2 font-body text-sm leading-relaxed lg:text-balance">{step.body}</p>
                 </div>
               </li>
             );
@@ -109,15 +103,15 @@ export function SafeDeal() {
 
 export function Verification() {
   return (
-    <section className="border-t border-white/[0.06] py-12 md:py-16">
+    <section className="pub-border border-t py-12 md:py-16">
       <div className="mx-auto grid max-w-[1200px] items-center gap-10 px-6 md:grid-cols-2 md:gap-16 md:px-10">
         <div>
-          <p className="font-body text-xs font-semibold uppercase tracking-[0.18em] text-[#d4af37]">Подтверждённые профили</p>
-          <h2 className="mt-3 font-display text-2xl font-bold leading-tight text-white md:text-3xl">Важно знать, с кем вы встречаетесь</h2>
-          <p className="mt-4 font-body text-base leading-relaxed text-white/65">Мы проверяем личность модели и соответствие фотографий перед публикацией профиля.</p>
+          <p className="pub-gold font-body text-xs font-semibold uppercase tracking-[0.18em]">Подтверждённые профили</p>
+          <h2 className="pub-text mt-3 font-display text-2xl font-bold leading-tight md:text-3xl">Важно знать, с кем вы встречаетесь</h2>
+          <p className="pub-text-2 mt-4 font-body text-base leading-relaxed">Мы проверяем личность модели и соответствие фотографий перед публикацией профиля.</p>
           <div className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-2">
             <span
-              className="inline-flex items-center gap-1.5 rounded-md border border-emerald-400/25 bg-emerald-400/10 px-2.5 py-1 font-body text-[11px] font-medium text-emerald-200"
+              className="inline-flex items-center gap-1.5 rounded-md border border-emerald-400/25 bg-emerald-400/10 px-2.5 py-1 font-body text-[11px] font-medium text-emerald-600 dark:text-emerald-200"
               title="Личность модели и соответствие фотографий проверены My Muse"
             >
               <BadgeCheck className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
@@ -127,19 +121,19 @@ export function Verification() {
         </div>
 
         <div>
-          <p className="font-body text-xs font-semibold uppercase tracking-[0.18em] text-white/40">Что проверяем</p>
+          <p className="pub-text-faint font-body text-xs font-semibold uppercase tracking-[0.18em]">Что проверяем</p>
           <ul className="mt-5 flex flex-col gap-5">
             {VERIFICATION_CHECKS.map(({ Icon, title, text }) => (
               <li key={title} className="flex items-start gap-4">
                 <span
-                  className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.03] text-[#d4af37]"
+                  className="pub-border pub-tile pub-gold mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full border"
                   aria-hidden
                 >
                   <Icon className="h-5 w-5" strokeWidth={1.6} />
                 </span>
                 <div>
-                  <p className="font-display text-sm font-semibold text-white">{title}</p>
-                  <p className="mt-1 font-body text-sm leading-relaxed text-white/55">{text}</p>
+                  <p className="pub-text font-display text-sm font-semibold">{title}</p>
+                  <p className="pub-text-muted mt-1 font-body text-sm leading-relaxed">{text}</p>
                 </div>
               </li>
             ))}
@@ -152,14 +146,13 @@ export function Verification() {
 
 export function Support() {
   return (
-    <section id="support" className="scroll-mt-24 border-t border-white/[0.06] py-12 md:py-16">
+    <section id="support" className="pub-border scroll-mt-24 border-t py-12 md:py-16">
       <div className="mx-auto max-w-[1200px] px-6 md:px-10">
-        <div className="flex flex-col gap-6 rounded-xl border border-white/[0.08] bg-white/[0.025] p-6 md:flex-row md:items-center md:justify-between md:p-8">
-          {/* Без контактов, часов работы и оферты: они уже есть в подвале и на /contacts. */}
+        <div className="pub-card flex flex-col gap-6 rounded-xl p-6 md:flex-row md:items-center md:justify-between md:p-8">
           <div className="max-w-2xl">
-            <p className="font-body text-xs font-semibold uppercase tracking-[0.18em] text-[#d4af37]">Поддержка My Muse</p>
-            <h2 className="mt-3 font-display text-2xl font-bold leading-tight text-white md:text-3xl">Остались вопросы?</h2>
-            <p className="mt-3 font-body text-sm leading-relaxed text-white/60">Обратитесь в поддержку — поможем с бронированием и оплатой.</p>
+            <p className="pub-gold font-body text-xs font-semibold uppercase tracking-[0.18em]">Поддержка My Muse</p>
+            <h2 className="pub-text mt-3 font-display text-2xl font-bold leading-tight md:text-3xl">Остались вопросы?</h2>
+            <p className="pub-text-2 mt-3 font-body text-sm leading-relaxed">Обратитесь в поддержку — поможем с выбором модели, верификацией или размещением анкеты.</p>
           </div>
           <Link href="/contacts" className="btn-primary shrink-0 justify-center self-start md:self-auto">Связаться с поддержкой</Link>
         </div>
@@ -171,15 +164,15 @@ export function Support() {
 const FAQ_ITEMS = [
   {
     question: 'Нужно ли регистрироваться, чтобы посмотреть моделей?',
-    answer: 'Нет, каталог и анкеты моделей доступны без регистрации. Для связи с выбранной моделью или оформления бронирования потребуется авторизация на платформе.',
+    answer: 'Нет, каталог, анкеты и контакты моделей доступны без регистрации. Авторизация нужна только для переписки в чате на сайте.',
   },
   {
-    question: 'Деньги списываются сразу?',
-    answer: 'Нет. Сначала сумма резервируется на карте. После подтверждения бронирования обеими сторонами и проверки сотрудником My Muse происходит окончательное списание.',
+    question: 'Как связаться с выбранной моделью?',
+    answer: 'Откройте анкету и нажмите «Показать телефон», чтобы позвонить, или напишите модели в Telegram. Также доступен чат на сайте после входа в аккаунт.',
   },
   {
-    question: 'Зачем резервировать деньги?',
-    answer: 'Резерв показывает, что сумма для оплаты доступна. Средства не списываются в момент создания бронирования.',
+    question: 'Как модели разместить свою анкету?',
+    answer: 'Нажмите «Разместить анкету» на главной или откройте регистрацию на странице входа, заполните анкету по шагам и пройдите верификацию. После проверки модератором анкета станет видна в каталоге.',
   },
   {
     question: 'Что означает «Профиль подтверждён»?',
@@ -187,19 +180,19 @@ const FAQ_ITEMS = [
   },
   {
     question: 'Что делать, если возникло разногласие?',
-    answer: 'Обратитесь в поддержку My Muse или откройте спор по бронированию. Порядок рассмотрения и условия сделки указаны в публичной оферте.',
+    answer: 'Обратитесь в поддержку My Muse через чат на сайте или форму обращения — мы проверим анкету и поможем разобраться в ситуации.',
   },
 ];
 
 export function HomeFAQ() {
   return (
-    <section id="faq" className="scroll-mt-24 border-t border-white/[0.06] py-12 md:py-16">
+    <section id="faq" className="pub-border scroll-mt-24 border-t py-12 md:py-16">
       <div className="mx-auto max-w-[900px] px-6 md:px-10">
         <div className="mb-8 text-center md:mb-10">
-          <p className="font-body text-xs font-semibold uppercase tracking-[0.18em] text-[#d4af37]">Вопросы и ответы</p>
-          <h2 className="mt-3 font-display text-3xl font-bold leading-tight text-white md:text-4xl">Часто задаваемые вопросы</h2>
+          <p className="pub-gold font-body text-xs font-semibold uppercase tracking-[0.18em]">Вопросы и ответы</p>
+          <h2 className="pub-text mt-3 font-display text-3xl font-bold leading-tight md:text-4xl">Часто задаваемые вопросы</h2>
         </div>
-        <div className="divide-y divide-white/[0.08] border-y border-white/[0.08]">
+        <div className="pub-border divide-y divide-[var(--pub-border)] border-y">
           {FAQ_ITEMS.map((item) => (
             <FaqItem key={item.question} question={item.question} answer={item.answer} />
           ))}

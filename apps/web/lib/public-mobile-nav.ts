@@ -9,7 +9,8 @@ export type MobileNavIcon =
   | 'contacts'
   | 'help'
   | 'dashboard'
-  | 'login';
+  | 'login'
+  | 'heart';
 
 export interface PublicMobileNavItem {
   href: string;
@@ -29,7 +30,7 @@ export function buildPublicMobileNavItems(
         { href: '/contacts', label: 'Контакты', icon: 'contacts' },
       ]
     : [
-        { href: '/models', label: 'Каталог', icon: 'models' },
+        { href: '/#catalog', label: 'Каталог', icon: 'models' },
         { href: '/for-models', label: 'Для моделей', icon: 'dashboard' },
         { href: '/help', label: 'FAQ', icon: 'help' },
         { href: '/contacts', label: 'Поддержка', icon: 'contacts' },

@@ -6,7 +6,6 @@ import { requestTelegramApi } from '../notifications/telegram-http.util';
 import { SupportChatStore } from './support-chat.store';
 import { issueSupportOperatorToken, type OperatorIdentity, SUPPORT_OPERATOR_URL, SUPPORT_OPERATOR_USERNAME, verifySupportInitData, verifySupportOperatorToken } from './support-operator-auth';
 
-export const SUPPORT_TELEGRAM_HREF = 'https://t.me/love_manager_msk';
 export const SUPPORT_SESSION_SECONDS = 30 * 24 * 60 * 60;
 const TOKEN = /^[a-f0-9]{48}$/;
 const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
@@ -89,11 +88,14 @@ export class SupportChatService {
   }
 
   async getPublicStatus() {
-    const operator = this.botToken() ? await this.operator() : null;
+    // Чат живёт на сайте независимо от Telegram-бота: достаточно целостности схемы БД.
     let healthy = false;
-    try { if (operator?.expectedUsername === SUPPORT_OPERATOR_USERNAME) healthy = await this.store.ready(); } catch { /* Fail closed on partial migrations. */ }
-    return { available: healthy, operatorConnected: Boolean(healthy && operator?.boundAt
-      && operator.telegramUserId && DECIMAL_ID.test(operator.telegramUserId)), telegramHref: SUPPORT_TELEGRAM_HREF };
+    try { healthy = await this.store.ready(); } catch {
+      if (!this.schemaWarningLogged) { this.logger.warn('Support chat unavailable; check schema and database health.'); this.schemaWarningLogged = true; }
+    }
+    const operator = healthy ? await this.operator() : null;
+    return { available: healthy, operatorConnected: Boolean(healthy && this.botToken() && operator?.boundAt
+      && operator.telegramUserId && DECIMAL_ID.test(operator.telegramUserId)) };
   }
 
   private async requireThread(token?: string) {
@@ -129,7 +131,7 @@ export class SupportChatService {
     const content = supportMessageContent(clientMessageId, text);
     const thread = await this.requireThread(token);
     const status = await this.getPublicStatus();
-    if (!status.available) throw new ServiceUnavailableException('Оператор пока недоступен. Напишите в Telegram.');
+    if (!status.available) throw new ServiceUnavailableException('Чат поддержки временно недоступен. Попробуйте позже.');
     let message = await this.store.visitorMessage(thread.id, clientMessageId as string, content);
     if (!message) throw new ServiceUnavailableException('Не удалось сохранить сообщение. Попробуйте проверить историю чата.');
     if (message.sender !== 'visitor' || message.content !== content) throw new ConflictException('Этот идентификатор уже использован для другого сообщения.');
@@ -267,6 +269,72 @@ export class SupportChatService {
     if (!UUID.test(threadId ?? '')) throw new NotFoundException('Диалог не найден.');
     if (!Array.isArray(ids) || ids.length > 100 || ids.some((id) => typeof id !== 'string' || !UUID.test(id))) throw new BadRequestException('Некорректные сообщения для отметки прочтения.');
     return { unreadCount: await this.store.readOperatorMessages(identity, threadId, [...new Set(ids as string[])]) };
+  }
+
+  /** Сотрудники (admin/moderator/manager) отвечают на обращения прямо на сайте по JWT. */
+  private staffIdentity(staffUserId: string, displayName: string): OperatorIdentity {
+    return {
+      sub: staffUserId,
+      revision: 'staff',
+      username: displayName,
+      displayName,
+      iat: Math.floor(Date.now() / 1000),
+      exp: Math.floor(Date.now() / 1000) + 60,
+    };
+  }
+
+  async staffThreads(limit?: unknown, cursor?: unknown, q?: unknown) {
+    return this.operatorThreadsData(limit, cursor, q);
+  }
+
+  private async operatorThreadsData(limit?: unknown, cursor?: unknown, q?: unknown) {
+    const size = pageLimit(limit, 30, 100);
+    let boundary: { at: string; id: string } | undefined;
+    if (cursor !== undefined) {
+      try {
+        if (typeof cursor !== 'string' || cursor.length > 512 || !/^[A-Za-z0-9_-]+$/.test(cursor)) throw new Error();
+        const parsed = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'));
+        if (!UUID.test(parsed.id ?? '') || !validCursorDate(parsed.at)) throw new Error();
+        boundary = { at: parsed.at, id: parsed.id };
+      } catch { throw new BadRequestException('Некорректная страница диалогов.'); }
+    }
+    if (q !== undefined && (typeof q !== 'string' || q.length > 80 || /[\u0000-\u001f\u007f]/.test(q))) throw new BadRequestException('Некорректный поиск.');
+    const rows = await this.store.listThreads(size, boundary, typeof q === 'string' ? q.trim() : undefined);
+    const visible = rows.slice(0, size);
+    const last = visible[visible.length - 1];
+    return { items: visible.map(summary), nextCursor: rows.length > size && last ? Buffer.from(JSON.stringify({ at: last.activityCursor, id: last.id })).toString('base64url') : null };
+  }
+
+  async staffHistory(staffUserId: string, threadId: string, before?: unknown, limit?: unknown) {
+    return this.operatorHistoryData(threadId, before, limit);
+  }
+
+  private async operatorHistoryData(threadId: string, before?: unknown, limit?: unknown) {
+    if (!UUID.test(threadId ?? '')) throw new NotFoundException('Диалог не найден.');
+    if (before !== undefined && (typeof before !== 'string' || !UUID.test(before))) throw new BadRequestException('Некорректная страница сообщений.');
+    const size = pageLimit(limit, 50, 100);
+    const thread = await this.store.operatorThread(threadId);
+    if (!thread) throw new NotFoundException('Диалог не найден или истёк.');
+    const rows = await this.store.operatorMessages(threadId, size, before as string | undefined);
+    const visible = rows.slice(0, size);
+    return { thread: summary(thread), messages: visible.slice().reverse().map(publicSupportMessage), nextBefore: rows.length > size ? visible[visible.length - 1].id : null };
+  }
+
+  async staffSend(staffUserId: string, displayName: string, threadId: string, clientMessageId: unknown, text: unknown) {
+    if (!UUID.test(threadId ?? '')) throw new NotFoundException('Диалог не найден.');
+    const content = supportMessageContent(clientMessageId, text);
+    const message = await this.store.sendOperatorMessage(this.staffIdentity(staffUserId, displayName), threadId, clientMessageId as string, content, { skipOperatorLock: true });
+    return { message: publicSupportMessage(message) };
+  }
+
+  async staffRead(staffUserId: string, displayName: string, threadId: string, ids: unknown) {
+    if (!UUID.test(threadId ?? '')) throw new NotFoundException('Диалог не найден.');
+    if (!Array.isArray(ids) || ids.length > 100 || ids.some((id) => typeof id !== 'string' || !UUID.test(id))) throw new BadRequestException('Некорректные сообщения для отметки прочтения.');
+    return { unreadCount: await this.store.readOperatorMessages(this.staffIdentity(staffUserId, displayName), threadId, [...new Set(ids as string[])], { skipOperatorLock: true }) };
+  }
+
+  async staffUnreadCount() {
+    return { count: await this.store.unreadTotal() };
   }
 
   async handleOperatorReply(update: SupportActor & { replyToMessageId: number; text: string; updateId: number }): Promise<boolean> {

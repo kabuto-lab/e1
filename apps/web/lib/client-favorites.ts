@@ -1,4 +1,5 @@
 const STORAGE_KEY = 'lovnge_client_favorites_v1';
+export const FAVORITES_CHANGED_EVENT = 'mymuse-favorites-changed';
 
 export type FavoriteModel = {
   slug: string;
@@ -35,6 +36,7 @@ function readAll(): FavoriteModel[] {
 function writeAll(items: FavoriteModel[]) {
   if (typeof window === 'undefined') return;
   localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+  window.dispatchEvent(new CustomEvent(FAVORITES_CHANGED_EVENT));
 }
 
 export function getFavoriteModels(): FavoriteModel[] {

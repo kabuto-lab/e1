@@ -1,18 +1,15 @@
 'use client';
 
-import Link from 'next/link';
 import { useState } from 'react';
-import { Clock, Mail, MessageSquare, Send } from 'lucide-react';
+import { Clock, MessageCircle, MessageSquare } from 'lucide-react';
 import { ymGoal } from '@/lib/metrika';
 import { SelectDropdown } from '@/components/SelectDropdown';
-import { SUPPORT_TELEGRAM_DISPLAY, SUPPORT_TELEGRAM_HREF } from '@/lib/support-contacts';
+import { openSupportChat } from '@/lib/support-chat-api';
 
-/** Действующие каналы поддержки — держим в одном месте, чтобы не расходились с подвалом и главной. */
-const SUPPORT_EMAIL = 'ssuppor7mail@yandex.ru';
 const SUPPORT_HOURS = 'Ежедневно с 10:00 до 20:00 (МСК)';
 
 /** Темы обращения — по ТЗ страницы поддержки. */
-const SUBJECTS = ['Бронирование', 'Оплата', 'Отмена или спор', 'Профиль модели', 'Другой вопрос'] as const;
+const SUBJECTS = ['Анкета модели', 'Верификация', 'Размещение анкеты', 'Сотрудничество', 'Другой вопрос'] as const;
 
 const fieldCls =
     'w-full rounded-lg bg-white/[0.04] border border-white/[0.08] px-4 py-3 font-body text-sm text-white placeholder:text-white/20 focus:outline-none focus:border-[#d4af37]/40';
@@ -22,7 +19,7 @@ export const Contacts = () => {
     const [name, setName] = useState('');
     const [email, setEmail] = useState('');
     const [subject, setSubject] = useState('');
-    const [bookingNumber, setBookingNumber] = useState('');
+    const [modelLink, setModelLink] = useState('');
     const [message, setMessage] = useState('');
     const [error, setError] = useState('');
     const [success, setSuccess] = useState(false);
@@ -49,7 +46,7 @@ export const Contacts = () => {
                     name: name.trim(),
                     email: email.trim(),
                     subject,
-                    bookingNumber: bookingNumber.trim() || undefined,
+                    modelLink: modelLink.trim() || undefined,
                     message: message.trim(),
                 }),
             });
@@ -64,7 +61,7 @@ export const Contacts = () => {
             setName('');
             setEmail('');
             setSubject('');
-            setBookingNumber('');
+            setModelLink('');
             setMessage('');
         } catch {
             setError('Не удалось отправить сообщение. Попробуйте ещё раз или свяжитесь с нами другим способом.');
@@ -81,58 +78,42 @@ export const Contacts = () => {
                     Поддержка My Muse
                 </h1>
                 <p className="mt-4 font-body text-base leading-relaxed text-white/60">
-                    Поможем с бронированием, оплатой и вопросами по работе платформы.
+                    Поможем с вопросами по работе каталога, верификацией и размещением анкет.
                 </p>
             </header>
 
             {/* Блок 2. Способы связи */}
             <section className="mt-10 md:mt-12" aria-label="Способы связи">
-                <div className="grid gap-5 md:grid-cols-3">
-                    <a
-                        href={SUPPORT_TELEGRAM_HREF}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="rounded-xl border border-white/[0.08] bg-white/[0.025] p-6 transition-colors hover:border-[#d4af37]/35"
+                <div className="grid gap-5 md:grid-cols-2">
+                    <button
+                        type="button"
+                        onClick={openSupportChat}
+                        className="rounded-xl border border-[#d4af37]/25 bg-[#d4af37]/[0.04] p-6 text-left transition-colors hover:border-[#d4af37]/45"
                     >
                         <span className="flex items-center gap-2 font-body text-xs font-semibold uppercase tracking-[0.14em] text-[#d4af37]">
-                            <Send className="h-4 w-4" strokeWidth={1.8} aria-hidden />
-                            Telegram
-                        </span>
-                        <span className="mt-3 block break-all font-display text-lg font-semibold text-white">
-                            {SUPPORT_TELEGRAM_DISPLAY}
-                        </span>
-                        <span className="mt-1 block font-body text-xs text-white/40">Написать в Telegram</span>
-                    </a>
-
-                    <a
-                        href={`mailto:${SUPPORT_EMAIL}`}
-                        className="rounded-xl border border-white/[0.08] bg-white/[0.025] p-6 transition-colors hover:border-[#d4af37]/35"
-                    >
-                        <span className="flex items-center gap-2 font-body text-xs font-semibold uppercase tracking-[0.14em] text-[#d4af37]">
-                            <Mail className="h-4 w-4" strokeWidth={1.8} aria-hidden />
-                            Email
-                        </span>
-                        <span className="mt-3 block break-all font-display text-lg font-semibold text-white">
-                            {SUPPORT_EMAIL}
-                        </span>
-                        <span className="mt-1 block font-body text-xs text-white/40">Написать письмо</span>
-                    </a>
-
-                    <Link
-                        href="/cabinet/messages"
-                        className="rounded-xl border border-white/[0.08] bg-white/[0.025] p-6 transition-colors hover:border-[#d4af37]/35"
-                    >
-                        <span className="flex items-center gap-2 font-body text-xs font-semibold uppercase tracking-[0.14em] text-[#d4af37]">
-                            <MessageSquare className="h-4 w-4" strokeWidth={1.8} aria-hidden />
-                            Сообщения
+                            <MessageCircle className="h-4 w-4" strokeWidth={1.8} aria-hidden />
+                            Чат на сайте
                         </span>
                         <span className="mt-3 block font-display text-lg font-semibold text-white">
-                            Чат в личном кабинете
+                            Написать оператору
                         </span>
                         <span className="mt-1 block font-body text-xs text-white/40">
-                            Для авторизованных — переписка внутри платформы
+                            Без регистрации — ответ появится прямо в чате на сайте
                         </span>
-                    </Link>
+                    </button>
+
+                    <div className="rounded-xl border border-white/[0.08] bg-white/[0.025] p-6">
+                        <span className="flex items-center gap-2 font-body text-xs font-semibold uppercase tracking-[0.14em] text-[#d4af37]">
+                            <MessageSquare className="h-4 w-4" strokeWidth={1.8} aria-hidden />
+                            Форма обращения
+                        </span>
+                        <span className="mt-3 block font-display text-lg font-semibold text-white">
+                            Вопрос по анкете или верификации
+                        </span>
+                        <span className="mt-1 block font-body text-xs text-white/40">
+                            Заполните форму ниже — ответ придёт на указанный вами email
+                        </span>
+                    </div>
                 </div>
 
                 <p className="mt-5 flex items-center gap-2 font-body text-sm text-white/55">
@@ -225,17 +206,17 @@ export const Contacts = () => {
                             </div>
 
                             <div>
-                                <label htmlFor="contact-booking" className={labelCls}>
-                                    Номер бронирования <span className="text-white/25">(необязательно)</span>
+                                <label htmlFor="contact-model-link" className={labelCls}>
+                                    Ссылка на анкету <span className="text-white/25">(необязательно)</span>
                                 </label>
                                 <input
-                                    id="contact-booking"
+                                    id="contact-model-link"
                                     type="text"
-                                    maxLength={64}
-                                    value={bookingNumber}
-                                    onChange={(e) => setBookingNumber(e.target.value)}
+                                    maxLength={200}
+                                    value={modelLink}
+                                    onChange={(e) => setModelLink(e.target.value)}
                                     className={fieldCls}
-                                    placeholder="Например, из письма или кабинета"
+                                    placeholder="https://…/models/anna"
                                 />
                             </div>
                         </div>

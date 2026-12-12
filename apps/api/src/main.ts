@@ -52,6 +52,7 @@ import { AppModule } from './app.module';
 import { Response, Request } from 'express';
 import { validateEnv } from './config/validation.schema';
 import { getHelmetConfig } from './security/helmet.config';
+import { isOriginAllowed } from './security/origin-matcher';
 
 function resolveHttpStatus(exception: unknown): number {
   if (exception instanceof HttpException) {
@@ -239,7 +240,7 @@ async function bootstrap() {
       if (!origin) return callback(null, true);
 
       const normalized = stripOriginSlash(origin);
-      if (allowedOrigins.includes(normalized)) {
+      if (isOriginAllowed(origin, allowedOrigins, envConfig.NODE_ENV !== 'production')) {
         callback(null, true);
       } else {
         logger.warn(
@@ -255,7 +256,6 @@ async function bootstrap() {
       'Authorization',
       'X-Requested-With',
       'X-Request-ID',
-      'x-ton-escrow-ingest',
     ],
     exposedHeaders: ['X-Request-Id', 'X-RateLimit-Limit', 'X-RateLimit-Remaining', 'X-Total-Count'],
     maxAge: 86400, // 24 hours
@@ -325,21 +325,6 @@ async function bootstrap() {
     })
     .addTag('auth', 'Authentication endpoints')
     .addTag('profiles', 'Model profile management')
-    .addTag('bookings', 'Booking management')
-    .addTag('escrow', 'Escrow payments')
-    .addTag(
-      'TON USDT escrow',
-      'Jetton USDT на TON: intent, ingest, статус по брони, release/refund (admin)',
-    )
-    .addApiKey(
-      {
-        type: 'apiKey',
-        name: 'x-ton-escrow-ingest',
-        in: 'header',
-        description: 'Секрет TON_ESCROW_INGEST_SECRET для POST /escrow/ton/deposit',
-      },
-      'ton-escrow-ingest',
-    )
     .addTag('users', 'User management')
     .build();
 
