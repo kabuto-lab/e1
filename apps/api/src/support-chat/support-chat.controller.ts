@@ -5,6 +5,7 @@ import type { Request, Response } from 'express';
 import { JwtAuthGuard, type RequestWithUser } from '../auth/guards/jwt-auth.guard';
 import { Role, Roles, RolesGuard } from '../auth/guards/roles.guard';
 import { Throttle } from '../security/rate-limit.config';
+import { isOriginAllowed } from '../security/origin-matcher';
 import { SUPPORT_SESSION_SECONDS, SupportChatService } from './support-chat.service';
 import { SupportOperatorGuard } from './support-operator.guard';
 
@@ -34,14 +35,8 @@ export function assertSupportOrigin(origin: string | undefined, production: bool
             && !parsed.username && !parsed.password && !parsed.search && !parsed.hash && parsed.pathname === '/') allowed.add(parsed.origin);
       } catch { /* Invalid development configuration does not widen access. */ }
     }
-    // Dev-туннели (например, ngrok): берём только явно перечисленные origin из ALLOWED_ORIGINS.
-    for (const value of extraOrigins ?? []) {
-      try {
-        const parsed = new URL(value.trim());
-        if ((parsed.protocol === 'https:' || parsed.protocol === 'http:')
-            && !parsed.username && !parsed.password && !parsed.search && !parsed.hash && parsed.pathname === '/') allowed.add(parsed.origin);
-      } catch { /* Ignore malformed entries. */ }
-    }
+    // Dev-туннели (например, ngrok): точные origin и wildcard-паттерны из ALLOWED_ORIGINS.
+    if (isOriginAllowed(origin, extraOrigins ?? [], true)) return;
   }
   if (!origin || !allowed.has(origin)) throw new ForbiddenException('Откройте чат на сайте MyMuse и повторите запрос.');
 }

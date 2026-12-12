@@ -52,6 +52,7 @@ import { AppModule } from './app.module';
 import { Response, Request } from 'express';
 import { validateEnv } from './config/validation.schema';
 import { getHelmetConfig } from './security/helmet.config';
+import { isOriginAllowed } from './security/origin-matcher';
 
 function resolveHttpStatus(exception: unknown): number {
   if (exception instanceof HttpException) {
@@ -239,7 +240,7 @@ async function bootstrap() {
       if (!origin) return callback(null, true);
 
       const normalized = stripOriginSlash(origin);
-      if (allowedOrigins.includes(normalized)) {
+      if (isOriginAllowed(origin, allowedOrigins, envConfig.NODE_ENV !== 'production')) {
         callback(null, true);
       } else {
         logger.warn(

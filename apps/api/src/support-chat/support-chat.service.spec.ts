@@ -262,11 +262,12 @@ describe('Support chat HTTP boundaries', () => {
     expect(() => assertSupportOrigin('http://localhost:5173', false, 'http://localhost:5173')).not.toThrow();
     expect(() => assertSupportOrigin('https://evil.example', false, 'https://evil.example')).toThrow();
   });
-  it('allows explicitly listed dev tunnel origins from ALLOWED_ORIGINS only outside production', () => {
-    const extra = ['https://15f4-31-130-130-17.ngrok-free.app', 'not a url'];
+  it('allows explicitly listed dev tunnel origins and wildcards from ALLOWED_ORIGINS only outside production', () => {
+    const extra = ['https://15f4-31-130-130-17.ngrok-free.app', 'https://*.ngrok.app', 'not a url'];
     expect(() => assertSupportOrigin('https://15f4-31-130-130-17.ngrok-free.app', false, undefined, extra)).not.toThrow();
+    expect(() => assertSupportOrigin('https://new-tunnel.ngrok.app', false, undefined, extra)).not.toThrow();
     expect(() => assertSupportOrigin('https://other.ngrok-free.app', false, undefined, extra)).toThrow();
-    expect(() => assertSupportOrigin('https://15f4-31-130-130-17.ngrok-free.app', true, undefined, extra)).toThrow();
+    expect(() => assertSupportOrigin('https://new-tunnel.ngrok.app', true, undefined, extra)).toThrow();
   });
   it('rejects duplicate or malformed cookies, never accepts a foreign cookie name', () => {
     expect(readSupportCookie(`other=123; __Host-mymuse_support=${TOKEN}`, '__Host-mymuse_support')).toBe(TOKEN);
