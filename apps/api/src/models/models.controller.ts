@@ -284,25 +284,6 @@ export class ModelsController {
   }
 
   /** Строго до @Get(':slug') */
-  @Get(':slug/contacts')
-  @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
-  @ApiOperation({
-    summary: 'Контакты менеджера по модели — только если есть funded/confirmed бронирование',
-  })
-  async getContacts(
-    @Param('slug') slug: string,
-    @Request() req: RequestWithUser,
-  ): Promise<{ contactTelegram: string | null; contactPhone: string | null; contactWhatsapp: string | null }> {
-    const userId = req.user!.userId;
-    const result = await this.modelsService.getContactsForUser(slug, userId);
-    if (!result) {
-      throw new ForbiddenException('Contacts are available only after escrow is funded');
-    }
-    return result;
-  }
-
-  /** Строго до @Get(':slug') */
   @Get(':id/telegram-availability')
   @ApiOperation({ summary: 'Есть ли у анкеты доступный relay-канал в Telegram (для disable кнопки на фронте)' })
   async getTelegramAvailability(@Param('id') id: string): Promise<{ available: boolean }> {

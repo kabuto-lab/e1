@@ -139,8 +139,6 @@ export const modelProfilesRelations = relations(modelProfiles, ({ one, many }) =
     fields: [modelProfiles.managerId],
     references: [users.id],
   }),
-  bookings: many(bookings),
-  reviews: many(reviews),
   mediaFiles: many(mediaFiles),
 }));
 
@@ -149,6 +147,4 @@ export type ModelProfile = typeof modelProfiles.$inferSelect;
 export type NewModelProfile = typeof modelProfiles.$inferInsert;
 
 // Forward imports for relations
-import { bookings } from './bookings';
-import { reviews } from './reviews';
 import { mediaFiles } from './media';

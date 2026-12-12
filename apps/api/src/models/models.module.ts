@@ -4,7 +4,6 @@
 
 import { Module } from '@nestjs/common';
 import { AuthGuardsModule } from '../auth/guards/auth-guards.module';
-import { ReviewsModule } from '../reviews/reviews.module';
 import { MediaModule } from '../media/media.module';
 import { UsersModule } from '../users/users.module';
 import { ModelsService } from './models.service';
@@ -16,7 +15,7 @@ import { TelegramRelayModule } from '../telegram-relay/telegram-relay.module';
 import { EmployeesModule } from '../employees/employees.module';
 
 @Module({
-  imports: [AuthGuardsModule, ReviewsModule, MediaModule, UsersModule, TelegramRelayModule, EmployeesModule],
+  imports: [AuthGuardsModule, MediaModule, UsersModule, TelegramRelayModule, EmployeesModule],
   providers: [ModelsService, ModerationService],
   controllers: [ModelsController, AdminModelProgramsController, ModerationController],
   exports: [ModelsService],

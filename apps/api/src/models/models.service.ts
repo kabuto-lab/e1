@@ -10,8 +10,6 @@ import {
   modelProfiles,
   modelPrograms,
   modelProfilePrograms,
-  bookings,
-  escrowTransactions,
   users,
   employeeProfiles,
   userTelegramAccounts,
@@ -725,20 +723,6 @@ export class ModelsService {
    * Удалить профиль
    */
   async deleteProfile(id: string): Promise<void> {
-    // Брони без эскроу-транзакций (draft/declined/cancelled-до-оплаты) каскадно удалятся вместе
-    // с анкетой. Брони, по которым уже шли деньги, — нет: финансовая история должна сохраниться,
-    // поэтому наличие хотя бы одной такой брони блокирует удаление анкеты целиком.
-    const [{ value: transactedBookings }] = await this.db
-      .select({ value: count() })
-      .from(bookings)
-      .innerJoin(escrowTransactions, eq(escrowTransactions.bookingId, bookings.id))
-      .where(eq(bookings.modelId, id));
-    if (Number(transactedBookings) > 0) {
-      throw new ConflictException(
-        'Нельзя удалить анкету — по её броням проходили эскроу-транзакции (финансовая история должна сохраниться). Снимите анкету с публикации вместо удаления.',
-      );
-    }
-
     const deleted = await this.db.delete(modelProfiles).where(eq(modelProfiles.id, id)).returning();
     if (!deleted || deleted.length === 0) {
       throw new NotFoundException('Profile not found');
@@ -768,55 +752,6 @@ export class ModelsService {
       online:   Number(row.online),
       verified: Number(row.verified),
       elite:    Number(row.elite),
-    };
-  }
-
-  /**
-   * Контакты менеджера — только если у пользователя есть funded/confirmed бронирование для этой модели
-   */
-  async getContactsForUser(
-    slug: string,
-    userId: string,
-  ): Promise<{ contactTelegram: string | null; contactPhone: string | null; contactWhatsapp: string | null; contactEmail: string | null } | null> {
-    const profile = await this.findBySlugPublic(slug);
-    if (!profile) return null;
-
-    // Ищем бронирование этого клиента для этой модели с нужным статусом.
-    // 'completed' сюда намеренно не входит — как только встреча завершена (см. release()
-    // в TbankEscrowService/TonEscrowService, который ставит booking → completed), контакты
-    // больше не нужны и скрываются, даже если бронь не отменялась/не возвращалась.
-    const UNLOCKED_BOOKING_STATUSES = ['escrow_funded', 'confirmed', 'in_progress'];
-    const userBookings = await this.db
-      .select({ id: bookings.id, status: bookings.status })
-      .from(bookings)
-      .where(and(eq(bookings.clientId, userId), eq(bookings.modelId, profile.id)))
-      .limit(20);
-
-    const hasFundedBooking = userBookings.some((b: any) =>
-      UNLOCKED_BOOKING_STATUSES.includes(b.status),
-    );
-
-    // Если нет подходящего бронирования — проверяем через escrow напрямую
-    if (!hasFundedBooking) {
-      // Дополнительно ищем через escrow_transactions (для TON: статус funded+).
-      // 'released' сюда не входит — это уже завершённая встреча (см. комментарий выше).
-      const FUNDED_ESCROW = ['funded', 'hold_period', 'disputed_hold'];
-      const escrows = await this.db
-        .select({ status: escrowTransactions.status, bookingId: escrowTransactions.bookingId })
-        .from(escrowTransactions)
-        .innerJoin(bookings, eq(escrowTransactions.bookingId, bookings.id))
-        .where(and(eq(bookings.clientId, userId), eq(bookings.modelId, profile.id)))
-        .limit(20);
-
-      const hasFundedEscrow = escrows.some((e: any) => FUNDED_ESCROW.includes(e.status));
-      if (!hasFundedEscrow) return null;
-    }
-
-    return {
-      contactTelegram: (profile as any).contactTelegram ?? null,
-      contactPhone: (profile as any).contactPhone ?? null,
-      contactWhatsapp: (profile as any).contactWhatsapp ?? null,
-      contactEmail: (profile as any).contactEmail ?? null,
     };
   }
 }

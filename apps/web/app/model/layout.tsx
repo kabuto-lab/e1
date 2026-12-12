@@ -17,7 +17,6 @@ import {
   Home,
   Radio,
   MessageSquare,
-  Quote,
   BarChart3,
   LifeBuoy,
 } from 'lucide-react';
@@ -29,7 +28,6 @@ const NAV: { href: string; label: string; icon: React.ElementType; exact?: boole
   { href: '/model/photos', label: 'Фото', icon: Images },
   { href: '/model/status', label: 'Статус', icon: Radio },
   { href: '/model/stats', label: 'Статистика', icon: BarChart3 },
-  { href: '/model/reviews', label: 'Отзывы', icon: Quote },
   { href: '/model/messages', label: 'Сообщения', icon: MessageSquare },
   { href: '/model/settings', label: 'Настройки', icon: Settings },
 ];

@@ -77,36 +77,6 @@ export const Catalog = ({ initialCatalog }: IProps) => {
         };
     }, [isMassage.enabled]);
 
-    /** Ключ по id анкет: эффект ниже сам обновляет catalogPreview (reviewCount), поэтому от массива целиком зависеть нельзя — будет бесконечный цикл. */
-    const catalogPreviewIdsKey = catalogPreview.map((row) => row.id).join(',');
-
-    useEffect(() => {
-        if (isMassage.enabled || !catalogPreviewIdsKey) return;
-        let cancelled = false;
-
-        Promise.all(
-            catalogPreviewIdsKey.split(',').map(async (id) => {
-                try {
-                    const reviews = await api.getPublicModelReviews(id, 1);
-                    return [id, reviews.totalReviews] as const;
-                } catch {
-                    return [id, 0] as const;
-                }
-            }),
-        ).then((counts) => {
-            if (cancelled) return;
-            const reviewCounts = new Map(counts);
-            setCatalogPreview((current) => current.map((row) => ({
-                ...row,
-                reviewCount: reviewCounts.get(row.id) || 0,
-            })));
-        });
-
-        return () => {
-            cancelled = true;
-        };
-    }, [catalogPreviewIdsKey, isMassage.enabled]);
-
       useEffect(() => {
         if (!isMassage.enabled) return;
         let cancelled = false;
@@ -265,9 +235,6 @@ export const Catalog = ({ initialCatalog }: IProps) => {
                     ) : null}
                     {model.rateHourly != null && Number(model.rateHourly) > 0 ? (
                         <p className="mt-3 font-display text-sm font-semibold text-white">{formatPrice(model.rateHourly)} ₽ / час</p>
-                    ) : null}
-                    {model.reviewCount ? (
-                        <p className="mt-1 font-body text-xs text-white/50">Отзывы · {model.reviewCount}</p>
                     ) : null}
                                 </div>
                             </Link>

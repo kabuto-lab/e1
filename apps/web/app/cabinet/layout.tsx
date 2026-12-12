@@ -10,7 +10,6 @@ import { api } from '@/lib/api-client';
 import {
   Home,
   Heart,
-  Quote,
   MessageSquare,
   Settings,
   LogOut,
@@ -28,7 +27,6 @@ const NAV = [
   { href: '/cabinet', label: 'Главная', icon: Home },
   { href: '/cabinet/profile', label: 'Профиль', icon: User },
   { href: '/cabinet/favorites', label: 'Избранное', icon: Heart },
-  { href: '/cabinet/reviews', label: 'Отзывы', icon: Quote },
   { href: '/cabinet/messages', label: 'Сообщения', icon: MessageSquare },
   { href: '/cabinet/settings', label: 'Настройки', icon: Settings },
 ] as const;

@@ -325,28 +325,6 @@ export async function authFetch(url: string, init?: RequestInit): Promise<Respon
   return res;
 }
 
-export interface ReviewRecord {
-  id: string;
-  clientId: string;
-  modelId: string;
-  modelName?: string;
-  modelSlug?: string | null;
-  bookingId: string | null;
-  rating: number;
-  comment: string | null;
-  characteristics: string[] | null;
-  isPublic: boolean | null;
-  isVerified: boolean | null;
-  moderationStatus: 'pending' | 'approved' | 'rejected';
-  moderationReason: string | null;
-  complaintStatus: 'none' | 'open' | 'resolved';
-  complaintReason: string | null;
-  complaintComment: string | null;
-  complaintResolution: 'dismissed' | 'redacted' | 'deleted' | null;
-  createdAt: string;
-  updatedAt: string;
-}
-
 // API Client
 export const api = {
   // ============================================
@@ -788,8 +766,6 @@ export const api = {
   async getModerationQueue(): Promise<{
     profiles: unknown[];
     media: unknown[];
-    reviews: unknown[];
-    disputedReviews: unknown[];
   }> {
     const response = await authFetch(apiUrl('/models/moderation/queue'));
     return handleResponse(response);
@@ -826,33 +802,6 @@ export const api = {
     return handleResponse(response);
   },
 
-  async moderateReview(
-    reviewId: string,
-    moderationStatus: 'approved' | 'rejected',
-    moderationReason?: string,
-  ): Promise<unknown> {
-    const response = await authFetch(apiUrl(`/models/moderation/reviews/${reviewId}`), {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ moderationStatus, moderationReason }),
-    });
-    return handleResponse(response);
-  },
-
-  /** Разрешить жалобу модели на отзыв (admin/manager/moderator). */
-  async resolveReviewComplaint(
-    reviewId: string,
-    resolution: 'dismissed' | 'redacted' | 'deleted',
-    redactedComment?: string,
-  ): Promise<unknown> {
-    const response = await authFetch(apiUrl(`/models/moderation/reviews/${reviewId}/complaint`), {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ resolution, redactedComment }),
-    });
-    return handleResponse(response);
-  },
-
   async approveProfileMedia(mediaId: string): Promise<unknown> {
     const response = await authFetch(apiUrl(`/profiles/media/${mediaId}/approve`), {
       method: 'PUT',
@@ -868,72 +817,6 @@ export const api = {
         moderationStatus: 'rejected' as const,
         moderationReason: moderationReason || 'Content violates guidelines',
       }),
-    });
-    return handleResponse(response);
-  },
-
-  /** Отзывы по модели (JWT + refresh как у остального дашборда). */
-  async getModelReviews(
-    modelId: string,
-    limit = 100,
-  ): Promise<
-    | { accessMode: 'list'; reviews: unknown[] }
-    | { accessMode: 'summary'; averageRating: string; totalReviews: number }
-    | null
-  > {
-    const response = await authFetch(apiUrl(`/reviews/model/${modelId}?limit=${limit}`));
-    if (response.status === 401 || response.status === 403) return null;
-    if (!response.ok) return null;
-    return response.json();
-  },
-
-  /** Публичные одобренные отзывы модели (для анкеты; без JWT, доступно гостям). */
-  async getPublicModelReviews(modelId: string, limit = 20): Promise<{
-    averageRating: string;
-    totalReviews: number;
-    reviews: Array<{
-      id: string;
-      rating: number;
-      comment: string | null;
-      characteristics: string[];
-      isVerified: boolean;
-      createdAt: string;
-      clientLabel: string;
-    }>;
-  }> {
-    const response = await fetch(apiUrl(`/reviews/public/model/${modelId}?limit=${limit}`));
-    return handleResponse(response);
-  },
-
-  /** Отзывы, оставленные текущим клиентом (для его личного кабинета). */
-  async getMyReviews(): Promise<ReviewRecord[]> {
-    const response = await authFetch(apiUrl('/reviews/my'));
-    return handleResponse(response);
-  },
-
-  /** Оставить отзыв после завершённой встречи (client). */
-  async createReview(data: {
-    bookingId: string;
-    modelId: string;
-    rating: number;
-    comment?: string;
-    characteristics?: string[];
-    isAnonymous?: boolean;
-  }): Promise<ReviewRecord> {
-    const response = await authFetch(apiUrl('/reviews'), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data),
-    });
-    return handleResponse(response);
-  },
-
-  /** Пожаловаться на отзыв о себе (model). */
-  async fileReviewComplaint(reviewId: string, reason: string, comment?: string): Promise<ReviewRecord> {
-    const response = await authFetch(apiUrl(`/reviews/${reviewId}/complaint`), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ reason, comment }),
     });
     return handleResponse(response);
   },

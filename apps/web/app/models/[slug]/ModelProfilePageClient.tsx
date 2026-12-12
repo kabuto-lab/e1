@@ -1,17 +1,14 @@
 'use client';
 
 import Image from 'next/image';
-import { useState, useEffect, useRef, useCallback, type ReactNode } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Header } from '@/components/Header';
 import { apiUrl } from '@/lib/api-url';
 import api from '@/lib/api-client';
-import { agencyReviewsApi } from '@/lib/agency-reviews-api';
-import { isConfirmedBookingReview, loadProfileReviewCatalog, stripAgencySuffix } from '@/lib/agency-reviews';
 import { useAuth } from '@/components/AuthProvider';
 import { ModelFavoriteButton } from '@/components/ModelFavoriteButton';
-import { REVIEW_CHARACTERISTICS } from '@/lib/review-characteristics';
 import { Cake, Check, Clock, Copy, Heart, MapPin, MessageCircle, MessageSquare, Pencil, Phone, Play, Ruler, Send, Weight, X } from 'lucide-react';
 import { normalizeMaxUrl, normalizeTelegramUrl, normalizeWhatsappUrl } from '@/lib/model-contacts';
 import { Footer } from '@/components/Footer';
@@ -66,25 +63,6 @@ interface ModelProfile {
     sortOrder?: number;
     fileType?: string;
   }>;
-}
-
-interface ApiReview {
-  id: string;
-  rating: number;
-  comment?: string | null;
-  characteristics?: string[];
-  isVerified?: boolean;
-  isAgent?: boolean;
-  clientLabel?: string;
-  createdAt: string;
-  moderationStatus?: 'pending' | 'approved' | 'rejected' | null;
-}
-
-interface ModelReviewsApi {
-  averageRating: string;
-  totalReviews: number;
-  reviews: ApiReview[];
-  canManageAgencyReviews?: boolean;
 }
 
 const MOBILE_GALLERY_PAGE_SIZE = 6;
@@ -175,10 +153,6 @@ export function ModelProfilePageClient({
   const [error, setError] = useState<string | null>(null);
   const [activePhoto, setActivePhoto] = useState(0);
   const [videoLightboxUrl, setVideoLightboxUrl] = useState<string | null>(null);
-  const [reviewPayload, setReviewPayload] = useState<ModelReviewsApi | null>(null);
-  /** Роль из JWT — для формы отзыва агентства и кнопок правки/удаления (права проверяет сервер). */
-  const [viewerRole, setViewerRole] = useState<string | null>(null);
-  const [editingReview, setEditingReview] = useState<ApiReview | null>(null);
   const [revealedPhone, setRevealedPhone] = useState<string | null>(null);
   const [phoneRequested, setPhoneRequested] = useState(false);
   const [phoneLoading, setPhoneLoading] = useState(false);
@@ -369,71 +343,6 @@ export function ModelProfilePageClient({
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
   }, [lightboxOpen, videoLightboxUrl, closeProfileView]);
-
-
-  const reviewsRequest = useRef(0);
-  /** Гостям только одобренные; сотрудникам — ещё свои ожидающие агентские отзывы. */
-  const reloadReviews = useCallback(async () => {
-    if (!profile?.id) return;
-    const request = ++reviewsRequest.current;
-    try {
-      const data = await loadProfileReviewCatalog(profile.id, viewerRole, agencyReviewsApi);
-      if (request === reviewsRequest.current) setReviewPayload(data);
-    } catch {
-      if (request === reviewsRequest.current) setReviewPayload(null);
-    }
-  }, [profile?.id, viewerRole]);
-
-  useEffect(() => {
-    reloadReviews();
-  }, [reloadReviews]);
-
-  const showReviewsUi = reviewPayload !== null;
-  const listReviews = reviewPayload?.reviews ?? [];
-
-  useEffect(() => {
-    try {
-      const raw = localStorage.getItem('accessToken');
-      if (!raw) {
-        setViewerRole(null);
-        return;
-      }
-      const token = raw.replace(/^"|"$/g, '');
-      const payload = JSON.parse(atob(token.split('.')[1])) as { role?: string };
-      setViewerRole(payload.role ?? null);
-    } catch {
-      setViewerRole(null);
-    }
-  }, []);
-
-  const staffReviewer = viewerRole !== null && AGENCY_REVIEW_ROLES.has(viewerRole)
-    && reviewPayload?.canManageAgencyReviews === true;
-
-  const handleDeleteReview = useCallback(
-    async (review: ApiReview) => {
-      if (!window.confirm('Удалить отзыв?')) return;
-      try {
-        await agencyReviewsApi.deleteReview(review.id);
-        if (editingReview?.id === review.id) setEditingReview(null);
-        await reloadReviews();
-      } catch (e: unknown) {
-        window.alert(e instanceof Error ? e.message : 'Не удалось удалить отзыв');
-      }
-    },
-    [editingReview?.id, reloadReviews],
-  );
-
-  const reviewActions = staffReviewer
-    ? {
-        onEdit: (r: ApiReview) => setEditingReview(r),
-        onDelete: viewerRole === 'admin' ? handleDeleteReview : undefined,
-      }
-    : undefined;
-
-  const handleReviewSaved = useCallback(() => {
-    setEditingReview(null);
-    void reloadReviews();
-  }, [reloadReviews]);
 
 
   /** Модель, просматривающая свою собственную анкету, не должна видеть кнопки связи и показа телефона. */
@@ -931,40 +840,6 @@ export function ModelProfilePageClient({
     );
   };
 
-  const renderReviews = (variant: 'sidebar' | 'mobile') => {
-    if (!showReviewsUi) return null;
-    return (
-      <section id="model-reviews" aria-label="Отзывы">
-        <div className="mb-4 flex items-center justify-between gap-3">
-          <h2 className="pub-text font-body text-[21px] font-medium">Отзывы</h2>
-          {reviewPayload && Number(reviewPayload.totalReviews) > 0 ? (
-            <span className="pub-text-muted font-body text-sm">
-              ★ <span className="pub-gold font-semibold">{reviewPayload.averageRating}</span> · {reviewPayload.totalReviews}
-            </span>
-          ) : null}
-        </div>
-        <PublicReviewsSection
-          reviews={listReviews}
-          showTitle={false}
-          actions={reviewActions}
-          staffComposer={
-            staffReviewer ? (
-              <StaffReviewComposer
-                key={editingReview?.id ?? 'new'}
-                modelId={profile.id}
-                viewerRole={viewerRole}
-                editing={editingReview}
-                onSaved={handleReviewSaved}
-                onCancelEdit={() => setEditingReview(null)}
-                variant={variant}
-              />
-            ) : null
-          }
-        />
-      </section>
-    );
-  };
-
   return (
     <div className="pub-page min-h-[100dvh]">
       <Header
@@ -1100,7 +975,6 @@ export function ModelProfilePageClient({
               ) : null}
 
               {showProgramsUi ? <div className="mt-8">{renderPrograms()}</div> : null}
-              {showReviewsUi ? <div className="mt-8">{renderReviews('sidebar')}</div> : null}
             </div>
           </div>
         </div>
@@ -1284,7 +1158,6 @@ export function ModelProfilePageClient({
             ) : null}
 
             {showProgramsUi ? <div className="pub-border border-t pt-5">{renderPrograms()}</div> : null}
-            {showReviewsUi ? <div className="pub-border border-t pt-5">{renderReviews('mobile')}</div> : null}
           </div>
         </div>
 
@@ -1327,105 +1200,6 @@ export function ModelProfilePageClient({
         </div>
       )}
     </div>
-  );
-}
-
-/** Роли, которые пишут отзывы агентства (область — своя анкета и т.п. — проверяет сервер). */
-const AGENCY_REVIEW_ROLES = new Set(['admin', 'moderator', 'manager', 'employee']);
-
-function PublicReviewsSection({
-  id,
-  reviews,
-  className,
-  showTitle = true,
-  staffComposer,
-  actions,
-}: {
-  id?: string;
-  reviews: ApiReview[];
-  className?: string;
-  showTitle?: boolean;
-  staffComposer?: ReactNode;
-  /** Кнопки на карточках отзывов агентства; onDelete — только для admin. */
-  actions?: { onEdit: (r: ApiReview) => void; onDelete?: (r: ApiReview) => void };
-}) {
-  return (
-    <section id={id} className={className} aria-label="Отзывы">
-      {showTitle ? (
-        <h3 className="font-display mb-3 text-[11px] font-bold uppercase tracking-[0.12em] text-white/45">Отзывы</h3>
-      ) : null}
-      {reviews.length === 0 ? (
-        <p className="font-body text-xs text-white/35">Пока нет отзывов.</p>
-      ) : (
-        <ul className="flex flex-col gap-2.5">
-          {reviews.map((r) => (
-            <li key={r.id} className="flex flex-col gap-1.5 pub-border pub-tile rounded-xl border px-3 py-2.5">
-              <div className="flex shrink-0 items-center justify-between gap-1.5">
-                <span className="font-body text-[11px] font-medium pub-text-muted">{r.clientLabel ?? 'Клиент'}</span>
-                <div className="flex items-center gap-1.5">
-                  {r.moderationStatus && r.moderationStatus !== 'approved' ? (
-                    <span className="rounded px-1 py-px font-body text-[8px] font-semibold uppercase text-amber-300/90">
-                      {r.moderationStatus === 'pending' ? 'модер.' : r.moderationStatus}
-                    </span>
-                  ) : null}
-                  <time className="font-body text-[10px] tabular-nums text-white/30" dateTime={r.createdAt}>
-                    {new Date(r.createdAt).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' })}
-                  </time>
-                </div>
-              </div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] leading-none tracking-tight" aria-hidden>
-                  {Array.from({ length: 5 }, (_, i) => (
-                    <span key={i} className={i < Math.min(5, Math.max(0, r.rating)) ? 'text-[#d4af37]' : 'pub-text-faint'}>
-                      ★
-                    </span>
-                  ))}
-                </span>
-                {/* У отзывов агентства брони нет — бейдж бронирования не показываем. */}
-                {isConfirmedBookingReview(r) ? (
-                  <span className="rounded-full bg-emerald-400/10 px-1.5 py-0.5 font-body text-[8px] font-medium uppercase tracking-wide text-emerald-300">
-                    Подтверждённое бронирование
-                  </span>
-                ) : null}
-              </div>
-              {r.comment?.trim() ? (
-                <p className="font-body text-[13px] leading-snug pub-text-2 line-clamp-4">{r.comment.trim()}</p>
-              ) : null}
-              {r.characteristics && r.characteristics.length > 0 ? (
-                <div className="flex flex-wrap gap-1">
-                  {r.characteristics.map((c) => (
-                    <span key={c} className="rounded-full border pub-border pub-text-muted px-2 py-0.5 font-body text-[10px]">
-                      {REVIEW_CHARACTERISTICS.find((rc) => rc.value === c)?.label ?? c}
-                    </span>
-                  ))}
-                </div>
-              ) : null}
-              {r.isAgent && actions ? (
-                <div className="flex justify-end gap-3 pt-0.5">
-                  <button
-                    type="button"
-                    onClick={() => actions.onEdit(r)}
-                    className="font-body text-[10px] font-medium text-[#d4af37]/80 transition-colors duration-200 hover:text-[#d4af37]"
-                  >
-                    Редактировать
-                  </button>
-                  {actions.onDelete ? (
-                    <button
-                      type="button"
-                      onClick={() => actions.onDelete?.(r)}
-                      className="font-body text-[10px] font-medium text-red-400/70 transition-colors duration-200 hover:text-red-400"
-                    >
-                      Удалить
-                    </button>
-                  ) : null}
-                </div>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-      )}
-      {staffComposer}
-    </section>
   );
 }
 
@@ -1510,191 +1284,6 @@ function Lightbox({
           ›
         </button>
       )}
-    </div>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/*  Staff review composer                                              */
-/* ------------------------------------------------------------------ */
-
-/** Сегодня в локальном часовом поясе — YYYY-MM-DD для <input type="date">. */
-function localTodayIso(): string {
-  const d = new Date();
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
-
-function StaffReviewComposer({
-  modelId,
-  viewerRole,
-  editing,
-  onSaved,
-  onCancelEdit,
-  variant,
-}: {
-  modelId: string;
-  viewerRole: string | null;
-  editing: ApiReview | null;
-  onSaved: () => void;
-  onCancelEdit: () => void;
-  variant: 'sidebar' | 'mobile';
-}) {
-  const today = localTodayIso();
-  const [authorName, setAuthorName] = useState(() => (editing ? stripAgencySuffix(editing.clientLabel) : ''));
-  const [rating, setRating] = useState(() => editing?.rating ?? 5);
-  const [comment, setComment] = useState(() => editing?.comment ?? '');
-  const [characteristics, setCharacteristics] = useState<string[]>(() => editing?.characteristics ?? []);
-  const [reviewDate, setReviewDate] = useState(() => (editing ? editing.createdAt.slice(0, 10) : today));
-  const [busy, setBusy] = useState(false);
-  const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
-  const boxRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (editing) boxRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  }, [editing]);
-
-  const publishesImmediately = viewerRole === 'admin' || viewerRole === 'moderator';
-
-  const toggleCharacteristic = (value: string) =>
-    setCharacteristics((prev) => (prev.includes(value) ? prev.filter((c) => c !== value) : [...prev, value]));
-
-  const submit = async () => {
-    if (!authorName.trim()) {
-      setFeedback({ ok: false, text: 'Укажите имя' });
-      return;
-    }
-    if (!reviewDate || reviewDate > today) {
-      setFeedback({ ok: false, text: 'Дата не может быть в будущем' });
-      return;
-    }
-    setBusy(true);
-    setFeedback(null);
-    const payload = {
-      authorName: authorName.trim(),
-      rating,
-      comment: comment.trim(),
-      characteristics,
-      reviewDate,
-    };
-    try {
-      if (editing) {
-        await agencyReviewsApi.updateStaffReview(editing.id, payload);
-      } else {
-        await agencyReviewsApi.createStaffReview({ ...payload, modelId });
-        setAuthorName('');
-        setComment('');
-        setRating(5);
-        setCharacteristics([]);
-        setReviewDate(today);
-      }
-      setFeedback({ ok: true, text: publishesImmediately ? 'Опубликовано' : 'Отправлено на модерацию' });
-      onSaved();
-    } catch (e: unknown) {
-      setFeedback({ ok: false, text: e instanceof Error ? e.message : 'Не удалось сохранить отзыв' });
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const box =
-    variant === 'sidebar'
-      ? 'mt-3 pub-border border-t pt-3'
-      : 'mt-4 pub-border border-t pt-4';
-  const field =
-    'w-full rounded-lg border border-white/[0.1] pub-border pub-surface-2 pub-text px-2.5 py-2 font-body text-[12px] placeholder:opacity-50 outline-none focus:border-[#d4af37]/40';
-
-  return (
-    <div ref={boxRef} className={box}>
-      <p className="mb-2 font-body text-[10px] font-medium uppercase tracking-wide text-[#d4af37]/80">
-        {editing ? 'Редактировать отзыв' : 'Добавить отзыв от агентства'}
-      </p>
-      <input
-        type="text"
-        value={authorName}
-        onChange={(e) => setAuthorName(e.target.value)}
-        maxLength={60}
-        placeholder="Ваше имя"
-        aria-label="Имя автора"
-        className={`mb-2 ${field}`}
-      />
-      <div className="mb-2 flex gap-1" role="group" aria-label="Оценка">
-        {[1, 2, 3, 4, 5].map((n) => (
-          <button
-            key={n}
-            type="button"
-            onClick={() => setRating(n)}
-            className={`h-8 min-w-[2rem] rounded font-body text-xs font-semibold transition-colors ${
-              n <= rating ? 'bg-[#d4af37]/25 text-[#d4af37]' : 'pub-pill pub-text-muted hover:opacity-80'
-            }`}
-            aria-pressed={n === rating}
-          >
-            {n}
-          </button>
-        ))}
-      </div>
-      <textarea
-        value={comment}
-        onChange={(e) => setComment(e.target.value)}
-        rows={3}
-        maxLength={2000}
-        placeholder="Текст отзыва…"
-        className={`mb-2 resize-none ${field}`}
-      />
-      <div className="mb-2 flex flex-wrap gap-1" role="group" aria-label="Характеристики">
-        {REVIEW_CHARACTERISTICS.map((c) => {
-          const active = characteristics.includes(c.value);
-          return (
-            <button
-              key={c.value}
-              type="button"
-              onClick={() => toggleCharacteristic(c.value)}
-              aria-pressed={active}
-              className={`rounded-full border px-2 py-0.5 font-body text-[10px] transition-colors duration-200 ${
-                active
-                  ? 'border-[#d4af37]/50 bg-[#d4af37]/15 text-[#d4af37]'
-                  : 'pub-border pub-text-muted hover:opacity-80'
-              }`}
-            >
-              {c.label}
-            </button>
-          );
-        })}
-      </div>
-      <label className="mb-2 block font-body text-[10px] pub-text-muted">
-        Дата отзыва
-        <input
-          type="date"
-          value={reviewDate}
-          max={today}
-          onChange={(e) => setReviewDate(e.target.value)}
-          className={`mt-1 [color-scheme:dark] ${field}`}
-        />
-      </label>
-      <button
-        type="button"
-        disabled={busy}
-        onClick={submit}
-        className="btn-primary w-full !py-2 !text-xs disabled:opacity-50"
-      >
-        <span className="site-header-cta-enter__label !text-xs">
-          {busy ? 'Сохранение…' : editing ? 'Сохранить изменения' : 'Опубликовать отзыв'}
-        </span>
-      </button>
-      {editing ? (
-        <button
-          type="button"
-          onClick={onCancelEdit}
-          className="mt-2 w-full font-body text-[11px] pub-text-muted transition-opacity duration-200 hover:opacity-100"
-        >
-          Отменить правку
-        </button>
-      ) : null}
-      {feedback ? (
-        <p className={`mt-2 font-body text-[11px] ${feedback.ok ? 'text-emerald-400/90' : 'text-red-400/90'}`}>
-          {feedback.text}
-        </p>
-      ) : null}
     </div>
   );
 }

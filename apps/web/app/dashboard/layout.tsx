@@ -178,9 +178,7 @@ function DashboardShell({ children }: { children: ReactNode }) {
           if (!cancelled) {
             setAdminModerationCount(
               (queue.profiles?.length ?? 0) +
-                (queue.media?.length ?? 0) +
-                (queue.reviews?.length ?? 0) +
-                (queue.disputedReviews?.length ?? 0),
+                (queue.media?.length ?? 0),
             );
           }
         } catch {

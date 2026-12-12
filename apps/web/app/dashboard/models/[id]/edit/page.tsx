@@ -21,8 +21,6 @@ import {
   ExternalLink,
   Trash2,
   Send,
-  Plus,
-  Pencil,
   ChevronLeft,
   ChevronDown,
   ChevronRight,
@@ -40,9 +38,6 @@ import { apiUrl } from '@/lib/api-url';
 import { useDashboardTheme } from '@/components/DashboardThemeContext';
 import { dashboardTone } from '@/lib/dashboard-tone';
 import { useAuth } from '@/components/AuthProvider';
-import { AgencyReviewDialog } from '@/components/AgencyReviewDialog';
-import { agencyReviewsApi } from '@/lib/agency-reviews-api';
-import { REVIEW_CHARACTERISTICS } from '@/lib/review-characteristics';
 import { ModelProfileMediaModal } from '@/components/ModelProfileMediaModal';
 import { SelectDropdown } from '@/components/SelectDropdown';
 import { buildCityOptions } from '@/lib/cities';
@@ -108,22 +103,8 @@ function mediaSnapshotOf(main: string, gallery: GalleryPhoto[], videos: GalleryV
   ].join('|');
 }
 
-interface ModelReviewRow {
-  id: string;
-  rating: number;
-  comment?: string | null;
-  createdAt: string;
-  moderationStatus?: 'pending' | 'approved' | 'rejected' | null;
-  isAgent?: boolean;
-  authorName?: string | null;
-  /** Коды характеристик (polite, punctual…) — подписи из REVIEW_CHARACTERISTICS. */
-  characteristics?: string[] | null;
-  /** Готовая подпись автора из /reviews/staff/model/:id («Пётр И.» или имя автора агентского отзыва). */
-  clientLabel?: string;
-}
 
 /** Агентские роли, которым доступна кнопка «Добавить отзыв» (область — своя анкета/команда — проверяет сервер). */
-const AGENCY_REVIEW_ROLES = new Set(['admin', 'moderator', 'manager', 'employee']);
 
 /** Слоты галереи: 10 основных + 20 дополнительных. Модульные константы — не зависят от рендера. */
 const GALLERY_SLOTS = 10;
@@ -149,20 +130,8 @@ export default function EditModelPage() {
   const [galleryLoadError, setGalleryLoadError] = useState<string | null>(null);
   const [uploadingCell, setUploadingCell] = useState<number | null>(null);
   const [previewPhotoIndex, setPreviewPhotoIndex] = useState(0);
-  const [modelReviews, setModelReviews] = useState<ModelReviewRow[]>([]);
-  const [reviewsHint, setReviewsHint] = useState<string | null>(null);
-  /** Увеличивается после публикации отзыва агентства — перезагружает блок «Отзывы». */
-  const [reviewsReloadKey, setReviewsReloadKey] = useState(0);
-  const [agencyReviewOpen, setAgencyReviewOpen] = useState(false);
   const [updatingAvailability, setUpdatingAvailability] = useState<AvailabilityStatus | null>(null);
-  const { user: authUser, loading: authLoading } = useAuth();
-  const canWriteAgencyReview = !!authUser?.role && AGENCY_REVIEW_ROLES.has(authUser.role);
-  /** DELETE /reviews/:id доступен только admin. */
-  const canDeleteAgencyReview = authUser?.role === 'admin';
-  const [deletingReviewId, setDeletingReviewId] = useState<string | null>(null);
-  /** Право править отзывы агентства на ЭТОЙ анкете — из ответа сервера (область: своя анкета/команда). */
-  const [canManageAgencyReviews, setCanManageAgencyReviews] = useState(false);
-  const [editingReview, setEditingReview] = useState<ModelReviewRow | null>(null);
+  const { user: authUser } = useAuth();
   const [mediaModalOpen, setMediaModalOpen] = useState(false);
   const [mediaModalSlot, setMediaModalSlot] = useState(0);
   const previewGalleryInitRef = useRef(false);
@@ -299,64 +268,6 @@ export default function EditModelPage() {
     if (slugEditing) slugInputRef.current?.focus();
   }, [slugEditing]);
 
-  useEffect(() => {
-    if (!modelId || authLoading) return;
-    let cancelled = false;
-    setReviewsHint(null);
-    api
-      .getModelReviews(modelId, 100)
-      .then((data) => {
-        if (cancelled) return;
-        if (data?.accessMode === 'list' && Array.isArray(data.reviews)) {
-          const rows = data.reviews as ModelReviewRow[];
-          setModelReviews(rows);
-          setReviewsHint(null);
-          // Имена авторов: /reviews/model/:id отдаёт сырые строки без имени клиента,
-          // готовые подписи берём из staff-каталога по id. Не удалось — список остаётся без имён.
-          agencyReviewsApi
-            .getStaffModelReviews(modelId, 100)
-            .then((catalog) => {
-              if (cancelled || !catalog) return;
-              setCanManageAgencyReviews(catalog.canManageAgencyReviews === true);
-              const labels = new Map(catalog.reviews.map((r) => [r.id, r.clientLabel]));
-              setModelReviews(rows.map((r) => ({ ...r, clientLabel: labels.get(r.id) ?? r.authorName ?? undefined })));
-            })
-            .catch(() => {});
-          return;
-        }
-        if (data?.accessMode === 'summary') {
-          setModelReviews([]);
-          setReviewsHint(
-            `По тарифу доступна только сводка: ${data.averageRating} / 5, отзывов: ${data.totalReviews}.`,
-          );
-          return;
-        }
-        setModelReviews([]);
-        setReviewsHint('Отзывы недоступны (войдите снова или проверьте роль / привязку менеджера к анкете).');
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setModelReviews([]);
-          setReviewsHint('Не удалось загрузить отзывы.');
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [modelId, authLoading, reviewsReloadKey]);
-
-  const handleDeleteAgencyReview = async (reviewId: string) => {
-    if (!window.confirm('Удалить отзыв? Это действие необратимо.')) return;
-    setDeletingReviewId(reviewId);
-    try {
-      await agencyReviewsApi.deleteReview(reviewId);
-      setReviewsReloadKey((k) => k + 1);
-    } catch (e: unknown) {
-      window.alert(e instanceof Error ? e.message : 'Не удалось удалить отзыв');
-    } finally {
-      setDeletingReviewId(null);
-    }
-  };
 
   const uploadPhoto = useCallback(async (file: File, cellIndex: number) => {
     setUploadingCell(cellIndex);
@@ -1400,141 +1311,6 @@ export default function EditModelPage() {
                 </section>
               </div>
 
-              <section
-                className={`${t.formSection} max-h-[min(520px,55vh)] overflow-y-auto xl:max-h-[calc(100dvh-8rem)]`}
-                aria-label="Отзывы о модели"
-              >
-                <div className="mb-3 flex items-center justify-between gap-2">
-                  <h2
-                    className={`text-xs font-bold uppercase tracking-wide ${L ? 'text-[#1d2327]' : 'text-gray-400'}`}
-                    style={L ? undefined : { fontFamily: 'Unbounded, sans-serif' }}
-                  >
-                    Отзывы
-                    <span className={`ml-2 font-body text-[10px] font-normal normal-case ${L ? 'text-[#646970]' : 'text-gray-500'}`}>
-                      ({modelReviews.length})
-                    </span>
-                  </h2>
-                  {canWriteAgencyReview ? (
-                    <button
-                      type="button"
-                      onClick={() => setAgencyReviewOpen(true)}
-                      className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 font-body text-[10px] font-medium transition-colors ${
-                        L
-                          ? 'border-[#2271b1] text-[#2271b1] hover:bg-[#f0f6fc]'
-                          : 'border-[#d4af37]/40 text-[#d4af37] hover:bg-[#d4af37]/10'
-                      }`}
-                    >
-                      <Plus className="h-3 w-3" />
-                      Добавить отзыв
-                    </button>
-                  ) : null}
-                </div>
-                {modelReviews.length === 0 ? (
-                  <p className={`text-[11px] leading-relaxed ${L ? 'text-[#646970]' : 'text-gray-500'}`}>
-                    {reviewsHint ?? 'Пока нет отзывов. Они появятся после первого завершённого бронирования.'}
-                  </p>
-                ) : (
-                  <ul className="flex flex-col gap-2">
-                    {modelReviews.map((r) => (
-                      <li
-                        key={r.id}
-                        className={`rounded-md border px-2 py-1.5 ${L ? 'border-[#dcdcde] bg-[#fcfcfc]' : 'border-white/[0.08] bg-black/25'}`}
-                      >
-                        <div className="mb-0.5 flex flex-wrap items-center justify-between gap-1">
-                          <span className="flex min-w-0 items-center gap-1.5">
-                            <span className="shrink-0 text-[10px] tracking-tight" aria-hidden>
-                              {Array.from({ length: 5 }, (_, i) => (
-                                <span key={i} className={i < Math.min(5, Math.max(0, r.rating)) ? (L ? 'text-[#b8941f]' : 'text-[#d4af37]') : L ? 'text-[#c3c4c7]' : 'text-white/12'}>
-                                  ★
-                                </span>
-                              ))}
-                            </span>
-                            {r.clientLabel ?? r.authorName ? (
-                              <span className={`truncate font-body text-[10px] ${L ? 'text-[#2c3338]' : 'text-gray-300'}`}>
-                                {r.clientLabel ?? r.authorName}
-                              </span>
-                            ) : null}
-                          </span>
-                          <span className="flex items-center gap-1.5">
-                            {r.moderationStatus ? (
-                              <span
-                                className={`rounded px-1 py-px font-body text-[8px] font-semibold uppercase ${
-                                  r.moderationStatus === 'approved'
-                                    ? L
-                                      ? 'bg-[#edfaef] text-[#00a32a]'
-                                      : 'bg-emerald-500/15 text-emerald-400'
-                                    : r.moderationStatus === 'pending'
-                                      ? L
-                                        ? 'bg-[#fcf9e8] text-[#996800]'
-                                        : 'bg-amber-500/15 text-amber-300'
-                                      : L
-                                        ? 'bg-[#fcf0f1] text-[#d63638]'
-                                        : 'bg-red-500/15 text-red-400'
-                                }`}
-                              >
-                                {r.moderationStatus === 'approved' ? 'ок' : r.moderationStatus === 'pending' ? 'ожид.' : 'откл.'}
-                              </span>
-                            ) : null}
-                            <time className={`font-body text-[9px] tabular-nums ${L ? 'text-[#646970]' : 'text-gray-500'}`} dateTime={r.createdAt}>
-                              {new Date(r.createdAt).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' })}
-                            </time>
-                            {canManageAgencyReviews && r.isAgent ? (
-                              <button
-                                type="button"
-                                onClick={() => setEditingReview(r)}
-                                className={`rounded p-0.5 transition-colors ${
-                                  L ? 'text-[#2271b1] hover:bg-[#f0f6fc]' : 'text-[#d4af37]/80 hover:bg-[#d4af37]/10 hover:text-[#d4af37]'
-                                }`}
-                                title="Редактировать отзыв"
-                                aria-label="Редактировать отзыв"
-                              >
-                                <Pencil className="h-3 w-3" />
-                              </button>
-                            ) : null}
-                            {canDeleteAgencyReview && r.isAgent ? (
-                              <button
-                                type="button"
-                                disabled={deletingReviewId === r.id}
-                                onClick={() => handleDeleteAgencyReview(r.id)}
-                                className={`rounded p-0.5 transition-colors disabled:opacity-50 ${
-                                  L ? 'text-[#d63638] hover:bg-[#fcf0f1]' : 'text-red-400/80 hover:bg-red-500/15 hover:text-red-300'
-                                }`}
-                                title="Удалить отзыв"
-                                aria-label="Удалить отзыв"
-                              >
-                                {deletingReviewId === r.id ? (
-                                  <Loader2 className="h-3 w-3 animate-spin" />
-                                ) : (
-                                  <Trash2 className="h-3 w-3" />
-                                )}
-                              </button>
-                            ) : null}
-                          </span>
-                        </div>
-                        {r.comment?.trim() ? (
-                          <p className={`line-clamp-3 text-[11px] leading-snug ${L ? 'text-[#2c3338]' : 'text-gray-300'}`}>{r.comment.trim()}</p>
-                        ) : (
-                          <p className={`text-[10px] italic ${L ? 'text-[#a7aaad]' : 'text-gray-600'}`}>Без текста</p>
-                        )}
-                        {r.characteristics && r.characteristics.length > 0 ? (
-                          <div className="mt-1 flex flex-wrap gap-1">
-                            {r.characteristics.map((c) => (
-                              <span
-                                key={c}
-                                className={`rounded-full border px-1.5 py-px font-body text-[9px] ${
-                                  L ? 'border-[#c3c4c7] text-[#50575e]' : 'border-white/[0.1] text-gray-400'
-                                }`}
-                              >
-                                {REVIEW_CHARACTERISTICS.find((rc) => rc.value === c)?.label ?? c}
-                              </span>
-                            ))}
-                          </div>
-                        ) : null}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </section>
             </div>
           </form>
 
@@ -1738,30 +1514,6 @@ export default function EditModelPage() {
         onUpload={handleModalUpload}
         onAssignFromLibrary={applyLibraryMediaToSlot}
       />
-      {agencyReviewOpen || editingReview ? (
-        <AgencyReviewDialog
-          key={editingReview?.id ?? 'new'}
-          modelId={modelId}
-          modelName={model?.displayName ?? ''}
-          editing={
-            editingReview
-              ? {
-                  id: editingReview.id,
-                  authorName: editingReview.authorName ?? editingReview.clientLabel ?? '',
-                  rating: editingReview.rating,
-                  comment: editingReview.comment,
-                  characteristics: editingReview.characteristics,
-                  createdAt: editingReview.createdAt,
-                }
-              : null
-          }
-          onClose={() => {
-            setAgencyReviewOpen(false);
-            setEditingReview(null);
-            setReviewsReloadKey((k) => k + 1);
-          }}
-        />
-      ) : null}
     </div>
   );
 }

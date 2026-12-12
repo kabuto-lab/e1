@@ -326,21 +326,6 @@ async function bootstrap() {
     })
     .addTag('auth', 'Authentication endpoints')
     .addTag('profiles', 'Model profile management')
-    .addTag('bookings', 'Booking management')
-    .addTag('escrow', 'Escrow payments')
-    .addTag(
-      'TON USDT escrow',
-      'Jetton USDT на TON: intent, ingest, статус по брони, release/refund (admin)',
-    )
-    .addApiKey(
-      {
-        type: 'apiKey',
-        name: 'x-ton-escrow-ingest',
-        in: 'header',
-        description: 'Секрет TON_ESCROW_INGEST_SECRET для POST /escrow/ton/deposit',
-      },
-      'ton-escrow-ingest',
-    )
     .addTag('users', 'User management')
     .build();
 

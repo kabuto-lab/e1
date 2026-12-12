@@ -147,17 +147,12 @@ export const users = pgTable(
 export const usersRelations = relations(users, ({ one, many }) => ({
   clientProfile: one(clientProfiles),
   modelProfile: one(modelProfiles),
-  bookingsAsClient: many(bookings, { relationName: 'client_bookings' }),
-  bookingsAsManager: many(bookings, { relationName: 'manager_bookings' }),
-  auditLogs: many(bookingAuditLogs),
   sessions: many(sessions),
 }));
 
 // Import for relations (will be resolved after all files created)
 import { clientProfiles } from './client-profiles';
 import { modelProfiles } from './model-profiles';
-import { bookings } from './bookings';
-import { bookingAuditLogs } from './audit';
 import { sessions } from './sessions';
 
 // Type exports

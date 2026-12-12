@@ -33,7 +33,6 @@ import { apiUrl } from '@/lib/api-url';
 import { useDashboardTheme } from '@/components/DashboardThemeContext';
 import { dashboardTone } from '@/lib/dashboard-tone';
 import { HeroImageSlider } from '@/components/HeroImageSlider';
-import { useAuth } from '@/components/AuthProvider';
 import { ModelProfileMediaModal } from '@/components/ModelProfileMediaModal';
 import { SelectDropdown } from '@/components/SelectDropdown';
 import { buildCityOptions } from '@/lib/cities';
@@ -79,14 +78,6 @@ interface GalleryPhoto {
 interface GalleryVideo {
   id: string;
   url: string;
-}
-
-interface ModelReviewRow {
-  id: string;
-  rating: number;
-  comment?: string | null;
-  createdAt: string;
-  moderationStatus?: 'pending' | 'approved' | 'rejected' | null;
 }
 
 function mediaSnapshotOf(main: string, gallery: GalleryPhoto[], videos: GalleryVideo[]) {
@@ -139,13 +130,10 @@ export default function CreateModelPage() {
   const [uploadingVideo, setUploadingVideo] = useState(false);
   const videoInputRef = useRef<HTMLInputElement>(null);
   const [previewPhotoIndex, setPreviewPhotoIndex] = useState(0);
-  const [modelReviews, setModelReviews] = useState<ModelReviewRow[]>([]);
-  const [reviewsHint, setReviewsHint] = useState<string | null>(null);
   const previewGalleryInitRef = useRef(false);
   const mediaBaselineRef = useRef<string | null>(null);
   const [mediaModalOpen, setMediaModalOpen] = useState(false);
   const [mediaModalSlot, setMediaModalSlot] = useState(0);
-  const { loading: authLoading } = useAuth();
 
   const {
     register,
@@ -193,46 +181,6 @@ export default function CreateModelPage() {
   useEffect(() => {
     previewGalleryInitRef.current = false;
   }, [createdId]);
-
-  useEffect(() => {
-    if (!createdId || authLoading) {
-      if (!createdId) {
-        setModelReviews([]);
-        setReviewsHint(null);
-      }
-      return;
-    }
-    let cancelled = false;
-    setReviewsHint(null);
-    api
-      .getModelReviews(createdId, 100)
-      .then((data) => {
-        if (cancelled) return;
-        if (data?.accessMode === 'list' && Array.isArray(data.reviews)) {
-          setModelReviews(data.reviews as ModelReviewRow[]);
-          setReviewsHint(null);
-          return;
-        }
-        if (data?.accessMode === 'summary') {
-          setModelReviews([]);
-          setReviewsHint(
-            `По тарифу доступна только сводка: ${data.averageRating} / 5, отзывов: ${data.totalReviews}.`,
-          );
-          return;
-        }
-        setModelReviews([]);
-        setReviewsHint('Отзывы недоступны (войдите снова или проверьте роль / привязку менеджера к анкете).');
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setModelReviews([]);
-          setReviewsHint('Не удалось загрузить отзывы.');
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [createdId, authLoading]);
 
   const refreshModel = useCallback(async (id: string): Promise<ModelProfile | null> => {
     try {
@@ -1389,104 +1337,6 @@ export default function CreateModelPage() {
                 </section>
               </div>
 
-              <section
-                className={`${t.formSection} max-h-[min(520px,55vh)] overflow-y-auto xl:max-h-[calc(100dvh-8rem)]`}
-                aria-label="Отзывы о модели"
-              >
-                <h2
-                  className={`mb-3 text-xs font-bold uppercase tracking-wide ${L ? 'text-[#1d2327]' : 'text-gray-400'}`}
-                  style={L ? undefined : { fontFamily: 'Unbounded, sans-serif' }}
-                >
-                  Отзывы
-                  {createdId ? (
-                    <span
-                      className={`ml-2 font-body text-[10px] font-normal normal-case ${L ? 'text-[#646970]' : 'text-gray-500'}`}
-                    >
-                      ({modelReviews.length})
-                    </span>
-                  ) : null}
-                </h2>
-                {!createdId ? (
-                  <p className={`text-[11px] leading-relaxed ${L ? 'text-[#646970]' : 'text-gray-500'}`}>
-                    После создания анкеты здесь появятся отзывы клиентов.
-                  </p>
-                ) : modelReviews.length === 0 ? (
-                  <p className={`text-[11px] leading-relaxed ${L ? 'text-[#646970]' : 'text-gray-500'}`}>
-                    {reviewsHint ?? 'Пока нет отзывов.'}
-                  </p>
-                ) : (
-                  <ul className="flex flex-col gap-2">
-                    {modelReviews.map((r) => (
-                      <li
-                        key={r.id}
-                        className={`rounded-md border px-2 py-1.5 ${L ? 'border-[#dcdcde] bg-[#fcfcfc]' : 'border-white/[0.08] bg-black/25'}`}
-                      >
-                        <div className="mb-0.5 flex flex-wrap items-center justify-between gap-1">
-                          <span className="text-[10px] tracking-tight" aria-hidden>
-                            {Array.from({ length: 5 }, (_, i) => (
-                              <span
-                                key={i}
-                                className={
-                                  i < Math.min(5, Math.max(0, r.rating))
-                                    ? L
-                                      ? 'text-[#b8941f]'
-                                      : 'text-[#d4af37]'
-                                    : L
-                                      ? 'text-[#c3c4c7]'
-                                      : 'text-white/12'
-                                }
-                              >
-                                ★
-                              </span>
-                            ))}
-                          </span>
-                          <span className="flex items-center gap-1.5">
-                            {r.moderationStatus ? (
-                              <span
-                                className={`rounded px-1 py-px font-body text-[8px] font-semibold uppercase ${
-                                  r.moderationStatus === 'approved'
-                                    ? L
-                                      ? 'bg-[#edfaef] text-[#00a32a]'
-                                      : 'bg-emerald-500/15 text-emerald-400'
-                                    : r.moderationStatus === 'pending'
-                                      ? L
-                                        ? 'bg-[#fcf9e8] text-[#996800]'
-                                        : 'bg-amber-500/15 text-amber-300'
-                                      : L
-                                        ? 'bg-[#fcf0f1] text-[#d63638]'
-                                        : 'bg-red-500/15 text-red-400'
-                                }`}
-                              >
-                                {r.moderationStatus === 'approved'
-                                  ? 'ок'
-                                  : r.moderationStatus === 'pending'
-                                    ? 'ожид.'
-                                    : 'откл.'}
-                              </span>
-                            ) : null}
-                            <time
-                              className={`font-body text-[9px] tabular-nums ${L ? 'text-[#646970]' : 'text-gray-500'}`}
-                              dateTime={r.createdAt}
-                            >
-                              {new Date(r.createdAt).toLocaleDateString('ru-RU', {
-                                day: 'numeric',
-                                month: 'short',
-                              })}
-                            </time>
-                          </span>
-                        </div>
-                        {r.comment?.trim() ? (
-                          <p className={`line-clamp-3 text-[11px] leading-snug ${L ? 'text-[#2c3338]' : 'text-gray-300'}`}>
-                            {r.comment.trim()}
-                          </p>
-                        ) : (
-                          <p className={`text-[10px] italic ${L ? 'text-[#a7aaad]' : 'text-gray-600'}`}>Без текста</p>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </section>
             </div>
           </form>
         </div>

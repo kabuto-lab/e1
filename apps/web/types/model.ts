@@ -22,7 +22,6 @@ interface CatalogPreviewRow {
     city?: string;
     verified: boolean;
     rateHourly?: string | number | null;
-    reviewCount?: number;
     image: string;
 };
 
