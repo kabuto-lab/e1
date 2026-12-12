@@ -1433,6 +1433,65 @@ export const api = {
     });
     return handleResponse(r);
   },
+
+  async getMyWallet(): Promise<ModelWallet> {
+    const r = await authFetch(apiUrl('/model/wallet'));
+    return handleResponse<ModelWallet>(r);
+  },
+
+  async createWalletTopup(amountKopecks: number): Promise<{
+    topupId: string;
+    paymentUrl?: string;
+    simulationAvailable: boolean;
+  }> {
+    const r = await authFetch(apiUrl('/model/wallet/topup'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ amountKopecks }),
+    });
+    return handleResponse(r);
+  },
+
+  async simulateWalletTopup(topupId: string): Promise<ModelWallet> {
+    const r = await authFetch(apiUrl('/model/wallet/dev/simulate-topup'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ topupId }),
+    });
+    return handleResponse<ModelWallet>(r);
+  },
 };
+
+export interface WalletTopupPreset {
+  amountKopecks: number;
+  bonusKopecks: number;
+}
+
+export interface WalletTransactionItem {
+  id: string;
+  type: 'topup' | 'bonus' | 'placement_charge' | 'boost_charge' | 'adjustment';
+  amountKopecks: number;
+  balanceAfterKopecks: number;
+  description: string;
+  createdAt: string;
+}
+
+export interface WalletTopupItem {
+  id: string;
+  orderId: string;
+  amountKopecks: number;
+  bonusKopecks: number;
+  status: 'pending' | 'succeeded' | 'failed';
+  paymentUrl: string | null;
+  createdAt: string;
+}
+
+export interface ModelWallet {
+  balanceKopecks: number;
+  bonusGrid: WalletTopupPreset[];
+  simulationEnabled: boolean;
+  recentTopups: WalletTopupItem[];
+  transactions: WalletTransactionItem[];
+}
 
 export default api;

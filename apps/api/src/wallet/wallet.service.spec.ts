@@ -1,0 +1,242 @@
+import { BadRequestException, ForbiddenException, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { SQL } from 'drizzle-orm';
+import { walletAccounts, walletTopups, walletTransactions } from '@escort/db';
+import { createTbankToken } from './tbank-token';
+import { WalletService } from './wallet.service';
+
+const USER_ID = '11111111-1111-1111-1111-111111111111';
+const OTHER_USER_ID = '22222222-2222-2222-2222-222222222222';
+const PASSWORD = 'tbank_secret';
+
+function tableName(table: any): string {
+  return table[Symbol.for('drizzle:Name')] ?? '';
+}
+
+/** Достаёт имя колонки и значение из Drizzle `eq(col, val)`. */
+function readEqCondition(condition: any): { column: string; value: unknown } | null {
+  if (!(condition instanceof SQL)) return null;
+  let column = '';
+  let value: unknown;
+  const visit = (node: any) => {
+    if (!node) return;
+    if (typeof node === 'object' && typeof node.name === 'string' && !column) column = node.name;
+    if (typeof node === 'object' && 'value' in node && !Array.isArray(node.value)) value = node.value;
+    if (Array.isArray(node.queryChunks)) node.queryChunks.forEach(visit);
+  };
+  visit(condition);
+  return column ? { column, value } : null;
+}
+
+function createFakeDb() {
+  let seq = 0;
+  const state: Record<string, any[]> = {
+    wallet_accounts: [],
+    wallet_topups: [],
+    wallet_transactions: [],
+  };
+
+  /** Ленивый thenable: выполняет запрос ровно один раз, поддерживает .returning()/.orderBy()/.limit(). */
+  const lazyQuery = <T,>(fn: () => T | Promise<T>): any => {
+    let promise: Promise<T> | null = null;
+    const runOnce = () => {
+      if (!promise) promise = Promise.resolve().then(fn);
+      return promise;
+    };
+    const p: any = {
+      then: (res: any, rej: any) => runOnce().then(res, rej),
+      catch: (rej: any) => runOnce().catch(rej),
+      finally: (cb: any) => runOnce().finally(cb),
+      returning: () => p,
+      onConflictDoNothing: () => p,
+      orderBy: () => p,
+      for: () => p,
+      limit: (n: number) => lazyQuery(async () => ((await runOnce()) as any[]).slice(0, n)),
+    };
+    return p;
+  };
+
+  const makeApi = () => ({
+    select: () => ({
+      from: (table: any) => ({
+        where: (cond: any) =>
+          lazyQuery(() => {
+            const all = state[tableName(table)] ?? [];
+            const eq = readEqCondition(cond);
+            if (!eq) return [...all];
+            const drizzleCol = Object.entries(table).find(([k]) => k === eq.column || (table as any)[k]?.name === eq.column)?.[0] ?? eq.column;
+            return all.filter((row) => row[drizzleCol] === eq.value);
+          }),
+      }),
+    }),
+    insert: (table: any) => ({
+      values: (values: any) =>
+        lazyQuery(() => {
+          const key = tableName(table);
+          const row = { id: `id_${++seq}`, createdAt: new Date(), updatedAt: new Date(), confirmedAt: null, ...values };
+          if (key === 'wallet_topups') {
+            row.status = row.status ?? 'pending';
+            row.bonusKopecks = row.bonusKopecks ?? 0;
+          }
+          if (key === 'wallet_accounts' && state.wallet_accounts.some((a) => a.userId === row.userId)) {
+            return [];
+          }
+          state[key].push(row);
+          return [row];
+        }),
+    }),
+    update: (table: any) => ({
+      set: (patch: any) => ({
+        where: (cond: any) =>
+          lazyQuery(() => {
+            const eq = readEqCondition(cond);
+            const drizzleCol = eq
+              ? Object.entries(table).find(([k]) => k === eq.column || (table as any)[k]?.name === eq.column)?.[0] ?? eq.column
+              : '';
+            const updated: any[] = [];
+            for (const row of state[tableName(table)]) {
+              if (eq && row[drizzleCol] !== eq.value) continue;
+              if (patch.balanceKopecks instanceof SQL) {
+                const delta = (patch.balanceKopecks.queryChunks as unknown[]).find((c) => typeof c === 'number');
+                row.balanceKopecks += Number(delta ?? 0);
+              } else {
+                Object.assign(row, patch);
+              }
+              updated.push(row);
+            }
+            return updated;
+          }),
+      }),
+    }),
+    transaction: async (fn: (tx: any) => Promise<any>) => fn(makeApi()),
+  });
+
+  return { db: makeApi(), state };
+}
+
+function makeService(env: Record<string, string> = {}) {
+  const fake = createFakeDb();
+  const config = { get: (key: string) => env[key] } as unknown as ConfigService;
+  return { ...fake, service: new WalletService(fake.db, config) };
+}
+
+function signedNotification(orderId: string, overrides: Record<string, unknown> = {}) {
+  const base = { TerminalKey: 'term1', OrderId: orderId, Success: true, Status: 'CONFIRMED', PaymentId: 555, Amount: 100000, ...overrides };
+  return { ...base, Token: createTbankToken(base, PASSWORD) };
+}
+
+describe('WalletService', () => {
+  it('returns zero balance, bonus grid and simulation flag for a new model', async () => {
+    const { service } = makeService({ WALLET_SIMULATION_ENABLED: 'true' });
+    const wallet = await service.getWallet(USER_ID);
+    expect(wallet.balanceKopecks).toBe(0);
+    expect(wallet.bonusGrid).toHaveLength(7);
+    expect(wallet.simulationEnabled).toBe(true);
+  });
+
+  it('rejects arbitrary top-up amounts outside the bonus grid', async () => {
+    const { service } = makeService();
+    await expect(service.createTopup(USER_ID, 12345)).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('fails top-up with 503 when T-Bank is not configured and simulation is off', async () => {
+    const { service, state } = makeService();
+    await expect(service.createTopup(USER_ID, 100000)).rejects.toBeInstanceOf(ServiceUnavailableException);
+    expect(state.wallet_topups[0].status).toBe('failed');
+  });
+
+  it('supports full dev simulation cycle and credits amount + bonus exactly once', async () => {
+    const { service, state } = makeService({ WALLET_SIMULATION_ENABLED: 'true' });
+    const created = await service.createTopup(USER_ID, 100000);
+    expect(created.simulationAvailable).toBe(true);
+
+    const wallet = await service.simulateTopup(USER_ID, created.topupId);
+    expect(wallet.balanceKopecks).toBe(105000); // 1 000 ₽ + 50 ₽
+    expect(state.wallet_transactions.map((t) => t.type).sort()).toEqual(['bonus', 'topup']);
+
+    // Повторная эмуляция той же заявки не дублирует начисление
+    const again = await service.simulateTopup(USER_ID, created.topupId);
+    expect(again.balanceKopecks).toBe(105000);
+    expect(state.wallet_transactions).toHaveLength(2);
+  });
+
+  it('denies simulation when disabled, in production, or for another user', async () => {
+    const off = makeService();
+    const created = await off.service.createTopup(USER_ID, 100000).catch(() => null);
+    expect(created).toBeNull();
+    await expect(off.service.simulateTopup(USER_ID, '00000000-0000-0000-0000-000000000000')).rejects.toBeInstanceOf(NotFoundException);
+
+    const prod = makeService({ WALLET_SIMULATION_ENABLED: 'true', NODE_ENV: 'production' });
+    expect(prod.service.isSimulationEnabled()).toBe(false);
+
+    const on = makeService({ WALLET_SIMULATION_ENABLED: 'true' });
+    const own = await on.service.createTopup(USER_ID, 100000);
+    await expect(on.service.simulateTopup(OTHER_USER_ID, own.topupId)).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('calls T-Bank Init with signed payload when terminal keys are configured', async () => {
+    const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => ({ Success: true, PaymentURL: 'https://pay.tbank.ru/pay/555', PaymentId: 555 }),
+    } as Response);
+    const { service, state } = makeService({
+      TBANK_PASSWORD: PASSWORD,
+      TBANK_TERMINAL_KEY: 'term1',
+      TBANK_NOTIFICATION_URL: 'https://api.example.com/wallet/tbank/webhook',
+    });
+    const created = await service.createTopup(USER_ID, 100000);
+    expect(created.paymentUrl).toBe('https://pay.tbank.ru/pay/555');
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchSpy.mock.calls[0];
+    expect(url).toBe('https://securepay.tbank.ru/v2/Init');
+    const body = JSON.parse(String(init?.body));
+    expect(body).toMatchObject({
+      TerminalKey: 'term1',
+      Amount: 100000,
+      NotificationURL: 'https://api.example.com/wallet/tbank/webhook',
+    });
+    expect(createTbankToken(body, PASSWORD)).toBe(body.Token);
+    expect(state.wallet_topups[0].paymentUrl).toBe('https://pay.tbank.ru/pay/555');
+    fetchSpy.mockRestore();
+  });
+
+  it('processes signed T-Bank CONFIRMED webhook idempotently and rejects invalid signatures', async () => {
+    jest.spyOn(global, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => ({ Success: true, PaymentURL: 'https://pay.tbank.ru/pay/555', PaymentId: 555 }),
+    } as Response);
+    const { service, state } = makeService({ TBANK_PASSWORD: PASSWORD, TBANK_TERMINAL_KEY: 'term1', WALLET_SIMULATION_ENABLED: 'true' });
+    const created = await service.createTopup(USER_ID, 500000); // 5 000 ₽ → +500 ₽
+    const topup = state.wallet_topups.find((t) => t.id === created.topupId);
+
+    const bad = signedNotification(topup.orderId);
+    await expect(service.handleTbankNotification({ ...bad, Token: '0'.repeat(64) })).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(service.handleTbankNotification(signedNotification(topup.orderId, { Amount: 100 }))).rejects.toBeInstanceOf(BadRequestException);
+
+    await expect(service.handleTbankNotification(signedNotification(topup.orderId, { Amount: topup.amountKopecks }))).resolves.toBe('OK');
+    expect(state.wallet_accounts[0].balanceKopecks).toBe(550000);
+
+    await expect(service.handleTbankNotification(signedNotification(topup.orderId, { Amount: topup.amountKopecks }))).resolves.toBe('OK');
+    expect(state.wallet_accounts[0].balanceKopecks).toBe(550000);
+    expect(state.wallet_transactions).toHaveLength(2);
+  });
+
+  it('marks REJECTED notifications as failed without crediting balance', async () => {
+    jest.spyOn(global, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => ({ Success: true, PaymentURL: 'https://pay.tbank.ru/pay/555', PaymentId: 555 }),
+    } as Response);
+    const { service, state } = makeService({ TBANK_PASSWORD: PASSWORD, TBANK_TERMINAL_KEY: 'term1', WALLET_SIMULATION_ENABLED: 'true' });
+    const created = await service.createTopup(USER_ID, 100000);
+    const topup = state.wallet_topups.find((t) => t.id === created.topupId);
+
+    await expect(service.handleTbankNotification(signedNotification(topup.orderId, { Success: false, Status: 'REJECTED' }))).resolves.toBe('OK');
+    expect(topup.status).toBe('failed');
+    expect(state.wallet_accounts).toHaveLength(0);
+    expect(state.wallet_transactions).toHaveLength(0);
+  });
+
+  it('uses WalletService tables constant exports correctly', () => {
+    expect(walletAccounts && walletTopups && walletTransactions).toBeTruthy();
+  });
+});

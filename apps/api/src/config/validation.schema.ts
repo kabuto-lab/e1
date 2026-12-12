@@ -340,6 +340,11 @@ export const envSchema = z.object({
     (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
     z.string().url().optional(),
   ),
+
+  /** Dev-эмуляция пополнения баланса модели (игнорируется при NODE_ENV=production). */
+  WALLET_SIMULATION_ENABLED: z
+    .enum(['true', 'false'])
+    .default('false'),
 });
 
 /**
