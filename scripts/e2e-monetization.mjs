@@ -1,0 +1,295 @@
+#!/usr/bin/env node
+/**
+ * E2E-проверка монетизации и зачистки через живые HTTP-эндпоинты (без браузера).
+ *
+ * Запуск (при поднятом API :3100 и WALLET_SIMULATION_ENABLED=true в dev):
+ *   node scripts/e2e-monetization.mjs [API_BASE_URL]
+ *
+ * Сценарий:
+ *  1. Регистрация модели (и запрет самостоятельной регистрации клиента), 401 без токена.
+ *  2. Гейты до оплаты: буст без размещения → 400, размещение без баланса → 402.
+ *  3. Кошелёк E1: пополнение 5 000 ₽ (+500 ₽ бонус), идемпотентность повторного зачисления.
+ *  4. Анкета + Премиум ×2 (программа 16 000 ₽), запрет самоверификации, скрытие без размещения.
+ *  5. Размещение E2: расчёт 600 ₽/сутки для Премиум, покупка, идемпотентность повтора, видимость в каталоге.
+ *  6. Фильтры E4: метро/район, Премиум, видео, программы, цена, параметры тела.
+ *  7. Продвижение E3: бусты 3ч/12ч, приоритет в выдаче, блок /models/promoted, списания в журнале.
+ *  8. Зачистка E5: удалённые ручки броней/эскроу/отзывов/выплат → 404, поддержка без ТГ-бота.
+ */
+
+const BASE = (process.argv[2] || process.env.E2E_API_URL || 'http://127.0.0.1:3100').replace(/\/+$/, '');
+const ts = Date.now().toString(36);
+const login = `e2e_mon_${ts}`.slice(0, 30);
+const password = 'E2ePass1234';
+const displayName = `E2E Монетизация ${ts}`;
+const randomUuid = '00000000-0000-4000-8000-000000000000';
+
+let passed = 0;
+let failed = 0;
+
+function ok(cond, label, extra = '') {
+  if (cond) {
+    passed += 1;
+    console.log(`  ✓ ${label}`);
+  } else {
+    failed += 1;
+    console.error(`  ✗ ${label}${extra ? ` — ${extra}` : ''}`);
+  }
+}
+
+async function req(method, path, { token, body } = {}) {
+  const headers = {};
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const res = await fetch(`${BASE}${path}`, {
+    method,
+    headers,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+  const text = await res.text();
+  let data = null;
+  try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+  return { status: res.status, data, headers: res.headers };
+}
+
+function mskToday() {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Moscow', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+}
+
+async function main() {
+  console.log(`E2E Monetization & Cleanup → ${BASE}\n`);
+
+  // 0. Health
+  const health = await req('GET', '/health');
+  if (health.status !== 200) throw new Error(`API недоступен: ${health.status}`);
+
+  // 1. Auth
+  console.log('1. Аутентификация и регистрация');
+  const adminLogin = await req('POST', '/auth/login', { body: { identifier: 'admin', password: 'Admin123!' } });
+  ok(adminLogin.status === 200 && !!adminLogin.data?.accessToken, 'вход администратора', `got ${adminLogin.status}`);
+  const admin = adminLogin.data?.accessToken;
+
+  const clientReg = await req('POST', '/auth/register', {
+    body: { login: `e2e_cli_${ts}`.slice(0, 30), password, role: 'client', contactMethod: 'telegram', contactValue: '@e2e' },
+  });
+  ok(clientReg.status === 400, 'самостоятельная регистрация клиента запрещена (400)', `got ${clientReg.status}`);
+
+  const modelReg = await req('POST', '/auth/register', {
+    body: { login, password, role: 'model', contactMethod: 'max', contactValue: '@e2e_max' },
+  });
+  ok((modelReg.status === 200 || modelReg.status === 201) && !!modelReg.data?.accessToken, 'регистрация модели с контактом MAX', `got ${modelReg.status}`);
+  const model = modelReg.data?.accessToken;
+
+  const noAuth = await req('GET', '/model/boosts');
+  ok(noAuth.status === 401, 'GET /model/boosts без токена → 401', `got ${noAuth.status}`);
+
+  // 2. Gates before payment
+  console.log('\n2. Гейты до оплаты');
+  const w0 = await req('GET', '/model/wallet', { token: model });
+  ok(w0.status === 200 && w0.data.balanceKopecks === 0, 'стартовый баланс = 0');
+
+  const boostNoPlace = await req('POST', '/model/boosts/purchase', { token: model, body: { tier: 'catalog', hours: 3 } });
+  ok(boostNoPlace.status === 400, 'буст без активного размещения → 400', `got ${boostNoPlace.status}`);
+
+  const placeNoMoney = await req('POST', '/model/placement/purchase', {
+    token: model,
+    body: { kind: 'hour', hours: [new Date(Date.now() + 3600_000).toISOString()] },
+  });
+  ok(placeNoMoney.status === 402, 'размещение без баланса → 402', `got ${placeNoMoney.status}`);
+
+  // 3. Wallet E1
+  console.log('\n3. Кошелёк (E1)');
+  const badPreset = await req('POST', '/model/wallet/topup', { token: model, body: { amountKopecks: 12345 } });
+  ok(badPreset.status === 400, 'произвольная сумма пополнения вне сетки → 400', `got ${badPreset.status}`);
+
+  const topup = await req('POST', '/model/wallet/topup', { token: model, body: { amountKopecks: 500_000 } });
+  ok(topup.status === 201 && !!topup.data?.topupId, 'создание заявки на 5 000 ₽', `got ${topup.status}`);
+  const topupId = topup.data?.topupId;
+
+  const sim1 = await req('POST', '/model/wallet/dev/simulate-topup', { token: model, body: { topupId } });
+  ok(sim1.status === 200 || sim1.status === 201, 'dev-эмуляция оплаты', `got ${sim1.status}: ${JSON.stringify(sim1.data)}`);
+  ok(sim1.data?.balanceKopecks === 550_000, 'зачислено 5 000 + 500 бонус = 5 500 ₽', `got ${sim1.data?.balanceKopecks}`);
+
+  const sim2 = await req('POST', '/model/wallet/dev/simulate-topup', { token: model, body: { topupId } });
+  ok(sim2.data?.balanceKopecks === 550_000, 'повторное зачисление идемпотентно (всё ещё 5 500 ₽)', `got ${sim2.data?.balanceKopecks}`);
+
+  // 4. Profile + Premium ×2
+  console.log('\n4. Анкета и Премиум ×2');
+  const me = await req('GET', '/models/me', { token: model });
+  const profileId = me.data?.id;
+  ok(!!profileId, 'анкета модели создана при регистрации');
+
+  const prog = await req('POST', '/admin/model-programs', {
+    token: admin,
+    body: {
+      slug: `e2e-premium-${ts}`,
+      kind: 'program',
+      category: 'hourly',
+      name: `E2E Premium ${ts}`,
+      russianName: 'E2E Премиум программа',
+      price: 16_000,
+      durationMinutes: 60,
+      sortOrder: 999,
+      isActive: true,
+    },
+  });
+  const programId = prog.data?.id;
+  ok((prog.status === 200 || prog.status === 201) && !!programId, 'админ создал программу 16 000 ₽', `got ${prog.status}`);
+
+  const upd = await req('PUT', `/models/${profileId}`, {
+    token: model,
+    body: {
+      displayName,
+      rateHourly: '9000',
+      isPublished: true,
+      programIds: [programId],
+      physicalAttributes: {
+        age: 24, height: 172, weight: 55, bustSize: 3,
+        city: 'Сочи', country: 'Россия',
+        district: 'Центральный', metro: 'Адлер',
+      },
+    },
+  });
+  ok(upd.status === 200, 'модель заполнила параметры, район/метро и подключила программу', `got ${upd.status}: ${JSON.stringify(upd.data)}`);
+
+  const selfVerify = await req('PATCH', `/models/moderation/profiles/${profileId}/verification`, {
+    token: model,
+    body: { verificationStatus: 'verified' },
+  });
+  ok(selfVerify.status === 403, 'модель не может сама себя верифицировать (403)', `got ${selfVerify.status}`);
+
+  const prematureVerify = await req('PATCH', `/models/moderation/profiles/${profileId}/verification`, {
+    token: admin,
+    body: { verificationStatus: 'verified' },
+  });
+  ok(prematureVerify.status === 400, 'верификация без верификационных фото и видео → 400', `got ${prematureVerify.status}`);
+
+  // Реальная загрузка через presigned URL в MinIO: верификационные фото+видео и публичное видео.
+  const PNG_1PX = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+  async function uploadMedia(fileName, mimeType, buffer, albumCategory) {
+    const pre = await req('POST', '/profiles/media/presigned', {
+      token: model,
+      body: { fileName, mimeType, fileSize: buffer.byteLength, modelId: profileId },
+    });
+    if (pre.status !== 200 && pre.status !== 201) throw new Error(`presign failed: ${pre.status} ${JSON.stringify(pre.data)}`);
+    const put = await fetch(pre.data.uploadUrl, { method: 'PUT', headers: { 'Content-Type': mimeType }, body: buffer });
+    if (!put.ok) throw new Error(`MinIO PUT failed: ${put.status}`);
+    const conf = await req('POST', `/profiles/media/${pre.data.mediaId}/confirm`, {
+      token: model,
+      body: { modelId: profileId, albumCategory, isPublicVisible: true, cdnUrl: pre.data.cdnUrl },
+    });
+    ok(conf.status === 200 || conf.status === 201, `загружено и подтверждено ${albumCategory}`, `got ${conf.status}`);
+    return conf.data;
+  }
+
+  const verPhoto = await uploadMedia('ver.png', 'image/png', PNG_1PX, 'verified');
+  await uploadMedia('ver.mp4', 'video/mp4', Buffer.from('00000018667479706d70343200000000', 'hex'), 'verification_video');
+  const pubVideo = await uploadMedia('show.mp4', 'video/mp4', Buffer.from('00000018667479706d70343200000000', 'hex'), 'portfolio');
+
+  const approveVideo = await req('PUT', `/profiles/media/${pubVideo.id}/approve`, { token: admin, body: {} });
+  ok(approveVideo.status === 200, 'админ одобрил публичное видео', `got ${approveVideo.status}`);
+  await req('PUT', `/models/${profileId}/set-main-photo`, { token: model, body: { mainPhotoUrl: verPhoto.cdnUrl } });
+
+  const verify = await req('PATCH', `/models/moderation/profiles/${profileId}/verification`, {
+    token: admin,
+    body: { verificationStatus: 'verified' },
+  });
+  ok(verify.status === 200, 'админ верифицировал анкету после загрузки фото и видео', `got ${verify.status}`);
+
+  const overview = await req('GET', '/model/placement', { token: model });
+  ok(overview.data?.isPremium === true && overview.data?.dayPriceKopecks === 60_000 && overview.data?.hourPriceKopecks === 4_000,
+    'Премиум ×2: 600 ₽/сутки и 40 ₽/час', JSON.stringify({ p: overview.data?.dayPriceKopecks, h: overview.data?.hourPriceKopecks }));
+
+  const hidden = await req('GET', `/models?city=${encodeURIComponent('Сочи')}&search=${encodeURIComponent(displayName)}`);
+  ok(hidden.status === 200 && hidden.data.length === 0, 'без оплаченного размещения анкета скрыта из каталога');
+
+  // 5. Placement E2
+  console.log('\n5. Платное размещение (E2)');
+  const today = mskToday();
+  const quote = await req('POST', '/model/placement/quote', { token: model, body: { kind: 'day', dates: [today] } });
+  ok(quote.data?.totalKopecks === 60_000 && quote.data?.newSlotsCount === 1, 'расчёт суток = 600 ₽', JSON.stringify(quote.data));
+
+  const buy = await req('POST', '/model/placement/purchase', { token: model, body: { kind: 'day', dates: [today] } });
+  ok(buy.data?.isActiveNow === true && buy.data?.balanceKopecks === 490_000, 'сутки куплены, списано 600 ₽ (остаток 4 900 ₽)', JSON.stringify({ bal: buy.data?.balanceKopecks }));
+
+  const rebuy = await req('POST', '/model/placement/purchase', { token: model, body: { kind: 'day', dates: [today] } });
+  ok(rebuy.data?.balanceKopecks === 490_000, 'повторная покупка того же дня бесплатна (идемпотентность)');
+
+  const visible = await req('GET', `/models?city=${encodeURIComponent('Сочи')}&search=${encodeURIComponent(displayName)}`);
+  ok(visible.data?.length === 1 && visible.data[0].activeBoostTier === null, 'после оплаты анкета видна в каталоге, activeBoostTier = null');
+
+  // 6. Filters E4
+  console.log('\n6. Фильтры каталога (E4)');
+  const q = (extra) => req('GET', `/models?city=${encodeURIComponent('Сочи')}&search=${encodeURIComponent(displayName)}&${extra}`);
+  ok((await q('districtOrMetro=%D0%90%D0%B4%D0%BB%D0%B5%D1%80')).data?.length === 1, 'метро «Адлер» → найдена');
+  ok((await q(`districtOrMetro=${encodeURIComponent('Несуществующий район')}`)).data?.length === 0, 'чужой район → не найдена');
+  ok((await q('premiumOnly=true')).data?.length === 1, 'premiumOnly=true → найдена (программа ≥ 15 000 ₽)');
+  ok((await q('hasVideoOnly=true')).data?.length === 1, 'hasVideoOnly=true → найдена (есть одобренное видео)');
+  ok((await q(`programIds=${programId}`)).data?.length === 1, 'programIds=<наша программа> → найдена');
+  ok((await q(`programIds=${randomUuid}`)).data?.length === 0, 'programIds=<чужой uuid> → не найдена');
+  ok((await q('priceMin=8000&priceMax=10000')).data?.length === 1, 'цена 8 000–10 000 ₽ → найдена');
+  ok((await q('priceMin=10000')).data?.length === 0, 'цена от 10 000 ₽ → не найдена (ставка 9 000 ₽)');
+  ok((await q('ageMin=23&ageMax=25&heightMin=170&heightMax=175&weightMin=50&weightMax=60&bustMin=2&bustMax=4')).data?.length === 1,
+    'диапазоны возраста/роста/веса/груди → найдена');
+
+  // 7. Boosts E3
+  console.log('\n7. Продвижение (E3)');
+  const badTier = await req('POST', '/model/boosts/purchase', { token: model, body: { tier: 'vip', hours: 3 } });
+  ok(badTier.status === 400, 'неверный tier → 400', `got ${badTier.status}`);
+
+  const b1 = await req('POST', '/model/boosts/purchase', { token: model, body: { tier: 'catalog', hours: 3 } });
+  ok((b1.status === 200 || b1.status === 201) && b1.data?.boost?.priceKopecks === 30_000 && b1.data?.overview?.balanceKopecks === 460_000,
+    'буст «Частные» 3 ч = 300 ₽ (остаток 4 600 ₽)', `got ${b1.status}: ${JSON.stringify(b1.data)}`);
+
+  const afterCatalogBoost = await q('');
+  ok(afterCatalogBoost.data?.[0]?.activeBoostTier === 'catalog', 'в каталоге activeBoostTier = catalog');
+
+  const cityList = await req('GET', `/models?city=${encodeURIComponent('Сочи')}&limit=50`);
+  const boostedIdx = cityList.data.findIndex((m) => m.id === profileId);
+  const firstUnboostedIdx = cityList.data.findIndex((m) => !m.activeBoostTier);
+  ok(boostedIdx !== -1 && (firstUnboostedIdx === -1 || boostedIdx < firstUnboostedIdx),
+    'продвигаемая анкета стоит выше непродвигаемых в дефолтной выдаче', `idx=${boostedIdx}, firstPlain=${firstUnboostedIdx}`);
+
+  const b2 = await req('POST', '/model/boosts/purchase', { token: model, body: { tier: 'home', hours: 12 } });
+  ok(b2.data?.boost?.priceKopecks === 130_000 && b2.data?.overview?.balanceKopecks === 330_000,
+    'буст «Главная + частные» 12 ч = 1 300 ₽ (остаток 3 300 ₽)', `got ${b2.status}`);
+
+  const promoted = await req('GET', `/models/promoted?city=${encodeURIComponent('Сочи')}`);
+  ok(promoted.status === 200 && promoted.data.some((m) => m.id === profileId && m.activeBoostTier === 'home'),
+    'анкета появилась в GET /models/promoted с tier=home');
+
+  const wallet = await req('GET', '/model/wallet', { token: model });
+  const types = (wallet.data?.transactions ?? []).map((t) => `${t.type}:${t.amountKopecks}`);
+  ok(types.includes('topup:500000') && types.includes('bonus:50000') && types.includes('placement_charge:-60000')
+    && types.includes('boost_charge:-30000') && types.includes('boost_charge:-130000'),
+    'журнал баланса содержит все 5 операций', types.join(', '));
+
+  // 8. Cleanup E5
+  console.log('\n8. Зачистка старого контура (E5)');
+  const profilePage = await req('GET', `/models/${encodeURIComponent(upd.data.slug)}`);
+  ok(profilePage.status === 200 && !('contactPhone' in (profilePage.data ?? {})) && !('reviews' in (profilePage.data ?? {})),
+    'публичная анкета 200, без открытого телефона и отзывов');
+
+  for (const [method, path] of [
+    ['POST', '/bookings'],
+    ['GET', '/bookings'],
+    ['POST', '/bookings/guest'],
+    ['GET', '/reviews/stats'],
+    ['GET', '/payouts/balance'],
+    ['POST', '/escrow/tbank/create'],
+    ['POST', '/escrow/dev/simulate-fund'],
+  ]) {
+    const r = await req(method, path, { token: model, body: method === 'POST' ? {} : undefined });
+    ok(r.status === 404, `${method} ${path} → 404`, `got ${r.status}`);
+  }
+
+  const support = await req('GET', '/support-chat/status');
+  ok(support.status === 200 && support.data?.available === true, 'поддержка на сайте доступна без TELEGRAM_BOT_TOKEN');
+
+  console.log(`\nИтог: ${passed} passed, ${failed} failed`);
+  if (failed > 0) process.exit(1);
+}
+
+main().catch((err) => {
+  console.error('E2E fatal:', err);
+  process.exit(1);
+});

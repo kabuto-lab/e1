@@ -87,11 +87,6 @@ function browser(options = {}) {
     advance: ms => { now += ms; }, goals: () => calls.map(call => call[2]) };
 }
 
-const escrow = overrides => ({
-  id: 'escrow-fixture', bookingId: 'booking-fixture', status: 'funded',
-  paymentProvider: 'tbank', ...overrides,
-});
-
 test('successful client registration preserves the old event and adds the exact new goal', () => {
   const page = browser();
   page.helper.ymGoal('register', { role: 'client' });
@@ -113,12 +108,10 @@ test('login, failed registration and other roles do not produce registration-suc
   assert.deepEqual(page.goals(), ['register', 'register', 'register', 'login', 'register_failed']);
 });
 
-test('booking creation retains its legacy goal and adds the client goal, while massage stays separate', () => {
+test('massage booking request goal stays separate without legacy escrow aliases', () => {
   const page = browser();
-  page.helper.ymGoal('booking_created', { guest: false });
-  page.helper.ymGoal('booking_created', { guest: true });
   page.helper.ymGoal('massage_booking_created', { guest: true });
-  assert.deepEqual(page.goals(), ['booking_created', 'client_booking_created', 'booking_created', 'client_booking_created', 'massage_booking_created']);
+  assert.deepEqual(page.goals(), ['massage_booking_created']);
 });
 
 test('successful actions before SDK load are queued in production instead of dropped', () => {
@@ -133,7 +126,7 @@ test('successful actions before SDK load are queued in production instead of dro
 test('SDK failures never throw into a completed user action', () => {
   const page = browser({ sdk: () => { throw new Error('analytics blocked'); } });
   assert.doesNotThrow(() => page.helper.ymGoal('register', { role: 'client' }));
-  assert.doesNotThrow(() => page.helper.ymGoal('booking_created'));
+  assert.doesNotThrow(() => page.helper.ymGoal('phone_reveal'));
 });
 
 test('helpers remain safe during SSR without a window', () => {
@@ -141,97 +134,6 @@ test('helpers remain safe during SSR without a window', () => {
   vm.runInNewContext(compiled, { exports: module.exports, module, require, process: { env: { NODE_ENV: 'production' } }, URL, console }, { filename });
   const helper = module.exports;
   assert.doesNotThrow(() => helper.ymGoal('register', { role: 'client' }));
-  assert.doesNotThrow(() => helper.markPaymentAttempt('booking-fixture'));
-  assert.equal(helper.hasPaymentAttempt('booking-fixture'), false);
-  assert.doesNotThrow(() => helper.trackPaymentReserved(escrow(), true));
-  assert.equal(helper.openTelegramLink('https://t.me/fixture_bot'), false);
-});
-
-test('query intent alone, unfunded statuses and unsupported providers never count reserved money', () => {
-  const page = browser();
-  page.helper.trackPaymentReserved(escrow(), false);
-  for (const status of ['pending', 'created', 'failed', 'cancelled', 'refunded', 'released']) {
-    page.helper.trackPaymentReserved(escrow({ status }), true);
-  }
-  for (const paymentProvider of ['unknown', '', 'cash']) page.helper.trackPaymentReserved(escrow({ paymentProvider }), true);
-  for (const invalid of [{ id: '' }, { bookingId: '' }]) page.helper.trackPaymentReserved(escrow(invalid), true);
-  assert.deepEqual(page.goals(), []);
-  page.helper.trackPaymentReserved(escrow(), true);
-  assert.deepEqual(page.goals(), ['client_payment_reserved']);
-});
-
-test('funded/hold-period observations count once per escrow across polling and page reloads', () => {
-  const page = browser();
-  page.helper.trackPaymentReserved(escrow(), true);
-  page.helper.trackPaymentReserved(escrow({ status: 'hold_period' }), true);
-  page.reload().trackPaymentReserved(escrow(), true);
-  assert.deepEqual(page.goals(), ['client_payment_reserved']);
-  page.helper.trackPaymentReserved(escrow({ id: 'another-escrow', paymentProvider: 'ton_usdt' }), true);
-  assert.deepEqual(page.goals(), ['client_payment_reserved', 'client_payment_reserved']);
-});
-
-test('storage restrictions still deduplicate payment polling in memory', () => {
-  const page = browser({ blockStorage: true });
-  assert.doesNotThrow(() => page.helper.trackPaymentReserved(escrow(), true));
-  page.helper.trackPaymentReserved(escrow(), true);
-  assert.deepEqual(page.goals(), ['client_payment_reserved']);
-});
-
-test('a throwing SDK does not mark a payment goal as delivered and prevent a later retry', () => {
-  const page = browser({ sdk: () => { throw new Error('analytics blocked'); } });
-  assert.doesNotThrow(() => page.helper.trackPaymentReserved(escrow(), true));
-  page.window.ym = (...args) => page.calls.push(args);
-  page.helper.trackPaymentReserved(escrow(), true);
-  assert.deepEqual(page.goals(), ['client_payment_reserved']);
-});
-
-test('payment attempts survive page reloads but expire after 24 hours', () => {
-  const page = browser();
-  assert.equal(page.helper.hasPaymentAttempt('booking-fixture'), false);
-  page.helper.markPaymentAttempt('booking-fixture');
-  assert.equal(page.helper.hasPaymentAttempt('booking-fixture'), true);
-  assert.equal(page.reload().hasPaymentAttempt('booking-fixture'), true);
-  assert.equal(page.helper.hasPaymentAttempt('another-booking'), false);
-  page.advance(24 * 60 * 60 * 1000 + 1);
-  assert.equal(page.helper.hasPaymentAttempt('booking-fixture'), false);
-});
-
-test('blocked session storage falls back to an expiring in-memory payment attempt', () => {
-  const page = browser({ blockStorage: true });
-  assert.doesNotThrow(() => page.helper.markPaymentAttempt('booking-fixture'));
-  assert.equal(page.helper.hasPaymentAttempt('booking-fixture'), true);
-  page.advance(24 * 60 * 60 * 1000 + 1);
-  assert.equal(page.helper.hasPaymentAttempt('booking-fixture'), false);
-});
-
-test('Telegram navigation uses an attached real link for the existing messenger goal and cleans it up', () => {
-  const page = browser();
-  for (const href of ['https://t.me/fixture_bot?start=fixture', 'https://telegram.me/fixture_bot', 'tg://resolve?domain=fixture_bot']) {
-    assert.equal(page.helper.openTelegramLink(href), true);
-  }
-  assert.equal(page.anchors.length, 3);
-  for (const anchor of page.anchors) {
-    assert.equal(anchor.target, '_blank');
-    assert.ok(anchor.rel.split(/\s+/).includes('noopener'));
-    assert.ok(anchor.rel.split(/\s+/).includes('noreferrer'));
-    assert.equal(anchor.clicked, 1);
-  }
-  assert.equal(page.attached.size, 0);
-  assert.deepEqual(page.goals(), [], 'the messenger auto-goal must not be replaced by an invented reachGoal name');
-});
-
-test('non-Telegram or unsafe Telegram navigation URLs are rejected before DOM changes', () => {
-  const page = browser();
-  for (const href of ['', 'javascript:alert(1)', 'http://t.me/fixture', 'https://example.org/t.me/fixture', 'https://t.me.example.org/fixture', 'https://user:password@t.me/fixture']) {
-    assert.equal(page.helper.openTelegramLink(href), false, href);
-  }
-  assert.equal(page.anchors.length, 0);
-});
-
-test('failed Telegram navigation remains harmless and removes its temporary link', () => {
-  const page = browser({ clickThrows: true });
-  assert.equal(page.helper.openTelegramLink('https://t.me/fixture_bot'), false);
-  assert.equal(page.attached.size, 0);
 });
 
 function authForm(page, responsePromise, { isLogin = false, role = 'client' } = {}) {

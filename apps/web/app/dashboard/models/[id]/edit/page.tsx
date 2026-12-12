@@ -75,6 +75,7 @@ interface ModelProfile {
     age?: number; height?: number; weight?: number; bustSize?: number;
     bustType?: string; bodyType?: string; temperament?: string; sexuality?: string;
     hairColor?: string; eyeColor?: string; city?: string; country?: string;
+    district?: string; metro?: string;
   };
   availabilityStatus?: string;
   rateHourly?: number;
@@ -235,6 +236,8 @@ export default function EditModelPage() {
       if (a.eyeColor) setValue('physicalAttributes.eyeColor', a.eyeColor);
       if (a.city) setValue('physicalAttributes.city', a.city);
       if (a.country) setValue('physicalAttributes.country', a.country);
+      if (a.district) setValue('physicalAttributes.district', a.district);
+      if (a.metro) setValue('physicalAttributes.metro', a.metro);
       if (data.rateHourly) setValue('rateHourly', data.rateHourly);
       if (data.rateOvernight) setValue('rateOvernight', data.rateOvernight);
       setValue('contactTelegram', data.contactTelegram || '');
@@ -527,6 +530,8 @@ export default function EditModelPage() {
         if (p.eyeColor?.trim()) attrs.eyeColor = p.eyeColor.trim();
         if (p.city?.trim()) attrs.city = p.city.trim();
         if (p.country?.trim()) attrs.country = p.country.trim();
+        if (p.district?.trim()) attrs.district = p.district.trim();
+        if (p.metro?.trim()) attrs.metro = p.metro.trim();
       }
       if (data.physicalAttributes) cleanedData.physicalAttributes = attrs;
       cleanedData.rateHourly = data.rateHourly && data.rateHourly > 0 ? data.rateHourly : null;
@@ -1255,6 +1260,14 @@ export default function EditModelPage() {
                           light={L}
                           options={buildCityOptions(formData.physicalAttributes?.city)}
                         />
+                      </div>
+                      <div>
+                        <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#50575e]' : 'text-gray-400'}`}>Район</label>
+                        <input {...register('physicalAttributes.district')} className={t.inputXs} placeholder="Арбат" maxLength={100} />
+                      </div>
+                      <div>
+                        <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#50575e]' : 'text-gray-400'}`}>Метро</label>
+                        <input {...register('physicalAttributes.metro')} className={t.inputXs} placeholder="Смоленская" maxLength={100} />
                       </div>
                     </div>
                   </div>

@@ -27,8 +27,10 @@ export const physicalAttributesSchema = z.object({
   sexuality: optionalEnum(['active', 'passive', 'universal']),
   hairColor: z.string().optional().nullable(),
   eyeColor: z.string().optional().nullable(),
-  city: z.string().optional().nullable(),
-  country: z.string().optional().nullable(),
+  city: z.string().max(100).optional().nullable(),
+  country: z.string().max(100).optional().nullable(),
+  district: z.string().max(100).optional().nullable(),
+  metro: z.string().max(100).optional().nullable(),
 });
 
 const heroSliderTypographySchema = z

@@ -5,8 +5,10 @@
 import { Injectable, NotFoundException, ConflictException, ForbiddenException, BadRequestException } from '@nestjs/common';
 import { Inject } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { eq, and, ilike, desc, asc, count, sql, inArray } from 'drizzle-orm';
+import { eq, and, ilike, desc, asc, count, exists, sql, inArray } from 'drizzle-orm';
 import {
+  mediaFiles,
+  modelBoosts,
   modelPlacementSlots,
   modelProfiles,
   modelPrograms,
@@ -19,6 +21,12 @@ import {
   type ModelProgram,
 } from '@escort/db';
 import { UsersService } from '../users/users.service';
+import { PREMIUM_MIN_PROGRAM_PRICE_KOPECKS } from '../placement/placement.constants';
+
+/** Экранирование спецсимволов LIKE (% и _), чтобы поиск по подстроке работал буквально. */
+function escapeLikePattern(term: string): string {
+  return `%${term.trim().replace(/[\\%_]/g, '\\$&')}%`;
+}
 
 const LOGIN_ALPHABET = '23456789';
 const PASSWORD_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
@@ -43,6 +51,14 @@ type CatalogFilters = {
   /** Фильтр по часовой ставке rateHourly (₽/час). */
   priceMin?: number;
   priceMax?: number;
+  /** Подстрока в physicalAttributes.district или physicalAttributes.metro. */
+  districtOrMetro?: string;
+  /** Только Премиум-анкеты (активная базовая программа от 15 000 ₽). */
+  premiumOnly?: boolean;
+  /** Только анкеты с одобренным публичным видео. */
+  hasVideoOnly?: boolean;
+  /** Анкеты, где подключена хотя бы одна из выбранных активных программ. */
+  programIds?: string[];
   /** Публичный каталог: только опубликованные. Для дашборда админа — все анкеты. */
   includeDrafts?: boolean;
   /** Подстрока в displayName, регистронезависимо (дашборд «Мои модели» — поиск по имени). */
@@ -285,6 +301,22 @@ export class ModelsService {
     return sql`EXISTS (SELECT 1 FROM ${modelPlacementSlots} WHERE ${modelPlacementSlots.modelProfileId} = ${modelProfiles.id} AND ${modelPlacementSlots.startsAt} <= now() AND ${modelPlacementSlots.endsAt} > now())`;
   }
 
+  /** Активный буст продвижения (E3); при указании tier — только этого типа. */
+  private activeBoostCondition(tier?: 'catalog' | 'home') {
+    const tierFilter = tier ? sql`AND ${modelBoosts.tier} = ${tier}` : sql``;
+    return sql`EXISTS (SELECT 1 FROM ${modelBoosts} WHERE ${modelBoosts.modelProfileId} = ${modelProfiles.id} AND ${modelBoosts.startsAt} <= now() AND ${modelBoosts.endsAt} > now() ${tierFilter})`;
+  }
+
+  /** Базовая опубликованная и верифицированная анкета владельца с активным аккаунтом и оплаченным показом. */
+  private publicVisibilityConditions() {
+    return [
+      eq(modelProfiles.isPublished, true),
+      eq(modelProfiles.verificationStatus, 'verified'),
+      sql`NOT EXISTS (SELECT 1 FROM ${users} WHERE ${users.id} = ${modelProfiles.userId} AND ${users.status} IN ('blacklisted', 'suspended'))`,
+      this.activePlacementCondition(),
+    ];
+  }
+
   /**
    * Найти профиль по ID
    */
@@ -341,18 +373,54 @@ export class ModelsService {
       conditions.push(sql`${modelProfiles.rateHourly} <= ${filters.priceMax}`);
     }
 
+    if (filters?.districtOrMetro?.trim()) {
+      const pattern = escapeLikePattern(filters.districtOrMetro);
+      conditions.push(
+        sql`(${modelProfiles.physicalAttributes}->>'district' ILIKE ${pattern} ESCAPE '\\' OR ${modelProfiles.physicalAttributes}->>'metro' ILIKE ${pattern} ESCAPE '\\')`,
+      );
+    }
+
+    if (filters?.premiumOnly) {
+      conditions.push(sql`EXISTS (
+        SELECT 1 FROM ${modelProfilePrograms}
+        INNER JOIN ${modelPrograms} ON ${modelPrograms.id} = ${modelProfilePrograms.programId}
+        WHERE ${modelProfilePrograms.modelId} = ${modelProfiles.id}
+          AND ${modelPrograms.kind} = 'program'
+          AND ${modelPrograms.isActive} = true
+          AND ${modelPrograms.price} >= ${PREMIUM_MIN_PROGRAM_PRICE_KOPECKS / 100}
+      )`);
+    }
+
+    if (filters?.hasVideoOnly) {
+      conditions.push(sql`EXISTS (
+        SELECT 1 FROM ${mediaFiles}
+        WHERE ${mediaFiles.modelId} = ${modelProfiles.id}
+          AND ${mediaFiles.fileType} = 'video'
+          AND ${mediaFiles.moderationStatus} = 'approved'
+          AND ${mediaFiles.isPublicVisible} IS NOT FALSE
+      )`);
+    }
+
+    if (filters?.programIds && filters.programIds.length > 0) {
+      conditions.push(
+        exists(
+          this.db
+            .select({ id: modelProfilePrograms.programId })
+            .from(modelProfilePrograms)
+            .innerJoin(modelPrograms, eq(modelPrograms.id, modelProfilePrograms.programId))
+            .where(and(
+              eq(modelProfilePrograms.modelId, modelProfiles.id),
+              eq(modelPrograms.isActive, true),
+              inArray(modelProfilePrograms.programId, filters.programIds),
+            )),
+        ),
+      );
+    }
+
     const publicCatalogOnly = !filters?.managerId && !filters?.includeDrafts;
     if (publicCatalogOnly) {
-      conditions.push(eq(modelProfiles.isPublished, true));
-      // Гости не должны видеть анкеты до верификации (публикация ≠ verified)
-      conditions.push(eq(modelProfiles.verificationStatus, 'verified'));
-      // Заблокированная/приостановленная модель не должна светиться в публичном каталоге,
-      // хотя её аккаунт и анкета остаются в БД (см. BlacklistService.addToBlacklist).
-      conditions.push(
-        sql`NOT EXISTS (SELECT 1 FROM ${users} WHERE ${users.id} = ${modelProfiles.userId} AND ${users.status} IN ('blacklisted', 'suspended'))`,
-      );
-      // Только анкеты с активным оплаченным окном показа (E2)
-      conditions.push(this.activePlacementCondition());
+      // Гости не должны видеть черновики, неверифицированные, заблокированные анкеты и анкеты без оплаченного показа.
+      conditions.push(...this.publicVisibilityConditions());
     }
 
     return conditions;
@@ -400,6 +468,10 @@ export class ModelsService {
 
     const limit = filters?.limit ?? 50;
     const offset = filters?.offset ?? 0;
+    const isPublicCatalog = !filters?.managerId && !filters?.includeDrafts;
+    // На дефолтной выдаче (по рейтингу) продвигаемые анкеты идут первыми (E3);
+    // при явном выборе сортировки (цена/имя/новые) уважаем выбор пользователя.
+    const boostFirst = isPublicCatalog && (!filters?.orderBy || filters.orderBy === 'rating');
 
     let qb = this.db.select().from(modelProfiles);
 
@@ -407,10 +479,33 @@ export class ModelsService {
       qb = qb.where(and(...conditions));
     }
 
+    const secondaryOrder = rawOrder ?? orderFunc(orderByColumn);
+    const orderings = boostFirst
+      ? [desc(this.activeBoostCondition()), secondaryOrder, desc(modelProfiles.createdAt)]
+      : [secondaryOrder];
+
     return await qb
-      .orderBy(rawOrder ?? orderFunc(orderByColumn))
+      .orderBy(...orderings)
       .limit(limit)
       .offset(offset);
+  }
+
+  /** Продвигаемые анкеты для блока на главной (активный буст «Главная + частные» + оплаченный показ). */
+  async findPromotedPublic(city?: string, limit = 8): Promise<ModelProfile[]> {
+    const conditions = [
+      ...this.publicVisibilityConditions(),
+      this.activeBoostCondition('home'),
+    ];
+    if (city?.trim()) {
+      conditions.push(sql`${modelProfiles.physicalAttributes}->>'city' = ${city.trim()}`);
+    }
+
+    return this.db
+      .select()
+      .from(modelProfiles)
+      .where(and(...conditions))
+      .orderBy(desc(modelProfiles.createdAt))
+      .limit(Math.min(24, Math.max(1, limit)));
   }
 
   /** Общее число моделей, подходящих под те же фильтры, что и getCatalog() (без limit/offset) — для пагинации. */

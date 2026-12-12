@@ -388,6 +388,14 @@ export const api = {
     return handleResponse<Profile[]>(response);
   },
 
+  /** Продвигаемые анкеты для блока на главной (буст «Главная + частные»). */
+  async getPromotedModels(city?: string, limit = 8): Promise<Profile[]> {
+    const params = new URLSearchParams({ limit: String(limit) });
+    if (city) params.set('city', city);
+    const response = await fetch(apiUrl(`/models/promoted?${params.toString()}`));
+    return handleResponse<Profile[]>(response);
+  },
+
   async getMyModels(limit?: number): Promise<Profile[]> {
     const qs = limit ? `?limit=${limit}` : '';
     const response = await authFetch(apiUrl(`/models/my${qs}`));
@@ -420,28 +428,6 @@ export const api = {
   async listManagers(): Promise<Array<{ id: string; login: string | null; email: string | null }>> {
     const response = await authFetch(apiUrl('/users/managers'));
     return handleResponse(response);
-  },
-
-  /** Задать долю менеджера у модели (admin/moderator). ratePercent — 0..100, null — сбросить в 0. */
-  async updateModelManagerShare(modelId: string, ratePercent: number | null): Promise<ModelProfile> {
-    const managerCommissionRate = ratePercent != null ? (ratePercent / 100).toFixed(3) : '0';
-    const response = await authFetch(apiUrl(`/models/${modelId}`), {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ managerCommissionRate }),
-    });
-    return handleResponse<ModelProfile>(response);
-  },
-
-  /** Задать комиссию площадки для модели (admin/moderator). ratePercent — 0..100, null — сбросить на дефолт (5%). */
-  async updateModelPlatformShare(modelId: string, ratePercent: number | null): Promise<ModelProfile> {
-    const platformCommissionRate = ratePercent != null ? (ratePercent / 100).toFixed(3) : null;
-    const response = await authFetch(apiUrl(`/models/${modelId}`), {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ platformCommissionRate }),
-    });
-    return handleResponse<ModelProfile>(response);
   },
 
   /** Удалить анкету модели (Admin — любую, Manager — только свою). */
@@ -1483,6 +1469,20 @@ export const api = {
     });
     return handleResponse<PlacementOverview>(r);
   },
+
+  async getMyBoosts(): Promise<BoostOverview> {
+    const r = await authFetch(apiUrl('/model/boosts'));
+    return handleResponse<BoostOverview>(r);
+  },
+
+  async purchaseBoost(selection: BoostPurchaseSelection): Promise<BoostPurchaseResult> {
+    const r = await authFetch(apiUrl('/model/boosts/purchase'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(selection),
+    });
+    return handleResponse<BoostPurchaseResult>(r);
+  },
 };
 
 export interface WalletTopupPreset {
@@ -1555,6 +1555,40 @@ export interface PlacementOverview extends PlacementQuote {
   activeSlotEndsAt: string | null;
   paidThroughAt: string | null;
   upcomingSlots: PlacementSlotItem[];
+}
+
+export type BoostTier = 'catalog' | 'home';
+export type BoostDurationHours = 3 | 6 | 12;
+
+export interface BoostItem {
+  id: string;
+  tier: BoostTier;
+  durationHours: BoostDurationHours;
+  startsAt: string;
+  endsAt: string;
+  priceKopecks: number;
+  createdAt: string;
+}
+
+export interface BoostOverview {
+  profileId: string;
+  balanceKopecks: number;
+  placementActive: boolean;
+  placementEndsAt: string | null;
+  priceGrid: Record<BoostTier, Record<BoostDurationHours, number>>;
+  activeBoosts: BoostItem[];
+  historyBoosts: BoostItem[];
+}
+
+export interface BoostPurchaseSelection {
+  tier: BoostTier;
+  hours: BoostDurationHours;
+}
+
+export interface BoostPurchaseResult {
+  boost: BoostItem;
+  clampedToPlacement: boolean;
+  overview: BoostOverview;
 }
 
 export default api;

@@ -21,6 +21,10 @@ export interface CatalogFilterState {
   weightMax: string;
   bustMin: string;
   bustMax: string;
+  districtOrMetro: string;
+  premiumOnly: boolean;
+  hasVideoOnly: boolean;
+  programIds: string[];
   sort: CatalogSort;
 }
 
@@ -37,6 +41,10 @@ export const DEFAULT_CATALOG_FILTERS: CatalogFilterState = {
   weightMax: '',
   bustMin: '',
   bustMax: '',
+  districtOrMetro: '',
+  premiumOnly: false,
+  hasVideoOnly: false,
+  programIds: [],
   sort: 'rating',
 };
 
@@ -53,12 +61,20 @@ export function countActiveFilters(f: CatalogFilterState): number {
   for (const key of ['priceMin', 'priceMax', 'ageMin', 'ageMax', 'heightMin', 'heightMax', 'weightMin', 'weightMax', 'bustMin', 'bustMax'] as const) {
     if (f[key].trim()) count += 1;
   }
+  if (f.districtOrMetro.trim()) count += 1;
+  if (f.premiumOnly) count += 1;
+  if (f.hasVideoOnly) count += 1;
+  if (f.programIds.length > 0) count += 1;
   if (f.sort !== DEFAULT_CATALOG_FILTERS.sort) count += 1;
   return count;
 }
 
 export function hasActiveFilters(f: CatalogFilterState): boolean {
   return countActiveFilters(f) > 0;
+}
+
+export function toggleProgramId(programIds: string[], id: string): string[] {
+  return programIds.includes(id) ? programIds.filter((p) => p !== id) : [...programIds, id];
 }
 
 export function buildCatalogParams(
@@ -80,5 +96,9 @@ export function buildCatalogParams(
   for (const key of ['priceMin', 'priceMax', 'ageMin', 'ageMax', 'heightMin', 'heightMax', 'weightMin', 'weightMax', 'bustMin', 'bustMax'] as const) {
     if (f[key].trim()) params.set(key, f[key].trim());
   }
+  if (f.districtOrMetro.trim()) params.set('districtOrMetro', f.districtOrMetro.trim());
+  if (f.premiumOnly) params.set('premiumOnly', 'true');
+  if (f.hasVideoOnly) params.set('hasVideoOnly', 'true');
+  for (const id of f.programIds) params.append('programIds', id);
   return params;
 }

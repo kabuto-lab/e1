@@ -15,11 +15,14 @@ import { RolesGuard, Roles, Role } from '../auth/guards/roles.guard';
 import { BotSecretGuard } from '../auth/guards/bot-secret.guard';
 import { TelegramRelayService } from '../telegram-relay/telegram-relay.service';
 import { EmployeesService } from '../employees/employees.service';
-import type { ModelProfile, ModelProgram } from '@escort/db';
+import { BoostsService } from '../boosts/boosts.service';
+import type { BoostTier, ModelProfile, ModelProgram } from '@escort/db';
 
 type CatalogMedia = { id: string; url: string; fileType: 'photo' | 'video' };
-type CatalogModelProfile = ModelProfile & { media: CatalogMedia[] };
+type CatalogModelProfile = ModelProfile & { media: CatalogMedia[]; activeBoostTier?: BoostTier | null };
 type ModelProfileWithPrograms = ModelProfile & { programs: ModelProgram[] };
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 class ContactRequestDto {
   @IsString() telegramId: string;
@@ -39,6 +42,8 @@ class PhysicalAttributesDto {
   @IsOptional() @IsString() eyeColor?: string;
   @IsOptional() @IsString() city?: string;
   @IsOptional() @IsString() country?: string;
+  @IsOptional() @IsString() @MaxLength(100) district?: string;
+  @IsOptional() @IsString() @MaxLength(100) metro?: string;
 }
 
 class CreateModelProfileDto {
@@ -123,11 +128,16 @@ export class ModelsController {
     private readonly mediaService: MediaService,
     private readonly telegramRelayService: TelegramRelayService,
     private readonly employeesService: EmployeesService,
+    private readonly boostsService: BoostsService,
   ) {}
 
-  /** Батч-приложение публичных фото/видео к списку профилей (для каталога). */
-  private async withMedia(profiles: ModelProfile[]): Promise<CatalogModelProfile[]> {
-    const mediaByModel = await this.mediaService.getPublicMediaForModels(profiles.map((p) => p.id));
+  /** Батч-приложение публичных фото/видео и активных бустов к списку профилей (для каталога). */
+  private async withMedia(profiles: ModelProfile[], withBoosts = false): Promise<CatalogModelProfile[]> {
+    const ids = profiles.map((p) => p.id);
+    const [mediaByModel, boostTiers] = await Promise.all([
+      this.mediaService.getPublicMediaForModels(ids),
+      withBoosts ? this.boostsService.getActiveTiers(ids) : Promise.resolve({} as Record<string, BoostTier>),
+    ]);
     return profiles.map((p) => ({
       ...p,
       media: (mediaByModel[p.id] ?? []).map((f) => ({
@@ -135,6 +145,7 @@ export class ModelsController {
         url: f.cdnUrl ?? '',
         fileType: f.fileType as 'photo' | 'video',
       })),
+      ...(withBoosts ? { activeBoostTier: boostTiers[p.id] ?? null } : {}),
     }));
   }
 
@@ -146,6 +157,21 @@ export class ModelsController {
   @ApiOperation({ summary: 'Общий справочник программ и дополнительных услуг моделей' })
   async getProgramCatalog(): Promise<ModelProgram[]> {
     return this.modelsService.getProgramCatalog();
+  }
+
+  @Get('promoted')
+  @ApiOperation({ summary: 'Продвигаемые анкеты для блока на главной (активный буст «Главная + частные»)' })
+  @ApiQuery({ name: 'city', required: false, type: String })
+  @ApiQuery({ name: 'limit', required: false, type: Number })
+  async getPromoted(
+    @Query('city') city: string | undefined,
+    @Query('limit') limit: string | undefined,
+  ): Promise<CatalogModelProfile[]> {
+    const profiles = await this.modelsService.findPromotedPublic(
+      city?.trim() || undefined,
+      Math.min(24, Math.max(1, parseInt(limit ?? '', 10) || 8)),
+    );
+    return this.withMedia(profiles, true);
   }
 
   @Get()
@@ -166,6 +192,10 @@ export class ModelsController {
   @ApiQuery({ name: 'bustMax', required: false, type: Number })
   @ApiQuery({ name: 'priceMin', required: false, type: Number })
   @ApiQuery({ name: 'priceMax', required: false, type: Number })
+  @ApiQuery({ name: 'districtOrMetro', required: false, type: String, description: 'Подстрока в районе или метро' })
+  @ApiQuery({ name: 'premiumOnly', required: false, type: Boolean, description: 'Только Премиум (программа от 15 000 ₽)' })
+  @ApiQuery({ name: 'hasVideoOnly', required: false, type: Boolean, description: 'Только анкеты с одобренным видео' })
+  @ApiQuery({ name: 'programIds', required: false, type: String, description: 'UUID программ через запятую или повторяющийся параметр' })
   @ApiQuery({ name: 'limit', required: false, type: Number })
   @ApiQuery({ name: 'offset', required: false, type: Number })
   @ApiQuery({ name: 'orderBy', required: false, enum: ['rating', 'createdAt', 'displayName', 'price'] })
@@ -179,6 +209,13 @@ export class ModelsController {
       const n = Number(v);
       return Number.isFinite(n) && n >= 0 ? n : undefined;
     };
+    const rawProgramIds: string[] = Array.isArray(query.programIds)
+      ? query.programIds.flatMap((v: unknown) => String(v).split(','))
+      : typeof query.programIds === 'string'
+        ? query.programIds.split(',')
+        : [];
+    const programIds = [...new Set(rawProgramIds.map((s) => s.trim()).filter((s) => UUID_RE.test(s)))].slice(0, 20);
+
     const filters = {
       search: query.search ? String(query.search).slice(0, 80) : undefined,
       availabilityStatus: query.availabilityStatus,
@@ -196,6 +233,10 @@ export class ModelsController {
       bustMax: nonNeg(query.bustMax),
       priceMin: nonNeg(query.priceMin),
       priceMax: nonNeg(query.priceMax),
+      districtOrMetro: query.districtOrMetro ? String(query.districtOrMetro).slice(0, 80) : undefined,
+      premiumOnly: query.premiumOnly === 'true',
+      hasVideoOnly: query.hasVideoOnly === 'true',
+      programIds: programIds.length > 0 ? programIds : undefined,
       limit: Math.min(100, Math.max(1, parseInt(query.limit) || 50)),
       offset: Math.max(0, parseInt(query.offset) || 0),
       orderBy: query.orderBy as 'rating' | 'createdAt' | 'displayName' | 'price',
@@ -207,7 +248,7 @@ export class ModelsController {
       this.modelsService.countCatalog(filters),
     ]);
     res.setHeader('X-Total-Count', String(total));
-    return this.withMedia(profiles);
+    return this.withMedia(profiles, true);
   }
 
   @Get('my')

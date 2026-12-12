@@ -29,7 +29,7 @@ describe('ModelsController.update — ownership check', () => {
 
     // Прямая конструкция контроллера (без Test.createTestingModule) — методы вызываются
     // напрямую, минуя HTTP/guard pipeline, так что гварды (@UseGuards) резолвить не нужно.
-    controller = new ModelsController(modelsService as any, {} as any, {} as any, employeesService as any);
+    controller = new ModelsController(modelsService as any, {} as any, {} as any, employeesService as any, {} as any);
   });
 
   it('throws NotFound when the profile does not exist', async () => {

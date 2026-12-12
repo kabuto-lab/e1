@@ -24,7 +24,7 @@ export const FinalCTA: FC<IProps> = ({ mode }) => {
                 </h1>
 
                 <p className="font-body text-center text-base md:text-lg text-white/50 mb-7 md:mb-9 max-w-[650px] leading-relaxed">
-                    {`Разместите одну анкету или добавьте сразу несколько ${isMassageMode ? 'мастеров' : 'моделей'}. Размещение бесплатно, комиссия взимается только с состоявшейся сделки.`}
+                    {`Создайте анкету ${isMassageMode ? 'мастера' : 'модели'}, пройдите проверку и выберите удобные дни или часы показа. Без комиссии с обращений и встреч.`}
                 </p>
             </div>
 

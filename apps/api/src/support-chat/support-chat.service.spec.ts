@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Logger, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Logger, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createHmac, randomUUID } from 'node:crypto';
 import { requestTelegramApi } from '../notifications/telegram-http.util';

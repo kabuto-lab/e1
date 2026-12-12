@@ -117,6 +117,8 @@ interface ModelProfile {
     eyeColor?: string;
     city?: string;
     country?: string;
+    district?: string;
+    metro?: string;
   } | null;
   languages: string[] | null;
   psychotypeTags: string[] | null;

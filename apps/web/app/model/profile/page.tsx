@@ -221,6 +221,8 @@ export default function ModelProfilePage() {
       if (a.eyeColor) setValue('physicalAttributes.eyeColor', a.eyeColor);
       if (a.city) setValue('physicalAttributes.city', a.city);
       if (a.country) setValue('physicalAttributes.country', a.country);
+      if (a.district) setValue('physicalAttributes.district', a.district);
+      if (a.metro) setValue('physicalAttributes.metro', a.metro);
       setLanguages(p.languages ?? []);
       setPsychotypeTags(p.psychotypeTags ?? []);
       setSelectedProgramIds((p.programs ?? []).map((program) => program.id));
@@ -246,6 +248,8 @@ export default function ModelProfilePage() {
       if (a.eyeColor?.trim()) attrs.eyeColor = a.eyeColor.trim();
       if (a.city?.trim()) attrs.city = a.city.trim();
       if (a.country?.trim()) attrs.country = a.country.trim();
+      if (a.district?.trim()) attrs.district = a.district.trim();
+      if (a.metro?.trim()) attrs.metro = a.metro.trim();
 
       const updated = await api.updateMyModelProfile(profile.id, {
         displayName: data.displayName?.trim() || profile.displayName,
@@ -529,6 +533,24 @@ export default function ModelProfilePage() {
                     value={formData.physicalAttributes?.city ?? ''}
                     onChange={(v) => setValue('physicalAttributes.city', v, { shouldDirty: true })}
                     options={buildCityOptions(formData.physicalAttributes?.city)}
+                  />
+                </div>
+                <div>
+                  <label className={LABEL}>Район</label>
+                  <input
+                    {...register('physicalAttributes.district')}
+                    className={INPUT}
+                    placeholder="Например, Арбат"
+                    maxLength={100}
+                  />
+                </div>
+                <div>
+                  <label className={LABEL}>Метро</label>
+                  <input
+                    {...register('physicalAttributes.metro')}
+                    className={INPUT}
+                    placeholder="Например, Смоленская"
+                    maxLength={100}
                   />
                 </div>
                 <div>

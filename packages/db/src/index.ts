@@ -28,5 +28,6 @@ export * from './schema/massage-settings';
 export * from './schema/support-chat';
 export * from './schema/wallet';
 export * from './schema/placement';
+export * from './schema/boosts';
 export * from './schema/relations';
 export * as schema from './schema';

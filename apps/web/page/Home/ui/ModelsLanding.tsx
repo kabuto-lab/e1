@@ -8,6 +8,7 @@ import { CatalogFiltersPanel } from '@/components/CatalogFiltersPanel';
 import { SelectDropdown } from '@/components/SelectDropdown';
 import { useAuth } from '@/components/AuthProvider';
 import { useCatalogCity } from '@/hooks/useCatalogCity';
+import { api } from '@/lib/api-client';
 import { apiUrl } from '@/lib/api-url';
 import { CATALOG_CITY_STORAGE_KEY, type CatalogCity } from '@/lib/cities';
 import {
@@ -15,8 +16,10 @@ import {
   CATALOG_SORTS,
   countActiveFilters,
   DEFAULT_CATALOG_FILTERS,
+  hasActiveFilters,
   type CatalogFilterState,
 } from '@/lib/catalog-filters';
+import type { ModelProgram } from '@/types/model';
 
 const PAGE_SIZE = 20;
 const FILTER_DEBOUNCE_MS = 350;
@@ -40,6 +43,8 @@ export function ModelsLanding({ initialModels, initialTotal, initialCity }: Mode
   const [models, setModels] = useState<CatalogCardModel[]>(initialModels ?? []);
   const [total, setTotal] = useState(initialTotal);
   const [offset, setOffset] = useState(0);
+  const [programs, setPrograms] = useState<ModelProgram[]>([]);
+  const [promoted, setPromoted] = useState<CatalogCardModel[]>([]);
   const [loading, setLoading] = useState(!initialModels);
   const [error, setError] = useState<string | null>(null);
   // Если SSR не смог загрузить каталог (undefined) — грузим на клиенте при монтировании.
@@ -115,6 +120,28 @@ export function ModelsLanding({ initialModels, initialTotal, initialCity }: Mode
     };
   }, [mobileFiltersOpen]);
 
+  useEffect(() => {
+    let cancelled = false;
+    api.getModelProgramCatalog()
+      .then((items) => { if (!cancelled) setPrograms(items); })
+      .catch(() => { if (!cancelled) setPrograms([]); });
+    return () => { cancelled = true; };
+  }, []);
+
+  // Блок «Продвигаемые анкеты» (E3) — только на чистой выдаче первой страницы без фильтров.
+  const showPromoted = offset === 0 && !hasActiveFilters(debouncedFilters);
+  useEffect(() => {
+    if (!showPromoted) {
+      setPromoted([]);
+      return;
+    }
+    let cancelled = false;
+    api.getPromotedModels(city || undefined, 4)
+      .then((items) => { if (!cancelled) setPromoted(items as unknown as CatalogCardModel[]); })
+      .catch(() => { if (!cancelled) setPromoted([]); });
+    return () => { cancelled = true; };
+  }, [city, showPromoted]);
+
   const currentPage = Math.floor(offset / PAGE_SIZE) + 1;
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const activeFilterCount = countActiveFilters(filters);
@@ -141,7 +168,7 @@ export function ModelsLanding({ initialModels, initialTotal, initialCity }: Mode
                 {loading && models.length === 0
                   ? 'Загружаем анкеты…'
                   : total > 0
-                    ? `${total} ${pluralModels(total)} · фотографии, параметры, программы и отзывы в каждой анкете.`
+                    ? `${total} ${pluralModels(total)} · фотографии, параметры и программы в каждой анкете.`
                     : 'Выберите город или настройте фильтры, чтобы найти анкету.'}
               </p>
             </div>
@@ -190,9 +217,26 @@ export function ModelsLanding({ initialModels, initialTotal, initialCity }: Mode
             onChange={setFilters}
             resultCount={total}
             loading={loading}
+            programs={programs}
           />
 
           <div className="min-w-0">
+            {showPromoted && promoted.length > 0 ? (
+              <section className="mb-6 rounded-2xl border border-[#d4af37]/25 bg-[#d4af37]/[0.04] p-4" aria-label="Продвигаемые анкеты">
+                <div className="mb-3 flex items-center justify-between gap-2">
+                  <h2 className="pub-text font-display text-sm font-semibold">
+                    Продвигаемые анкеты<span className="pub-gold"> · Топ</span>
+                  </h2>
+                  <span className="pub-text-faint font-body text-xs">Приоритетное размещение</span>
+                </div>
+                <div className="grid grid-cols-2 gap-3 min-[560px]:grid-cols-3 md:gap-4 xl:grid-cols-4">
+                  {promoted.map((model) => (
+                    <CatalogModelCard key={`promoted-${model.id}`} model={model} />
+                  ))}
+                </div>
+              </section>
+            ) : null}
+
             {loading && models.length === 0 ? (
               <div className="grid grid-cols-2 gap-3 min-[560px]:grid-cols-3 md:gap-4 xl:grid-cols-4">
                 {Array.from({ length: 8 }).map((_, i) => (
@@ -269,6 +313,7 @@ export function ModelsLanding({ initialModels, initialTotal, initialCity }: Mode
           onChange={setFilters}
           resultCount={total}
           loading={loading}
+          programs={programs}
           onClose={() => setMobileFiltersOpen(false)}
         />
       ) : null}

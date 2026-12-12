@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildCatalogParams, countActiveFilters, DEFAULT_CATALOG_FILTERS, hasActiveFilters, sanitizeFilterNumber } from './catalog-filters.ts';
+import { buildCatalogParams, countActiveFilters, DEFAULT_CATALOG_FILTERS, hasActiveFilters, sanitizeFilterNumber, toggleProgramId } from './catalog-filters.ts';
 
 test('sanitizeFilterNumber — только цифры, без ведущих нулей, с ограничением длины', () => {
   assert.equal(sanitizeFilterNumber('abc'), '');
@@ -37,6 +37,10 @@ test('все фильтры и сортировка попадают в query, o
     weightMax: '65',
     bustMin: '2',
     bustMax: '4',
+    districtOrMetro: ' Арбат ',
+    premiumOnly: true,
+    hasVideoOnly: true,
+    programIds: ['prog-1', 'prog-2'],
     sort: 'price_asc',
   }, 'Сочи', 40, 20);
   assert.equal(p.get('orderBy'), 'price');
@@ -55,9 +59,28 @@ test('все фильтры и сортировка попадают в query, o
   assert.equal(p.get('weightMax'), '65');
   assert.equal(p.get('bustMin'), '2');
   assert.equal(p.get('bustMax'), '4');
+  assert.equal(p.get('districtOrMetro'), 'Арбат');
+  assert.equal(p.get('premiumOnly'), 'true');
+  assert.equal(p.get('hasVideoOnly'), 'true');
+  assert.deepEqual(p.getAll('programIds'), ['prog-1', 'prog-2']);
 });
 
-test('countActiveFilters — каждое заполненное поле и нестандартная сортировка', () => {
+test('countActiveFilters — каждое заполненное поле, свитчи, программы и нестандартная сортировка', () => {
   assert.equal(countActiveFilters({ ...DEFAULT_CATALOG_FILTERS, search: '   ' }), 0);
   assert.equal(countActiveFilters({ ...DEFAULT_CATALOG_FILTERS, onlineOnly: true, priceMin: '5000', sort: 'price_desc' }), 3);
+  assert.equal(countActiveFilters({
+    ...DEFAULT_CATALOG_FILTERS,
+    districtOrMetro: 'Центр',
+    premiumOnly: true,
+    hasVideoOnly: true,
+    programIds: ['a', 'b'],
+  }), 4);
+});
+
+test('toggleProgramId — добавляет и снимает программу, не мутируя исходный массив', () => {
+  const initial = ['a'];
+  const added = toggleProgramId(initial, 'b');
+  assert.deepEqual(added, ['a', 'b']);
+  assert.deepEqual(initial, ['a']);
+  assert.deepEqual(toggleProgramId(added, 'a'), ['b']);
 });

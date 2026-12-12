@@ -83,6 +83,8 @@ export const modelProfiles = pgTable(
       eyeColor?: string;
       city?: string;
       country?: string;
+      district?: string;
+      metro?: string;
     }>(),
 
     // Stats

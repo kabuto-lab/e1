@@ -39,6 +39,8 @@ export interface CatalogCardModel {
   } | null;
   media?: CatalogCardMedia[];
   photos?: Array<{ id?: string; url: string; fileType?: string; isVisible?: boolean }>;
+  /** Активный буст продвижения (E3): home — главная + каталог, catalog — приоритет в каталоге. */
+  activeBoostTier?: 'catalog' | 'home' | null;
 }
 
 const NEW_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
@@ -196,6 +198,14 @@ export function CatalogModelCard({
               title="Личность и фотографии проверены"
             >
               ✓ Проверена
+            </span>
+          ) : null}
+          {model.activeBoostTier ? (
+            <span
+              className="rounded bg-[#d4af37] px-1.5 py-0.5 font-body text-[10px] font-bold uppercase tracking-wide text-black"
+              title={model.activeBoostTier === 'home' ? 'Продвигается на главной и в каталоге' : 'Приоритетное размещение в каталоге'}
+            >
+              Топ
             </span>
           ) : null}
         </div>

@@ -13,9 +13,10 @@ import { ModerationService } from '../moderation/moderation.service';
 import { ModerationController } from '../moderation/moderation.controller';
 import { TelegramRelayModule } from '../telegram-relay/telegram-relay.module';
 import { EmployeesModule } from '../employees/employees.module';
+import { BoostsModule } from '../boosts/boosts.module';
 
 @Module({
-  imports: [AuthGuardsModule, MediaModule, UsersModule, TelegramRelayModule, EmployeesModule],
+  imports: [AuthGuardsModule, MediaModule, UsersModule, TelegramRelayModule, EmployeesModule, BoostsModule],
   providers: [ModelsService, ModerationService],
   controllers: [ModelsController, AdminModelProgramsController, ModerationController],
   exports: [ModelsService],

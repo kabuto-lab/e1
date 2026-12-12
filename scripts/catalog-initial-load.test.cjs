@@ -99,6 +99,46 @@ test('server-provided profiles and pagination render on the home page in the fir
   assert.doesNotMatch(html, /Все модели — /);
 });
 
+test('catalog filters panel receives programs and subtitle no longer mentions removed reviews', () => {
+  let receivedPrograms = null;
+  const { ModelsLanding } = load('page/Home/ui/ModelsLanding.tsx', {
+    '@/components/CitySwitcher': { CitySwitcher: () => null },
+    '@/components/CatalogModelCard': { CatalogModelCard: () => null },
+    '@/components/CatalogFiltersPanel': {
+      CatalogFiltersPanel: (props) => {
+        if (!props.mobile) receivedPrograms = props.programs;
+        return null;
+      },
+    },
+    '@/components/AuthProvider': { useAuth: () => ({ user: null }) },
+    '@/lib/api-client': { __esModule: true, default: {}, api: { getModelProgramCatalog: async () => [], getPromotedModels: async () => [] } },
+  });
+  const html = renderToStaticMarkup(
+    React.createElement(ModelsLanding, {
+      initialModels: [{ id: 'm1', slug: 'm1', displayName: 'Анна' }],
+      initialTotal: 1,
+      initialCity: 'Москва',
+    }),
+  );
+  assert.ok(receivedPrograms, 'CatalogFiltersPanel must receive the programs prop');
+  assert.doesNotMatch(html, /отзывы/);
+});
+
+test('boosted catalog card renders the Top badge and seed creates paid placement slots', () => {
+  const { CatalogModelCard } = load('components/CatalogModelCard.tsx', {
+    'next/image': { __esModule: true, default: () => null },
+    'next/link': { __esModule: true, default: ({ children, href }) => React.createElement('a', { href }, children) },
+    'next/navigation': { useRouter: () => ({ push() {} }) },
+    '@/components/ModelFavoriteButton': { ModelFavoriteButton: () => null },
+  });
+  const html = renderToStaticMarkup(
+    React.createElement(CatalogModelCard, { model: { id: 'b1', slug: 'b1', displayName: 'Буст', activeBoostTier: 'home' } }),
+  );
+  assert.match(html, /Топ/);
+  const seed = fs.readFileSync(path.resolve(web, '../api/src/scripts/seed-models-simple.ts'), 'utf8');
+  assert.match(seed, /INSERT INTO model_placement_slots/);
+});
+
 test('retired /models route redirects to /#catalog and header has no city switcher or crumbs', () => {
   const config = require(path.join(web, 'next.config.js'));
   assert.equal(fs.existsSync(path.join(web, 'app/models/page.tsx')), false);

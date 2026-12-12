@@ -18,7 +18,8 @@ describe('Catalog filters — controller parsing and service SQL', () => {
       countCatalog: jest.fn().mockResolvedValue(1),
     };
     const mediaService = { getPublicMediaForModels: jest.fn().mockResolvedValue({}) };
-    const controller = new ModelsController(modelsService as any, mediaService as any, {} as any, {} as any);
+    const boostsService = { getActiveTiers: jest.fn().mockResolvedValue({}) };
+    const controller = new ModelsController(modelsService as any, mediaService as any, {} as any, {} as any, boostsService as any);
     const res = { setHeader: jest.fn() };
 
     const result = await controller.getCatalog({
@@ -33,6 +34,10 @@ describe('Catalog filters — controller parsing and service SQL', () => {
       weightMax: '65',
       bustMin: '2',
       bustMax: '4',
+      districtOrMetro: 'Арбат',
+      premiumOnly: 'true',
+      hasVideoOnly: 'true',
+      programIds: ['66666666-6666-4666-8666-666666666666, 77777777-7777-4777-8777-777777777777', 'not-a-uuid'],
       orderBy: 'price',
       order: 'asc',
       limit: '20',
@@ -50,6 +55,10 @@ describe('Catalog filters — controller parsing and service SQL', () => {
       weightMax: 65,
       bustMin: 2,
       bustMax: 4,
+      districtOrMetro: 'Арбат',
+      premiumOnly: true,
+      hasVideoOnly: true,
+      programIds: ['66666666-6666-4666-8666-666666666666', '77777777-7777-4777-8777-777777777777'],
       orderBy: 'price',
       order: 'asc',
       limit: 20,
@@ -58,13 +67,14 @@ describe('Catalog filters — controller parsing and service SQL', () => {
     expect(modelsService.getCatalog).toHaveBeenCalledWith(expected);
     expect(modelsService.countCatalog).toHaveBeenCalledWith(expected);
     expect(res.setHeader).toHaveBeenCalledWith('X-Total-Count', '1');
-    expect(result).toEqual([{ id: 'm1', media: [] }]);
+    expect(result).toEqual([{ id: 'm1', media: [], activeBoostTier: null }]);
   });
 
   it('controller ignores negative/non-numeric filter bounds and caps limit', async () => {
     const modelsService = { getCatalog: jest.fn().mockResolvedValue([]), countCatalog: jest.fn().mockResolvedValue(0) };
     const mediaService = { getPublicMediaForModels: jest.fn().mockResolvedValue({}) };
-    const controller = new ModelsController(modelsService as any, mediaService as any, {} as any, {} as any);
+    const boostsService = { getActiveTiers: jest.fn().mockResolvedValue({}) };
+    const controller = new ModelsController(modelsService as any, mediaService as any, {} as any, {} as any, boostsService as any);
     await controller.getCatalog({ priceMin: '-100', heightMin: 'abc', limit: '9999' }, { setHeader: jest.fn() } as any);
     expect(modelsService.getCatalog).toHaveBeenCalledWith(expect.objectContaining({
       priceMin: undefined,
@@ -119,5 +129,77 @@ describe('Catalog filters — controller parsing and service SQL', () => {
 
     await service.findBySlugPublic('anna');
     expect(sqlText(capturedWhere)).toContain('model_placement_slots');
+  });
+
+  it('service emits metro/district, premium, video and program filters and boost-first default order', async () => {
+    let capturedWhere: unknown;
+    let capturedOrders: unknown[] = [];
+    const chain: any = {
+      from: () => chain,
+      innerJoin: () => chain,
+      where: (w: unknown) => { capturedWhere = w; return chain; },
+      orderBy: (...o: unknown[]) => { capturedOrders = o; return chain; },
+      limit: () => chain,
+      offset: () => Promise.resolve([]),
+    };
+    const db = { select: () => chain };
+    const service = new ModelsService(db as any, {} as any, {} as any);
+
+    await service.getCatalog({
+      districtOrMetro: 'Арбат',
+      premiumOnly: true,
+      hasVideoOnly: true,
+      programIds: ['66666666-6666-4666-8666-666666666666'],
+    });
+    const whereSql = sqlText(capturedWhere);
+    expect(whereSql).toContain('district');
+    expect(whereSql).toContain('metro');
+    expect(whereSql).toContain('model_programs');
+    expect(whereSql).toContain('price >=');
+    expect(whereSql).toContain('media_files');
+    expect(whereSql).toContain('model_profile_programs');
+    expect(capturedOrders.length).toBeGreaterThanOrEqual(2);
+    expect(sqlText(capturedOrders[0])).toContain('model_boosts');
+
+    capturedOrders = [];
+    await service.getCatalog({ orderBy: 'price', order: 'asc' });
+    expect(capturedOrders).toHaveLength(1);
+    expect(sqlText(capturedOrders[0])).toContain('ASC NULLS LAST');
+  });
+
+  it('findPromotedPublic filters by active home boost and paid placement', async () => {
+    let capturedWhere: unknown;
+    const chain: any = {
+      from: () => chain,
+      where: (w: unknown) => { capturedWhere = w; return chain; },
+      orderBy: () => chain,
+      limit: () => Promise.resolve([]),
+    };
+    const db = { select: () => chain };
+    const service = new ModelsService(db as any, {} as any, {} as any);
+
+    await service.findPromotedPublic('Москва', 8);
+    const whereSql = sqlText(capturedWhere);
+    expect(whereSql).toContain('model_boosts');
+    expect(whereSql).toContain('tier =');
+    expect(whereSql).toContain('model_placement_slots');
+    expect(whereSql).toContain('city');
+    const collectParams = (node: unknown, seen = new Set<unknown>()): string[] => {
+      if (typeof node === 'string' || typeof node === 'number') return [String(node)];
+      if (!node || typeof node !== 'object' || seen.has(node)) return [];
+      if (node instanceof SQL || Array.isArray(node)) {
+        seen.add(node);
+        const chunks = node instanceof SQL ? node.queryChunks : node;
+        return chunks.flatMap((c) => collectParams(c, seen));
+      }
+      const ctor = (node as object).constructor?.name;
+      if (ctor === 'Param') return [String((node as { value: unknown }).value)];
+      if (ctor?.startsWith('Pg') || Symbol.for('drizzle:Name') in node) return [];
+      seen.add(node);
+      return Object.values(node).flatMap((v) => collectParams(v, seen));
+    };
+    const boundValues = collectParams(capturedWhere);
+    expect(boundValues).toContain('home');
+    expect(boundValues).toContain('Москва');
   });
 });

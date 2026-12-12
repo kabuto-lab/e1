@@ -5,7 +5,7 @@
 import { Injectable, NotFoundException, ConflictException, BadRequestException, ForbiddenException, Logger } from '@nestjs/common';
 import { Inject } from '@nestjs/common';
 import { eq, and, count, sql, inArray, or, ilike } from 'drizzle-orm';
-import { users, modelProfiles, conversations, conversationParticipants, userTelegramAccounts, type User, type NewUser, type UserTelegramAccount } from '@escort/db';
+import { users, conversations, conversationParticipants, userTelegramAccounts, type User, type NewUser, type UserTelegramAccount } from '@escort/db';
 import * as bcrypt from 'bcrypt';
 import { createHash } from 'crypto';
 import { notifySessionRevoked } from '../auth/session-revocation';

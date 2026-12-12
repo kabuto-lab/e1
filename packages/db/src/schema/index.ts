@@ -29,6 +29,7 @@ export * from './massage-settings';
 export * from './support-chat';
 export * from './wallet';
 export * from './placement';
+export * from './boosts';
 
 // Export relations
 export * from './relations';
