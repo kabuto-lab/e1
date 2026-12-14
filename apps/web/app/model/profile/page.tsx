@@ -398,8 +398,9 @@ export default function ModelProfilePage() {
       {/* Шаги заполнения анкеты + сохранение */}
       <div className="mc-card rounded-2xl p-4 sm:p-5">
         <div className="flex items-center justify-between gap-3">
-          <p className="mc-text-muted min-w-0 font-body text-xs">
-            Шаг {step + 1} из {STEPS.length} · <span className="mc-text font-medium">{currentStep.title}</span>
+          <p className="mc-text-muted min-w-0 whitespace-nowrap font-body text-xs">
+            Шаг {step + 1} из {STEPS.length}
+            <span className="mc-text max-sm:hidden"> · <span className="font-medium">{currentStep.title}</span></span>
           </p>
           {saveButton}
         </div>
@@ -409,7 +410,7 @@ export default function ModelProfilePage() {
             style={{ width: `${((step + 1) / STEPS.length) * 100}%` }}
           />
         </div>
-        <div className="mt-4 flex gap-1.5 overflow-x-auto pb-1 scrollbar-hide">
+        <div className="mt-4 grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap">
           {STEPS.map((s, i) => {
             const active = i === step;
             const done = i < step;
@@ -419,7 +420,7 @@ export default function ModelProfilePage() {
                 type="button"
                 onClick={() => { setError(null); setStep(i); }}
                 aria-current={active ? 'step' : undefined}
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 font-body text-xs font-medium transition-colors ${
+                className={`inline-flex min-w-0 items-center justify-center gap-1 rounded-full px-2 py-1.5 font-body text-[11px] font-medium transition-colors sm:gap-1.5 sm:px-3 sm:text-xs ${
                   active
                     ? 'bg-[#d4af37] text-black'
                     : done
@@ -427,8 +428,8 @@ export default function ModelProfilePage() {
                       : 'mc-border mc-text-muted mc-hover-border border hover:mc-text-2'
                 }`}
               >
-                {done ? <Check className="h-3 w-3" aria-hidden /> : <span className="tabular-nums opacity-70">{i + 1}</span>}
-                {s.label}
+                {done ? <Check className="h-3 w-3 shrink-0" aria-hidden /> : <span className="shrink-0 tabular-nums opacity-70">{i + 1}</span>}
+                <span className="truncate">{s.label}</span>
               </button>
             );
           })}
