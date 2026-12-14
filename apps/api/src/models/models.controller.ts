@@ -480,7 +480,11 @@ export class ModelsController {
       throw new ForbiddenException('Not your model');
     }
 
-    return this.modelsService.setMainPhoto(modelId, body.photoUrl);
+    const photoUrl = body?.photoUrl ?? (body as unknown as { mainPhotoUrl?: string })?.mainPhotoUrl;
+    if (!photoUrl || typeof photoUrl !== 'string') {
+      throw new BadRequestException('Поле photoUrl обязательно');
+    }
+    return this.modelsService.setMainPhoto(modelId, photoUrl);
   }
 
   @Put(':id/availability')

@@ -1,8 +1,8 @@
 /**
  * Сценарии гостя G-01–G-10: реальный UI во фрейме + проверки API.
  */
-import { findButtonByText, installClipboardSpy, waitFor } from '../api';
-import { ensurePublishedModelA } from '../fixtures';
+import { findButtonByText, installClipboardSpy, loginAs, waitFor } from '../api';
+import { ensureAdmin, ensurePublishedModelA } from '../fixtures';
 import type { QaRunnerContext, QaStep } from '../types';
 
 function isVisible(el: HTMLElement | null | undefined): el is HTMLElement {
@@ -341,6 +341,126 @@ export const guestSteps: QaStep[] = [
       const newLogin = await ctx.request('POST', '/auth/login', { body: { identifier: login, password: 'NewPass1234' } });
       ctx.expectStatus(newLogin, 200);
       ctx.log('Почтового входа по коду нет — проверен штатный флоу recoveryCode', 'warn');
+    },
+  },
+  {
+    id: 'G-11',
+    group: 'guest',
+    title: 'Сообщения с сайта через UI: клиент → модель → ответ клиенту; модель → админ',
+    expected: 'Клиент пишет из анкеты («Чат на сайте»), модель видит и отвечает в /model/messages, клиент видит ответ; админ видит сообщение модели в /dashboard/messages.',
+    async run(ctx) {
+      const { slug, session: modelSession } = await ensurePublishedModelA(ctx);
+      const admin = await ensureAdmin(ctx);
+
+      // 1. Создаём клиента через админку (публичная регистрация — только для моделей) и входим под ним
+      const clientLogin = `qa_cli_${ctx.state.runId}`.slice(0, 30);
+      const created = await ctx.request('POST', '/users', {
+        token: admin.accessToken,
+        body: { login: clientLogin, password: 'QaClientPass123', role: 'client' },
+      });
+      ctx.expectStatus(created, [200, 201]);
+      const clientSession = await loginAs(ctx.request, clientLogin, 'QaClientPass123');
+
+      const sendUiMessage = async (text: string) => {
+        const doc = ctx.frameDoc();
+        const input = await waitFor(() => doc.querySelector<HTMLTextAreaElement>('textarea[aria-label="Сообщение"]'), { label: 'поле ввода сообщения' });
+        await ctx.fill(input, text);
+        const sendBtn = await waitFor(
+          () => doc.querySelector<HTMLButtonElement>('button[aria-label="Отправить сообщение"]:not([disabled])'),
+          { label: 'активная кнопка отправки' },
+        );
+        await ctx.click(sendBtn);
+        await waitFor(() => doc.body.textContent?.includes(text) ?? false, { label: 'сообщение появилось в ленте' });
+      };
+
+      const openConversationWith = async (namePart: string) => {
+        const doc = ctx.frameDoc();
+        for (let attempt = 0; attempt < 3; attempt++) {
+          const already = doc.querySelector('[data-qa-chat-header]');
+          if (already?.textContent?.includes(namePart)) return;
+          const item = await waitFor(
+            () => Array.from(doc.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.includes(namePart) && b.querySelector('.truncate')),
+            { timeoutMs: 12_000, label: `диалог с «${namePart}» в списке` },
+          );
+          await ctx.click(item);
+          try {
+            await waitFor(() => doc.querySelector('[data-qa-chat-header]')?.textContent?.includes(namePart) ?? false, { timeoutMs: 3_000, label: `шапка диалога «${namePart}»` });
+            await ctx.sleep(250);
+            return;
+          } catch { /* список перерисовался — повторим клик */ }
+        }
+        throw new Error(`Не удалось открыть диалог «${namePart}»`);
+      };
+
+      // 2. Клиент: анкета → «Чат на сайте» → отправка сообщения
+      ctx.setSession(clientSession);
+      const profileDoc = await ctx.navigate(`/models/${slug}`);
+      const chatTile = await waitFor(
+        () => Array.from(profileDoc.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.includes('Чат на сайте')),
+        { label: 'плитка «Чат на сайте» в анкете' },
+      );
+      await ctx.click(chatTile);
+      await waitFor(() => ctx.frameWin().location.pathname === '/cabinet/messages', { label: 'переход в /cabinet/messages' });
+      const fromClient = `QA G-11 вопрос модели ${Date.now()}`;
+      await sendUiMessage(fromClient);
+
+      // 3. Модель: видит сообщение клиента в /model/messages и отвечает
+      ctx.setSession(modelSession);
+      await ctx.navigate('/model/messages');
+      await openConversationWith(clientLogin);
+      const modelDoc = ctx.frameDoc();
+      await waitFor(() => modelDoc.body.textContent?.includes(fromClient) ?? false, { label: 'модель видит сообщение клиента' });
+      const fromModel = `QA G-11 ответ клиенту ${Date.now()}`;
+      await sendUiMessage(fromModel);
+
+      // 4. Клиент: видит ответ модели в /cabinet/messages
+      ctx.setSession(clientSession);
+      await ctx.navigate('/cabinet/messages');
+      await openConversationWith('QA Модель А');
+      await waitFor(() => ctx.frameDoc().body.textContent?.includes(fromModel) ?? false, { label: 'клиент видит ответ модели' });
+
+      // 5. Модель → Админ: кнопка «Чат с администратором» → сообщение админу
+      ctx.setSession(modelSession);
+      await ctx.navigate('/model/messages');
+      const adminChatBtn = await waitFor(
+        () => Array.from(ctx.frameDoc().querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.includes('Чат с администратором')),
+        { label: 'кнопка «Чат с администратором»' },
+      );
+      await ctx.click(adminChatBtn);
+      // Ждём, пока startConversation переключит активный диалог с клиента на админа (шапка чата).
+      await waitFor(() => {
+        const header = ctx.frameDoc().querySelector('[data-qa-chat-header]');
+        return header?.textContent?.includes('Админ') ? header : null;
+      }, { label: 'активный диалог с администратором' });
+      await ctx.sleep(350);
+      const toAdmin = `QA G-11 сообщение админу ${Date.now()}`;
+      await sendUiMessage(toAdmin);
+
+      // Кнопка «Чат с администратором» пишет основному админу платформы (первому активному в БД) —
+      // проверяем сохранение через API, затем проверяем обратный путь: админ → модель через UI.
+      const contacts = await ctx.request('GET', '/messages/support-contacts', { token: modelSession.accessToken });
+      const primaryAdminId = contacts.data?.adminUserId;
+      ctx.assert(!!primaryAdminId, 'support-contacts не вернул adminUserId');
+      const convToPrimary = await ctx.request('POST', '/messages/conversations', {
+        token: modelSession.accessToken, body: { targetUserId: primaryAdminId },
+      });
+      ctx.expectStatus(convToPrimary, [200, 201]);
+      const primaryHistory = await ctx.request('GET', `/messages/conversations/${convToPrimary.data.conversationId}`, { token: modelSession.accessToken });
+      ctx.assert((primaryHistory.data as any[]).some((m) => m.content === toAdmin), 'Сообщение модели основному админу не сохранилось');
+
+      // 6. Админ → Модель через UI (/dashboard/messages?with=...), модель видит ответ в /model/messages
+      ctx.setSession(admin);
+      await ctx.navigate(`/dashboard/messages?with=${modelSession.user.id}`);
+      await waitFor(() => ctx.frameDoc().querySelector('[data-qa-chat-header]')?.textContent?.includes('QA Модель А') ?? false, { label: 'админ открыл диалог с моделью' });
+      await ctx.sleep(300);
+      const fromAdmin = `QA G-11 ответ админа модели ${Date.now()}`;
+      await sendUiMessage(fromAdmin);
+
+      ctx.setSession(modelSession);
+      await ctx.navigate(`/model/messages?with=${admin.user.id}`);
+      await waitFor(() => ctx.frameDoc().querySelector('[data-qa-chat-header]')?.textContent?.includes('Админ') ?? false, { label: 'модель открыла диалог с admin' });
+      await waitFor(() => ctx.frameDoc().body.textContent?.includes(fromAdmin) ?? false, { label: 'модель видит ответ админа' });
+      ctx.log('Сквозная переписка клиент ↔ модель и модель ↔ админ через UI работает', 'ok');
     },
   },
 ];

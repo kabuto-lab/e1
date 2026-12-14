@@ -1,7 +1,7 @@
 /**
  * Сценарии модели M-01–M-11.
  */
-import { mskDateString, nextHourIso, waitFor } from '../api';
+import { mskDateString, nextHourIso, QaAssertionError, waitFor } from '../api';
 import {
   ensureAdmin,
   ensureModelA,
@@ -285,8 +285,10 @@ export const modelSteps: QaStep[] = [
       await waitFor(() => doc.body.textContent?.includes('Проверена'), { label: 'статус Проверена' });
 
       // На свежей анкете с загруженными верификационными медиа проверяем отсутствие кропа.
+      // Суффикс делаем уникальным при повторном запуске шага в рамках того же runId.
+      const verLogin = `qa_ver_${ctx.state.runId}_${Math.random().toString(36).slice(2, 5)}`.slice(0, 30);
       const fresh = await ctx.request('POST', '/auth/register', {
-        body: { login: `qa_ver_${ctx.state.runId}`.slice(0, 30), password: 'QaPass1234', role: 'model', contactMethod: 'max', contactValue: '@ver' },
+        body: { login: verLogin, password: 'QaPass1234', role: 'model', contactMethod: 'max', contactValue: '@ver' },
       });
       ctx.expectStatus(fresh, 201);
       const freshToken = fresh.data.accessToken;
@@ -296,11 +298,13 @@ export const modelSteps: QaStep[] = [
 
       ctx.setSession(fresh.data);
       const freshDoc = await ctx.navigate('/model');
-      const video = await waitFor(() => freshDoc.querySelector<HTMLVideoElement>('video'), { label: 'плеер верификационного видео' });
+      const video = await waitFor(() => freshDoc.querySelector<HTMLVideoElement>('#verification video, video'), { label: 'плеер верификационного видео' });
       ctx.assert(ctx.frameWin().getComputedStyle(video).objectFit === 'contain', 'Вертикальное верификационное видео обрезается');
       const photo = await waitFor(() => freshDoc.querySelector<HTMLImageElement>('img[alt="Загруженное верификационное фото"]'), { label: 'превью верификационного фото' });
       await ctx.click(photo);
-      const lightboxImg = await waitFor(() => freshDoc.querySelector<HTMLImageElement>('img[alt=""]'), { label: 'лайтбокс верификации' });
+      const lightbox = await waitFor(() => freshDoc.querySelector<HTMLElement>('[data-qa-verification-lightbox]'), { label: 'открытие лайтбокса верификации' });
+      const lightboxImg = lightbox.querySelector<HTMLImageElement>('img');
+      if (!lightboxImg) throw new QaAssertionError('В лайтбоксе нет изображения');
       ctx.assert(ctx.frameWin().getComputedStyle(lightboxImg).objectFit === 'contain', 'Лайтбокс верификации обрезает фото');
       void vp;
     },

@@ -1164,6 +1164,16 @@ export const api = {
     return handleResponse(r);
   },
 
+  /** REST-отправка сообщения — используется как fallback, если WebSocket ещё не подключился или отвалился. */
+  async sendChatMessage(conversationId: string, data: { content?: string; attachmentUrl?: string }): Promise<ChatMessage> {
+    const r = await authFetch(apiUrl(`/messages/conversations/${conversationId}`), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    return handleResponse(r);
+  },
+
   /** Можно ли показывать кнопку «фото» в этом диалоге (реальная проверка — на бэкенде, см. ChatPanel). */
   async getCanSendPhoto(conversationId: string): Promise<{ allowed: boolean }> {
     const r = await authFetch(apiUrl(`/messages/conversations/${conversationId}/can-send-photo`));

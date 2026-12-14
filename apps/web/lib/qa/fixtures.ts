@@ -212,10 +212,11 @@ export async function ensurePublishedModelA(ctx: QaRunnerContext): Promise<{
     const video = await uploadFixtureMedia(ctx, session.accessToken, ctx.state.modelAProfileId!, 'video');
     ctx.state.videoMediaId = video.id;
     await ctx.request('PUT', `/profiles/media/${video.id}/approve`, { token: admin.accessToken, body: {} });
-    await ctx.request('PUT', `/models/${ctx.state.modelAProfileId}/set-main-photo`, {
+    const mainSet = await ctx.request('PUT', `/models/${ctx.state.modelAProfileId}/set-main-photo`, {
       token: session.accessToken,
-      body: { mainPhotoUrl: vp.cdnUrl },
+      body: { photoUrl: vp.cdnUrl },
     });
+    ctx.expectStatus(mainSet, 200);
     const ver = await ctx.request('PATCH', `/models/moderation/profiles/${ctx.state.modelAProfileId}/verification`, {
       token: admin.accessToken,
       body: { verificationStatus: 'verified' },

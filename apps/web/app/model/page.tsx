@@ -374,6 +374,10 @@ export default function ModelDashboardPage() {
 
       {lightboxUrl && typeof document !== 'undefined' && createPortal(
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Просмотр верификационного фото"
+          data-qa-verification-lightbox
           className="fixed inset-0 z-[100] flex cursor-pointer items-center justify-center bg-black/70 p-4 sm:p-8"
           onClick={() => setLightboxUrl(null)}
         >
