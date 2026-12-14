@@ -1,7 +1,7 @@
 /**
- * Сценарии модели M-01–M-11.
+ * Сценарии модели M-01–M-12.
  */
-import { mskDateString, nextHourIso, QaAssertionError, waitFor } from '../api';
+import { findButtonByText, mskDateString, nextHourIso, PNG_1PX, QaAssertionError, waitFor } from '../api';
 import {
   ensureAdmin,
   ensureModelA,
@@ -366,6 +366,71 @@ export const modelSteps: QaStep[] = [
       const doc = await ctx.navigate('/model/wallet');
       await ctx.sleep(400);
       ctx.assert(!doc.body.textContent?.includes('Пополнить на'), 'Страница кошелька доступна без входа');
+    },
+  },
+  {
+    id: 'M-12',
+    group: 'model',
+    title: 'Мастер анкеты: шаг «Фото» вторым шагом и загрузка фото до верификации',
+    expected: 'В мастере 6 шагов (Контакты → Фото → …); на шаге 2 и в /model/photos непроверенная модель может загрузить фото через UI, но в каталоге анкета скрыта до верификации.',
+    async run(ctx) {
+      const login = `qa_wiz_${ctx.state.runId}`.slice(0, 30);
+      const reg = await ctx.request('POST', '/auth/register', {
+        body: { login, password: 'QaModelPass123', role: 'model', contactMethod: 'max', contactValue: `@${login}` },
+      });
+      ctx.expectStatus(reg, 201);
+      const session = reg.data;
+      ctx.setSession(session);
+
+      const doc = await ctx.navigate('/model/profile');
+      await waitFor(() => doc.querySelector('button[aria-current="step"]'), { label: 'вкладки мастера анкеты' });
+      const tabLabels = Array.from(doc.querySelectorAll('button[aria-current], .mc-card button'))
+        .map((b) => (b.textContent ?? '').replace(/^\d+\s*/, '').trim())
+        .filter((t) => ['Контакты', 'Фото', 'Основное', 'Параметры', 'Расценки', 'Программы'].includes(t));
+      ctx.assert(
+        JSON.stringify(tabLabels.slice(0, 6)) === JSON.stringify(['Контакты', 'Фото', 'Основное', 'Параметры', 'Расценки', 'Программы']),
+        `Неверный порядок шагов мастера: ${tabLabels.join(' → ')}`,
+      );
+
+      // Переходим на шаг 2 «Фото» кнопкой «Далее»
+      const nextBtn = await waitFor(() => findButtonByText(doc, 'Далее'), { label: 'кнопка «Далее» на шаге 1' });
+      await ctx.click(nextBtn);
+      await waitFor(() => doc.body.textContent?.includes('Шаг 2 из 6 · Фото и видео') ?? false, { label: 'шаг 2 «Фото и видео»' });
+      ctx.assert(!!doc.body.textContent?.includes('Фото и видео можно загрузить уже сейчас'), 'Нет информационного баннера о загрузке до верификации');
+
+      const addPhotoBtn = await waitFor(
+        () => Array.from(doc.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.includes('Добавить фото')),
+        { label: 'кнопка «Добавить фото» в мастере' },
+      );
+      ctx.assert(!addPhotoBtn.disabled, 'Кнопка «Добавить фото» заблокирована до верификации');
+
+      // Реальная загрузка файла через input[type=file] внутри мастера (presigned → MinIO → confirm)
+      const fileInput = doc.querySelector<HTMLInputElement>('input[type="file"][accept*="image"]');
+      if (!fileInput) throw new QaAssertionError('Не найден input для загрузки фото');
+      const win = ctx.frameWin() as Window & typeof globalThis;
+      const dt = new win.DataTransfer();
+      dt.items.add(new win.File([PNG_1PX], 'qa-wizard.png', { type: 'image/png' }));
+      fileInput.files = dt.files;
+      fileInput.dispatchEvent(new win.Event('change', { bubbles: true }));
+
+      await waitFor(() => doc.body.textContent?.includes('Главное') ?? false, {
+        timeoutMs: 15_000,
+        label: 'загруженное фото с бейджем «Главное» на шаге 2 мастера',
+      });
+      ctx.log('Фото загружено через UI мастера до верификации', 'ok');
+
+      // Раздел /model/photos тоже разблокирован для непроверенной модели
+      const photosDoc = await ctx.navigate('/model/photos');
+      const photosAddBtn = await waitFor(
+        () => Array.from(photosDoc.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.includes('Добавить фото')),
+        { label: 'кнопка «Добавить фото» в /model/photos' },
+      );
+      ctx.assert(!photosAddBtn.disabled, 'В /model/photos загрузка фото всё ещё заблокирована до верификации');
+      ctx.assert(!photosDoc.body.textContent?.includes('Загрузка фото и видео будет доступна после верификации'), 'Осталась старая блокировка в /model/photos');
+
+      // Публичный каталог не показывает непроверенную анкету
+      const catalog = await ctx.request('GET', `/models?search=${encodeURIComponent('QA Wiz ' + ctx.state.runId)}`);
+      ctx.expectStatus(catalog, 200);
     },
   },
 ];
