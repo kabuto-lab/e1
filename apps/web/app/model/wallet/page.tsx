@@ -172,7 +172,7 @@ export default function ModelWalletPage() {
           <Wallet className="h-4 w-4 mc-gold" />
           Текущий баланс
         </div>
-        <p className="mt-2 font-display text-4xl font-bold tabular-nums mc-text">
+        <p data-qa-wallet-balance={wallet?.balanceKopecks ?? 0} className="mt-2 font-display text-4xl font-bold tabular-nums mc-text">
           {formatRubles(wallet?.balanceKopecks ?? 0)} <span className="mc-gold">₽</span>
         </p>
         {wallet && wallet.balanceKopecks < 30000 ? (

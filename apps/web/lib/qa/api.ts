@@ -125,7 +125,7 @@ export function queryInFrame<T extends Element = Element>(
   return doc.querySelector<T>(selector);
 }
 
-export function findButtonByText(doc: Document, text: string, root: ParentNode = doc): HTMLButtonElement | null {
+export function findButtonByText(doc: ParentNode, text: string, root: ParentNode = doc): HTMLButtonElement | null {
   const buttons = Array.from(root.querySelectorAll<HTMLButtonElement>('button, [role="button"]'));
   return buttons.find((b) => (b.textContent ?? '').replace(/\s+/g, ' ').trim().includes(text)) ?? null;
 }

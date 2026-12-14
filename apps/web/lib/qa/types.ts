@@ -95,6 +95,8 @@ export interface QaRunnerContext {
   setSession: (session: QaAuthSession | null) => void;
   setMobileViewport: (mobile: boolean) => void;
   setColorScheme: (scheme: 'light' | 'dark') => void;
+  /** Отмечает переход к следующему подшагу (живой чек-лист в сайдбаре + запись в журнал). */
+  action: (label?: string) => void;
 }
 
 export interface QaStep {

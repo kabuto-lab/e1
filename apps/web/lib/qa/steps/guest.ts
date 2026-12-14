@@ -34,10 +34,19 @@ export const guestSteps: QaStep[] = [
     group: 'guest',
     title: 'Главная: переключение городов и сохранение выбора',
     expected: 'Счётчики городов совпадают с выдачей; выбор города сохраняется после перехода в анкету и возврата.',
+    actions: [
+      'Открыть главную и проверить селектор города в шапке',
+      'Перебрать все города и остановиться на Сочи',
+      'Сверить счётчик анкет Сочи с API',
+      'Сходить в анкету и вернуться — город должен сохраниться',
+    ],
     async run(ctx) {
+      ctx.action('Открываем главную');
       const { slug } = await ensurePublishedModelA(ctx);
       const doc = await ctx.navigate('/');
       await waitFor(() => visibleCityTrigger(doc), { label: 'селектор города в шапке' });
+
+      ctx.action('Перебираем города в шапке');
       const cities: { label: string; value: string; short: string }[] = [
         { label: 'Все города', value: 'all', short: 'Все города' },
         { label: 'Москва', value: 'Москва', short: 'Москва' },
@@ -55,10 +64,12 @@ export const guestSteps: QaStep[] = [
         await ctx.sleep(250);
       }
 
+      ctx.action('Сверяем счётчик Сочи с API');
       const api = await ctx.request('GET', `/models?city=${encodeURIComponent('Сочи')}&limit=1`);
       const totalHeader = Number(api.headers.get('x-total-count'));
       ctx.assert(Number.isFinite(totalHeader) && totalHeader >= 1, `Ожидали ≥1 анкету в Сочи, got ${totalHeader}`);
 
+      ctx.action('Проверяем сохранение города после возврата');
       await ctx.navigate(`/models/${slug}`);
       await ctx.navigate('/?city=' + encodeURIComponent('Сочи'));
       const docBack = ctx.frameDoc();
@@ -74,28 +85,35 @@ export const guestSteps: QaStep[] = [
     group: 'guest',
     title: 'Каталог: все фильтры, сортировка, пустой результат и сброс',
     expected: 'Каждый фильтр работает в UI и API; цена ↑ ставит анкеты без цены в конец; «Сбросить» очищает фильтры.',
+    actions: [
+      'Открыть дравер фильтров и проверить пустой результат поиска → сброс',
+      'Включить переключатели «Онлайн», «Премиум», «С видео»',
+      'Заполнить диапазоны цены, возраста, роста, веса, груди и метро',
+      'Выбрать сортировку и проверить фильтры/NULLS LAST через API',
+      'Сбросить все фильтры',
+    ],
     async run(ctx) {
       const { profileId } = await ensurePublishedModelA(ctx);
       const doc = await ctx.navigate('/');
       const panel = await openFiltersDrawer(ctx);
       await waitFor(() => catalogCards(doc).length > 0, { label: 'карточки каталога' });
 
-      // Поиск по имени (несуществующее → пустое состояние → сброс)
+      ctx.action('Проверяем пустой поиск и сброс');
       await ctx.fill(panel.querySelector('#catalog-search')!, 'zzz_no_such_model_qa');
       await waitFor(() => doc.body.textContent?.includes('ничего не найдено'), { label: 'пустое состояние' });
-      ctx.log('Пустое состояние при несуществующем имени — OK', 'ok');
       const resetBtn = await waitFor(() => findButtonByText(doc, 'Сбросить', panel), { label: 'кнопка Сбросить' });
       await ctx.click(resetBtn);
       await waitFor(() => catalogCards(doc).length > 0, { label: 'список восстановлен' });
 
-      // Переключатели
+      ctx.action('Включаем переключатели');
       for (const label of ['Только онлайн', 'Премиум', 'Только с видео']) {
         const sw = Array.from(panel.querySelectorAll<HTMLButtonElement>('button[role="switch"]'))
           .find((b) => b.textContent?.includes(label))!;
         await ctx.click(sw);
         ctx.assert(sw.getAttribute('aria-checked') === 'true', `Переключатель «${label}» не включился`);
       }
-      // Диапазоны
+
+      ctx.action('Заполняем диапазоны и метро');
       await ctx.fill(panel.querySelector('input[aria-label="Цена за час от"]')!, '5000');
       await ctx.fill(panel.querySelector('input[aria-label="Цена за час до"]')!, '30000');
       await ctx.fill(panel.querySelector('input[aria-label="Возраст от"]')!, '21');
@@ -105,13 +123,13 @@ export const guestSteps: QaStep[] = [
       await ctx.fill(panel.querySelector('input[aria-label="Размер груди от"]')!, '2');
       await ctx.fill(panel.querySelector('#catalog-metro')!, 'Адлер');
 
-      // Сортировка через SelectDropdown
+      ctx.action('Выбираем сортировку');
       const sortTrigger = panel.querySelector<HTMLButtonElement>('button[aria-expanded]')!;
       await ctx.click(sortTrigger);
       const sortOption = await waitFor(() => findButtonByText(doc, 'Сначала дешевле', panel) ?? findButtonByText(doc, 'Цена', panel), { label: 'опции сортировки' });
       await ctx.click(sortOption);
 
-      // API-проверки всех фильтров и сортировки (включая NULLS LAST)
+      ctx.action('Проверяем фильтры и сортировку через API');
       const filtered = await ctx.request('GET', `/models?premiumOnly=true&hasVideoOnly=true&onlineOnly=true&priceMin=5000&priceMax=30000&ageMin=21&ageMax=30&heightMin=165&weightMax=65&bustMin=2&districtOrMetro=${encodeURIComponent('Адлер')}`);
       ctx.assert(filtered.data.some((m: any) => m.id === profileId), 'Комбинированный фильтр не нашёл подготовленную анкету');
 
@@ -126,6 +144,7 @@ export const guestSteps: QaStep[] = [
       const descPrices = desc.data.map((m: any) => (m.rateHourly == null ? null : Number(m.rateHourly))).filter((p: number | null) => p !== null) as number[];
       ctx.assert(descPrices.every((p, i) => i === 0 || descPrices[i - 1] >= p), 'Сортировка цена ↓: не по убыванию');
 
+      ctx.action('Сбрасываем фильтры');
       const reset = await waitFor(() => findButtonByText(doc, 'Сбросить', panel), { label: 'Сбросить (N активных)' });
       await ctx.highlight(reset);
       await ctx.click(reset);
@@ -137,7 +156,12 @@ export const guestSteps: QaStep[] = [
     group: 'guest',
     title: 'Пагинация каталога без дублей',
     expected: 'Страница 1 и 2 не пересекаются; при смене фильтра показывается первая страница.',
+    actions: [
+      'Сравнить страницы 1 и 2 через API (без пересечений)',
+      'Открыть каталог и перейти на страницу 2 кнопкой «Следующая страница»',
+    ],
     async run(ctx) {
+      ctx.action('Проверяем пагинацию API');
       await ensurePublishedModelA(ctx);
       const p1 = await ctx.request('GET', '/models?limit=5&offset=0');
       const p2 = await ctx.request('GET', '/models?limit=5&offset=5');
@@ -145,6 +169,7 @@ export const guestSteps: QaStep[] = [
       const overlap = p2.data.filter((m: any) => ids1.has(m.id));
       ctx.assert(overlap.length === 0, 'Обнаружены дубли анкет между страницами');
 
+      ctx.action('Переключаем страницу в UI');
       const doc = await ctx.navigate('/');
       await waitFor(() => catalogCards(doc).length > 0, { label: 'карточки' });
       const nextBtn = doc.querySelector('button[aria-label="Следующая страница"]') as HTMLButtonElement | null;
@@ -162,13 +187,20 @@ export const guestSteps: QaStep[] = [
     group: 'guest',
     title: 'Анкета модели: галерея, параметры, значок Премиум, 404 для скрытой',
     expected: 'Открытая анкета 200, телефон скрыт в JSON, есть галерея/параметры/программы; снятая с публикации → 404.',
+    actions: [
+      'Проверить публичный JSON анкеты (без телефона, с программами)',
+      'Открыть анкету в UI и проверить имя и значок «Премиум»',
+      'Снять анкету с публикации → 404, вернуть → 200',
+    ],
     async run(ctx) {
+      ctx.action('Проверяем публичный JSON анкеты');
       const { profileId, slug, session } = await ensurePublishedModelA(ctx);
       const res = await ctx.request('GET', `/models/${slug}`);
       ctx.expectStatus(res, 200);
       ctx.assert(!('contactPhone' in res.data), 'Телефон утёк в публичный JSON анкеты');
       ctx.assert(Array.isArray(res.data.programs) && res.data.programs.length > 0, 'В анкете нет программ');
 
+      ctx.action('Открываем анкету в UI');
       const doc = await ctx.navigate(`/models/${slug}`);
       await waitFor(() => doc.body.textContent?.includes('QA Модель А'), { label: 'имя модели на странице' });
       const premiumBadge = doc.body.textContent?.includes('Премиум');
@@ -177,7 +209,7 @@ export const guestSteps: QaStep[] = [
       const photoBtn = doc.querySelector<HTMLButtonElement>('main button img, [class*="gallery"] img, img[alt]');
       if (photoBtn) await ctx.highlight(photoBtn.closest('button') ?? photoBtn);
 
-      // Скрытая анкета → 404 по прямой ссылке
+      ctx.action('Проверяем скрытие и восстановление анкеты');
       await ctx.request('PUT', `/profiles/${profileId}/publish`, { token: session.accessToken, body: { isPublished: false } });
       const hidden = await ctx.request('GET', `/models/${slug}`);
       ctx.expectStatus(hidden, 404);
@@ -191,13 +223,20 @@ export const guestSteps: QaStep[] = [
     group: 'guest',
     title: 'Контакты анкеты: Telegram / MAX / WhatsApp, чат, нет старых ссылок',
     expected: 'Плитки ведут в личные t.me / max.ru / wa.me, есть «Чат на сайте», копирование телефона работает; нет брони/эскроу/бота поддержки.',
+    actions: [
+      'Открыть анкету и проверить отсутствие упоминаний брони/эскроу',
+      'Проверить ссылки t.me, max.ru, wa.me и кнопку «Чат на сайте»',
+      'Проверить копирование контакта в буфер обмена',
+    ],
     async run(ctx) {
+      ctx.action('Открываем анкету');
       const { slug } = await ensurePublishedModelA(ctx);
       const doc = await ctx.navigate(`/models/${slug}`);
       await waitFor(() => doc.body.textContent?.includes('Telegram') || doc.body.textContent?.includes('MAX'), { label: 'плитки контактов' });
       const bodyText = doc.body.textContent ?? '';
       ctx.assert(!/забронировать|бронирование|эскроу/i.test(bodyText), 'На анкете остались упоминания брони/эскроу');
 
+      ctx.action('Проверяем плитки контактов');
       const links = Array.from(doc.querySelectorAll<HTMLAnchorElement>('a[href]'));
       const tgBotLinks = links.filter((a) => /support|love_manager|operator/i.test(a.href));
       ctx.assert(tgBotLinks.length === 0, 'Осталась ссылка на ТГ-бота поддержки');
@@ -210,7 +249,7 @@ export const guestSteps: QaStep[] = [
       ctx.assert(!!wa, 'Нет плитки WhatsApp (wa.me)');
       ctx.assert(findButtonByText(doc, 'Чат на сайте'), 'Нет кнопки «Чат на сайте»');
 
-      // Копирование раскрытого телефона в буфер обмена
+      ctx.action('Проверяем копирование в буфер');
       const phoneApi = await ctx.request('GET', `/models/${slug}/phone`);
       ctx.expectStatus(phoneApi, 200);
       const copyBtn = findButtonByText(doc, 'Скопировать') ?? Array.from(doc.querySelectorAll<HTMLButtonElement>('button[aria-label*="опир"]'))[0];
@@ -233,9 +272,17 @@ export const guestSteps: QaStep[] = [
     group: 'guest',
     title: 'Страница «Моделям» (/for-models) без старых условий',
     expected: 'Нет упоминаний бронирования, эскроу, комиссии 5% и отзывов; описаны размещение и продвижение.',
+    actions: [
+      'Открыть /for-models и дождаться контента',
+      'Проверить отсутствие броней, эскроу и комиссии 5%',
+      'Проверить наличие описания размещения и продвижения',
+    ],
     async run(ctx) {
+      ctx.action('Открываем /for-models');
       const doc = await ctx.navigate('/for-models');
       await waitFor(() => (doc.body.textContent?.length ?? 0) > 500, { label: 'контент /for-models' });
+
+      ctx.action('Проверяем тексты страницы');
       const text = doc.body.textContent ?? '';
       for (const forbidden of [/бронирован/i, /эскроу/i, /комисси[яи]\s*5\s*%/i, /5\s*%/i]) {
         ctx.assert(!forbidden.test(text), `На /for-models найдено устаревшее: ${forbidden}`);
@@ -248,10 +295,18 @@ export const guestSteps: QaStep[] = [
     group: 'guest',
     title: 'Регистрация: только роль модели, обязательные поля',
     expected: 'На вкладке «Регистрация» нет выбора роли «клиент», есть логин, пароль, способ связи и согласие 18+.',
+    actions: [
+      'Открыть /login?tab=register',
+      'Проверить заголовок «Регистрация модели» и поля логина/пароля',
+      'Убедиться, что выбора роли «Клиент» нет',
+    ],
     async run(ctx) {
+      ctx.action('Открываем форму регистрации');
       ctx.setSession(null);
       const doc = await ctx.navigate('/login?tab=register');
       await waitFor(() => doc.body.textContent?.includes('Регистрация модели'), { label: 'форма регистрации модели' });
+
+      ctx.action('Проверяем поля и отсутствие роли «Клиент»');
       const loginInput = doc.querySelector<HTMLInputElement>('input[placeholder="ivan_petrov"]');
       const passInput = doc.querySelector<HTMLInputElement>('input[type="password"]');
       ctx.assert(!!loginInput && !!passInput, 'Нет полей логина/пароля');
@@ -265,12 +320,17 @@ export const guestSteps: QaStep[] = [
     group: 'guest',
     title: 'Виджет поддержки у гостя: отправка и сохранение истории',
     expected: 'Гость пишет без входа и Telegram; после закрытия и повторного открытия сообщение остаётся в чате.',
+    actions: [
+      'Открыть виджет «Поддержка» на главной и ввести имя',
+      'Отправить сообщение и проверить его в ленте',
+      'Закрыть и переоткрыть виджет — история сохранена',
+    ],
     async run(ctx) {
+      ctx.action('Открываем виджет поддержки');
       ctx.setSession(null);
       const doc = await ctx.navigate('/');
       const launcher = await waitFor(() => doc.querySelector<HTMLButtonElement>('button[aria-controls="mymuse-support-chat"]'), { label: 'кнопка Поддержка' });
       await ctx.click(launcher);
-      // Если сессия уже существует — форма имени пропускается, сразу открывается поле сообщения.
       const nameOrMessage = await waitFor(
         () => doc.querySelector('#mymuse-support-name') ?? doc.querySelector('#mymuse-support-message'),
         { timeoutMs: 12_000, label: 'поле имени или сообщения' },
@@ -279,16 +339,18 @@ export const guestSteps: QaStep[] = [
         await ctx.fill(nameOrMessage, `QA Гость ${ctx.state.runId}`);
         await ctx.click(findButtonByText(doc, 'Продолжить в чате')!);
       }
+
+      ctx.action('Отправляем сообщение');
       const textarea = await waitFor(() => doc.querySelector<HTMLTextAreaElement>('#mymuse-support-message'), { label: 'поле сообщения' });
       const msg = `QA G-08 проверка связи ${Date.now()}`;
       await ctx.fill(textarea, msg);
       await ctx.click(doc.querySelector('button[aria-label="Отправить сообщение"]')!);
       await waitFor(() => doc.querySelector('[role="log"]')?.textContent?.includes(msg), { label: 'сообщение в ленте' });
 
+      ctx.action('Переоткрываем виджет и проверяем историю');
       await ctx.click(doc.querySelector('button[aria-label="Закрыть чат"]')!);
       await ctx.click(doc.querySelector<HTMLButtonElement>('button[aria-controls="mymuse-support-chat"]')!);
       await waitFor(() => doc.querySelector('[role="log"]')?.textContent?.includes(msg), { label: 'история после переоткрытия' });
-      ctx.log('История поддержки сохраняется после закрытия/переоткрытия', 'ok');
     },
   },
   {
@@ -296,13 +358,23 @@ export const guestSteps: QaStep[] = [
     group: 'guest',
     title: 'Мобильная вёрстка (390px) и нижняя панель фильтров',
     expected: 'На 390px нет горизонтального скролла; кнопка «Фильтры» открывает bottom-sheet с диалогом.',
+    actions: [
+      'Включить вьюпорт 390px и открыть главную',
+      'Проверить отсутствие горизонтального скролла',
+      'Открыть фильтры из мобильной шапки и закрыть bottom-sheet',
+    ],
     async run(ctx) {
+      ctx.action('Включаем вьюпорт 390px');
       ctx.setMobileViewport(true);
       try {
         const doc = await ctx.navigate('/');
         await waitFor(() => doc.body.textContent?.includes('Модели'), { label: 'главная на мобиле' });
+
+        ctx.action('Проверяем горизонтальный скролл');
         const overflow = doc.documentElement.scrollWidth - doc.documentElement.clientWidth;
         ctx.assert(overflow <= 2, `Горизонтальный скролл на 390px: +${overflow}px`);
+
+        ctx.action('Открываем и закрываем мобильные фильтры');
         const btn = Array.from(doc.querySelectorAll<HTMLButtonElement>('[data-qa-open-filters]')).find(isVisible);
         ctx.assert(!!btn, 'Нет кнопки «Фильтры» в мобильной шапке');
         await ctx.click(btn!);
@@ -319,7 +391,13 @@ export const guestSteps: QaStep[] = [
     group: 'guest',
     title: 'Восстановление доступа по коду восстановления (вместо входа по email)',
     expected: 'В проекте вход по логину/паролю + код восстановления: неверный код → 401, верный → 200, старый пароль перестаёт работать.',
+    actions: [
+      'Зарегистрировать модель и получить код восстановления',
+      'Проверить отказ с неверным кодом (401)',
+      'Сбросить пароль с верным кодом (200) и войти с новым паролем',
+    ],
     async run(ctx) {
+      ctx.action('Регистрируем модель для восстановления');
       const login = `qa_rec_${ctx.state.runId}`.slice(0, 30);
       const reg = await ctx.request('POST', '/auth/register', {
         body: { login, password: 'OldPass1234', role: 'model', contactMethod: 'email', contactValue: `${login}@example.com` },
@@ -328,11 +406,13 @@ export const guestSteps: QaStep[] = [
       const code = reg.data.recoveryCode;
       ctx.assert(!!code, 'При регистрации не выдан код восстановления');
 
+      ctx.action('Проверяем неверный код');
       const bad = await ctx.request('POST', '/auth/recover', {
         body: { login, recoveryCode: 'XXXX-XXXX', newPassword: 'NewPass1234' },
       });
       ctx.expectStatus(bad, 401);
 
+      ctx.action('Сбрасываем пароль и входим с новым');
       const ok = await ctx.request('POST', '/auth/recover', {
         body: { login, recoveryCode: code, newPassword: 'NewPass1234' },
       });
@@ -342,7 +422,6 @@ export const guestSteps: QaStep[] = [
       ctx.expectStatus(oldLogin, 401);
       const newLogin = await ctx.request('POST', '/auth/login', { body: { identifier: login, password: 'NewPass1234' } });
       ctx.expectStatus(newLogin, 200);
-      ctx.log('Почтового входа по коду нет — проверен штатный флоу recoveryCode', 'warn');
     },
   },
   {
@@ -350,11 +429,19 @@ export const guestSteps: QaStep[] = [
     group: 'guest',
     title: 'Сообщения с сайта через UI: клиент → модель → ответ клиенту; модель → админ',
     expected: 'Клиент пишет из анкеты («Чат на сайте»), модель видит и отвечает в /model/messages, клиент видит ответ; админ видит сообщение модели в /dashboard/messages.',
+    actions: [
+      'Создать клиента через админку и открыть анкету модели',
+      'Клиент пишет модели через плитку «Чат на сайте»',
+      'Модель читает сообщение в /model/messages и отвечает',
+      'Клиент видит ответ модели в /cabinet/messages',
+      'Модель пишет через «Чат с администратором»',
+      'Админ отвечает модели через /dashboard/messages, модель видит ответ',
+    ],
     async run(ctx) {
+      ctx.action('Создаём клиента и открываем анкету');
       const { slug, session: modelSession } = await ensurePublishedModelA(ctx);
       const admin = await ensureAdmin(ctx);
 
-      // 1. Создаём клиента через админку (публичная регистрация — только для моделей) и входим под ним
       const clientLogin = `qa_cli_${ctx.state.runId}`.slice(0, 30);
       const created = await ctx.request('POST', '/users', {
         token: admin.accessToken,
@@ -395,6 +482,7 @@ export const guestSteps: QaStep[] = [
       };
 
       // 2. Клиент: анкета → «Чат на сайте» → отправка сообщения
+      ctx.action('Клиент пишет модели через «Чат на сайте»');
       ctx.setSession(clientSession);
       const profileDoc = await ctx.navigate(`/models/${slug}`);
       const chatTile = await waitFor(
@@ -407,6 +495,7 @@ export const guestSteps: QaStep[] = [
       await sendUiMessage(fromClient);
 
       // 3. Модель: видит сообщение клиента в /model/messages и отвечает
+      ctx.action('Модель читает и отвечает клиенту');
       ctx.setSession(modelSession);
       await ctx.navigate('/model/messages');
       await openConversationWith(clientLogin);
@@ -416,12 +505,14 @@ export const guestSteps: QaStep[] = [
       await sendUiMessage(fromModel);
 
       // 4. Клиент: видит ответ модели в /cabinet/messages
+      ctx.action('Клиент видит ответ модели');
       ctx.setSession(clientSession);
       await ctx.navigate('/cabinet/messages');
       await openConversationWith('QA Модель А');
       await waitFor(() => ctx.frameDoc().body.textContent?.includes(fromModel) ?? false, { label: 'клиент видит ответ модели' });
 
       // 5. Модель → Админ: кнопка «Чат с администратором» → сообщение админу
+      ctx.action('Модель пишет через «Чат с администратором»');
       ctx.setSession(modelSession);
       await ctx.navigate('/model/messages');
       const adminChatBtn = await waitFor(
@@ -451,6 +542,7 @@ export const guestSteps: QaStep[] = [
       ctx.assert((primaryHistory.data as any[]).some((m) => m.content === toAdmin), 'Сообщение модели основному админу не сохранилось');
 
       // 6. Админ → Модель через UI (/dashboard/messages?with=...), модель видит ответ в /model/messages
+      ctx.action('Админ отвечает модели, модель проверяет ответ');
       ctx.setSession(admin);
       await ctx.navigate(`/dashboard/messages?with=${modelSession.user.id}`);
       await waitFor(() => ctx.frameDoc().querySelector('[data-qa-chat-header]')?.textContent?.includes('QA Модель А') ?? false, { label: 'админ открыл диалог с моделью' });
@@ -470,7 +562,14 @@ export const guestSteps: QaStep[] = [
     group: 'guest',
     title: 'Избранное гостя без регистрации: лайк в каталоге и просмотр на /favorites',
     expected: 'Клик по сердечку не ведёт на логин; кнопка «Избранное» открывает /favorites со списком; удаление и перезагрузка сохраняют состояние.',
+    actions: [
+      'Очистить избранное и поставить 2 лайка сердечками в каталоге',
+      'Проверить счётчик «Избранное 2» в шапке без редиректа на логин',
+      'Открыть /favorites и убрать одну анкету',
+      'Перезагрузить /favorites и проверить сохранение списка',
+    ],
     async run(ctx) {
+      ctx.action('Ставим 2 лайка в каталоге');
       ctx.setSession(null);
       await ctx.navigate('/');
       ctx.frameWin().localStorage.removeItem('lovnge_client_favorites_v1');
@@ -481,11 +580,14 @@ export const guestSteps: QaStep[] = [
       await ctx.click(hearts[0]);
       await ctx.click(hearts[1]);
       ctx.assert(!ctx.frameWin().location.pathname.startsWith('/login'), 'Лайк гостя перекинул на логин');
+
+      ctx.action('Проверяем счётчик в шапке');
       await waitFor(() => {
         const link = Array.from(reloaded.querySelectorAll<HTMLAnchorElement>('a[href="/favorites"]')).find((a) => a.getBoundingClientRect().width > 0);
         return link?.textContent?.includes('2') ? link : null;
       }, { label: 'счётчик «Избранное 2» в шапке' });
 
+      ctx.action('Открываем /favorites и удаляем анкету');
       const favLink = Array.from(reloaded.querySelectorAll<HTMLAnchorElement>('a[href="/favorites"]')).find((a) => a.getBoundingClientRect().width > 0)!;
       await ctx.click(favLink);
       await waitFor(() => ctx.frameWin().location.pathname === '/favorites', { label: 'открылась /favorites без логина' });
@@ -497,6 +599,7 @@ export const guestSteps: QaStep[] = [
       await ctx.click(removeBtn);
       await waitFor(() => ctx.frameDoc().querySelectorAll('ul button[aria-label^="Убрать"]').length === 1, { label: 'осталась 1 анкета' });
 
+      ctx.action('Проверяем сохранение после перезагрузки');
       const afterReload = await ctx.navigate('/favorites');
       await waitFor(() => afterReload.querySelectorAll('ul button[aria-label^="Убрать"]').length === 1, { label: 'избранное сохранилось после перезагрузки' });
       ctx.log('Избранное гостя работает без регистрации и переживает перезагрузку', 'ok');

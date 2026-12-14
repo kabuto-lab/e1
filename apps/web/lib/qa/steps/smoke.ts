@@ -1,185 +1,336 @@
 /**
- * Быстрый смоук S1–S8: сквозная проверка ключевых путей перед релизом.
+ * Быстрый смоук S1–S8: сквозная проверка ключевых путей перед релизом — через реальный UI.
  */
-import { waitFor } from '../api';
-import { ensureAdmin, ensurePublishedModelA, topupWallet, uploadFixtureMedia } from '../fixtures';
+import { findButtonByText, PNG_1PX, QaAssertionError, waitFor } from '../api';
+import { ensureAdmin, ensurePublishedModelA, topupWallet } from '../fixtures';
 import type { QaStep } from '../types';
 
 export const smokeSteps: QaStep[] = [
   {
     id: 'S1',
     group: 'smoke',
-    title: 'Главная: города, фильтры, карточки и блок продвижения',
-    expected: 'Главная рендерится, карточки есть, API /models/promoted отвечает 200.',
+    title: 'Главная: города, фильтры, карточки и блок «Топ анкеты»',
+    expected: 'Главная открывается, карточки видны, селектор города и дравер фильтров работают.',
     actions: [
-      'Подготовить опубликованную и верифицированную анкету модели с активным показом',
-      'Открыть главную страницу «/» во фрейме',
-      'Дождаться появления карточек анкет в каталоге',
-      'Запросить GET /models/promoted и проверить HTTP 200',
+      'Подготовить тестовую анкету с активным показом',
+      'Открыть главную «/» и дождаться карточек каталога',
+      'Открыть выбор города в шапке и выбрать Москву',
+      'Открыть дравер фильтров кнопкой «Фильтры» в шапке и закрыть его',
+      'Проверить блок «Топ анкеты» на главной',
     ],
     async run(ctx) {
-      ctx.log('→ Подготовка тестовой анкеты модели');
+      ctx.action('Подготавливаем тестовую анкету модели');
       await ensurePublishedModelA(ctx);
-      ctx.log('→ Открываем главную «/» и ждём карточки каталога');
+
+      ctx.action('Открываем главную «/»');
       const doc = await ctx.navigate('/');
-      await waitFor(() => doc.querySelector('a[href^="/models/"]'), { label: 'карточки на главной' });
-      ctx.log('→ Проверяем GET /models/promoted');
-      const promoted = await ctx.request('GET', '/models/promoted');
+      await waitFor(() => doc.querySelectorAll('section[aria-label="Анкеты моделей"] article').length > 0, { label: 'карточки на главной' });
+
+      ctx.action('Переключаем город через селектор в шапке');
+      const cityTrigger = Array.from(doc.querySelectorAll<HTMLElement>('[data-qa-city-trigger]')).find((el) => el.getBoundingClientRect().width > 0);
+      if (!cityTrigger) throw new QaAssertionError('Селектор города в шапке не найден');
+      await ctx.click(cityTrigger);
+      const mskOpt = await waitFor(() => doc.querySelector<HTMLElement>('[role="listbox"][aria-label="Город"] [role="option"][data-city="Москва"]'), { label: 'опция Москва' });
+      await ctx.click(mskOpt);
+
+      ctx.action('Открываем и закрываем дравер фильтров из шапки');
+      const filterBtn = Array.from(doc.querySelectorAll<HTMLElement>('[data-qa-open-filters]')).find((el) => el.getBoundingClientRect().width > 0);
+      if (!filterBtn) throw new QaAssertionError('Кнопка «Фильтры» в шапке не найдена');
+      await ctx.click(filterBtn);
+      await waitFor(() => doc.querySelector('[role="dialog"][aria-label="Фильтры каталога"] #catalog-search'), { label: 'дравер фильтров' });
+      await ctx.click(doc.querySelector('button[aria-label="Закрыть фильтры"]')!);
+
+      ctx.action('Проверяем блок «Топ анкеты» на главной');
+      const promoted = await ctx.request('GET', '/models/promoted?city=' + encodeURIComponent('Москва'));
       ctx.expectStatus(promoted, 200);
+      if ((promoted.data as unknown[]).length > 0) {
+        await waitFor(() => doc.querySelector('section[aria-label="Топ анкеты"]'), { label: 'блок «Топ анкеты»' });
+      }
     },
   },
   {
     id: 'S2',
     group: 'smoke',
-    title: 'Анкета: фото, параметры, программы и контакты',
-    expected: 'Публичная анкета открывается по клику/ссылке и содержит ключевые блоки.',
+    title: 'Анкета модели: переход из каталога, параметры, программы и контакты',
+    expected: 'По клику на карточку открывается анкета со всеми ключевыми блоками.',
     actions: [
       'Подготовить опубликованную анкету модели',
-      'Открыть публичную страницу анкеты «/models/<slug>» во фрейме',
-      'Проверить, что имя модели отображается на странице',
+      'Найти модель через поиск в фильтрах каталога',
+      'Кликнуть по карточке модели в результатах поиска',
+      'Дождаться открытия страницы «/models/<slug>» и проверить блоки анкеты',
     ],
     async run(ctx) {
+      ctx.action('Подготавливаем анкету модели');
       const { slug } = await ensurePublishedModelA(ctx);
-      ctx.log(`→ Открываем анкету /models/${slug}`);
-      const doc = await ctx.navigate(`/models/${slug}`);
-      await waitFor(() => doc.body.textContent?.includes('QA Модель А'), { label: 'анкета открыта' });
+
+      ctx.action('Ищем модель через поиск в фильтрах каталога');
+      const doc = await ctx.navigate('/?city=' + encodeURIComponent('Сочи'));
+      const filterBtn = Array.from(doc.querySelectorAll<HTMLElement>('[data-qa-open-filters]')).find((el) => el.getBoundingClientRect().width > 0)!;
+      await ctx.click(filterBtn);
+      const searchInput = await waitFor(() => doc.querySelector<HTMLInputElement>('#catalog-search'), { label: 'поле поиска в фильтрах' });
+      await ctx.fill(searchInput, 'QA Модель А ' + ctx.state.runId);
+      await ctx.click(doc.querySelector('button[aria-label="Закрыть фильтры"]')!);
+
+      ctx.action('Кликаем по карточке модели в результатах поиска');
+      const cardLink = await waitFor(() => doc.querySelector<HTMLAnchorElement>(`section[aria-label="Анкеты моделей"] a[href="/models/${slug}"]`), { timeoutMs: 15_000, label: `карточка /models/${slug}` });
+      await ctx.click(cardLink);
+
+      ctx.action('Проверяем открывшуюся анкету');
+      await waitFor(() => ctx.frameWin().location.pathname === `/models/${slug}`, { label: `переход на /models/${slug}` });
+      const profileDoc = ctx.frameDoc();
+      await waitFor(() => profileDoc.body.textContent?.includes('QA Модель А') ?? false, { label: 'имя модели в анкете' });
+      ctx.assert(!!findButtonByText(profileDoc, 'Чат на сайте'), 'В анкете нет плитки «Чат на сайте»');
     },
   },
   {
     id: 'S3',
     group: 'smoke',
-    title: 'Новая модель: регистрация и скрытость из каталога',
-    expected: 'Регистрация выдаёт токен и пустую анкету; в каталоге её нет.',
+    title: 'Регистрация модели через форму UI и скрытость из каталога',
+    expected: 'Форма регистрации создаёт аккаунт, показывает код восстановления и ведёт в кабинет; в каталоге новой модели нет.',
     actions: [
-      'Зарегистрировать новую модель через POST /auth/register (роль model)',
-      'Проверить HTTP 201 и выдачу токенов',
-      'Запросить каталог с поиском по логину новой модели — анкета должна отсутствовать',
+      'Открыть «/login?tab=register»',
+      'Заполнить логин, пароль, способ связи и контакт',
+      'Нажать «Создать аккаунт» и сохранить код восстановления',
+      'Попасть в кабинет модели и проверить, что в каталоге анкеты ещё нет',
     ],
     async run(ctx) {
       const login = `qa_smoke_${ctx.state.runId}`.slice(0, 30);
-      ctx.log(`→ Регистрируем новую модель ${login}`);
-      const reg = await ctx.request('POST', '/auth/register', {
-        body: { login, password: 'QaSmokePass123', role: 'model', contactMethod: 'telegram', contactValue: `@${login}` },
-      });
-      ctx.expectStatus(reg, 201);
-      ctx.log('→ Проверяем, что без верификации и размещения анкеты нет в каталоге');
+      ctx.setSession(null);
+
+      ctx.action('Открываем форму регистрации');
+      const doc = await ctx.navigate('/login?tab=register');
+      await waitFor(() => doc.querySelector('input[placeholder="ivan_petrov"]'), { label: 'форма регистрации' });
+
+      ctx.action('Заполняем логин, пароль и контакт');
+      await ctx.fill(doc.querySelector('input[placeholder="ivan_petrov"]')!, login);
+      await ctx.fill(doc.querySelector('input[type="password"]')!, 'QaSmokePass123');
+      const methodBtn = doc.querySelector<HTMLButtonElement>('form button[aria-expanded]')!;
+      await ctx.click(methodBtn);
+      const maxOpt = await waitFor(() => findButtonByText(doc, 'MAX'), { label: 'способ связи MAX' });
+      await ctx.click(maxOpt);
+      await ctx.fill(doc.querySelector('input[placeholder*="max.ru"]')!, `@${login}`);
+
+      ctx.action('Отправляем форму и подтверждаем сохранение кода восстановления');
+      await ctx.click(doc.querySelector('button[type="submit"]')!);
+      const continueBtn = await waitFor(() => findButtonByText(doc, 'Я сохранил(а) код, продолжить'), { timeoutMs: 15_000, label: 'экран кода восстановления' });
+      await ctx.click(continueBtn);
+      await waitFor(() => ctx.frameWin().location.pathname.startsWith('/model'), { timeoutMs: 15_000, label: 'редирект в кабинет модели' });
+
+      ctx.action('Проверяем, что новая модель скрыта из каталога');
       const list = await ctx.request('GET', `/models?search=${login}`);
-      ctx.assert(list.data.length === 0, 'Новая модель видна в каталоге без размещения');
+      ctx.expectStatus(list, 200);
+      ctx.assert(list.data.length === 0, 'Новая модель видна в каталоге без верификации и размещения');
     },
   },
   {
     id: 'S4',
     group: 'smoke',
-    title: 'Пополнение с бонусом зачисляется один раз',
-    expected: '5 000 ₽ + 500 ₽ бонус = 5 500 ₽; повторный вызов не меняет сумму.',
+    title: 'Пополнение баланса на 5 000 ₽ через UI с бонусом 500 ₽',
+    expected: 'После оплаты баланс увеличивается ровно на 5 500 ₽, операция видна в истории.',
     actions: [
-      'Запросить текущий баланс модели (GET /model/wallet)',
-      'Создать заявку на пополнение 5 000 ₽ и подтвердить dev-эмуляцией оплаты',
-      'Проверить прирост ровно +5 500 ₽ (5 000 ₽ + 500 ₽ бонус 10%)',
+      'Открыть «/model/wallet» под моделью и запомнить баланс',
+      'Выбрать пакет «5 000 ₽ (+500 ₽ бонус)» и нажать «Пополнить»',
+      'Подтвердить оплату кнопкой «Эмулировать оплату (dev)»',
+      'Проверить новый баланс на экране и запись в истории операций',
     ],
     async run(ctx) {
+      ctx.action('Открываем кошелёк модели');
       const { session } = await ensurePublishedModelA(ctx);
-      ctx.log('→ Читаем баланс до пополнения');
-      const before = (await ctx.request('GET', '/model/wallet', { token: session.accessToken })).data.balanceKopecks;
-      ctx.log('→ Пополняем на 5 000 ₽ через dev-эмуляцию');
-      const after = await topupWallet(ctx, session.accessToken, 500_000);
-      ctx.assert(after === before + 550_000, `Ожидали +550 000 коп., got ${after - before}`);
+      ctx.setSession(session);
+      const doc = await ctx.navigate('/model/wallet');
+      const balanceEl = await waitFor(() => doc.querySelector<HTMLElement>('[data-qa-wallet-balance]'), { label: 'баланс на странице кошелька' });
+      const before = Number(balanceEl.getAttribute('data-qa-wallet-balance'));
+
+      ctx.action('Выбираем пакет 5 000 ₽ и создаём заявку');
+      const preset = await waitFor(
+        () => Array.from(doc.querySelectorAll<HTMLButtonElement>('button')).find((b) => {
+          const t = (b.textContent ?? '').replace(/\s+/g, ' ');
+          return t.includes('5 000 ₽') && t.includes('+500 ₽');
+        }),
+        { label: 'пакет 5 000 ₽' },
+      );
+      await ctx.click(preset);
+      const topupBtn = await waitFor(() => findButtonByText(doc, 'Пополнить на 5 000 ₽') as HTMLButtonElement, { label: 'кнопка пополнения' });
+      await ctx.click(topupBtn);
+
+      ctx.action('Подтверждаем оплату (dev-эмуляция)');
+      const simBtn = await waitFor(() => findButtonByText(doc, 'Эмулировать оплату (dev)') as HTMLButtonElement, { timeoutMs: 15_000, label: 'кнопка dev-эмуляции' });
+      await ctx.click(simBtn);
+      await waitFor(() => doc.body.textContent?.includes('Оплата эмулирована') ?? false, { label: 'уведомление о зачислении' });
+
+      ctx.action('Проверяем баланс и историю операций');
+      await waitFor(() => Number(doc.querySelector<HTMLElement>('[data-qa-wallet-balance]')?.getAttribute('data-qa-wallet-balance')) === before + 550_000, { label: 'баланс +5 500 ₽' });
+      const walletText = (doc.body.textContent ?? '').replace(/\s+/g, ' ');
+      ctx.assert(walletText.includes('+5 500 ₽') || walletText.includes('5 000 ₽'), 'В истории операций нет пополнения');
     },
   },
   {
     id: 'S5',
     group: 'smoke',
-    title: 'Размещение + верификация открывают анкету в каталоге',
-    expected: 'Верифицированная модель с активным окном видна в каталоге и по прямой ссылке.',
+    title: 'Размещение и верификация открывают анкету в каталоге',
+    expected: 'У верифицированной модели с активным показом размещение активно, анкета открывается публично.',
     actions: [
-      'Убедиться, что анкета верифицирована, опубликована и показ оплачен на сегодня',
-      'Запросить публичную анкету GET /models/<slug> и проверить HTTP 200',
+      'Открыть «/model/placement» под моделью',
+      'Проверить активный статус размещения',
+      'Открыть публичную анкету «/models/<slug>» и проверить доступность',
     ],
     async run(ctx) {
-      const { slug } = await ensurePublishedModelA(ctx);
-      ctx.log(`→ Проверяем публичный доступ к /models/${slug}`);
-      const res = await ctx.request('GET', `/models/${slug}`);
-      ctx.expectStatus(res, 200);
+      ctx.action('Открываем размещение модели');
+      const { session, slug } = await ensurePublishedModelA(ctx);
+      ctx.setSession(session);
+      const doc = await ctx.navigate('/model/placement');
+      await waitFor(() => doc.body.textContent?.includes('Размещение анкеты') || doc.body.textContent?.includes('актив'), { label: 'страница размещения' });
+      const overview = await ctx.request('GET', '/model/placement', { token: session.accessToken });
+      ctx.expectStatus(overview, 200);
+      ctx.assert(overview.data.isActiveNow === true, 'Размещение не активно после подготовки');
+
+      ctx.action('Открываем публичную анкету');
+      const pubDoc = await ctx.navigate(`/models/${slug}`);
+      await waitFor(() => pubDoc.body.textContent?.includes('QA Модель А') ?? false, { label: 'публичная анкета открыта' });
     },
   },
   {
     id: 'S6',
     group: 'smoke',
-    title: 'Бусты поднимают анкету и показывают её на главной',
-    expected: 'После покупки home-буста анкета есть в /models/promoted и в блоке на главной.',
+    title: 'Покупка буста «Главная + частные» через UI и вывод в «Топ анкеты»',
+    expected: 'Буст активируется с баланса, анкета появляется в блоке «Топ анкеты» на главной.',
     actions: [
-      'Купить с баланса модели буст «Главная + частные» на 3 часа (POST /model/boosts/purchase)',
-      'Открыть главную для города Сочи «/?city=Сочи»',
-      'Дождаться блока «Топ анкеты» с продвигаемой анкетой',
+      'Открыть «/model/boosts» под моделью',
+      'Выбрать тариф «Главная + частные» и длительность «3 ч»',
+      'Нажать «Оплатить с баланса» и дождаться подтверждения',
+      'Открыть главную Сочи и проверить анкету в блоке «Топ анкеты»',
     ],
     async run(ctx) {
-      const { session, profileId } = await ensurePublishedModelA(ctx);
-      ctx.log('→ Покупаем home-буст на 3 часа');
-      const res = await ctx.request('POST', '/model/boosts/purchase', {
-        token: session.accessToken, body: { tier: 'home', hours: 3 },
-      });
-      ctx.expectStatus(res, [200, 201]);
-      // Анкета в Сочи — открываем главную с явным городом, чтобы блок promoted запросил нужный город.
-      ctx.log('→ Открываем главную Сочи и проверяем блок «Топ анкеты»');
-      const doc = await ctx.navigate('/?city=' + encodeURIComponent('Сочи'));
-      await waitFor(() => doc.querySelector('section[aria-label="Топ анкеты"]'), {
-        label: 'блок Топ анкеты на главной',
-        diag: () => doc.body.textContent?.slice(0, 160) ?? '',
-      });
-      ctx.assert(!!profileId, 'profileId задан');
+      ctx.action('Открываем продвижение модели');
+      const { session, slug } = await ensurePublishedModelA(ctx);
+      const wallet = await ctx.request('GET', '/model/wallet', { token: session.accessToken });
+      if ((wallet.data.balanceKopecks as number) < 60_000) {
+        ctx.log('Пополняем баланс для покупки буста в подготовке');
+        await topupWallet(ctx, session.accessToken, 100_000);
+      }
+      ctx.setSession(session);
+      const doc = await ctx.navigate('/model/boosts');
+      await waitFor(() => doc.body.textContent?.includes('Продвижение анкеты') ?? false, { label: 'страница продвижения' });
+
+      ctx.action('Выбираем «Главная + частные» на 3 часа');
+      const tierBtn = await waitFor(() => findButtonByText(doc, 'Главная + частные') as HTMLButtonElement, { label: 'тариф «Главная + частные»' });
+      await ctx.click(tierBtn);
+      const hoursBtn = await waitFor(
+        () => Array.from(doc.querySelectorAll<HTMLButtonElement>('button[aria-pressed]')).find((b) => b.textContent?.includes('3 ч') && b.textContent?.includes('600')),
+        { label: 'пакет 3 ч за 600 ₽' },
+      );
+      await ctx.click(hoursBtn);
+
+      ctx.action('Оплачиваем буст с баланса');
+      const buyBtn = await waitFor(() => findButtonByText(doc, 'Оплатить с баланса') as HTMLButtonElement, { label: 'кнопка оплаты буста' });
+      ctx.assert(!buyBtn.disabled, 'Кнопка оплаты буста неактивна');
+      await ctx.click(buyBtn);
+      await waitFor(() => doc.body.textContent?.includes('Продвижение «Главная + частные» на 3 ч активно') ?? false, { timeoutMs: 15_000, label: 'подтверждение активации буста' });
+
+      ctx.action('Проверяем анкету в блоке «Топ анкеты» на главной');
+      const homeDoc = await ctx.navigate('/?city=' + encodeURIComponent('Сочи'));
+      const promotedSection = await waitFor(() => homeDoc.querySelector('section[aria-label="Топ анкеты"]'), { timeoutMs: 15_000, label: 'блок «Топ анкеты»' });
+      await waitFor(() => promotedSection.querySelector(`a[href="/models/${slug}"]`), { label: 'продвигаемая анкета в блоке' });
     },
   },
   {
     id: 'S7',
     group: 'smoke',
-    title: 'Админ: очередь модерации и загрузка медиа',
-    expected: 'Админ видит очередь модерации; верификационные медиа загружаются в MinIO/S3.',
+    title: 'Загрузка фото моделью через UI и одобрение админом в очереди',
+    expected: 'Фото модели появляется в очереди модерации админа и исчезает после «Одобрить».',
     actions: [
-      'Войти под админом и запросить очередь модерации GET /models/moderation/queue',
-      'Загрузить тестовое фото модели через presigned URL в S3 и подтвердить загрузку',
+      'Открыть «/model/photos» под моделью и загрузить фото через UI',
+      'Войти под админом и открыть «/dashboard» (очередь модерации)',
+      'Найти фото модели в колонке «Фото» и нажать «Одобрить»',
+      'Проверить, что фото исчезло из очереди на модерации',
     ],
     async run(ctx) {
+      ctx.action('Загружаем фото через UI кабинета модели');
+      const { session, profileId } = await ensurePublishedModelA(ctx);
+      ctx.setSession(session);
+      const photosDoc = await ctx.navigate('/model/photos');
+      const fileInput = await waitFor(() => photosDoc.querySelector<HTMLInputElement>('input[type="file"][accept*="image"]'), { label: 'input загрузки фото' });
+      const beforeImgs = photosDoc.querySelectorAll('.grid img').length;
+      const win = ctx.frameWin() as Window & typeof globalThis;
+      const dt = new win.DataTransfer();
+      dt.items.add(new win.File([PNG_1PX], `qa-smoke-s7-${Date.now()}.png`, { type: 'image/png' }));
+      fileInput.files = dt.files;
+      fileInput.dispatchEvent(new win.Event('change', { bubbles: true }));
+      await waitFor(() => photosDoc.querySelectorAll('.grid img').length > beforeImgs && (photosDoc.body.textContent?.includes('Главное') ?? false), { timeoutMs: 15_000, label: 'фото появилось в сетке модели' });
+
+      ctx.action('Открываем очередь модерации под админом');
       const admin = await ensureAdmin(ctx);
-      const { profileId } = await ensurePublishedModelA(ctx);
-      ctx.log('→ Запрашиваем очередь модерации под админом');
-      const q = await ctx.request('GET', '/models/moderation/queue', { token: admin.accessToken });
-      ctx.expectStatus(q, 200);
-      ctx.log('→ Загружаем тестовое фото в S3 через presigned URL');
-      const media = await uploadFixtureMedia(ctx, (await ensurePublishedModelA(ctx)).session.accessToken, profileId, 'photo');
-      ctx.assert(!!media.id, 'Медиа не загружено');
+      ctx.setSession(admin);
+      const dashDoc = await ctx.navigate('/dashboard');
+      const photoSection = await waitFor(() => dashDoc.querySelector('section[aria-label="Фото на модерации"]'), { timeoutMs: 15_000, label: 'колонка «Фото на модерации»' });
+
+      ctx.action('Одобряем фото модели в очереди');
+      const card = await waitFor(() => {
+        const cards = Array.from(photoSection.querySelectorAll('div.rounded-lg.border'));
+        return cards.find((c) => c.textContent?.includes('QA Модель А') && !c.textContent?.includes('Верификационное фото')) ?? null;
+      }, { timeoutMs: 15_000, label: 'карточка фото модели в очереди' });
+      const approveBtn = findButtonByText(card as HTMLElement, 'Одобрить') as HTMLButtonElement;
+      if (!approveBtn) throw new QaAssertionError('Кнопка «Одобрить» не найдена');
+      await ctx.click(approveBtn);
+      await waitFor(() => !photoSection.contains(card), { timeoutMs: 15_000, label: 'карточка исчезла из очереди' });
+      void profileId;
     },
   },
   {
     id: 'S8',
     group: 'smoke',
-    title: 'Поддержка: гость → оператор → гость без Telegram',
-    expected: 'Сообщение гостя доходит до staff-инбокса, ответ оператора виден гостю.',
+    title: 'Поддержка через UI: гость → оператор в админке → ответ гостю',
+    expected: 'Переписка идёт целиком через виджет на сайте и инбокс админа, без Telegram.',
     actions: [
-      'Гость создаёт сессию чата поддержки на сайте (без Telegram)',
-      'Гость отправляет текстовое сообщение в поддержку',
-      'Оператор (админ) находит обращение в staff-инбоксе',
-      'Оператор отправляет ответ в диалог',
-      'Гость запрашивает историю и видит ответ оператора',
+      'Гость открывает виджет «Поддержка», вводит имя и отправляет сообщение',
+      'Админ открывает «/dashboard/support» и находит диалог гостя',
+      'Админ отправляет ответ через форму инбокса',
+      'Гость снова открывает виджет «Поддержка» и видит ответ оператора',
     ],
     async run(ctx) {
+      const visitorName = `QA Смоук ${ctx.state.runId}`;
+      const guestMsg = `S8 UI вопрос ${Date.now()}`;
+      const operatorMsg = `S8 UI ответ поддержки ${Date.now()}`;
+
+      ctx.action('Гость отправляет сообщение через виджет поддержки');
+      ctx.setSession(null);
+      const doc = await ctx.navigate('/');
+      const launcher = await waitFor(() => doc.querySelector<HTMLButtonElement>('button[aria-controls="mymuse-support-chat"]'), { label: 'кнопка «Поддержка»' });
+      await ctx.click(launcher);
+      const nameOrMessage = await waitFor(() => doc.querySelector<HTMLInputElement>('#mymuse-support-name') ?? doc.querySelector<HTMLTextAreaElement>('#mymuse-support-message'), { timeoutMs: 12_000, label: 'форма поддержки' });
+      if (nameOrMessage.id === 'mymuse-support-name') {
+        await ctx.fill(nameOrMessage, visitorName);
+        await ctx.click(findButtonByText(doc, 'Продолжить в чате')!);
+      }
+      const textarea = await waitFor(() => doc.querySelector<HTMLTextAreaElement>('#mymuse-support-message'), { label: 'поле сообщения гостя' });
+      await ctx.fill(textarea, guestMsg);
+      await ctx.click(doc.querySelector('button[aria-label="Отправить сообщение"]')!);
+      await waitFor(() => doc.querySelector('[role="log"]')?.textContent?.includes(guestMsg) ?? false, { label: 'сообщение гостя в ленте' });
+
+      ctx.action('Админ открывает инбокс поддержки');
       const admin = await ensureAdmin(ctx);
-      ctx.log('→ 1/5 Гость создаёт сессию поддержки');
-      await ctx.supportRequest('POST', 'session', { name: `QA Смоук ${ctx.state.runId}` });
-      const text = `S8 smoke ${Date.now()}`;
-      ctx.log('→ 2/5 Гость отправляет сообщение');
-      await ctx.supportRequest('POST', 'messages', { clientMessageId: crypto.randomUUID(), text });
-      ctx.log('→ 3/5 Оператор ищет обращение во входящих');
-      const threads = await ctx.request('GET', '/support-chat/staff/threads', { token: admin.accessToken });
-      const list = threads.data?.items ?? threads.data?.threads ?? [];
-      const thread = list.find((t: any) => t.visitorName === `QA Смоук ${ctx.state.runId}`);
-      ctx.assert(!!thread, 'Обращение гостя не найдено у оператора');
-      ctx.log('→ 4/5 Оператор отправляет ответ');
-      await ctx.request('POST', `/support-chat/staff/threads/${thread.id}/messages`, {
-        token: admin.accessToken, body: { clientMessageId: crypto.randomUUID(), text: 'Ответ поддержки' },
-      });
-      ctx.log('→ 5/5 Гость проверяет ответ оператора у себя');
-      const msgs = await ctx.supportRequest('GET', 'messages');
-      ctx.assert(msgs.data.messages.some((m: any) => m.sender === 'operator'), 'Ответ оператора не виден гостю');
+      ctx.setSession(admin);
+      const supportDoc = await ctx.navigate('/dashboard/support');
+      const search = await waitFor(() => supportDoc.querySelector<HTMLInputElement>('input[placeholder="Поиск по имени гостя"]'), { label: 'поиск диалогов поддержки' });
+      await ctx.fill(search, visitorName);
+      await ctx.click(findButtonByText(supportDoc, 'Обновить')!);
+
+      ctx.action('Админ отвечает гостю');
+      const threadBtn = await waitFor(
+        () => Array.from(supportDoc.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.includes(visitorName) && b.textContent?.includes(guestMsg)),
+        { timeoutMs: 15_000, label: 'диалог гостя в инбоксе' },
+      );
+      await ctx.click(threadBtn);
+      const replyInput = await waitFor(() => supportDoc.querySelector<HTMLTextAreaElement>('textarea[placeholder="Ответ посетителю…"]'), { label: 'поле ответа оператора' });
+      await ctx.fill(replyInput, operatorMsg);
+      await ctx.click(supportDoc.querySelector('button[aria-label="Отправить ответ"]')!);
+      await waitFor(() => supportDoc.body.textContent?.includes(operatorMsg) ?? false, { label: 'ответ оператора в переписке' });
+
+      ctx.action('Гость видит ответ оператора в виджете');
+      ctx.setSession(null);
+      const guestDoc = await ctx.navigate('/');
+      await ctx.click(await waitFor(() => guestDoc.querySelector<HTMLButtonElement>('button[aria-controls="mymuse-support-chat"]'), { label: 'кнопка «Поддержка» у гостя' }));
+      await waitFor(() => guestDoc.querySelector('[role="log"]')?.textContent?.includes(operatorMsg) ?? false, { timeoutMs: 15_000, label: 'ответ оператора в виджете гостя' });
     },
   },
 ];

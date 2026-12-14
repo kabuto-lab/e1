@@ -19,7 +19,13 @@ export const adminSteps: QaStep[] = [
     group: 'admin',
     title: 'Вход через /admin-login, меню без старых разделов, запрет дашборда для модели',
     expected: 'Форма входа пускает админа в /dashboard; в меню нет «Бронирования»/«Выплаты»/«Заработок»; модель получает 403 на staff API.',
+    actions: [
+      'Войти через форму /admin-login под admin',
+      'Проверить редирект в /dashboard и отсутствие старых разделов в меню',
+      'Проверить, что токен модели не даёт доступ к /users (403)',
+    ],
     async run(ctx) {
+      ctx.action('Входим через форму /admin-login');
       ctx.setSession(null);
       const doc = await ctx.navigate('/admin-login');
       await waitFor(() => doc.querySelector('form input[type="password"]'), { label: 'форма входа админа' });
@@ -28,6 +34,7 @@ export const adminSteps: QaStep[] = [
       await ctx.click(doc.querySelector('form button[type="submit"]')!);
       await waitFor(() => ctx.frameWin().location.pathname.startsWith('/dashboard'), { timeoutMs: 15_000, label: 'редирект в /dashboard' });
 
+      ctx.action('Проверяем меню дашборда');
       const dashDoc = await waitFor(() => (ctx.frameDoc().body.textContent?.length ?? 0) > 100 ? ctx.frameDoc() : null, { label: 'дашборд' });
       const menuText = dashDoc.body.textContent ?? '';
       for (const gone of ['Бронирования', 'Выплаты', 'Заработок']) {
@@ -43,6 +50,7 @@ export const adminSteps: QaStep[] = [
         user: { id: me.data.userId ?? me.data.id, login: 'admin', role: 'admin' },
       };
 
+      ctx.action('Проверяем запрет доступа модели к /users');
       const model = await ensureModelA(ctx);
       const forbidden = await ctx.request('GET', '/users', { token: model.accessToken });
       ctx.expectStatus(forbidden, 403);
@@ -53,18 +61,30 @@ export const adminSteps: QaStep[] = [
     group: 'admin',
     title: 'Модерация анкет: очередь, снятие с публикации скрывает анкету сразу',
     expected: 'GET /models/moderation/queue доступен админу; снятая с публикации анкета исчезает из каталога и по прямой ссылке (404).',
+    actions: [
+      'Запросить очередь модерации под админом → 200',
+      'Снять анкету модели A с публикации',
+      'Проверить 404 по прямой ссылке и отсутствие в каталоге',
+      'Вернуть анкету в публикацию',
+    ],
     async run(ctx) {
+      ctx.action('Запрашиваем очередь модерации');
       const admin = await ensureAdmin(ctx);
       const { profileId, slug } = await ensurePublishedModelA(ctx);
       const queue = await ctx.request('GET', '/models/moderation/queue', { token: admin.accessToken });
       ctx.expectStatus(queue, 200);
 
+      ctx.action('Снимаем анкету с публикации');
       const model = await ensureModelA(ctx);
       await ctx.request('PUT', `/profiles/${profileId}/publish`, { token: model.accessToken, body: { isPublished: false } });
+
+      ctx.action('Проверяем скрытость анкеты');
       const direct = await ctx.request('GET', `/models/${slug}`);
       ctx.expectStatus(direct, 404);
       const list = await ctx.request('GET', `/models?search=${encodeURIComponent('QA Модель А ' + ctx.state.runId)}`);
       ctx.assert(list.data.length === 0, 'Скрытая анкета осталась в каталоге');
+
+      ctx.action('Возвращаем анкету в публикацию');
       await ctx.request('PUT', `/profiles/${profileId}/publish`, { token: model.accessToken, body: { isPublished: true } });
     },
   },
@@ -73,7 +93,14 @@ export const adminSteps: QaStep[] = [
     group: 'admin',
     title: 'Модерация фото и видео: одобрение, отклонение с причиной, главное фото',
     expected: 'Отклонённое фото не попадает в публичную анкету; одобренное видео включает фильтр «Только с видео»; set-main работает.',
+    actions: [
+      'Загрузить два фото модели A',
+      'Одобрить одно фото и отклонить другое с причиной под админом',
+      'Назначить одобренное фото главным под моделью',
+      'Проверить защиту медиа (401 гостю) и фильтр «Только с видео»',
+    ],
     async run(ctx) {
+      ctx.action('Загружаем тестовые фото');
       const admin = await ensureAdmin(ctx);
       const { session, profileId } = await ensurePublishedModelA(ctx);
       const good = await uploadFixtureMedia(ctx, session.accessToken, profileId, 'photo');
@@ -81,6 +108,7 @@ export const adminSteps: QaStep[] = [
       ctx.state.portfolioMediaId = good.id;
       ctx.state.rejectedMediaId = bad.id;
 
+      ctx.action('Одобряем и отклоняем фото под админом');
       const app = await ctx.request('PUT', `/profiles/media/${good.id}/approve`, { token: admin.accessToken, body: {} });
       ctx.expectStatus(app, 200);
       const rej = await ctx.request('PUT', `/profiles/media/${bad.id}/reject`, {
@@ -88,11 +116,13 @@ export const adminSteps: QaStep[] = [
       });
       ctx.expectStatus(rej, 200);
 
+      ctx.action('Назначаем главное фото');
       const setMain = await ctx.request('PUT', `/profiles/media/${good.id}/set-main?modelId=${profileId}`, {
         token: session.accessToken, body: {},
       });
       ctx.expectStatus(setMain, 200);
 
+      ctx.action('Проверяем права на медиа и фильтр видео');
       const anonMedia = await ctx.request('GET', `/profiles/models/${profileId}/media`);
       ctx.expectStatus(anonMedia, 401);
       const media = await ctx.request('GET', `/profiles/models/${profileId}/media`, { token: session.accessToken });
@@ -108,7 +138,12 @@ export const adminSteps: QaStep[] = [
     group: 'admin',
     title: 'Редактирование анкеты админом (метро, программы, MAX/WhatsApp)',
     expected: 'PUT /models/:id сохраняет district/metro, программы и контакты; публичная анкета обновляется.',
+    actions: [
+      'Обновить анкету модели A через PUT /models/:id под админом',
+      'Открыть публичную анкету и проверить сохранённые MAX и метро',
+    ],
     async run(ctx) {
+      ctx.action('Обновляем анкету под админом');
       const admin = await ensureAdmin(ctx);
       const { profileId, slug } = await ensurePublishedModelA(ctx);
       const program = await ensurePremiumProgram(ctx);
@@ -122,6 +157,8 @@ export const adminSteps: QaStep[] = [
         },
       });
       ctx.expectStatus(upd, 200);
+
+      ctx.action('Проверяем публичную анкету');
       const pub = await ctx.request('GET', `/models/${slug}`);
       ctx.expectStatus(pub, 200);
       ctx.assert(pub.data.contactMax === '@qa_admin_max', 'MAX не обновлён админом');
@@ -133,7 +170,14 @@ export const adminSteps: QaStep[] = [
     group: 'admin',
     title: 'Справочник программ: создание, дубль 409, изменение цены, деактивация, удаление',
     expected: 'CRUD /admin/model-programs; дубль slug → 409; неактивная позиция исчезает из каталога программ и фильтра.',
+    actions: [
+      'Создать допуслугу через POST /admin/model-programs',
+      'Проверить конфликт дубля slug (409) и изменить цену',
+      'Деактивировать позицию и проверить скрытость из публичного справочника и выбора модели',
+      'Удалить тестовую позицию',
+    ],
     async run(ctx) {
+      ctx.action('Создаём тестовую допуслугу');
       const admin = await ensureAdmin(ctx);
       const slug = `qa-crud-${ctx.state.runId}`;
       const created = await ctx.request('POST', '/admin/model-programs', {
@@ -144,6 +188,7 @@ export const adminSteps: QaStep[] = [
       const id = created.data.id;
       ctx.state.crudProgramId = id;
 
+      ctx.action('Проверяем дубль slug и меняем цену');
       const dup = await ctx.request('POST', '/admin/model-programs', {
         token: admin.accessToken,
         body: { slug, kind: 'addon', category: 'additional', name: 'Дубль', price: 1000 },
@@ -152,6 +197,8 @@ export const adminSteps: QaStep[] = [
 
       const upd = await ctx.request('PUT', `/admin/model-programs/${id}`, { token: admin.accessToken, body: { price: 4500 } });
       ctx.expectStatus(upd, 200);
+
+      ctx.action('Деактивируем и проверяем видимость');
       const off = await ctx.request('PUT', `/admin/model-programs/${id}`, { token: admin.accessToken, body: { isActive: false } });
       ctx.expectStatus(off, 200);
 
@@ -164,6 +211,7 @@ export const adminSteps: QaStep[] = [
       });
       ctx.expectStatus(assignOff, 400);
 
+      ctx.action('Удаляем тестовую позицию');
       const del = await ctx.request('DELETE', `/admin/model-programs/${id}`, { token: admin.accessToken });
       ctx.expectStatus(del, 200);
     },
@@ -173,7 +221,13 @@ export const adminSteps: QaStep[] = [
     group: 'admin',
     title: 'Пользователи: поиск, блокировка (suspended) и разблокировка',
     expected: 'Заблокированный пользователь не может войти (401); после разблокировки вход снова работает.',
+    actions: [
+      'Зарегистрировать тестового пользователя и найти его в blockable',
+      'Заблокировать (suspended) и проверить отказ входа (401)',
+      'Разблокировать и проверить успешный вход (200)',
+    ],
     async run(ctx) {
+      ctx.action('Создаём и ищем пользователя');
       const admin = await ensureAdmin(ctx);
       const login = `qa_ban_${ctx.state.runId}`.slice(0, 30);
       const reg = await ctx.request('POST', '/auth/register', {
@@ -185,11 +239,13 @@ export const adminSteps: QaStep[] = [
       const found = await ctx.request('GET', `/users/blockable?query=${login}`, { token: admin.accessToken });
       ctx.assert((found.data as any[]).some((u) => u.id === userId), 'Пользователь не найден в blockable');
 
+      ctx.action('Блокируем пользователя и проверяем вход');
       const ban = await ctx.request('POST', `/users/${userId}/status`, { token: admin.accessToken, body: { status: 'suspended' } });
       ctx.expectStatus(ban, [200, 201]);
       const blockedLogin = await ctx.request('POST', '/auth/login', { body: { identifier: login, password: 'QaBanPass123' } });
       ctx.expectStatus(blockedLogin, 401);
 
+      ctx.action('Разблокируем и проверяем вход');
       const unban = await ctx.request('POST', `/users/${userId}/status`, { token: admin.accessToken, body: { status: 'active' } });
       ctx.expectStatus(unban, [200, 201]);
       const okLogin = await ctx.request('POST', '/auth/login', { body: { identifier: login, password: 'QaBanPass123' } });
@@ -201,22 +257,30 @@ export const adminSteps: QaStep[] = [
     group: 'admin',
     title: 'Поддержка (оператор): входящие от гостя и модели, ответ, прочитано, 401 без входа',
     expected: 'Staff API без JWT → 401, под моделью → 403; оператор видит диалоги и отвечает; гость видит ответ.',
+    actions: [
+      'Создать обращение в поддержку от имени модели',
+      'Проверить защиту staff API: без токена 401, под моделью 403',
+      'Найти диалог под админом, ответить и отметить прочитанным',
+      'Проверить видимость ответа оператора у отправителя',
+    ],
     async run(ctx) {
+      ctx.action('Создаём обращение в поддержку');
       const admin = await ensureAdmin(ctx);
       const model = await ensureModelA(ctx);
 
-      // Создаём обращение от модели через чат поддержки
       const sess = await ctx.supportRequest('POST', 'session', { name: `QA Модель ${ctx.state.runId}` });
       ctx.expectStatus(sess, [200, 201]);
       const msg = `QA A-07 вопрос модели ${Date.now()}`;
       const sent = await ctx.supportRequest('POST', 'messages', { clientMessageId: crypto.randomUUID(), text: msg });
       ctx.expectStatus(sent, [200, 201]);
 
+      ctx.action('Проверяем права на staff API');
       const anon = await ctx.request('GET', '/support-chat/staff/threads');
       ctx.expectStatus(anon, 401);
       const asModel = await ctx.request('GET', '/support-chat/staff/threads', { token: model.accessToken });
       ctx.expectStatus(asModel, 403);
 
+      ctx.action('Отвечаем на обращение под админом');
       const threads = await ctx.request('GET', '/support-chat/staff/threads?q=' + encodeURIComponent(`QA Модель ${ctx.state.runId}`), { token: admin.accessToken });
       const list = threads.data?.items ?? threads.data?.threads ?? [];
       const thread = list.find((t: any) => t.visitorName === `QA Модель ${ctx.state.runId}`) ?? list[0];
@@ -228,6 +292,7 @@ export const adminSteps: QaStep[] = [
       });
       ctx.expectStatus(reply, [200, 201]);
 
+      ctx.action('Проверяем ответ у отправителя и отмечаем прочитанным');
       const visitorMsgs = await ctx.supportRequest('GET', 'messages');
       ctx.assert((visitorMsgs.data?.messages ?? []).some((m: any) => m.sender === 'operator'), 'Гость не видит ответ оператора');
 
@@ -242,12 +307,19 @@ export const adminSteps: QaStep[] = [
     group: 'admin',
     title: 'Настройки и CMS: публичный брендинг и отсутствие устаревших каналов поддержки',
     expected: 'GET /settings/public работает; в настройках нет ссылок на ТГ-бота поддержки или почты поддержки.',
+    actions: [
+      'Проверить GET /settings/public (textLogo)',
+      'Проверить отсутствие старого бота и почты поддержки в /settings',
+      'Проверить доступ к /cms/pages',
+    ],
     async run(ctx) {
+      ctx.action('Проверяем публичные настройки');
       const admin = await ensureAdmin(ctx);
       const pub = await ctx.request('GET', '/settings/public');
       ctx.expectStatus(pub, 200);
       ctx.assert(typeof pub.data.textLogo === 'string', 'Нет textLogo в публичных настройках');
 
+      ctx.action('Проверяем настройки и CMS под админом');
       const settings = await ctx.request('GET', '/settings', { token: admin.accessToken });
       ctx.expectStatus(settings, 200);
       const raw = JSON.stringify(settings.data);
@@ -262,7 +334,14 @@ export const adminSteps: QaStep[] = [
     group: 'admin',
     title: 'Роль модератора: доступ к модерации/поддержке, запрет банов, смены роли на admin и настроек',
     expected: 'Модератор открывает очередь и поддержку, но POST /users/:id/status → 403, назначение admin → 403, POST /settings → 403.',
+    actions: [
+      'Создать модератора и проверить доступ к очереди и поддержке (200)',
+      'Попытаться заблокировать пользователя под модератором → 403',
+      'Попытаться повысить себя до admin или изменить роль admin → 403',
+      'Попытаться изменить настройки сайта под модератором → 403',
+    ],
     async run(ctx) {
+      ctx.action('Проверяем доступ модератора к очереди и поддержке');
       const mod = await ensureModerator(ctx);
       const admin = await ensureAdmin(ctx);
       const target = await ensureModelB(ctx);
@@ -272,8 +351,11 @@ export const adminSteps: QaStep[] = [
       const support = await ctx.request('GET', '/support-chat/staff/threads', { token: mod.accessToken });
       ctx.expectStatus(support, 200);
 
+      ctx.action('Проверяем запрет блокировки пользователей');
       const ban = await ctx.request('POST', `/users/${target.user.id}/status`, { token: mod.accessToken, body: { status: 'suspended' } });
       ctx.expectStatus(ban, 403);
+
+      ctx.action('Проверяем запрет смены ролей');
       const esc = await ctx.request('PATCH', `/users/${mod.user.id}/role`, { token: mod.accessToken, body: { role: 'admin' } });
       ctx.expectStatus(esc, [400, 403]);
       const adminId = (await ctx.request('GET', '/users?role=admin', { token: admin.accessToken })).data.find((u: any) => u.login === 'admin')?.id;
@@ -281,6 +363,8 @@ export const adminSteps: QaStep[] = [
         const touchAdmin = await ctx.request('PATCH', `/users/${adminId}/role`, { token: mod.accessToken, body: { role: 'moderator' } });
         ctx.expectStatus(touchAdmin, 403);
       }
+
+      ctx.action('Проверяем запрет изменения настроек');
       const settings = await ctx.request('POST', '/settings', { token: mod.accessToken, body: { textLogo: 'HACK' } });
       ctx.expectStatus(settings, 403);
     },

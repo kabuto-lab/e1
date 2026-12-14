@@ -19,18 +19,25 @@ export const modelSteps: QaStep[] = [
     group: 'model',
     title: 'Регистрация и мастер анкеты: неполная анкета не публикуется/не видна',
     expected: 'Новая модель попадает в кабинет; без параметров и программ анкета скрыта из каталога; после заполнения сохраняется район/метро.',
+    actions: [
+      'Открыть кабинет новой модели /model',
+      'Проверить, что незаполненная анкета отсутствует в каталоге',
+      'Попытаться опубликовать анкету без верификации и оплаты — в каталоге она всё равно скрыта',
+    ],
     async run(ctx) {
+      ctx.action('Открываем кабинет новой модели');
       const session = await ensureModelA(ctx);
       ctx.setSession(session);
       const doc = await ctx.navigate('/model');
       await waitFor(() => doc.body.textContent?.includes('Профиль') || doc.body.textContent?.includes('Анкета'), { label: 'кабинет модели' });
 
+      ctx.action('Проверяем скрытость незаполненной анкеты');
       const profileId = ctx.state.modelAProfileId!;
       const incomplete = await ctx.request('GET', `/models?search=${encodeURIComponent(`qa_mod_a_${ctx.state.runId}`)}`);
       ctx.expectStatus(incomplete, 200);
       ctx.assert(incomplete.data.length === 0, 'Незаполненная анкета видна в каталоге');
 
-      // Публикация без параметров/программ — проверяем серверную валидацию или отсутствие в выдаче
+      ctx.action('Пытаемся опубликовать без верификации и оплаты');
       const pub = await ctx.request('PUT', `/profiles/${profileId}/publish`, {
         token: session.accessToken,
         body: { isPublished: true },
@@ -45,13 +52,20 @@ export const modelSteps: QaStep[] = [
     group: 'model',
     title: 'Ограничения медиа: форматы и размеры файлов',
     expected: 'Сервер отклоняет неподдерживаемый MIME и файл >100 МБ (400), принимает корректные JPEG/PNG/MP4.',
+    actions: [
+      'Запросить presigned URL для .exe (400)',
+      'Запросить presigned URL для видео 200 МБ (400)',
+    ],
     async run(ctx) {
       const session = await ensureModelA(ctx);
+      ctx.action('Проверяем запрет исполняемых файлов');
       const badMime = await ctx.request('POST', '/profiles/media/presigned', {
         token: session.accessToken,
         body: { fileName: 'evil.exe', mimeType: 'application/x-msdownload', fileSize: 1024, modelId: ctx.state.modelAProfileId },
       });
       ctx.expectStatus(badMime, 400);
+
+      ctx.action('Проверяем лимит размера 100 МБ');
       const tooBig = await ctx.request('POST', '/profiles/media/presigned', {
         token: session.accessToken,
         body: { fileName: 'huge.mp4', mimeType: 'video/mp4', fileSize: 200 * 1024 * 1024, modelId: ctx.state.modelAProfileId },
@@ -65,7 +79,14 @@ export const modelSteps: QaStep[] = [
     group: 'model',
     title: 'Баланс: бонусная сетка, история и идемпотентность зачисления',
     expected: '1 000 ₽ → +50 ₽, 5 000 ₽ → +500 ₽; повторное зачисление не дублируется; история содержит topup и bonus.',
+    actions: [
+      'Запомнить баланс и пополнить на 1 000 ₽ (+50 ₽ бонус)',
+      'Повторить подтверждение той же заявки — баланс не меняется',
+      'Пополнить на 5 000 ₽ (+500 ₽ бонус)',
+      'Проверить историю операций и бонусную сетку',
+    ],
     async run(ctx) {
+      ctx.action('Пополняем на 1 000 ₽');
       const session = await ensureModelA(ctx);
       const before = (await ctx.request('GET', '/model/wallet', { token: session.accessToken })).data.balanceKopecks as number;
 
@@ -77,14 +98,17 @@ export const modelSteps: QaStep[] = [
       ctx.expectStatus(s1, [200, 201]);
       ctx.assert(s1.data.balanceKopecks === before + 105_000, `1 000 ₽ + 50 ₽: ожидали ${before + 105_000}, got ${s1.data.balanceKopecks}`);
 
+      ctx.action('Проверяем идемпотентность повторного зачисления');
       const s1dup = await ctx.request('POST', '/model/wallet/dev/simulate-topup', {
         token: session.accessToken, body: { topupId: t1.data.topupId },
       });
       ctx.assert(s1dup.data.balanceKopecks === before + 105_000, 'Повторное зачисление изменило баланс');
 
+      ctx.action('Пополняем на 5 000 ₽');
       const bal2 = await topupWallet(ctx, session.accessToken, 500_000);
       ctx.assert(bal2 === before + 105_000 + 550_000, `5 000 ₽ + 500 ₽: got ${bal2}`);
 
+      ctx.action('Проверяем историю и бонусную сетку');
       const wallet = await ctx.request('GET', '/model/wallet', { token: session.accessToken });
       const types = wallet.data.transactions.map((t: any) => t.type);
       ctx.assert(types.includes('topup') && types.includes('bonus'), 'В истории нет topup/bonus');
@@ -96,12 +120,18 @@ export const modelSteps: QaStep[] = [
     group: 'model',
     title: 'Размещение: почасовое (2 ч = 40 ₽), посуточное (300 ₽), повтор бесплатно, 402 при нехватке',
     expected: 'Обычная анкета: 20 ₽/ч и 300 ₽/сутки; повторная покупка окна не списывает; пустой баланс → 402.',
+    actions: [
+      'Подготовить обычную (не Премиум) анкету модели B',
+      'Проверить отказ покупки до верификации (400) и при пустом балансе (402)',
+      'Пополнить баланс и купить 2 часа (40 ₽)',
+      'Купить сутки (300 ₽) и проверить бесплатный повтор той же даты',
+    ],
     async run(ctx) {
+      ctx.action('Готовим обычную анкету модели B');
       const session = await ensureModelB(ctx);
       const admin = await ensureAdmin(ctx);
       const profileId = ctx.state.modelBProfileId!;
 
-      // Делаем анкету B гарантированно обычной (программа 5 000 ₽ < 15 000 ₽)
       const cheapProg = await ctx.request('POST', '/admin/model-programs', {
         token: admin.accessToken,
         body: {
@@ -124,6 +154,7 @@ export const modelSteps: QaStep[] = [
       ctx.expectStatus(updB, 200);
 
       // Гейт: без верификации размещение не продаётся (400)
+      ctx.action('Проверяем гейты 400 и 402');
       const unverifiedBuy = await ctx.request('POST', '/model/placement/purchase', {
         token: session.accessToken, body: { kind: 'hour', hours: [nextHourIso(2)] },
       });
@@ -145,6 +176,7 @@ export const modelSteps: QaStep[] = [
       const ov = await ctx.request('GET', '/model/placement', { token: session.accessToken });
       ctx.assert(ov.data.hourPriceKopecks === 2_000 && ov.data.dayPriceKopecks === 30_000, 'Обычные тарифы не 20 ₽/ч и 300 ₽/сут');
 
+      ctx.action('Покупаем 2 часа');
       const h1 = nextHourIso(2);
       const h2 = nextHourIso(3);
       const buyH = await ctx.request('POST', '/model/placement/purchase', {
@@ -153,6 +185,7 @@ export const modelSteps: QaStep[] = [
       ctx.expectStatus(buyH, [200, 201]);
       ctx.assert(buyH.data.balanceKopecks === bal - 4_000, `2 часа должны стоить 40 ₽, got ${bal - buyH.data.balanceKopecks}`);
 
+      ctx.action('Покупаем сутки и проверяем бесплатный повтор');
       const today = mskDateString(0);
       const buyD = await ctx.request('POST', '/model/placement/purchase', {
         token: session.accessToken, body: { kind: 'day', dates: [today] },
@@ -170,11 +203,18 @@ export const modelSteps: QaStep[] = [
     group: 'model',
     title: 'Премиум-размещение ×2 (40 ₽/ч, 600 ₽/сутки) и значок Премиум',
     expected: 'При базовой программе ≥ 15 000 ₽ тарифы удваиваются, анкета имеет признак Премиум и находится фильтром.',
+    actions: [
+      'Проверить признак Премиум и тарифы 40 ₽/ч и 600 ₽/сутки',
+      'Проверить нахождение анкеты фильтром premiumOnly',
+    ],
     async run(ctx) {
+      ctx.action('Проверяем Премиум-тарифы');
       const { session, slug } = await ensurePublishedModelA(ctx);
       const ov = await ctx.request('GET', '/model/placement', { token: session.accessToken });
       ctx.assert(ov.data.isPremium === true, 'Анкета не определена как Премиум');
       ctx.assert(ov.data.hourPriceKopecks === 4_000 && ov.data.dayPriceKopecks === 60_000, 'Тарифы Премиум не ×2');
+
+      ctx.action('Проверяем фильтр premiumOnly');
       const pub = await ctx.request('GET', `/models/${slug}`);
       const prem = await ctx.request('GET', `/models?premiumOnly=true&search=${encodeURIComponent('QA Модель А ' + ctx.state.runId)}`);
       ctx.expectStatus(prem, 200);
@@ -186,8 +226,13 @@ export const modelSteps: QaStep[] = [
     group: 'model',
     title: 'Видимость по времени: будущий час скрыт, активное окно видно, истёкшее скрыто',
     expected: 'Без активного окна прямая ссылка отдаёт 404; активное окно открывает каталог и анкету.',
+    actions: [
+      'Создать верифицированную модель C',
+      'Купить только будущий час (+5 ч), без текущего окна',
+      'Проверить, что показ сейчас не активен и прямая ссылка отдаёт 404',
+    ],
     async run(ctx) {
-      // Отдельная свежая модель без суточных окон из M-04
+      ctx.action('Создаём и верифицируем модель C');
       const login = `qa_mod_c_${ctx.state.runId}`.slice(0, 30);
       const reg = await ctx.request('POST', '/auth/register', {
         body: { login, password: 'QaModelPass123', role: 'model', contactMethod: 'max', contactValue: `@qa_c_${ctx.state.runId}` },
@@ -206,7 +251,8 @@ export const modelSteps: QaStep[] = [
         token: admin.accessToken, body: { verificationStatus: 'verified' },
       });
       await topupWallet(ctx, session.accessToken, 100_000);
-      // Покупаем ТОЛЬКО будущий час (+5 ч), без сегодняшних суток
+
+      ctx.action('Покупаем только будущий час и проверяем 404');
       const future = nextHourIso(5);
       await ctx.request('POST', '/model/placement/purchase', { token: session.accessToken, body: { kind: 'hour', hours: [future] } });
       const ov = await ctx.request('GET', '/model/placement', { token: session.accessToken });
@@ -220,13 +266,20 @@ export const modelSteps: QaStep[] = [
     group: 'model',
     title: 'Продвижение: все 6 тарифов, запрет пакета длиннее окна, 400 без размещения, 402 при нехватке',
     expected: 'Тарифы 300/440/770 и 600/880/1300 ₽; буст длиннее окна отклоняется (400), помещающийся — активируется; приоритет в выдаче.',
+    actions: [
+      'Проверить сетку тарифов бустов',
+      'Купить бусты 3 ч (каталог) и 12 ч (главная), проверить promoted',
+      'Проверить отказ без размещения (400)',
+      'Проверить отказ при нехватке средств (402)',
+    ],
     async run(ctx) {
+      ctx.action('Проверяем сетку тарифов');
       const { session, profileId } = await ensurePublishedModelA(ctx);
       const grid = await ctx.request('GET', '/model/boosts', { token: session.accessToken });
       ctx.assert(grid.data.priceGrid.catalog['3'] === 30_000 && grid.data.priceGrid.catalog['12'] === 77_000, 'Сетка catalog неверна');
       ctx.assert(grid.data.priceGrid.home['3'] === 60_000 && grid.data.priceGrid.home['12'] === 130_000, 'Сетка home неверна');
 
-      // Если до конца оплаченного окна < 12 ч — докупаем завтрашние сутки, чтобы 12-часовой пакет помещался
+      ctx.action('Покупаем бусты и проверяем promoted');
       if (grid.data.placementEndsAt && new Date(grid.data.placementEndsAt).getTime() - Date.now() < 12 * 3600_000) {
         const extend = await ctx.request('POST', '/model/placement/purchase', {
           token: session.accessToken, body: { kind: 'day', dates: [mskDateString(1)] },
@@ -244,14 +297,14 @@ export const modelSteps: QaStep[] = [
       const promoted = await ctx.request('GET', `/models/promoted?city=${encodeURIComponent('Сочи')}`);
       ctx.assert(promoted.data.some((m: any) => m.id === profileId), 'Анкета не попала в promoted');
 
-      // Свежая модель без размещения → 400
+      ctx.action('Проверяем гейт 400 без размещения');
       const fresh = await ctx.request('POST', '/auth/register', {
         body: { login: `qa_noboost_${ctx.state.runId}`.slice(0, 30), password: 'QaPass1234', role: 'model', contactMethod: 'max', contactValue: '@nb' },
       });
       const noPlace = await ctx.request('POST', '/model/boosts/purchase', { token: fresh.data.accessToken, body: { tier: 'catalog', hours: 3 } });
       ctx.expectStatus(noPlace, 400);
 
-      // Модель с 3 оплаченными сутками и остатком 150 ₽ (< 300 ₽) → 402
+      ctx.action('Проверяем 402 при нехватке средств');
       const poorReg = await ctx.request('POST', '/auth/register', {
         body: { login: `qa_poor_${ctx.state.runId}`.slice(0, 30), password: 'QaPass1234', role: 'model', contactMethod: 'max', contactValue: '@poor' },
       });
@@ -281,7 +334,13 @@ export const modelSteps: QaStep[] = [
     group: 'model',
     title: 'Редактирование анкеты после публикации',
     expected: 'Изменение ставки, возраста, района/метро и контактов сохраняется и работает в фильтрах.',
+    actions: [
+      'Обновить ставку, параметры и метро анкеты после публикации',
+      'Проверить обновлённую ставку в публичной анкете',
+      'Проверить поиск анкеты по новому метро и вернуть исходное',
+    ],
     async run(ctx) {
+      ctx.action('Обновляем анкету после публикации');
       const { session, profileId, slug } = await ensurePublishedModelA(ctx);
       const program = await ensurePremiumProgram(ctx);
       const upd = await ctx.request('PUT', `/models/${profileId}`, {
@@ -293,12 +352,15 @@ export const modelSteps: QaStep[] = [
         },
       });
       ctx.expectStatus(upd, 200);
+
+      ctx.action('Проверяем ставку и фильтр по метро');
       const pub = await ctx.request('GET', `/models/${slug}`);
       ctx.assert(String(pub.data.rateHourly) === '9500.00' || Number(pub.data.rateHourly) === 9500, 'Ставка не обновилась');
       const byMetro = await ctx.request('GET', `/models?districtOrMetro=${encodeURIComponent('Мацеста')}&search=${encodeURIComponent('QA Модель А ' + ctx.state.runId)}`);
       ctx.expectStatus(byMetro, 200);
       ctx.assert(byMetro.data.length === 1, 'Новое метро не работает в фильтре');
-      // Возвращаем Адлер для остальных шагов
+
+      ctx.action('Возвращаем исходное метро');
       await ctx.request('PUT', `/models/${profileId}`, {
         token: session.accessToken,
         body: { physicalAttributes: { age: 24, height: 172, weight: 55, bustSize: 3, city: 'Сочи', district: 'Центральный', metro: 'Адлер' } },
@@ -310,15 +372,20 @@ export const modelSteps: QaStep[] = [
     group: 'model',
     title: 'Верификация: превью фото/видео в кабинете без обрезки',
     expected: 'Верификационные фото и видео отображаются через object-contain (без cover), статус «Проверена»/«На проверке».',
+    actions: [
+      'Открыть кабинет верифицированной модели и проверить статус',
+      'Загрузить верификационные фото и видео на свежей анкете',
+      'Проверить object-contain у плеера верификационного видео',
+      'Открыть фото в лайтбоксе и проверить object-contain',
+    ],
     async run(ctx) {
-      // У верифицированной анкеты в кабинете стоит «Проверена».
+      ctx.action('Проверяем статус верификации в кабинете');
       const session = await ensureModelA(ctx);
       ctx.setSession(session);
       const doc = await ctx.navigate('/model');
       await waitFor(() => doc.body.textContent?.includes('Проверена'), { label: 'статус Проверена' });
 
-      // На свежей анкете с загруженными верификационными медиа проверяем отсутствие кропа.
-      // Суффикс делаем уникальным при повторном запуске шага в рамках того же runId.
+      ctx.action('Загружаем верификационные медиа на свежей анкете');
       const verLogin = `qa_ver_${ctx.state.runId}_${Math.random().toString(36).slice(2, 5)}`.slice(0, 30);
       const fresh = await ctx.request('POST', '/auth/register', {
         body: { login: verLogin, password: 'QaPass1234', role: 'model', contactMethod: 'max', contactValue: '@ver' },
@@ -329,10 +396,13 @@ export const modelSteps: QaStep[] = [
       const vp = await uploadFixtureMedia(ctx, freshToken, me.data.id, 'verified');
       await uploadFixtureMedia(ctx, freshToken, me.data.id, 'verification_video');
 
+      ctx.action('Проверяем превью видео без кропа');
       ctx.setSession(fresh.data);
       const freshDoc = await ctx.navigate('/model');
       const video = await waitFor(() => freshDoc.querySelector<HTMLVideoElement>('#verification video, video'), { label: 'плеер верификационного видео' });
       ctx.assert(ctx.frameWin().getComputedStyle(video).objectFit === 'contain', 'Вертикальное верификационное видео обрезается');
+
+      ctx.action('Открываем фото в лайтбоксе');
       const photo = await waitFor(() => freshDoc.querySelector<HTMLImageElement>('img[alt="Загруженное верификационное фото"]'), { label: 'превью верификационного фото' });
       await ctx.click(photo);
       const lightbox = await waitFor(() => freshDoc.querySelector<HTMLElement>('[data-qa-verification-lightbox]'), { label: 'открытие лайтбокса верификации' });
@@ -347,7 +417,12 @@ export const modelSteps: QaStep[] = [
     group: 'model',
     title: 'Сообщения и поддержка модели без перенаправления в Telegram',
     expected: 'Внутренний диалог создаётся и принимает сообщение; в настройках нет привязки ТГ-бота.',
+    actions: [
+      'Создать диалог модели с админом и отправить сообщение',
+      'Открыть настройки модели и проверить отсутствие привязки ТГ-бота',
+    ],
     async run(ctx) {
+      ctx.action('Отправляем сообщение админу');
       const session = await ensureModelA(ctx);
       const admin = await ensureAdmin(ctx);
       const contacts = await ctx.request('GET', '/messages/support-contacts', { token: session.accessToken });
@@ -363,6 +438,7 @@ export const modelSteps: QaStep[] = [
       });
       ctx.expectStatus(sent, [200, 201]);
 
+      ctx.action('Проверяем настройки модели');
       ctx.setSession(session);
       const doc = await ctx.navigate('/model/settings');
       await waitFor(() => doc.body.textContent?.includes('Сессии') || doc.body.textContent?.includes('Безопасность') || doc.body.textContent?.includes('Настройки'), { label: 'настройки модели' });
@@ -374,7 +450,14 @@ export const modelSteps: QaStep[] = [
     group: 'model',
     title: 'Выход и безопасность сессии: 401 без токена, refresh, logout-all',
     expected: 'Без токена защищённые ручки → 401; refresh выдаёт новую пару; после logout-all старый refresh не работает.',
+    actions: [
+      'Проверить 401 на защищённом эндпоинте без токена',
+      'Обновить пару токенов через /auth/refresh',
+      'Выполнить logout-all и проверить отзыв refresh-токена (401)',
+      'Убедиться, что /model/wallet без входа не показывает кошелёк',
+    ],
     async run(ctx) {
+      ctx.action('Проверяем 401 без токена и refresh');
       const session = await ensureModelA(ctx);
       const noAuth = await ctx.request('GET', '/model/wallet');
       ctx.expectStatus(noAuth, 401);
@@ -383,6 +466,7 @@ export const modelSteps: QaStep[] = [
       ctx.expectStatus(refreshed, 200);
       ctx.assert(!!refreshed.data.accessToken, 'Refresh не вернул accessToken');
 
+      ctx.action('Выполняем logout-all');
       const logout = await ctx.request('POST', '/auth/logout', { token: refreshed.data.accessToken });
       ctx.expectStatus(logout, 200);
       const logoutAll = await ctx.request('POST', '/auth/logout-all', { token: refreshed.data.accessToken });
@@ -390,7 +474,7 @@ export const modelSteps: QaStep[] = [
       const afterAll = await ctx.request('POST', '/auth/refresh', { body: { refreshToken: refreshed.data.refreshToken } });
       ctx.expectStatus(afterAll, 401);
 
-      // Перелогиниваем modelA для последующих шагов
+      ctx.action('Перелогиниваем модель и проверяем защиту UI');
       const relogin = await ctx.request('POST', '/auth/login', {
         body: { identifier: `qa_mod_a_${ctx.state.runId}`.slice(0, 30), password: 'QaModelPass123' },
       });
@@ -406,7 +490,14 @@ export const modelSteps: QaStep[] = [
     group: 'model',
     title: 'Мастер анкеты: шаг «Фото» вторым шагом и загрузка фото до верификации',
     expected: 'В мастере 6 шагов (Контакты → Фото → …); на шаге 2 и в /model/photos непроверенная модель может загрузить фото через UI, но в каталоге анкета скрыта до верификации.',
+    actions: [
+      'Открыть мастер анкеты и проверить порядок 6 вкладок',
+      'Перейти на шаг 2 «Фото» и проверить активную кнопку загрузки',
+      'Загрузить фото через input[type=file] до верификации',
+      'Проверить разблокировку /model/photos и скрытость из каталога',
+    ],
     async run(ctx) {
+      ctx.action('Открываем мастер анкеты новой модели');
       const login = `qa_wiz_${ctx.state.runId}`.slice(0, 30);
       const reg = await ctx.request('POST', '/auth/register', {
         body: { login, password: 'QaModelPass123', role: 'model', contactMethod: 'max', contactValue: `@${login}` },
@@ -425,7 +516,7 @@ export const modelSteps: QaStep[] = [
         `Неверный порядок шагов мастера: ${tabLabels.join(' → ')}`,
       );
 
-      // Переходим на шаг 2 «Фото» кнопкой «Далее»
+      ctx.action('Переходим на шаг 2 «Фото»');
       const nextBtn = await waitFor(() => findButtonByText(doc, 'Далее'), { label: 'кнопка «Далее» на шаге 1' });
       await ctx.click(nextBtn);
       await waitFor(() => doc.body.textContent?.includes('Шаг 2 из 6 · Фото и видео') ?? false, { label: 'шаг 2 «Фото и видео»' });
@@ -437,7 +528,7 @@ export const modelSteps: QaStep[] = [
       );
       ctx.assert(!addPhotoBtn.disabled, 'Кнопка «Добавить фото» заблокирована до верификации');
 
-      // Реальная загрузка файла через input[type=file] внутри мастера (presigned → MinIO → confirm)
+      ctx.action('Загружаем фото до верификации');
       const fileInput = doc.querySelector<HTMLInputElement>('input[type="file"][accept*="image"]');
       if (!fileInput) throw new QaAssertionError('Не найден input для загрузки фото');
       const win = ctx.frameWin() as Window & typeof globalThis;
@@ -450,9 +541,8 @@ export const modelSteps: QaStep[] = [
         timeoutMs: 15_000,
         label: 'загруженное фото с бейджем «Главное» на шаге 2 мастера',
       });
-      ctx.log('Фото загружено через UI мастера до верификации', 'ok');
 
-      // Раздел /model/photos тоже разблокирован для непроверенной модели
+      ctx.action('Проверяем /model/photos и каталог');
       const photosDoc = await ctx.navigate('/model/photos');
       const photosAddBtn = await waitFor(
         () => Array.from(photosDoc.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.includes('Добавить фото')),
@@ -461,7 +551,6 @@ export const modelSteps: QaStep[] = [
       ctx.assert(!photosAddBtn.disabled, 'В /model/photos загрузка фото всё ещё заблокирована до верификации');
       ctx.assert(!photosDoc.body.textContent?.includes('Загрузка фото и видео будет доступна после верификации'), 'Осталась старая блокировка в /model/photos');
 
-      // Публичный каталог не показывает непроверенную анкету
       const catalog = await ctx.request('GET', `/models?search=${encodeURIComponent('QA Wiz ' + ctx.state.runId)}`);
       ctx.expectStatus(catalog, 200);
     },

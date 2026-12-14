@@ -48,6 +48,7 @@ function QaRunnerClient() {
   const [frameWidth, setFrameWidth] = useState(0);
   const [previewKey, setPreviewKey] = useState(0);
   const [autorunDone, setAutorunDone] = useState(false);
+  const [subSteps, setSubSteps] = useState<{ stepId: string; total: number; current: number; failedIndex: number | null } | null>(null);
 
   const iframeRef = useRef<HTMLIFrameElement>(null);
   // SSR-совместимый начальный runId; случайный генерируется в useEffect на клиенте.
@@ -257,6 +258,7 @@ function QaRunnerClient() {
       },
       setMobileViewport,
       setColorScheme,
+      action: () => { checkAbort(); },
     };
   }, [log, navigate, setColorScheme, setMobileViewport]);
 
@@ -265,6 +267,9 @@ function QaRunnerClient() {
     const controller = new AbortController();
     abortRef.current = controller;
     setCurrentId(step.id);
+    const total = step.actions?.length ?? 0;
+    let actionCursor = -1;
+    setSubSteps(total > 0 ? { stepId: step.id, total, current: -1, failedIndex: null } : null);
     const commit = (r: QaStepResult) => {
       const next = { ...resultsRef.current, [step.id]: r };
       resultsRef.current = next;
@@ -272,15 +277,21 @@ function QaRunnerClient() {
     };
     commit({ id: step.id, status: 'running', durationMs: 0 });
     log(`▶ ${step.id} — ${step.title}`);
-    if (step.actions?.length) {
-      log(`  План: ${step.actions.map((a, i) => `${i + 1}) ${a}`).join('  ·  ')}`);
-    }
     const start = performance.now();
     const ctx = buildContext(controller.signal);
+    ctx.action = (label?: string) => {
+      if (controller.signal.aborted) throw new DOMException('Остановлено пользователем', 'AbortError');
+      if (total === 0) return;
+      actionCursor = Math.min(actionCursor + 1, total - 1);
+      const text = label ?? step.actions?.[actionCursor] ?? '';
+      setSubSteps({ stepId: step.id, total, current: actionCursor, failedIndex: null });
+      log(`  [${actionCursor + 1}/${total}] ${text}`);
+    };
     try {
       await step.run(ctx);
       const durationMs = Math.round(performance.now() - start);
       const result: QaStepResult = { id: step.id, status: 'passed', durationMs };
+      if (total > 0) setSubSteps({ stepId: step.id, total, current: total, failedIndex: null });
       commit(result);
       log(`✓ ${step.id} пройден за ${durationMs} мс`, 'ok');
       return result;
@@ -292,6 +303,7 @@ function QaRunnerClient() {
       const rawMsg = err?.message || (err?.stack ? String(err.stack).split('\n')[0] : JSON.stringify(err) || String(err));
       const error = isAbort ? 'Остановлено пользователем' : `${rawMsg}${where}`;
       const result: QaStepResult = { id: step.id, status: isAbort ? 'skipped' : 'failed', durationMs, error };
+      if (total > 0) setSubSteps({ stepId: step.id, total, current: actionCursor, failedIndex: isAbort ? null : Math.max(0, actionCursor) });
       commit(result);
       log(`${isAbort ? '⏸' : '✗'} ${step.id}: ${error}`, isAbort ? 'warn' : 'error');
       return result;
@@ -354,6 +366,7 @@ function QaRunnerClient() {
     setResults({});
     setLogs([]);
     setCurrentId(null);
+    setSubSteps(null);
     setAutorunDone(false);
     const win = iframeRef.current?.contentWindow;
     if (win) applySessionToWindow(win, null);
@@ -477,10 +490,29 @@ function QaRunnerClient() {
               <span className="ml-1.5 font-medium text-white/90">{currentStep.title}</span>
               <p className="mt-0.5 text-white/45"><span className="text-white/30">Ожидается:</span> {currentStep.expected}</p>
               {currentStep.actions?.length ? (
-                <ol className="mt-1.5 list-decimal space-y-0.5 pl-4 text-white/55 marker:text-[#d4af37]/70">
-                  {currentStep.actions.map((action, i) => (
-                    <li key={i}>{action}</li>
-                  ))}
+                <ol className="mt-2 space-y-1">
+                  {currentStep.actions.map((action, i) => {
+                    const live = subSteps?.stepId === currentStep.id ? subSteps : null;
+                    const done = !!live && (live.current >= live.total || i < live.current);
+                    const failed = !!live && live.failedIndex === i;
+                    const active = !!live && live.failedIndex === null && live.current === i && results[currentStep.id]?.status === 'running';
+                    return (
+                      <li
+                        key={i}
+                        className={`flex items-start gap-1.5 rounded px-1 py-0.5 ${
+                          active ? 'bg-[#d4af37]/10 text-[#f5e6a3]' : failed ? 'bg-red-500/10 text-red-300' : done ? 'text-emerald-300/85' : 'text-white/50'
+                        }`}
+                      >
+                        <span className="mt-px shrink-0">
+                          {failed ? <XCircle size={12} className="text-red-400" />
+                            : done ? <CheckCircle2 size={12} className="text-emerald-400" />
+                            : active ? <Loader2 size={12} className="animate-spin text-[#d4af37]" />
+                            : <Circle size={12} className="text-white/25" />}
+                        </span>
+                        <span>{action}</span>
+                      </li>
+                    );
+                  })}
                 </ol>
               ) : null}
               {results[currentStep.id]?.error ? (
