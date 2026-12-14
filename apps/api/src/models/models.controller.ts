@@ -205,6 +205,8 @@ export class ModelsController {
   @ApiQuery({ name: 'premiumOnly', required: false, type: Boolean, description: 'Только Премиум (ставка от 15 000 ₽/час)' })
   @ApiQuery({ name: 'hasVideoOnly', required: false, type: Boolean, description: 'Только анкеты с одобренным видео' })
   @ApiQuery({ name: 'programIds', required: false, type: String, description: 'UUID программ через запятую или повторяющийся параметр' })
+  @ApiQuery({ name: 'createdAfter', required: false, type: String, description: 'ISO-дата: только анкеты, созданные после неё («Свежачок»)' })
+  @ApiQuery({ name: 'excludeIds', required: false, type: String, description: 'UUID анкет через запятую — исключить из выдачи (дедупликация с «Топ анкеты»)' })
   @ApiQuery({ name: 'limit', required: false, type: Number })
   @ApiQuery({ name: 'offset', required: false, type: Number })
   @ApiQuery({ name: 'orderBy', required: false, enum: ['rating', 'createdAt', 'displayName', 'price'] })
@@ -224,6 +226,15 @@ export class ModelsController {
         ? query.programIds.split(',')
         : [];
     const programIds = [...new Set(rawProgramIds.map((s) => s.trim()).filter((s) => UUID_RE.test(s)))].slice(0, 20);
+    const rawExcludeIds: string[] = Array.isArray(query.excludeIds)
+      ? query.excludeIds.flatMap((v: unknown) => String(v).split(','))
+      : typeof query.excludeIds === 'string'
+        ? query.excludeIds.split(',')
+        : [];
+    const excludeIds = [...new Set(rawExcludeIds.map((s) => s.trim()).filter((s) => UUID_RE.test(s)))].slice(0, 30);
+    const createdAfterTs = typeof query.createdAfter === 'string' && query.createdAfter.length <= 40
+      ? Date.parse(query.createdAfter)
+      : NaN;
 
     const filters = {
       search: query.search ? String(query.search).slice(0, 80) : undefined,
@@ -246,6 +257,8 @@ export class ModelsController {
       premiumOnly: query.premiumOnly === 'true',
       hasVideoOnly: query.hasVideoOnly === 'true',
       programIds: programIds.length > 0 ? programIds : undefined,
+      createdAfter: Number.isFinite(createdAfterTs) ? new Date(createdAfterTs).toISOString() : undefined,
+      excludeIds: excludeIds.length > 0 ? excludeIds : undefined,
       limit: Math.min(100, Math.max(1, parseInt(query.limit) || 50)),
       offset: Math.max(0, parseInt(query.offset) || 0),
       orderBy: query.orderBy as 'rating' | 'createdAt' | 'displayName' | 'price',

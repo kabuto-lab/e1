@@ -77,11 +77,19 @@ export function toggleProgramId(programIds: string[], id: string): string[] {
   return programIds.includes(id) ? programIds.filter((p) => p !== id) : [...programIds, id];
 }
 
+export interface CatalogQueryExtras {
+  /** ISO-дата: только анкеты, созданные после неё (блок «Свежачок»). */
+  createdAfter?: string;
+  /** ID анкет, которые нужно исключить из выдачи (дедупликация с «Топ анкеты»). */
+  excludeIds?: string[];
+}
+
 export function buildCatalogParams(
   f: CatalogFilterState,
   city: string,
   offset: number,
   limit: number,
+  extras?: CatalogQueryExtras,
 ): URLSearchParams {
   const sort = CATALOG_SORTS.find((s) => s.value === f.sort) ?? CATALOG_SORTS[0];
   const params = new URLSearchParams({
@@ -100,5 +108,7 @@ export function buildCatalogParams(
   if (f.premiumOnly) params.set('premiumOnly', 'true');
   if (f.hasVideoOnly) params.set('hasVideoOnly', 'true');
   for (const id of f.programIds) params.append('programIds', id);
+  if (extras?.createdAfter) params.set('createdAfter', extras.createdAfter);
+  if (extras?.excludeIds && extras.excludeIds.length > 0) params.set('excludeIds', extras.excludeIds.join(','));
   return params;
 }

@@ -26,14 +26,18 @@ export const smokeSteps: QaStep[] = [
       const doc = await ctx.navigate('/');
       await waitFor(() => doc.querySelectorAll('section[aria-label="Анкеты моделей"] article').length > 0, { label: 'карточки на главной' });
 
-      ctx.action('Переключаем город через селектор в шапке');
+      ctx.action('Переключаем город (компактная кнопка на десктопе / селектор на мобиле)');
       const cityTrigger = Array.from(doc.querySelectorAll<HTMLElement>('[data-qa-city-trigger]')).find((el) => el.getBoundingClientRect().width > 0);
-      if (!cityTrigger) throw new QaAssertionError('Селектор города в шапке не найден');
-      await ctx.click(cityTrigger);
-      const mskOpt = await waitFor(() => doc.querySelector<HTMLElement>('[role="listbox"][aria-label="Город"] [role="option"][data-city="Москва"]'), { label: 'опция Москва' });
-      await ctx.click(mskOpt);
+      if (cityTrigger) {
+        await ctx.click(cityTrigger);
+        const mskOpt = await waitFor(() => doc.querySelector<HTMLElement>('[role="listbox"][aria-label="Город"] [role="option"][data-city="Москва"]'), { label: 'опция Москва' });
+        await ctx.click(mskOpt);
+      } else {
+        const mskBtn = await waitFor(() => doc.querySelector<HTMLElement>('[data-qa-city-button="Москва"]'), { label: 'кнопка города Москва' });
+        await ctx.click(mskBtn);
+      }
 
-      ctx.action('Открываем и закрываем дравер фильтров из шапки');
+      ctx.action('Открываем и закрываем дравер фильтров кнопкой «Все фильтры»');
       const filterBtn = Array.from(doc.querySelectorAll<HTMLElement>('[data-qa-open-filters]')).find((el) => el.getBoundingClientRect().width > 0);
       if (!filterBtn) throw new QaAssertionError('Кнопка «Фильтры» в шапке не найдена');
       await ctx.click(filterBtn);
@@ -227,10 +231,14 @@ export const smokeSteps: QaStep[] = [
       await ctx.click(buyBtn);
       await waitFor(() => doc.body.textContent?.includes('Продвижение «Главная + частные» на 3 ч активно') ?? false, { timeoutMs: 15_000, label: 'подтверждение активации буста' });
 
-      ctx.action('Проверяем анкету в блоке «Топ анкеты» на главной');
+      ctx.action('Проверяем анкету в блоке «Топ анкеты» на главной и отсутствие дубля в «Все анкеты»');
       const homeDoc = await ctx.navigate('/?city=' + encodeURIComponent('Сочи'));
       const promotedSection = await waitFor(() => homeDoc.querySelector('section[aria-label="Топ анкеты"]'), { timeoutMs: 15_000, label: 'блок «Топ анкеты»' });
       await waitFor(() => promotedSection.querySelector(`a[href="/models/${slug}"]`), { label: 'продвигаемая анкета в блоке' });
+      await ctx.sleep(600);
+      const allLinks = Array.from(homeDoc.querySelectorAll<HTMLAnchorElement>('[data-qa-catalog-grid] a[href^="/models/"]'));
+      const gridDup = allLinks.some((a) => a.getAttribute('href') === `/models/${slug}` && !promotedSection.contains(a));
+      ctx.assert(!gridDup, 'Продвигаемая анкета дублируется в блоке «Все анкеты»');
     },
   },
   {

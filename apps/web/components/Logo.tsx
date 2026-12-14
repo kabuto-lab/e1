@@ -96,7 +96,7 @@ export default function Logo({ className = '' }: { className?: string }) {
               transition: isLit
                 ? 'color 60ms step-end, text-shadow 60ms step-end'
                 : 'color 120ms ease-out, text-shadow 120ms ease-out',
-              cursor: 'default',
+              cursor: 'inherit',
             }}
           >
             {letter === ' ' ? ' ' : letter}

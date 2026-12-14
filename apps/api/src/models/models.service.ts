@@ -5,7 +5,7 @@
 import { Injectable, NotFoundException, ConflictException, ForbiddenException, BadRequestException } from '@nestjs/common';
 import { Inject } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { eq, and, ilike, desc, asc, count, exists, sql, inArray } from 'drizzle-orm';
+import { eq, and, ilike, desc, asc, count, exists, sql, inArray, notInArray, gte } from 'drizzle-orm';
 import {
   mediaFiles,
   modelBoosts,
@@ -59,6 +59,10 @@ type CatalogFilters = {
   hasVideoOnly?: boolean;
   /** Анкеты, где подключена хотя бы одна из выбранных активных программ. */
   programIds?: string[];
+  /** Только анкеты, созданные после указанной даты (ISO) — для блока «Свежачок». */
+  createdAfter?: string;
+  /** Исключить анкеты по id (например, уже показанные в блоке «Топ анкеты»). */
+  excludeIds?: string[];
   /** Публичный каталог: только опубликованные. Для дашборда админа — все анкеты. */
   includeDrafts?: boolean;
   /** Подстрока в displayName, регистронезависимо (дашборд «Мои модели» — поиск по имени). */
@@ -404,6 +408,17 @@ export class ModelsService {
           AND ${mediaFiles.moderationStatus} = 'approved'
           AND ${mediaFiles.isPublicVisible} IS NOT FALSE
       )`);
+    }
+
+    if (filters?.createdAfter) {
+      const ts = Date.parse(filters.createdAfter);
+      if (Number.isFinite(ts)) {
+        conditions.push(gte(modelProfiles.createdAt, new Date(ts)));
+      }
+    }
+
+    if (filters?.excludeIds && filters.excludeIds.length > 0) {
+      conditions.push(notInArray(modelProfiles.id, filters.excludeIds));
     }
 
     if (filters?.programIds && filters.programIds.length > 0) {

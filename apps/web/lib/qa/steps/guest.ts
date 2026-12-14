@@ -28,6 +28,24 @@ function catalogCards(doc: Document): HTMLAnchorElement[] {
   return Array.from(grid.querySelectorAll<HTMLAnchorElement>('a[href^="/models/"]'));
 }
 
+async function selectCity(ctx: QaRunnerContext, value: string, label: string, short: string): Promise<void> {
+  const doc = ctx.frameDoc();
+  const trigger = visibleCityTrigger(doc);
+  if (trigger) {
+    await ctx.click(trigger);
+    const opt = await waitFor(
+      () => doc.querySelector<HTMLElement>(`[role="listbox"][aria-label="Город"] [role="option"][data-city="${value}"]`),
+      { label: `опция города ${label}` },
+    );
+    await ctx.click(opt);
+    await waitFor(() => visibleCityTrigger(doc)?.textContent?.includes(short) ?? false, { label: `город ${label} выбран` });
+    return;
+  }
+  const btn = await waitFor(() => doc.querySelector<HTMLElement>(`[data-qa-city-button="${value}"]`), { label: `кнопка города ${label}` });
+  await ctx.click(btn);
+  await waitFor(() => btn.getAttribute('aria-pressed') === 'true', { label: `город ${label} выбран` });
+}
+
 export const guestSteps: QaStep[] = [
   {
     id: 'G-01',
@@ -44,23 +62,16 @@ export const guestSteps: QaStep[] = [
       ctx.action('Открываем главную');
       const { slug } = await ensurePublishedModelA(ctx);
       const doc = await ctx.navigate('/');
-      await waitFor(() => visibleCityTrigger(doc), { label: 'селектор города в шапке' });
+      await waitFor(() => visibleCityTrigger(doc) ?? doc.querySelector('[data-qa-city-button]'), { label: 'переключатель города' });
 
-      ctx.action('Перебираем города в шапке');
+      ctx.action('Перебираем города');
       const cities: { label: string; value: string; short: string }[] = [
-        { label: 'Все города', value: 'all', short: 'Все города' },
         { label: 'Москва', value: 'Москва', short: 'Москва' },
         { label: 'Санкт-Петербург', value: 'Санкт-Петербург', short: 'Петербург' },
         { label: 'Сочи', value: 'Сочи', short: 'Сочи' },
       ];
       for (const { label, value, short } of cities) {
-        await ctx.click(visibleCityTrigger(doc)!);
-        const opt = await waitFor(
-          () => doc.querySelector<HTMLElement>(`[role="listbox"][aria-label="Город"] [role="option"][data-city="${value}"]`),
-          { label: `опция города ${label}` },
-        );
-        await ctx.click(opt);
-        await waitFor(() => visibleCityTrigger(doc)?.textContent?.includes(short) ?? false, { label: `город ${label} выбран` });
+        await selectCity(ctx, value, label, short);
         await ctx.sleep(250);
       }
 
@@ -75,7 +86,9 @@ export const guestSteps: QaStep[] = [
       const docBack = ctx.frameDoc();
       await waitFor(() => {
         const trigger = visibleCityTrigger(docBack);
-        return trigger?.textContent?.includes('Сочи') ? trigger : null;
+        if (trigger) return trigger.textContent?.includes('Сочи') ? trigger : null;
+        const btn = docBack.querySelector<HTMLElement>('[data-qa-city-button="Сочи"]');
+        return btn?.getAttribute('aria-pressed') === 'true' ? btn : null;
       }, { label: 'Сочи сохранён после возврата' });
       ctx.log(`Счётчик API для Сочи: ${totalHeader}`, 'ok');
     },

@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { Check, ChevronDown, MapPin } from 'lucide-react';
-import { CATALOG_CITIES, type CatalogCity } from '@/lib/cities';
+import { CATALOG_CITIES, DEFAULT_CATALOG_CITY, type CatalogCity } from '@/lib/cities';
 import { useCatalogCity } from '@/hooks/useCatalogCity';
 import { useCityCounts } from '@/hooks/useCityCounts';
 
@@ -14,16 +14,14 @@ const SHORT_LABEL: Record<CatalogCity, string> = {
 
 export function CitySwitcher({
   variant = 'header',
-  defaultCity = '',
+  defaultCity = DEFAULT_CATALOG_CITY,
   syncUrl = true,
-  allowAll = false,
   breakpoint = 'md',
   className = '',
 }: {
   variant?: 'header' | 'headerAction' | 'page';
   defaultCity?: CatalogCity | '';
   syncUrl?: boolean;
-  allowAll?: boolean;
   /** С какого брейкпоинта показывать десктопный сегмент (до него — выпадающий список) */
   breakpoint?: 'md' | 'xl';
   className?: string;
@@ -34,7 +32,6 @@ export function CitySwitcher({
 
   if (variant === 'page') {
     const items: { value: CatalogCity | ''; label: string; count: number }[] = [
-      ...(allowAll ? [{ value: '' as const, label: 'Все города', count: counts.all }] : []),
       ...CATALOG_CITIES.map((c) => ({ value: c, label: c, count: counts[c] })),
     ];
     return (
@@ -64,11 +61,10 @@ export function CitySwitcher({
     );
   }
 
-  const activeLabel = city ? SHORT_LABEL[city] : 'Все города';
+  const activeLabel = city ? SHORT_LABEL[city] : SHORT_LABEL[DEFAULT_CATALOG_CITY];
 
   if (variant === 'headerAction') {
     const options: { value: CatalogCity | ''; label: string; count: number }[] = [
-      ...(allowAll ? [{ value: '' as const, label: 'Все города', count: counts.all }] : []),
       ...CATALOG_CITIES.map((c) => ({ value: c as CatalogCity | '', label: c, count: counts[c] })),
     ];
     const listbox = mobileOpen ? (
@@ -214,21 +210,6 @@ export function CitySwitcher({
               aria-label="Город"
               className="pub-drawer pub-border absolute left-0 top-full z-[150] mt-2 w-52 overflow-hidden rounded-xl border p-1 shadow-2xl"
             >
-              {allowAll ? (
-                <button
-                  type="button"
-                  role="option"
-                  aria-selected={!city}
-                  onClick={() => {
-                    setCity('');
-                    setMobileOpen(false);
-                  }}
-                  className="pub-text-2 flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left font-body text-sm hover:opacity-80"
-                >
-                  <span>Все города</span>
-                  <span className="pub-text-faint text-xs">{counts.all}</span>
-                </button>
-              ) : null}
               {CATALOG_CITIES.map((c) => {
                 const active = city === c;
                 return (

@@ -1,12 +1,12 @@
 'use client';
 
-import { useState, useEffect, type ReactNode } from 'react';
+import { useState, useEffect, useRef, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Ban, Heart, Info, LayoutDashboard, LifeBuoy, LogIn, SlidersHorizontal, Sparkles, UserPlus } from 'lucide-react';
-import { openSupportChat } from '@/lib/support-chat-api';
+import { Ban, Heart, Info, LayoutDashboard, LogIn, SlidersHorizontal, Sparkles, UserPlus } from 'lucide-react';
 import { CATALOG_FILTERS_STATE_EVENT, openCatalogFilters } from '@/lib/catalog-filters-drawer';
 import Logo from '@/components/Logo';
+import { CatalogCityButtons } from '@/components/CatalogCityButtons';
 import { CitySwitcher } from '@/components/CitySwitcher';
 import { MobileNavDrawer, MobileMenuTrigger } from '@/components/MobileNavDrawer';
 import { useAuthOrGuest } from '@/components/AuthProvider';
@@ -81,7 +81,7 @@ function DesktopNav({
 
 function BrandLogo() {
   return (
-    <Link href="/" className="flex shrink-0 items-center gap-2 md:gap-2.5" aria-label="My Muse — на главную">
+    <Link href="/" className="flex shrink-0 cursor-pointer items-center gap-2 md:gap-2.5" aria-label="My Muse — на главную">
       <span className="pub-gold-soft pub-border-gold hidden h-9 w-9 shrink-0 items-center justify-center rounded-xl border min-[400px]:flex md:h-10 md:w-10">
         <Sparkles className="pub-gold h-4.5 w-4.5 md:h-5 md:w-5" strokeWidth={1.8} aria-hidden />
       </span>
@@ -98,7 +98,6 @@ function HeaderAction({
   bottom,
   className = '',
   title,
-  qaOpenFilters = false,
 }: {
   href?: string;
   onClick?: () => void;
@@ -107,7 +106,6 @@ function HeaderAction({
   bottom: string;
   className?: string;
   title?: string;
-  qaOpenFilters?: boolean;
 }) {
   const inner = (
     <>
@@ -126,7 +124,7 @@ function HeaderAction({
   const label = title ?? `${top} ${bottom}`;
   if (onClick) {
     return (
-      <button type="button" onClick={onClick} title={label} data-qa-open-filters={qaOpenFilters ? '' : undefined} className={cls}>
+      <button type="button" onClick={onClick} title={label} className={cls}>
         {inner}
       </button>
     );
@@ -148,6 +146,9 @@ export function Header({
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [scrollHidden, setScrollHidden] = useState(false);
+  const lastScrollY = useRef(0);
+  const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pathname = usePathname();
   const { user, privateAreaHref } = useAuthOrGuest();
   const massage = useMassageMode();
@@ -176,6 +177,44 @@ export function Header({
     return () => window.removeEventListener('scroll', fn);
   }, []);
 
+  // Мобильная шапка: скрывается при скролле вниз (с небольшой задержкой), появляется при скролле вверх.
+  useEffect(() => {
+    lastScrollY.current = window.scrollY;
+    const clearHideTimer = () => {
+      if (hideTimer.current) {
+        clearTimeout(hideTimer.current);
+        hideTimer.current = null;
+      }
+    };
+    const onScroll = () => {
+      const y = window.scrollY;
+      const delta = y - lastScrollY.current;
+      if (window.innerWidth >= 768 || y < 72) {
+        clearHideTimer();
+        setScrollHidden(false);
+        lastScrollY.current = y;
+        return;
+      }
+      if (delta > 4) {
+        if (!hideTimer.current) {
+          hideTimer.current = setTimeout(() => {
+            setScrollHidden(true);
+            hideTimer.current = null;
+          }, 140);
+        }
+      } else if (delta < -4) {
+        clearHideTimer();
+        setScrollHidden(false);
+      }
+      lastScrollY.current = y;
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      clearHideTimer();
+      window.removeEventListener('scroll', onScroll);
+    };
+  }, []);
+
   useEffect(() => {
     const onFilters = (e: Event) => setActiveFiltersCount(Number((e as CustomEvent<number>).detail) || 0);
     window.addEventListener(CATALOG_FILTERS_STATE_EVENT, onFilters);
@@ -194,7 +233,12 @@ export function Header({
 
   return (
     <div className="site-header-slot">
-      <header className="pointer-events-none fixed inset-x-0 top-0 z-[100] w-full" data-site-header={variant}>
+      <header
+        className={`pointer-events-none fixed inset-x-0 top-0 z-[100] w-full transition-transform duration-300 ease-out ${
+          scrollHidden && !menuOpen ? 'max-md:-translate-y-full' : 'max-md:translate-y-0'
+        }`}
+        data-site-header={variant}
+      >
         <HeaderWarningStrip />
 
         <div
@@ -202,15 +246,20 @@ export function Header({
             scrolled ? 'shadow-[0_10px_30px_-18px_rgba(0,0,0,0.45)]' : ''
           }`}
         >
-          <div className="relative mx-auto flex h-[var(--site-header-inner)] max-w-[1280px] items-center justify-between gap-3 px-4 md:px-8">
-            {/* Слева: на мобиле — бургер; на десктопе — логотип (ведёт на каталог) + выбор города в две строки */}
-            <div className="flex min-w-0 flex-1 items-center justify-between gap-2 md:flex-none md:justify-start md:gap-5">
+          <div className="relative mx-auto flex h-[var(--site-header-inner)] max-w-[1280px] items-center justify-between gap-3 px-4 md:grid md:grid-cols-[1fr_auto_1fr] md:px-8">
+            {/* Слева: бургер + логотип + выбор города (на десктопе — компактные кнопки городов) */}
+            <div className="flex min-w-0 flex-1 items-center gap-2 md:flex-none md:justify-start md:gap-3">
               <MobileMenuTrigger open={menuOpen} onClick={() => setMenuOpen((o) => !o)} className="md:hidden" />
-              <BrandLogo />
+              <div className="md:hidden">
+                <BrandLogo />
+              </div>
               {!massage.enabled ? (
-                <div className="hidden shrink-0 md:block">
-                  <CitySwitcher variant="headerAction" allowAll />
-                </div>
+                <>
+                  <div className="lg:hidden">
+                    <CitySwitcher variant="headerAction" />
+                  </div>
+                  <CatalogCityButtons className="hidden lg:flex" />
+                </>
               ) : null}
               {navItems.length > 0 ? (
                 <div className="hidden shrink-0 lg:block">
@@ -219,13 +268,15 @@ export function Header({
               ) : null}
             </div>
 
-            {/* Справа: действия в две строки + кнопка фильтров каталога (на мобиле — город + фильтры, как в референсе) */}
-            <div className="flex shrink-0 items-center gap-1.5 md:gap-2.5">
+            {/* Центр: логотип на десктопе */}
+            <div className="hidden md:flex md:justify-center">
+              <BrandLogo />
+            </div>
+
+            {/* Справа: «Разместить анкету», вход/кабинет, избранное (на мобиле — фильтры) */}
+            <div className="flex shrink-0 items-center gap-1.5 md:justify-end md:gap-2.5">
               {!massage.enabled ? (
                 <>
-                  <div className="md:hidden">
-                    <CitySwitcher variant="headerAction" allowAll />
-                  </div>
                   <button
                     type="button"
                     data-qa-open-filters
@@ -250,14 +301,6 @@ export function Header({
                     className="hidden lg:inline-flex"
                   />
                   <HeaderAction
-                    onClick={openSupportChat}
-                    icon={LifeBuoy}
-                    top="Поддержка"
-                    bottom="чат на сайте"
-                    className="hidden lg:inline-flex"
-                    title="Написать в поддержку в чате на сайте"
-                  />
-                  <HeaderAction
                     href={privateAreaHref}
                     icon={user ? LayoutDashboard : LogIn}
                     top={user ? (isStaffUser ? 'Панель' : 'Личный') : 'Вход для'}
@@ -271,15 +314,6 @@ export function Header({
                     bottom={favoriteCount === null ? '…' : String(favoriteCount)}
                     className="hidden md:inline-flex"
                     title="Избранные анкеты"
-                  />
-                  <HeaderAction
-                    onClick={openCatalogFilters}
-                    icon={SlidersHorizontal}
-                    top="Фильтры"
-                    bottom={activeFiltersCount > 0 ? `выбрано: ${activeFiltersCount}` : 'поиск анкет'}
-                    className="hidden md:inline-flex"
-                    title="Открыть фильтры каталога"
-                    qaOpenFilters
                   />
                   {afterLoginCta ? <div className="hidden shrink-0 items-center md:flex">{afterLoginCta}</div> : null}
                 </>

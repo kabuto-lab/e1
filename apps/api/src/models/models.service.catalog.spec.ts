@@ -279,4 +279,32 @@ describe('Catalog filters — controller parsing and service SQL', () => {
     expect(modelsService.findBySlugsPublic).toHaveBeenLastCalledWith(expect.arrayContaining(['slug-0', 'slug-49']));
     expect(modelsService.findBySlugsPublic.mock.calls.at(-1)?.[0]).toHaveLength(50);
   });
+
+  it('createdAfter and excludeIds filter both list and countCatalog', async () => {
+    let capturedWhere: unknown;
+    const chain: any = {
+      from: () => chain,
+      where: (w: unknown) => { capturedWhere = w; return chain; },
+      orderBy: () => chain,
+      limit: () => chain,
+      offset: () => Promise.resolve([]),
+      then: (resolve: (rows: unknown[]) => unknown) => Promise.resolve([{ value: 0 }]).then(resolve),
+    };
+    const db = { select: () => chain };
+    const service = new ModelsService(db as any, {} as any, {} as any);
+    const id = '11111111-2222-3333-4444-555555555555';
+    const since = '2026-12-07T00:00:00.000Z';
+
+    await service.getCatalog({ createdAfter: since, excludeIds: [id] });
+    expect(sqlText(capturedWhere)).toContain('created_at');
+    expect(sqlText(capturedWhere)).toContain('not in');
+
+    await service.countCatalog({ createdAfter: since, excludeIds: [id] });
+    expect(sqlText(capturedWhere)).toContain('created_at');
+    expect(sqlText(capturedWhere)).toContain('not in');
+
+    // Невалидная дата игнорируется безопасно
+    await service.getCatalog({ createdAfter: 'not-a-date' });
+    expect(sqlText(capturedWhere)).not.toContain('created_at >=');
+  });
 });

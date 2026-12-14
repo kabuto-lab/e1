@@ -14,9 +14,11 @@ interface IProps {
     initialModels?: CatalogCardModel[];
     initialTotal: number;
     initialCity: CatalogCity;
+    initialPromoted?: CatalogCardModel[];
+    initialFresh?: CatalogCardModel[];
 }
 
-export const Home = ({ initialCatalog, initialModels, initialTotal, initialCity }: IProps) => {
+export const Home = ({ initialCatalog, initialModels, initialTotal, initialCity, initialPromoted, initialFresh }: IProps) => {
     const massage = useMassageMode();
 
     if (!massage.enabled) {
@@ -25,6 +27,8 @@ export const Home = ({ initialCatalog, initialModels, initialTotal, initialCity 
                 initialModels={initialModels}
                 initialTotal={initialTotal}
                 initialCity={initialCity}
+                initialPromoted={initialPromoted}
+                initialFresh={initialFresh}
             />
         );
     }

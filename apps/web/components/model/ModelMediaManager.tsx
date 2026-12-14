@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import Link from 'next/link';
 import { api, resolveUploadMimeType } from '@/lib/api-client';
+import { publicMediaUrl } from '@/lib/public-media-url';
 import { AlertCircle, Loader2, Upload, Trash2, Eye, EyeOff, Star, Video } from 'lucide-react';
 import { ModelProfile } from '@/types/model';
 
@@ -56,8 +57,9 @@ export function ModelMediaManager({
 
   useEffect(() => {
     api.getMyModelProfile().then(async (p) => {
-      setProfile(p);
-      if (p) await loadMedia(p.id);
+      const normalized = p ? { ...p, mainPhotoUrl: p.mainPhotoUrl ? publicMediaUrl(p.mainPhotoUrl) : p.mainPhotoUrl } : p;
+      setProfile(normalized);
+      if (normalized) await loadMedia(normalized.id);
     }).catch((e) => setError(e.message)).finally(() => setLoading(false));
   }, [loadMedia]);
 
@@ -115,7 +117,7 @@ export function ModelMediaManager({
         });
         if (!hasMain) {
           await api.setMainPhoto(mediaId, profile.id);
-          setProfile((p) => p ? { ...p, mainPhotoUrl: cdnUrl } : p);
+          setProfile((p) => p ? { ...p, mainPhotoUrl: publicMediaUrl(cdnUrl) } : p);
           hasMain = true;
         }
       } catch (err: any) {
@@ -271,7 +273,7 @@ export function ModelMediaManager({
       ) : (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {photos.map((item) => {
-            const isMain = profile.mainPhotoUrl === item.cdnUrl;
+            const isMain = Boolean(profile.mainPhotoUrl) && publicMediaUrl(profile.mainPhotoUrl) === publicMediaUrl(item.cdnUrl);
             const isBusy = busy === item.id;
 
             // aspect-[3/4] + object-cover ниже — тот же кроп, что в карточке каталога

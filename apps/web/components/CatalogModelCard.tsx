@@ -43,16 +43,8 @@ export interface CatalogCardModel {
   activeBoostTier?: 'catalog' | 'home' | null;
 }
 
-const NEW_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
-
 function isProxyUrl(url?: string): boolean {
   return !!url && (url.startsWith('/pic-proxy/') || url.startsWith('/img-proxy/'));
-}
-
-function isNewModel(createdAt?: string | null): boolean {
-  if (!createdAt) return false;
-  const ts = Date.parse(createdAt);
-  return Number.isFinite(ts) && Date.now() - ts < NEW_WINDOW_MS;
 }
 
 function formatNextAvailable(iso: string): string {
@@ -114,7 +106,6 @@ export function CatalogModelCard({
   const rawImage = publicMediaUrl(displayItem?.url ?? model.mainPhotoUrl ?? '');
   const profileHref = `/models/${model.slug || model.id}`;
   const pa = model.physicalAttributes;
-  const fresh = isNewModel(model.createdAt);
   const photoTotal = Math.max(photos.length, model.photoCount ?? 0);
 
   return (
@@ -185,22 +176,7 @@ export function CatalogModelCard({
           <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/85 via-black/30 to-transparent" />
         </Link>
 
-        {/* Бейджи сверху в одну строку: NEW и Топ (все анкеты в каталоге уже проверены, отдельный бейдж не нужен) */}
-        <div className="pointer-events-none absolute left-2.5 top-2.5 z-10 flex flex-row flex-wrap items-center gap-1">
-          {fresh ? (
-            <span className="rounded bg-[#d4af37] px-1.5 py-0.5 font-body text-[10px] font-bold uppercase tracking-wide text-black">
-              NEW
-            </span>
-          ) : null}
-          {model.activeBoostTier ? (
-            <span
-              className="rounded bg-[#d4af37] px-1.5 py-0.5 font-body text-[10px] font-bold uppercase tracking-wide text-black"
-              title={model.activeBoostTier === 'home' ? 'Продвигается на главной и в каталоге' : 'Приоритетное размещение в каталоге'}
-            >
-              Топ
-            </span>
-          ) : null}
-        </div>
+        {/* Бейджи NEW и «Топ» не выводим: у новых и продвигаемых анкет свои отдельные блоки */}
         {model.eliteStatus ? (
           <span className="pointer-events-none absolute right-2.5 top-2.5 z-10 rounded border border-[#d4af37]/40 bg-black/65 px-1.5 py-0.5 font-body text-[10px] font-semibold uppercase tracking-wide text-[#f5e6b8] backdrop-blur-sm">
             Элитная

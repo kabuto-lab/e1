@@ -15,10 +15,14 @@ export function ModelsCatalogView({
   initialModels,
   initialTotal,
   initialCity,
+  initialPromoted,
+  initialFresh,
 }: {
   initialModels?: CatalogCardModel[];
   initialTotal: number;
   initialCity: CatalogCity;
+  initialPromoted?: CatalogCardModel[];
+  initialFresh?: CatalogCardModel[];
 }) {
   return (
     <div className="pub-page">
@@ -27,6 +31,8 @@ export function ModelsCatalogView({
         initialModels={initialModels}
         initialTotal={initialTotal}
         initialCity={initialCity}
+        initialPromoted={initialPromoted}
+        initialFresh={initialFresh}
       />
       <Verification />
       <HowItWorks />
