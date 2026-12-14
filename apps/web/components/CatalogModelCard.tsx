@@ -263,12 +263,15 @@ export function TopModelCard({ model }: { model: CatalogCardModel }) {
   const isPremium = Boolean(model.eliteStatus) || Number(model.rateHourly ?? 0) >= 15000;
   const locationLine = [pa?.city, pa?.district || (pa?.metro ? `м. ${pa.metro}` : null)].filter(Boolean).join(' · ');
   const ageWord = pa?.age ? pluralRu(pa.age, ['год', 'года', 'лет']) : '';
-  const paramsLine = [
+  const paramsLine1 = [
     pa?.age ? `${pa.age} ${ageWord}` : null,
     pa?.height ? `${pa.height} см` : null,
+  ].filter(Boolean).join(' · ');
+  const paramsLine2 = [
     pa?.weight ? `${pa.weight} кг` : null,
     pa?.bustSize ? `${pa.bustSize} размер` : null,
   ].filter(Boolean).join(' · ');
+  const paramsFull = [paramsLine1, paramsLine2].filter(Boolean).join(' · ');
 
   return (
     <article
@@ -343,23 +346,13 @@ export function TopModelCard({ model }: { model: CatalogCardModel }) {
 
         <div className="my-2 h-px w-full bg-white/10 sm:my-2.5 lg:my-2" />
 
-        {paramsLine ? (
+        {paramsLine1 || paramsLine2 ? (
           <div
-            className="truncate whitespace-nowrap font-body text-[11.5px] font-medium tabular-nums text-white/90 sm:text-[13px] lg:text-[11.5px]"
-            title={paramsLine}
+            className="font-body text-[11.5px] font-medium leading-snug tabular-nums text-white/90 sm:text-[12.5px] lg:text-[11.5px]"
+            title={paramsFull}
           >
-            {pa?.bustSize ? (
-              <>
-                {[pa?.age ? `${pa.age} ${ageWord}` : null, pa?.height ? `${pa.height} см` : null, pa?.weight ? `${pa.weight} кг` : null]
-                  .filter(Boolean)
-                  .join(' · ')}
-                {' · '}
-                <span className="sm:hidden">{pa.bustSize}р</span>
-                <span className="hidden sm:inline">{pa.bustSize} размер</span>
-              </>
-            ) : (
-              paramsLine
-            )}
+            {paramsLine1 ? <div className="truncate whitespace-nowrap">{paramsLine1}</div> : null}
+            {paramsLine2 ? <div className="truncate whitespace-nowrap">{paramsLine2}</div> : null}
           </div>
         ) : null}
         <div className="mt-0.5 whitespace-nowrap font-body text-[11.5px] font-bold uppercase tracking-[0.04em] text-[#f0dfae] sm:text-[13px] lg:text-[11px]">
