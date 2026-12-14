@@ -373,153 +373,153 @@ function QaRunnerClient() {
   const currentStep = QA_STEPS.find((s) => s.id === currentId) ?? null;
 
   return (
-    <div data-qa-runner className="flex h-screen flex-col overflow-hidden bg-[#0a0a0a] text-white" style={{ fontFamily: 'var(--font-inter), Inter, sans-serif' }}>
-      {/* Верхняя панель управления */}
-      <header className="flex flex-wrap items-center gap-3 border-b border-white/10 bg-[#141210] px-4 py-3">
-        <div className="mr-2">
-          <h1 className="font-display text-sm font-semibold tracking-wide text-[#d4af37]">MY MUSE · QA RUNNER</h1>
-          <p className="text-[11px] text-white/45">Прогон {runLabel} · {counts.passed}/{counts.total} шагов
-            {counts.failed > 0 ? <span className="ml-2 text-red-400">· {counts.failed} ошибок</span> : null}
-            {autorunDone ? <span className="ml-2 text-emerald-400">· autorun завершён</span> : null}
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={runNext}
-          disabled={!!running}
-          className="inline-flex items-center gap-2 rounded-lg bg-[#d4af37] px-4 py-2 text-sm font-semibold text-black transition hover:bg-[#e5c455] disabled:opacity-40"
-        >
-          <SkipForward size={16} /> Следующий шаг
-        </button>
-        {running ? (
-          <button type="button" onClick={pauseRun} className="inline-flex items-center gap-2 rounded-lg border border-amber-400/40 bg-amber-400/10 px-4 py-2 text-sm text-amber-200">
-            <Pause size={16} /> Пауза
-          </button>
-        ) : (
-          <button type="button" onClick={runAll} className="inline-flex items-center gap-2 rounded-lg border border-[#d4af37]/40 bg-[#d4af37]/10 px-4 py-2 text-sm text-[#f5e6a3] hover:bg-[#d4af37]/20">
-            <Play size={16} /> Запустить всё
-          </button>
-        )}
-        <button type="button" onClick={resetRun} className="inline-flex items-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-sm text-white/70 hover:bg-white/5">
-          <RotateCcw size={15} /> Сбросить
-        </button>
-
-        <div className="ml-auto flex flex-wrap items-center gap-3 text-xs text-white/60">
-          <label className="flex items-center gap-1.5">
-            Скорость
-            <select value={speed} onChange={(e) => setSpeed(Number(e.target.value))} className="rounded border border-white/15 bg-[#1e1c1a] px-2 py-1 text-white">
-              {SPEEDS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
-            </select>
-          </label>
-          <div className="flex overflow-hidden rounded border border-white/15">
-            <button type="button" onClick={() => setMobile(false)} className={`flex items-center gap-1 px-2.5 py-1 ${!mobile ? 'bg-white/15 text-white' : 'text-white/50'}`}><Monitor size={13} /> ПК</button>
-            <button type="button" onClick={() => setMobile(true)} className={`flex items-center gap-1 px-2.5 py-1 ${mobile ? 'bg-white/15 text-white' : 'text-white/50'}`}><Smartphone size={13} /> 390px</button>
+    <div data-qa-runner className="flex h-screen overflow-hidden bg-[#0a0a0a] text-white" style={{ fontFamily: 'var(--font-inter), Inter, sans-serif' }}>
+      {/* Левая панель: все контролы, шаги и журнал */}
+      <aside className="flex w-[380px] shrink-0 flex-col border-r border-white/10 bg-[#111]">
+        <div className="border-b border-white/10 bg-[#141210] px-3 py-3">
+          <div className="mb-2.5 flex items-start justify-between gap-2">
+            <div>
+              <h1 className="font-display text-xs font-semibold tracking-wide text-[#d4af37]">MY MUSE · QA RUNNER</h1>
+              <p className="mt-0.5 text-[11px] text-white/45">Прогон {runLabel} · {counts.passed}/{counts.total} шагов
+                {counts.failed > 0 ? <span className="ml-1.5 text-red-400">· {counts.failed} ошибок</span> : null}
+                {autorunDone ? <span className="ml-1.5 text-emerald-400">· завершён</span> : null}
+              </p>
+            </div>
+            <button type="button" onClick={resetRun} title="Сбросить прогон" className="inline-flex items-center gap-1 rounded border border-white/15 px-2 py-1 text-[11px] text-white/60 hover:bg-white/5">
+              <RotateCcw size={12} /> Сбросить
+            </button>
           </div>
-        </div>
-      </header>
 
-      <div className="flex min-h-0 flex-1">
-        {/* Список тестов */}
-        <aside className="flex w-[350px] shrink-0 flex-col border-r border-white/10 bg-[#111]">
-          <div className="flex flex-wrap gap-1 border-b border-white/10 p-2">
-            <button type="button" onClick={() => setSelectedGroup('all')} className={`rounded px-2 py-1 text-[11px] ${selectedGroup === 'all' ? 'bg-[#d4af37] text-black font-semibold' : 'text-white/60 hover:bg-white/5'}`}>Все ({QA_STEPS.length})</button>
-            {QA_GROUPS.map((g) => {
-              const groupSteps = QA_STEPS.filter((s) => s.group === g.id);
-              const ok = groupSteps.filter((s) => results[s.id]?.status === 'passed').length;
-              return (
-                <button key={g.id} type="button" onClick={() => setSelectedGroup(g.id)} className={`rounded px-2 py-1 text-[11px] ${selectedGroup === g.id ? 'bg-[#d4af37] text-black font-semibold' : 'text-white/60 hover:bg-white/5'}`}>
-                  {g.shortLabel} {ok}/{groupSteps.length}
-                </button>
-              );
-            })}
-          </div>
-          <div className="min-h-0 flex-1 overflow-y-auto p-2">
-            {QA_GROUPS.filter((g) => selectedGroup === 'all' || selectedGroup === g.id).map((group) => {
-              const steps = QA_STEPS.filter((s) => s.group === group.id);
-              const isCollapsed = !!collapsed[group.id];
-              return (
-                <div key={group.id} className="mb-3">
-                  <button type="button" onClick={() => setCollapsed((c) => ({ ...c, [group.id]: !c[group.id] }))} className="mb-1 flex w-full items-center gap-1 px-1 text-left text-[11px] font-semibold uppercase tracking-wider text-white/45 hover:text-white/80">
-                    {isCollapsed ? <ChevronRight size={12} /> : <ChevronDown size={12} />} {group.label}
-                  </button>
-                  {!isCollapsed && steps.map((step) => {
-                    const r = results[step.id];
-                    const active = currentId === step.id;
-                    return (
-                      <button
-                        key={step.id}
-                        type="button"
-                        data-qa-step={step.id}
-                        onClick={() => setCurrentId(step.id)}
-                        className={`mb-0.5 flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition ${active ? 'bg-[#d4af37]/15 ring-1 ring-[#d4af37]/40' : 'hover:bg-white/[0.04]'}`}
-                      >
-                        <span className="mt-0.5 shrink-0">
-                          {r?.status === 'passed' ? <CheckCircle2 size={14} className="text-emerald-400" />
-                            : r?.status === 'failed' ? <XCircle size={14} className="text-red-400" />
-                            : r?.status === 'running' ? <Loader2 size={14} className="animate-spin text-[#d4af37]" />
-                            : <Circle size={14} className="text-white/25" />}
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block">
-                            <span className="mr-1 font-mono text-[10px] text-[#d4af37]/80">{step.id}</span>
-                            <span className={r?.status === 'failed' ? 'text-red-300' : 'text-white/85'}>{step.title}</span>
-                          </span>
-                          {r?.status === 'failed' ? <span className="mt-0.5 block line-clamp-2 text-[10px] text-red-400/90">{r.error}</span> : null}
-                        </span>
-                        {r?.status === 'passed' ? <span className="shrink-0 text-[10px] tabular-nums text-white/35">{r.durationMs}мс</span> : null}
-                      </button>
-                    );
-                  })}
-                </div>
-              );
-            })}
-          </div>
-        </aside>
-
-        {/* Предпросмотр + лог */}
-        <main className="flex min-w-0 flex-1 flex-col bg-[#0d0c0b]">
-          <div className="border-b border-white/10 bg-[#161412] px-4 py-2.5">
-            {currentStep ? (
-              <div className="text-xs">
-                <span className="font-mono text-[#d4af37]">{currentStep.id}</span>
-                <span className="ml-2 font-medium text-white/90">{currentStep.title}</span>
-                <p className="mt-0.5 text-white/50"><span className="text-white/35">Ожидается:</span> {currentStep.expected}</p>
-                {results[currentStep.id]?.error ? (
-                  <p className="mt-1 flex items-center gap-1.5 text-red-400"><AlertTriangle size={13} /> {results[currentStep.id].error}</p>
-                ) : null}
-              </div>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={runNext}
+              disabled={!!running}
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#d4af37] px-3 py-2 text-xs font-semibold text-black transition hover:bg-[#e5c455] disabled:opacity-40"
+            >
+              <SkipForward size={14} /> Следующий шаг
+            </button>
+            {running ? (
+              <button type="button" onClick={pauseRun} className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-amber-400/40 bg-amber-400/10 px-3 py-2 text-xs text-amber-200">
+                <Pause size={14} /> Пауза
+              </button>
             ) : (
-              <p className="text-xs text-white/45">Выберите шаг в списке или нажмите «Следующий шаг» / «Запустить всё». Сайт открывается во фрейме ниже, элементы подсвечиваются золотым.</p>
+              <button type="button" onClick={runAll} className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#d4af37]/40 bg-[#d4af37]/10 px-3 py-2 text-xs text-[#f5e6a3] hover:bg-[#d4af37]/20">
+                <Play size={14} /> Запустить всё
+              </button>
             )}
           </div>
 
-          <div className="flex min-h-0 flex-1 items-start justify-center overflow-auto p-3">
-            <iframe
-              key={previewKey}
-              ref={iframeRef}
-              src="/"
-              title="QA Preview"
-              className="rounded-xl border border-white/15 bg-white shadow-2xl transition-all duration-300"
-              style={mobile ? { width: 390, height: 780, minHeight: 780 } : { width: '100%', height: '100%', minHeight: 420 }}
-            />
+          <div className="mt-2.5 flex items-center justify-between gap-2 text-[11px] text-white/55">
+            <label className="flex items-center gap-1.5">
+              Скорость
+              <select value={speed} onChange={(e) => setSpeed(Number(e.target.value))} className="rounded border border-white/15 bg-[#1e1c1a] px-1.5 py-0.5 text-white">
+                {SPEEDS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+              </select>
+            </label>
+            <div className="flex overflow-hidden rounded border border-white/15">
+              <button type="button" onClick={() => setMobile(false)} className={`flex items-center gap-1 px-2 py-0.5 ${!mobile ? 'bg-white/15 text-white' : 'text-white/50'}`}><Monitor size={12} /> ПК</button>
+              <button type="button" onClick={() => setMobile(true)} className={`flex items-center gap-1 px-2 py-0.5 ${mobile ? 'bg-white/15 text-white' : 'text-white/50'}`}><Smartphone size={12} /> 390px</button>
+            </div>
           </div>
+        </div>
 
-          <div className="h-44 shrink-0 border-t border-white/10 bg-[#0a0a0a]">
-            <div className="flex items-center gap-1.5 border-b border-white/5 px-3 py-1.5 text-[10px] uppercase tracking-wider text-white/40">
-              <Terminal size={12} /> Журнал выполнения
+        <div className="flex flex-wrap gap-1 border-b border-white/10 p-2">
+          <button type="button" onClick={() => setSelectedGroup('all')} className={`rounded px-2 py-1 text-[11px] ${selectedGroup === 'all' ? 'bg-[#d4af37] text-black font-semibold' : 'text-white/60 hover:bg-white/5'}`}>Все ({QA_STEPS.length})</button>
+          {QA_GROUPS.map((g) => {
+            const groupSteps = QA_STEPS.filter((s) => s.group === g.id);
+            const ok = groupSteps.filter((s) => results[s.id]?.status === 'passed').length;
+            return (
+              <button key={g.id} type="button" onClick={() => setSelectedGroup(g.id)} className={`rounded px-2 py-1 text-[11px] ${selectedGroup === g.id ? 'bg-[#d4af37] text-black font-semibold' : 'text-white/60 hover:bg-white/5'}`}>
+                {g.shortLabel} {ok}/{groupSteps.length}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="border-b border-white/10 bg-[#161412] px-3 py-2">
+          {currentStep ? (
+            <div className="text-[11px] leading-snug">
+              <span className="font-mono text-[#d4af37]">{currentStep.id}</span>
+              <span className="ml-1.5 font-medium text-white/90">{currentStep.title}</span>
+              <p className="mt-0.5 text-white/45"><span className="text-white/30">Ожидается:</span> {currentStep.expected}</p>
+              {results[currentStep.id]?.error ? (
+                <p className="mt-1 flex items-start gap-1 text-red-400"><AlertTriangle size={12} className="mt-0.5 shrink-0" /> <span className="break-words">{results[currentStep.id].error}</span></p>
+              ) : null}
             </div>
-            <div className="h-[calc(100%-26px)] overflow-y-auto px-3 py-2 font-mono text-[11px] leading-relaxed">
-              {logs.map((entry, i) => (
-                <div key={`${entry.at}-${i}`} className={entry.level === 'ok' ? 'text-emerald-400' : entry.level === 'error' ? 'text-red-400' : entry.level === 'warn' ? 'text-amber-300' : 'text-white/65'}>
-                  <span className="mr-2 text-white/25">{new Date(entry.at).toLocaleTimeString('ru-RU')}</span>{entry.text}
-                </div>
-              ))}
-              <div ref={logsEndRef} />
-            </div>
+          ) : (
+            <p className="text-[11px] leading-snug text-white/40">Выберите шаг в списке или нажмите «Следующий шаг» / «Запустить всё».</p>
+          )}
+        </div>
+
+        <div className="min-h-0 flex-1 overflow-y-auto p-2">
+          {QA_GROUPS.filter((g) => selectedGroup === 'all' || selectedGroup === g.id).map((group) => {
+            const steps = QA_STEPS.filter((s) => s.group === group.id);
+            const isCollapsed = !!collapsed[group.id];
+            return (
+              <div key={group.id} className="mb-3">
+                <button type="button" onClick={() => setCollapsed((c) => ({ ...c, [group.id]: !c[group.id] }))} className="mb-1 flex w-full items-center gap-1 px-1 text-left text-[11px] font-semibold uppercase tracking-wider text-white/45 hover:text-white/80">
+                  {isCollapsed ? <ChevronRight size={12} /> : <ChevronDown size={12} />} {group.label}
+                </button>
+                {!isCollapsed && steps.map((step) => {
+                  const r = results[step.id];
+                  const active = currentId === step.id;
+                  return (
+                    <button
+                      key={step.id}
+                      type="button"
+                      data-qa-step={step.id}
+                      onClick={() => setCurrentId(step.id)}
+                      className={`mb-0.5 flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition ${active ? 'bg-[#d4af37]/15 ring-1 ring-[#d4af37]/40' : 'hover:bg-white/[0.04]'}`}
+                    >
+                      <span className="mt-0.5 shrink-0">
+                        {r?.status === 'passed' ? <CheckCircle2 size={14} className="text-emerald-400" />
+                          : r?.status === 'failed' ? <XCircle size={14} className="text-red-400" />
+                          : r?.status === 'running' ? <Loader2 size={14} className="animate-spin text-[#d4af37]" />
+                          : <Circle size={14} className="text-white/25" />}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block">
+                          <span className="mr-1 font-mono text-[10px] text-[#d4af37]/80">{step.id}</span>
+                          <span className={r?.status === 'failed' ? 'text-red-300' : 'text-white/85'}>{step.title}</span>
+                        </span>
+                        {r?.status === 'failed' ? <span className="mt-0.5 block line-clamp-2 text-[10px] text-red-400/90">{r.error}</span> : null}
+                      </span>
+                      {r?.status === 'passed' ? <span className="shrink-0 text-[10px] tabular-nums text-white/35">{r.durationMs}мс</span> : null}
+                    </button>
+                  );
+                })}
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="h-44 shrink-0 border-t border-white/10 bg-[#0a0a0a]">
+          <div className="flex items-center gap-1.5 border-b border-white/5 px-3 py-1.5 text-[10px] uppercase tracking-wider text-white/40">
+            <Terminal size={12} /> Журнал выполнения
           </div>
-        </main>
-      </div>
+          <div className="h-[calc(100%-26px)] overflow-y-auto px-3 py-2 font-mono text-[10px] leading-relaxed">
+            {logs.map((entry, i) => (
+              <div key={`${entry.at}-${i}`} className={entry.level === 'ok' ? 'text-emerald-400' : entry.level === 'error' ? 'text-red-400' : entry.level === 'warn' ? 'text-amber-300' : 'text-white/65'}>
+                <span className="mr-1.5 text-white/25">{new Date(entry.at).toLocaleTimeString('ru-RU')}</span>{entry.text}
+              </div>
+            ))}
+            <div ref={logsEndRef} />
+          </div>
+        </div>
+      </aside>
+
+      {/* Сайт занимает всю правую часть экрана без шапки и отступов */}
+      <main className="flex min-w-0 flex-1 items-stretch justify-center bg-[#0d0c0b]">
+        <iframe
+          key={previewKey}
+          ref={iframeRef}
+          src="/"
+          title="QA Preview"
+          className={mobile ? 'h-full border-x border-white/15 bg-white shadow-2xl' : 'h-full w-full border-0 bg-white'}
+          style={mobile ? { width: 390 } : undefined}
+        />
+      </main>
     </div>
   );
 }
