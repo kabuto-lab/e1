@@ -111,7 +111,7 @@ async function main() {
       for (const e of consoleErrors.slice(0, 5)) console.error('  !', e);
     }
 
-    const outDir = join(__dirname, '..', '..', '.dsh-artifacts');
+    const outDir = join(__dirname, '..', '.dsh-artifacts');
     mkdirSync(outDir, { recursive: true });
     const shot = join(outDir, 'qa-runner-result.png');
     await page.screenshot({ path: shot, fullPage: false });
