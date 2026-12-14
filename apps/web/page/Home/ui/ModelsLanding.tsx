@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Crown, Play, RotateCcw, SlidersHorizontal, Sparkles } from 'lucide-react';
-import { CatalogModelCard, type CatalogCardModel } from '@/components/CatalogModelCard';
+import { CatalogModelCard, TopModelCard, type CatalogCardModel } from '@/components/CatalogModelCard';
 import { CatalogFiltersPanel } from '@/components/CatalogFiltersPanel';
 import { useAuth } from '@/components/AuthProvider';
 import { useCatalogCity } from '@/hooks/useCatalogCity';
@@ -342,14 +342,25 @@ export function ModelsLanding({
             </section>
           ) : null}
 
-          {/* 2. Топ анкеты (продвигаемые) */}
+          {/* 2. Топ анкеты (продвигаемые): золотая полоса во всю ширину без рамки и лишних отступов */}
           {isCleanCatalog && promoted.length > 0 ? (
-            <section className="mb-7 rounded-2xl border border-[#d4af37]/25 bg-[#d4af37]/[0.04] p-4 md:p-5" aria-label="Топ анкеты">
-              <h2 className="pub-text mb-4 font-display text-lg font-semibold md:text-xl">Топ анкеты</h2>
-              <div className="grid grid-cols-2 gap-3 min-[560px]:grid-cols-3 md:gap-5">
-                {promoted.map((model) => (
-                  <CatalogModelCard key={`promoted-${model.id}`} model={model} />
-                ))}
+            <section
+              className="relative left-1/2 mb-7 w-screen -translate-x-1/2 bg-gradient-to-r from-[#c9a22e] via-[#d4af37] to-[#e0c25a] py-4 md:py-5"
+              aria-label="Топ анкеты"
+            >
+              <div className="mx-auto max-w-[1080px] px-4 md:px-8">
+                <div className="mb-3 flex items-center justify-between gap-3">
+                  <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-[#1b1712] md:text-xl">
+                    <Crown className="h-5 w-5" strokeWidth={2} aria-hidden />
+                    Топ анкеты
+                  </h2>
+                  <span className="font-body text-xs font-medium text-[#1b1712]/65">Продвигаемые анкеты</span>
+                </div>
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4">
+                  {promoted.map((model) => (
+                    <TopModelCard key={`promoted-${model.id}`} model={model} />
+                  ))}
+                </div>
               </div>
             </section>
           ) : null}

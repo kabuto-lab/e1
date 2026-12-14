@@ -4,7 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { Image as ImageIcon, Pencil, Play } from 'lucide-react';
+import { Crown, Image as ImageIcon, Pencil, Play } from 'lucide-react';
 import { ModelFavoriteButton } from '@/components/ModelFavoriteButton';
 import { formatPrice } from '@/lib/format-price';
 import { publicMediaUrl } from '@/lib/public-media-url';
@@ -36,6 +36,8 @@ export interface CatalogCardModel {
     weight?: number;
     bustSize?: number;
     city?: string;
+    district?: string;
+    metro?: string;
   } | null;
   media?: CatalogCardMedia[];
   photos?: Array<{ id?: string; url: string; fileType?: string; isVisible?: boolean }>;
@@ -228,6 +230,130 @@ export function CatalogModelCard({
         <span className="pub-text-muted min-w-0 truncate text-right font-body">
           {pa?.city || '—'}
         </span>
+      </div>
+    </article>
+  );
+}
+
+/**
+ * Горизонтальная карточка блока «Топ анкеты» (как list-girls-top у референса):
+ * слева портрет 3:4 с избранным, счётчиками фото/видео и бейджем Premium;
+ * справа на тёмной панели — имя/возраст, цена, разделитель, тип и локация/статус.
+ */
+export function TopModelCard({ model }: { model: CatalogCardModel }) {
+  const router = useRouter();
+  const media = resolveMedia(model);
+  const photos = media.filter((m) => m.fileType !== 'video');
+  const videos = media.filter((m) => m.fileType === 'video');
+  const firstPhoto = photos[0];
+
+  const rawImage = publicMediaUrl(firstPhoto?.url ?? model.mainPhotoUrl ?? '');
+  const profileHref = `/models/${model.slug || model.id}`;
+  const pa = model.physicalAttributes;
+  const photoTotal = Math.max(photos.length, model.photoCount ?? 0);
+  const isPremium = Boolean(model.eliteStatus) || Number(model.rateHourly ?? 0) >= 15000;
+  const locationLine = [pa?.city, pa?.district || (pa?.metro ? `м. ${pa.metro}` : null)].filter(Boolean).join(' · ');
+
+  return (
+    <article
+      data-qa-top-card
+      onClick={() => router.push(profileHref)}
+      className="group relative flex w-full cursor-pointer overflow-hidden rounded-xl bg-[#262626] shadow-[0_8px_24px_-12px_rgba(0,0,0,0.45)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_30px_-12px_rgba(0,0,0,0.5)]"
+    >
+      {/* Фото слева: на десктопе (lg) 65% карточки = 325×433px, как у обычной карточки в 3-колоночной сетке */}
+      <div className="relative aspect-[3/4] w-[42%] shrink-0 overflow-hidden bg-black/30 sm:w-[40%] md:w-[44%] lg:w-[65%]">
+        <Link href={profileHref} className="absolute inset-0 z-[5] block" aria-label={`Открыть анкету ${model.displayName}`}>
+          {rawImage ? (
+            <Image
+              src={rawImage}
+              alt={model.displayName}
+              fill
+              sizes="(max-width: 768px) 42vw, 220px"
+              unoptimized={isProxyUrl(rawImage)}
+              onError={(e) => { e.currentTarget.style.opacity = '0'; }}
+              className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+            />
+          ) : (
+            <Image src="/placeholder-model.svg" alt="" fill className="object-cover opacity-80" />
+          )}
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
+        </Link>
+
+        {/* Premium + счётчики фото/видео слева внизу фото */}
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex flex-col items-start gap-1 px-2 pb-2">
+          {isPremium ? (
+            <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-[#f5d67b] to-[#d4af37] px-2 py-0.5 font-body text-[9px] font-bold uppercase tracking-wide text-black shadow-sm">
+              <Crown className="h-2.5 w-2.5" strokeWidth={2.5} aria-hidden />
+              Premium
+            </span>
+          ) : null}
+          <div className="flex items-center gap-1.5">
+            {photoTotal > 0 ? (
+              <span className="inline-flex items-center gap-1 font-body text-[10.5px] font-medium tabular-nums text-white drop-shadow">
+                <ImageIcon className="h-3 w-3" strokeWidth={2} aria-hidden />
+                {photoTotal}
+              </span>
+            ) : null}
+            {videos.length > 0 ? (
+              <span className="inline-flex items-center gap-1 font-body text-[10.5px] font-medium tabular-nums text-white drop-shadow">
+                <Play className="h-3 w-3 fill-current" strokeWidth={0} aria-hidden />
+                {videos.length}
+              </span>
+            ) : null}
+          </div>
+        </div>
+      </div>
+
+      {/* Инфо-панель справа */}
+      <div className="flex min-w-0 flex-1 flex-col px-3 py-2.5 sm:px-4 sm:py-3.5 lg:px-3.5 lg:py-3">
+        <Link
+          href={profileHref}
+          className="min-w-0 truncate font-display text-[16px] font-semibold leading-tight text-[#f0dfae] transition-colors hover:text-white min-[380px]:text-[17px] sm:text-[20px] lg:text-[18px]"
+          title={pa?.age ? `${model.displayName}, ${pa.age}` : model.displayName}
+        >
+          {model.displayName}
+          {pa?.age ? <span className="font-normal">, {pa.age}</span> : null}
+        </Link>
+
+        <div className="mt-1 flex items-baseline gap-1 whitespace-nowrap">
+          {model.rateHourly && Number(model.rateHourly) > 0 ? (
+            <>
+              <span className="font-display text-[17px] font-bold tabular-nums leading-none text-white min-[380px]:text-[18px] sm:text-[22px] lg:text-[20px]">
+                {formatPrice(model.rateHourly)}
+              </span>
+              <span className="font-body text-[11px] text-white/55 sm:text-[13px] lg:text-[11px]">р./час</span>
+            </>
+          ) : (
+            <span className="font-body text-xs text-white/70">Цена по запросу</span>
+          )}
+        </div>
+
+        <div className="my-2 h-px w-full bg-white/10 sm:my-2.5 lg:my-2" />
+
+        <div className="whitespace-nowrap font-body text-[11.5px] font-bold uppercase tracking-[0.04em] text-[#f0dfae] sm:text-[13px] lg:text-[11px]">
+          частная модель
+        </div>
+        <div className="mt-0.5 truncate font-body text-[11px] text-white/50 sm:text-xs lg:text-[11px]">
+          {locationLine || 'Локация уточняется'}
+        </div>
+
+        <div className="mt-auto flex items-center justify-between gap-2 pt-1.5">
+          <div className="flex min-w-0 items-center gap-1.5 font-body text-[10.5px] text-white/80 sm:text-xs lg:text-[11px]">
+            <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${availabilityDot(model)} shadow-[0_0_6px] shadow-current`} />
+            <span className="truncate">{availabilityLabel(model)}</span>
+          </div>
+          {/* Избранное — правый нижний угол всей карточки */}
+          <div className="shrink-0" onClick={(e) => e.stopPropagation()}>
+            <ModelFavoriteButton
+              slug={model.slug || model.id}
+              displayName={model.displayName}
+              modelId={model.id}
+              allowGuest
+              size="sm"
+              className="border-white/25 bg-black/45 text-white hover:border-[#d4af37]/60"
+            />
+          </div>
+        </div>
       </div>
     </article>
   );
