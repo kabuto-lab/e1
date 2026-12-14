@@ -34,7 +34,7 @@ function FilterSwitch({
       className="pub-border pub-surface-2 flex w-full items-center justify-between rounded-lg border px-3 py-2.5"
     >
       <span className="flex items-center gap-2 font-body text-sm">
-        {dotClass ? <span className={`h-2 w-2 rounded-full ${checked ? dotClass : 'pub-surface-2'}`} /> : null}
+        {dotClass ? <span className={`h-2 w-2 shrink-0 rounded-full ${checked ? dotClass : 'pub-border border bg-transparent'}`} /> : null}
         <span className="pub-text">{label}</span>
       </span>
       <span className={`relative h-5 w-9 rounded-full transition-colors ${checked ? 'bg-[#d4af37]' : 'pub-border bg-black/10'}`}>
