@@ -1,0 +1,331 @@
+/**
+ * Сценарии гостя G-01–G-10: реальный UI во фрейме + проверки API.
+ */
+import { findButtonByText, installClipboardSpy, waitFor } from '../api';
+import { ensurePublishedModelA } from '../fixtures';
+import type { QaStep } from '../types';
+
+function desktopPanel(doc: Document): HTMLElement {
+  const el = doc.querySelector<HTMLElement>('aside[aria-label="Фильтры каталога"]');
+  if (!el) throw new Error('Панель фильтров не найдена');
+  return el;
+}
+
+function catalogCards(doc: Document): HTMLAnchorElement[] {
+  const grid = doc.querySelector('section[aria-label="Анкеты моделей"]');
+  if (!grid) return [];
+  return Array.from(grid.querySelectorAll<HTMLAnchorElement>('a[href^="/models/"]'));
+}
+
+export const guestSteps: QaStep[] = [
+  {
+    id: 'G-01',
+    group: 'guest',
+    title: 'Главная: переключение городов и сохранение выбора',
+    expected: 'Счётчики городов совпадают с выдачей; выбор города сохраняется после перехода в анкету и возврата.',
+    async run(ctx) {
+      const { slug } = await ensurePublishedModelA(ctx);
+      const doc = await ctx.navigate('/');
+      await waitFor(() => desktopPanel(doc), { label: 'панель фильтров' });
+      const group = doc.querySelector('[role="group"][aria-label="Выбор города"]')!;
+      const cities = ['Все города', 'Москва', 'Санкт-Петербург', 'Сочи'];
+      for (const label of cities) {
+        const btn = Array.from(group.querySelectorAll('button')).find((b) => b.textContent?.includes(label))!;
+        await ctx.click(btn);
+        await waitFor(() => btn.getAttribute('aria-pressed') === 'true', { label: `город ${label}` });
+        await ctx.sleep(350);
+      }
+      const sochiBtn = Array.from(group.querySelectorAll('button')).find((b) => b.textContent?.includes('Сочи'))!;
+      await ctx.click(sochiBtn);
+      await waitFor(() => sochiBtn.getAttribute('aria-pressed') === 'true', { label: 'Сочи активен' });
+
+      const api = await ctx.request('GET', `/models?city=${encodeURIComponent('Сочи')}&limit=1`);
+      const totalHeader = Number(api.headers.get('x-total-count'));
+      ctx.assert(Number.isFinite(totalHeader) && totalHeader >= 1, `Ожидали ≥1 анкету в Сочи, got ${totalHeader}`);
+
+      await ctx.navigate(`/models/${slug}`);
+      await ctx.navigate('/?city=' + encodeURIComponent('Сочи'));
+      const docBack = ctx.frameDoc();
+      await waitFor(() => {
+        const g = docBack.querySelector('[role="group"][aria-label="Выбор города"]');
+        const active = g?.querySelector('button[aria-pressed="true"]');
+        return active?.textContent?.includes('Сочи') ? active : null;
+      }, { label: 'Сочи сохранён после возврата' });
+      ctx.log(`Счётчик API для Сочи: ${totalHeader}`, 'ok');
+    },
+  },
+  {
+    id: 'G-02',
+    group: 'guest',
+    title: 'Каталог: все фильтры, сортировка, пустой результат и сброс',
+    expected: 'Каждый фильтр работает в UI и API; цена ↑ ставит анкеты без цены в конец; «Сбросить» очищает фильтры.',
+    async run(ctx) {
+      const { profileId } = await ensurePublishedModelA(ctx);
+      const doc = await ctx.navigate('/');
+      const panel = await waitFor(() => desktopPanel(doc), { label: 'панель фильтров' });
+      await waitFor(() => catalogCards(doc).length > 0, { label: 'карточки каталога' });
+
+      // Поиск по имени (несуществующее → пустое состояние → сброс)
+      await ctx.fill(panel.querySelector('#catalog-search')!, 'zzz_no_such_model_qa');
+      await waitFor(() => doc.body.textContent?.includes('ничего не найдено'), { label: 'пустое состояние' });
+      ctx.log('Пустое состояние при несуществующем имени — OK', 'ok');
+      const resetBtn = await waitFor(() => findButtonByText(doc, 'Сбросить', panel), { label: 'кнопка Сбросить' });
+      await ctx.click(resetBtn);
+      await waitFor(() => catalogCards(doc).length > 0, { label: 'список восстановлен' });
+
+      // Переключатели
+      for (const label of ['Только онлайн', 'Премиум', 'Только с видео']) {
+        const sw = Array.from(panel.querySelectorAll<HTMLButtonElement>('button[role="switch"]'))
+          .find((b) => b.textContent?.includes(label))!;
+        await ctx.click(sw);
+        ctx.assert(sw.getAttribute('aria-checked') === 'true', `Переключатель «${label}» не включился`);
+      }
+      // Диапазоны
+      await ctx.fill(panel.querySelector('input[aria-label="Цена за час от"]')!, '5000');
+      await ctx.fill(panel.querySelector('input[aria-label="Цена за час до"]')!, '30000');
+      await ctx.fill(panel.querySelector('input[aria-label="Возраст от"]')!, '21');
+      await ctx.fill(panel.querySelector('input[aria-label="Возраст до"]')!, '30');
+      await ctx.fill(panel.querySelector('input[aria-label="Рост от"]')!, '165');
+      await ctx.fill(panel.querySelector('input[aria-label="Вес до"]')!, '65');
+      await ctx.fill(panel.querySelector('input[aria-label="Размер груди от"]')!, '2');
+      await ctx.fill(panel.querySelector('#catalog-metro')!, 'Адлер');
+
+      // Сортировка через SelectDropdown
+      const sortTrigger = panel.querySelector<HTMLButtonElement>('button[aria-expanded]')!;
+      await ctx.click(sortTrigger);
+      const sortOption = await waitFor(() => findButtonByText(doc, 'Сначала дешевле', panel) ?? findButtonByText(doc, 'Цена', panel), { label: 'опции сортировки' });
+      await ctx.click(sortOption);
+
+      // API-проверки всех фильтров и сортировки (включая NULLS LAST)
+      const filtered = await ctx.request('GET', `/models?premiumOnly=true&hasVideoOnly=true&onlineOnly=true&priceMin=5000&priceMax=30000&ageMin=21&ageMax=30&heightMin=165&weightMax=65&bustMin=2&districtOrMetro=${encodeURIComponent('Адлер')}`);
+      ctx.assert(filtered.data.some((m: any) => m.id === profileId), 'Комбинированный фильтр не нашёл подготовленную анкету');
+
+      const asc = await ctx.request('GET', '/models?orderBy=price&order=asc&limit=100');
+      const prices = asc.data.map((m: any) => (m.rateHourly == null ? null : Number(m.rateHourly)));
+      const firstNull = prices.indexOf(null);
+      const nonNull = prices.filter((p: number | null) => p !== null) as number[];
+      ctx.assert(firstNull === -1 || nonNull.every((p, i) => i === firstNull || p <= nonNull[i + 1]), 'Сортировка цена ↑: не по возрастанию или NULL не в конце');
+      const desc = await ctx.request('GET', '/models?orderBy=price&order=desc&limit=100');
+      const descPrices = desc.data.map((m: any) => (m.rateHourly == null ? null : Number(m.rateHourly))).filter((p: number | null) => p !== null) as number[];
+      ctx.assert(descPrices.every((p, i) => i === 0 || descPrices[i - 1] >= p), 'Сортировка цена ↓: не по убыванию');
+
+      const reset = await waitFor(() => findButtonByText(doc, 'Сбросить', panel), { label: 'Сбросить (N активных)' });
+      await ctx.highlight(reset);
+      await ctx.click(reset);
+      await waitFor(() => !findButtonByText(doc, 'Сбросить', panel), { label: 'фильтры сброшены' });
+    },
+  },
+  {
+    id: 'G-03',
+    group: 'guest',
+    title: 'Пагинация каталога без дублей',
+    expected: 'Страница 1 и 2 не пересекаются; при смене фильтра показывается первая страница.',
+    async run(ctx) {
+      await ensurePublishedModelA(ctx);
+      const p1 = await ctx.request('GET', '/models?limit=5&offset=0');
+      const p2 = await ctx.request('GET', '/models?limit=5&offset=5');
+      const ids1 = new Set(p1.data.map((m: any) => m.id));
+      const overlap = p2.data.filter((m: any) => ids1.has(m.id));
+      ctx.assert(overlap.length === 0, 'Обнаружены дубли анкет между страницами');
+
+      const doc = await ctx.navigate('/');
+      await waitFor(() => catalogCards(doc).length > 0, { label: 'карточки' });
+      const nextBtn = doc.querySelector('button[aria-label="Следующая страница"]') as HTMLButtonElement | null;
+      if (nextBtn && !nextBtn.disabled) {
+        await ctx.click(nextBtn);
+        await ctx.sleep(400);
+        ctx.assert(doc.querySelector('button[aria-label="Предыдущая страница"]')?.hasAttribute('disabled') === false, 'Переход на стр. 2 не сработал');
+      } else {
+        ctx.log('В каталоге ≤1 страницы — проверена пагинация на уровне API (offset/limit)', 'warn');
+      }
+    },
+  },
+  {
+    id: 'G-04',
+    group: 'guest',
+    title: 'Анкета модели: галерея, параметры, значок Премиум, 404 для скрытой',
+    expected: 'Открытая анкета 200, телефон скрыт в JSON, есть галерея/параметры/программы; снятая с публикации → 404.',
+    async run(ctx) {
+      const { profileId, slug, session } = await ensurePublishedModelA(ctx);
+      const res = await ctx.request('GET', `/models/${slug}`);
+      ctx.expectStatus(res, 200);
+      ctx.assert(!('contactPhone' in res.data), 'Телефон утёк в публичный JSON анкеты');
+      ctx.assert(Array.isArray(res.data.programs) && res.data.programs.length > 0, 'В анкете нет программ');
+
+      const doc = await ctx.navigate(`/models/${slug}`);
+      await waitFor(() => doc.body.textContent?.includes('QA Модель А'), { label: 'имя модели на странице' });
+      const premiumBadge = doc.body.textContent?.includes('Премиум');
+      ctx.assert(premiumBadge, 'Значок «Премиум» не отображается на анкете');
+
+      const photoBtn = doc.querySelector<HTMLButtonElement>('main button img, [class*="gallery"] img, img[alt]');
+      if (photoBtn) await ctx.highlight(photoBtn.closest('button') ?? photoBtn);
+
+      // Скрытая анкета → 404 по прямой ссылке
+      await ctx.request('PUT', `/profiles/${profileId}/publish`, { token: session.accessToken, body: { isPublished: false } });
+      const hidden = await ctx.request('GET', `/models/${slug}`);
+      ctx.expectStatus(hidden, 404);
+      await ctx.request('PUT', `/profiles/${profileId}/publish`, { token: session.accessToken, body: { isPublished: true } });
+      const restored = await ctx.request('GET', `/models/${slug}`);
+      ctx.expectStatus(restored, 200);
+    },
+  },
+  {
+    id: 'G-05',
+    group: 'guest',
+    title: 'Контакты анкеты: Telegram / MAX / WhatsApp, чат, нет старых ссылок',
+    expected: 'Плитки ведут в личные t.me / max.ru / wa.me, есть «Чат на сайте», копирование телефона работает; нет брони/эскроу/бота поддержки.',
+    async run(ctx) {
+      const { slug } = await ensurePublishedModelA(ctx);
+      const doc = await ctx.navigate(`/models/${slug}`);
+      await waitFor(() => doc.body.textContent?.includes('Telegram') || doc.body.textContent?.includes('MAX'), { label: 'плитки контактов' });
+      const bodyText = doc.body.textContent ?? '';
+      ctx.assert(!/забронировать|бронирование|эскроу/i.test(bodyText), 'На анкете остались упоминания брони/эскроу');
+
+      const links = Array.from(doc.querySelectorAll<HTMLAnchorElement>('a[href]'));
+      const tgBotLinks = links.filter((a) => /support|love_manager|operator/i.test(a.href));
+      ctx.assert(tgBotLinks.length === 0, 'Осталась ссылка на ТГ-бота поддержки');
+
+      const tg = links.find((a) => a.href.startsWith('https://t.me/'));
+      const max = links.find((a) => /max\.ru\//.test(a.href));
+      const wa = links.find((a) => a.href.startsWith('https://wa.me/'));
+      ctx.assert(!!tg, 'Нет плитки личного Telegram (t.me)');
+      ctx.assert(!!max, 'Нет плитки MAX (max.ru)');
+      ctx.assert(!!wa, 'Нет плитки WhatsApp (wa.me)');
+      ctx.assert(findButtonByText(doc, 'Чат на сайте'), 'Нет кнопки «Чат на сайте»');
+
+      // Копирование раскрытого телефона в буфер обмена
+      const phoneApi = await ctx.request('GET', `/models/${slug}/phone`);
+      ctx.expectStatus(phoneApi, 200);
+      const copyBtn = findButtonByText(doc, 'Скопировать') ?? Array.from(doc.querySelectorAll<HTMLButtonElement>('button[aria-label*="опир"]'))[0];
+      if (copyBtn) {
+        const spy = installClipboardSpy(ctx.frameWin());
+        try {
+          await ctx.click(copyBtn);
+          await ctx.sleep(150);
+          ctx.assert(spy.getCopied().length >= 1, 'Кнопка копирования не записала текст в буфер');
+          ctx.log(`Скопировано: ${spy.getCopied()[0]}`, 'ok');
+        } finally {
+          spy.restore();
+        }
+      }
+      await ctx.highlight(tg!);
+    },
+  },
+  {
+    id: 'G-06',
+    group: 'guest',
+    title: 'Страница «Моделям» (/for-models) без старых условий',
+    expected: 'Нет упоминаний бронирования, эскроу, комиссии 5% и отзывов; описаны размещение и продвижение.',
+    async run(ctx) {
+      const doc = await ctx.navigate('/for-models');
+      await waitFor(() => (doc.body.textContent?.length ?? 0) > 500, { label: 'контент /for-models' });
+      const text = doc.body.textContent ?? '';
+      for (const forbidden of [/бронирован/i, /эскроу/i, /комисси[яи]\s*5\s*%/i, /5\s*%/i]) {
+        ctx.assert(!forbidden.test(text), `На /for-models найдено устаревшее: ${forbidden}`);
+      }
+      ctx.assert(/размещен|буст|продвижен/i.test(text), 'На /for-models не описаны размещение/продвижение');
+    },
+  },
+  {
+    id: 'G-07',
+    group: 'guest',
+    title: 'Регистрация: только роль модели, обязательные поля',
+    expected: 'На вкладке «Регистрация» нет выбора роли «клиент», есть логин, пароль, способ связи и согласие 18+.',
+    async run(ctx) {
+      ctx.setSession(null);
+      const doc = await ctx.navigate('/login?tab=register');
+      await waitFor(() => doc.body.textContent?.includes('Регистрация модели'), { label: 'форма регистрации модели' });
+      const loginInput = doc.querySelector<HTMLInputElement>('input[placeholder="ivan_petrov"]');
+      const passInput = doc.querySelector<HTMLInputElement>('input[type="password"]');
+      ctx.assert(!!loginInput && !!passInput, 'Нет полей логина/пароля');
+      const roleButtons = Array.from(doc.querySelectorAll('button')).filter((b) => /^\s*Клиент\s*$/i.test(b.textContent ?? ''));
+      ctx.assert(roleButtons.length === 0, 'В регистрации остался выбор роли «Клиент»');
+      await ctx.highlight(loginInput);
+    },
+  },
+  {
+    id: 'G-08',
+    group: 'guest',
+    title: 'Виджет поддержки у гостя: отправка и сохранение истории',
+    expected: 'Гость пишет без входа и Telegram; после закрытия и повторного открытия сообщение остаётся в чате.',
+    async run(ctx) {
+      ctx.setSession(null);
+      const doc = await ctx.navigate('/');
+      const launcher = await waitFor(() => doc.querySelector<HTMLButtonElement>('button[aria-controls="mymuse-support-chat"]'), { label: 'кнопка Поддержка' });
+      await ctx.click(launcher);
+      // Если сессия уже существует — форма имени пропускается, сразу открывается поле сообщения.
+      const nameOrMessage = await waitFor(
+        () => doc.querySelector('#mymuse-support-name') ?? doc.querySelector('#mymuse-support-message'),
+        { timeoutMs: 12_000, label: 'поле имени или сообщения' },
+      );
+      if (nameOrMessage.id === 'mymuse-support-name') {
+        await ctx.fill(nameOrMessage, `QA Гость ${ctx.state.runId}`);
+        await ctx.click(findButtonByText(doc, 'Продолжить в чате')!);
+      }
+      const textarea = await waitFor(() => doc.querySelector<HTMLTextAreaElement>('#mymuse-support-message'), { label: 'поле сообщения' });
+      const msg = `QA G-08 проверка связи ${Date.now()}`;
+      await ctx.fill(textarea, msg);
+      await ctx.click(doc.querySelector('button[aria-label="Отправить сообщение"]')!);
+      await waitFor(() => doc.querySelector('[role="log"]')?.textContent?.includes(msg), { label: 'сообщение в ленте' });
+
+      await ctx.click(doc.querySelector('button[aria-label="Закрыть чат"]')!);
+      await ctx.click(doc.querySelector<HTMLButtonElement>('button[aria-controls="mymuse-support-chat"]')!);
+      await waitFor(() => doc.querySelector('[role="log"]')?.textContent?.includes(msg), { label: 'история после переоткрытия' });
+      ctx.log('История поддержки сохраняется после закрытия/переоткрытия', 'ok');
+    },
+  },
+  {
+    id: 'G-09',
+    group: 'guest',
+    title: 'Мобильная вёрстка (390px) и нижняя панель фильтров',
+    expected: 'На 390px нет горизонтального скролла; кнопка «Фильтры» открывает bottom-sheet с диалогом.',
+    async run(ctx) {
+      ctx.setMobileViewport(true);
+      try {
+        const doc = await ctx.navigate('/');
+        await waitFor(() => doc.body.textContent?.includes('Модели'), { label: 'главная на мобиле' });
+        const overflow = doc.documentElement.scrollWidth - doc.documentElement.clientWidth;
+        ctx.assert(overflow <= 2, `Горизонтальный скролл на 390px: +${overflow}px`);
+        const btn = Array.from(doc.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.trim().startsWith('Фильтры'));
+        ctx.assert(!!btn, 'Нет кнопки «Фильтры» на мобиле');
+        await ctx.click(btn!);
+        const dialog = await waitFor(() => doc.querySelector('[role="dialog"][aria-label="Фильтры каталога"]'), { label: 'bottom-sheet фильтров' });
+        ctx.assert(dialog.className.includes('fixed'), 'Панель фильтров не является фиксированным bottom-sheet');
+        await ctx.click(dialog.querySelector('button[aria-label="Закрыть фильтры"]')!);
+      } finally {
+        ctx.setMobileViewport(false);
+      }
+    },
+  },
+  {
+    id: 'G-10',
+    group: 'guest',
+    title: 'Восстановление доступа по коду восстановления (вместо входа по email)',
+    expected: 'В проекте вход по логину/паролю + код восстановления: неверный код → 401, верный → 200, старый пароль перестаёт работать.',
+    async run(ctx) {
+      const login = `qa_rec_${ctx.state.runId}`.slice(0, 30);
+      const reg = await ctx.request('POST', '/auth/register', {
+        body: { login, password: 'OldPass1234', role: 'model', contactMethod: 'email', contactValue: `${login}@example.com` },
+      });
+      ctx.expectStatus(reg, 201);
+      const code = reg.data.recoveryCode;
+      ctx.assert(!!code, 'При регистрации не выдан код восстановления');
+
+      const bad = await ctx.request('POST', '/auth/recover', {
+        body: { login, recoveryCode: 'XXXX-XXXX', newPassword: 'NewPass1234' },
+      });
+      ctx.expectStatus(bad, 401);
+
+      const ok = await ctx.request('POST', '/auth/recover', {
+        body: { login, recoveryCode: code, newPassword: 'NewPass1234' },
+      });
+      ctx.expectStatus(ok, 200);
+
+      const oldLogin = await ctx.request('POST', '/auth/login', { body: { identifier: login, password: 'OldPass1234' } });
+      ctx.expectStatus(oldLogin, 401);
+      const newLogin = await ctx.request('POST', '/auth/login', { body: { identifier: login, password: 'NewPass1234' } });
+      ctx.expectStatus(newLogin, 200);
+      ctx.log('Почтового входа по коду нет — проверен штатный флоу recoveryCode', 'warn');
+    },
+  },
+];

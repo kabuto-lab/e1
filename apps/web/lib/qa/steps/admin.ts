@@ -1,0 +1,285 @@
+/**
+ * Сценарии админа / модератора A-01–A-09.
+ */
+import { waitFor } from '../api';
+import {
+  ensureAdmin,
+  ensureModelA,
+  ensureModelB,
+  ensureModerator,
+  ensurePremiumProgram,
+  ensurePublishedModelA,
+  uploadFixtureMedia,
+} from '../fixtures';
+import type { QaStep } from '../types';
+
+export const adminSteps: QaStep[] = [
+  {
+    id: 'A-01',
+    group: 'admin',
+    title: 'Вход через /admin-login, меню без старых разделов, запрет дашборда для модели',
+    expected: 'Форма входа пускает админа в /dashboard; в меню нет «Бронирования»/«Выплаты»/«Заработок»; модель получает 403 на staff API.',
+    async run(ctx) {
+      ctx.setSession(null);
+      const doc = await ctx.navigate('/admin-login');
+      await waitFor(() => doc.querySelector('form input[type="password"]'), { label: 'форма входа админа' });
+      await ctx.fill(doc.querySelector('form input[type="text"]')!, 'admin');
+      await ctx.fill(doc.querySelector('form input[type="password"]')!, 'Admin123!');
+      await ctx.click(doc.querySelector('form button[type="submit"]')!);
+      await waitFor(() => ctx.frameWin().location.pathname.startsWith('/dashboard'), { timeoutMs: 15_000, label: 'редирект в /dashboard' });
+
+      const dashDoc = await waitFor(() => (ctx.frameDoc().body.textContent?.length ?? 0) > 100 ? ctx.frameDoc() : null, { label: 'дашборд' });
+      const menuText = dashDoc.body.textContent ?? '';
+      for (const gone of ['Бронирования', 'Выплаты', 'Заработок']) {
+        ctx.assert(!menuText.includes(gone), `В меню дашборда остался пункт «${gone}»`);
+      }
+      await ctx.sleep(300);
+      const token = ctx.frameWin().localStorage.getItem('accessToken');
+      ctx.assert(!!token, 'Токен админа не сохранён после входа через форму');
+      const me = await ctx.request('GET', '/auth/me', { token: token! });
+      ctx.state.admin = {
+        accessToken: token!,
+        refreshToken: ctx.frameWin().localStorage.getItem('refreshToken') ?? '',
+        user: { id: me.data.userId ?? me.data.id, login: 'admin', role: 'admin' },
+      };
+
+      const model = await ensureModelA(ctx);
+      const forbidden = await ctx.request('GET', '/users', { token: model.accessToken });
+      ctx.expectStatus(forbidden, 403);
+    },
+  },
+  {
+    id: 'A-02',
+    group: 'admin',
+    title: 'Модерация анкет: очередь, снятие с публикации скрывает анкету сразу',
+    expected: 'GET /models/moderation/queue доступен админу; снятая с публикации анкета исчезает из каталога и по прямой ссылке (404).',
+    async run(ctx) {
+      const admin = await ensureAdmin(ctx);
+      const { profileId, slug } = await ensurePublishedModelA(ctx);
+      const queue = await ctx.request('GET', '/models/moderation/queue', { token: admin.accessToken });
+      ctx.expectStatus(queue, 200);
+
+      const model = await ensureModelA(ctx);
+      await ctx.request('PUT', `/profiles/${profileId}/publish`, { token: model.accessToken, body: { isPublished: false } });
+      const direct = await ctx.request('GET', `/models/${slug}`);
+      ctx.expectStatus(direct, 404);
+      const list = await ctx.request('GET', `/models?search=${encodeURIComponent('QA Модель А ' + ctx.state.runId)}`);
+      ctx.assert(list.data.length === 0, 'Скрытая анкета осталась в каталоге');
+      await ctx.request('PUT', `/profiles/${profileId}/publish`, { token: model.accessToken, body: { isPublished: true } });
+    },
+  },
+  {
+    id: 'A-03',
+    group: 'admin',
+    title: 'Модерация фото и видео: одобрение, отклонение с причиной, главное фото',
+    expected: 'Отклонённое фото не попадает в публичную анкету; одобренное видео включает фильтр «Только с видео»; set-main работает.',
+    async run(ctx) {
+      const admin = await ensureAdmin(ctx);
+      const { session, profileId } = await ensurePublishedModelA(ctx);
+      const good = await uploadFixtureMedia(ctx, session.accessToken, profileId, 'photo');
+      const bad = await uploadFixtureMedia(ctx, session.accessToken, profileId, 'photo');
+      ctx.state.portfolioMediaId = good.id;
+      ctx.state.rejectedMediaId = bad.id;
+
+      const app = await ctx.request('PUT', `/profiles/media/${good.id}/approve`, { token: admin.accessToken, body: {} });
+      ctx.expectStatus(app, 200);
+      const rej = await ctx.request('PUT', `/profiles/media/${bad.id}/reject`, {
+        token: admin.accessToken, body: { moderationStatus: 'rejected', moderationReason: 'QA: размытое фото' },
+      });
+      ctx.expectStatus(rej, 200);
+
+      const setMain = await ctx.request('PUT', `/profiles/media/${good.id}/set-main?modelId=${profileId}`, {
+        token: session.accessToken, body: {},
+      });
+      ctx.expectStatus(setMain, 200);
+
+      const media = await ctx.request('GET', `/profiles/models/${profileId}/media`);
+      const rejected = (media.data as any[]).find((m) => m.id === bad.id);
+      ctx.assert(rejected && (rejected.isApproved === false || rejected.moderationStatus === 'rejected' || rejected.status === 'rejected'), 'Отклонённое фото не помечено отклонённым');
+      const videoFilter = await ctx.request('GET', '/models?hasVideoOnly=true&search=' + encodeURIComponent('QA Модель А ' + ctx.state.runId));
+      ctx.assert(videoFilter.data.length === 1, 'Фильтр «Только с видео» не нашёл анкету');
+    },
+  },
+  {
+    id: 'A-04',
+    group: 'admin',
+    title: 'Редактирование анкеты админом (метро, программы, MAX/WhatsApp)',
+    expected: 'PUT /models/:id сохраняет district/metro, программы и контакты; публичная анкета обновляется.',
+    async run(ctx) {
+      const admin = await ensureAdmin(ctx);
+      const { profileId, slug } = await ensurePublishedModelA(ctx);
+      const program = await ensurePremiumProgram(ctx);
+      const upd = await ctx.request('PUT', `/models/${profileId}`, {
+        token: admin.accessToken,
+        body: {
+          contactMax: '@qa_admin_max',
+          contactWhatsapp: '+79009998877',
+          programIds: [program.id],
+          physicalAttributes: { age: 24, height: 172, weight: 55, bustSize: 3, city: 'Сочи', district: 'Центральный', metro: 'Адлер' },
+        },
+      });
+      ctx.expectStatus(upd, 200);
+      const pub = await ctx.request('GET', `/models/${slug}`);
+      ctx.expectStatus(pub, 200);
+      ctx.assert(pub.data.contactMax === '@qa_admin_max', 'MAX не обновлён админом');
+      ctx.assert(pub.data.physicalAttributes?.metro === 'Адлер', 'Метро не сохранилось');
+    },
+  },
+  {
+    id: 'A-05',
+    group: 'admin',
+    title: 'Справочник программ: создание, дубль 409, изменение цены, деактивация, удаление',
+    expected: 'CRUD /admin/model-programs; дубль slug → 409; неактивная позиция исчезает из каталога программ и фильтра.',
+    async run(ctx) {
+      const admin = await ensureAdmin(ctx);
+      const slug = `qa-crud-${ctx.state.runId}`;
+      const created = await ctx.request('POST', '/admin/model-programs', {
+        token: admin.accessToken,
+        body: { slug, kind: 'addon', category: 'additional', name: `QA Доп ${ctx.state.runId}`, russianName: 'QA Доп', price: 3000, isActive: true },
+      });
+      ctx.expectStatus(created, [200, 201]);
+      const id = created.data.id;
+      ctx.state.crudProgramId = id;
+
+      const dup = await ctx.request('POST', '/admin/model-programs', {
+        token: admin.accessToken,
+        body: { slug, kind: 'addon', category: 'additional', name: 'Дубль', price: 1000 },
+      });
+      ctx.expectStatus(dup, 409);
+
+      const upd = await ctx.request('PUT', `/admin/model-programs/${id}`, { token: admin.accessToken, body: { price: 4500 } });
+      ctx.expectStatus(upd, 200);
+      const off = await ctx.request('PUT', `/admin/model-programs/${id}`, { token: admin.accessToken, body: { isActive: false } });
+      ctx.expectStatus(off, 200);
+
+      const pubCatalog = await ctx.request('GET', '/models/program-catalog');
+      ctx.assert(!(pubCatalog.data as any[]).some((p) => p.id === id), 'Неактивная программа осталась в публичном справочнике');
+
+      const model = await ensureModelA(ctx);
+      const assignOff = await ctx.request('PUT', `/models/${ctx.state.modelAProfileId}`, {
+        token: model.accessToken, body: { programIds: [id] },
+      });
+      ctx.expectStatus(assignOff, 400);
+
+      const del = await ctx.request('DELETE', `/admin/model-programs/${id}`, { token: admin.accessToken });
+      ctx.expectStatus(del, 200);
+    },
+  },
+  {
+    id: 'A-06',
+    group: 'admin',
+    title: 'Пользователи: поиск, блокировка (suspended) и разблокировка',
+    expected: 'Заблокированный пользователь не может войти (401); после разблокировки вход снова работает.',
+    async run(ctx) {
+      const admin = await ensureAdmin(ctx);
+      const login = `qa_ban_${ctx.state.runId}`.slice(0, 30);
+      const reg = await ctx.request('POST', '/auth/register', {
+        body: { login, password: 'QaBanPass123', role: 'model', contactMethod: 'max', contactValue: `@ban_${ctx.state.runId}` },
+      });
+      ctx.expectStatus(reg, 201);
+      const userId = reg.data.user.id;
+
+      const found = await ctx.request('GET', `/users/blockable?query=${login}`, { token: admin.accessToken });
+      ctx.assert((found.data as any[]).some((u) => u.id === userId), 'Пользователь не найден в blockable');
+
+      const ban = await ctx.request('POST', `/users/${userId}/status`, { token: admin.accessToken, body: { status: 'suspended' } });
+      ctx.expectStatus(ban, [200, 201]);
+      const blockedLogin = await ctx.request('POST', '/auth/login', { body: { identifier: login, password: 'QaBanPass123' } });
+      ctx.expectStatus(blockedLogin, 401);
+
+      const unban = await ctx.request('POST', `/users/${userId}/status`, { token: admin.accessToken, body: { status: 'active' } });
+      ctx.expectStatus(unban, [200, 201]);
+      const okLogin = await ctx.request('POST', '/auth/login', { body: { identifier: login, password: 'QaBanPass123' } });
+      ctx.expectStatus(okLogin, 200);
+    },
+  },
+  {
+    id: 'A-07',
+    group: 'admin',
+    title: 'Поддержка (оператор): входящие от гостя и модели, ответ, прочитано, 401 без входа',
+    expected: 'Staff API без JWT → 401, под моделью → 403; оператор видит диалоги и отвечает; гость видит ответ.',
+    async run(ctx) {
+      const admin = await ensureAdmin(ctx);
+      const model = await ensureModelA(ctx);
+
+      // Создаём обращение от модели через чат поддержки
+      const sess = await ctx.supportRequest('POST', 'session', { name: `QA Модель ${ctx.state.runId}` });
+      ctx.expectStatus(sess, [200, 201]);
+      const msg = `QA A-07 вопрос модели ${Date.now()}`;
+      const sent = await ctx.supportRequest('POST', 'messages', { clientMessageId: crypto.randomUUID(), text: msg });
+      ctx.expectStatus(sent, [200, 201]);
+
+      const anon = await ctx.request('GET', '/support-chat/staff/threads');
+      ctx.expectStatus(anon, 401);
+      const asModel = await ctx.request('GET', '/support-chat/staff/threads', { token: model.accessToken });
+      ctx.expectStatus(asModel, 403);
+
+      const threads = await ctx.request('GET', '/support-chat/staff/threads?q=' + encodeURIComponent(`QA Модель ${ctx.state.runId}`), { token: admin.accessToken });
+      const list = threads.data?.items ?? threads.data?.threads ?? [];
+      const thread = list.find((t: any) => t.visitorName === `QA Модель ${ctx.state.runId}`) ?? list[0];
+      ctx.assert(!!thread, 'Диалог модели не найден у оператора');
+      ctx.state.modelThreadId = thread.id;
+
+      const reply = await ctx.request('POST', `/support-chat/staff/threads/${thread.id}/messages`, {
+        token: admin.accessToken, body: { clientMessageId: crypto.randomUUID(), text: 'Здравствуйте! Ответ оператора QA.' },
+      });
+      ctx.expectStatus(reply, [200, 201]);
+
+      const visitorMsgs = await ctx.supportRequest('GET', 'messages');
+      ctx.assert((visitorMsgs.data?.messages ?? []).some((m: any) => m.sender === 'operator'), 'Гость не видит ответ оператора');
+
+      const read = await ctx.request('POST', `/support-chat/staff/threads/${thread.id}/read`, {
+        token: admin.accessToken, body: { messageIds: (visitorMsgs.data?.messages ?? []).map((m: any) => m.id).slice(0, 10) },
+      });
+      ctx.expectStatus(read, [200, 201]);
+    },
+  },
+  {
+    id: 'A-08',
+    group: 'admin',
+    title: 'Настройки и CMS: публичный брендинг и отсутствие устаревших каналов поддержки',
+    expected: 'GET /settings/public работает; в настройках нет ссылок на ТГ-бота поддержки или почты поддержки.',
+    async run(ctx) {
+      const admin = await ensureAdmin(ctx);
+      const pub = await ctx.request('GET', '/settings/public');
+      ctx.expectStatus(pub, 200);
+      ctx.assert(typeof pub.data.textLogo === 'string', 'Нет textLogo в публичных настройках');
+
+      const settings = await ctx.request('GET', '/settings', { token: admin.accessToken });
+      ctx.expectStatus(settings, 200);
+      const raw = JSON.stringify(settings.data);
+      ctx.assert(!/@love_manager_msk|support@mymuse/i.test(raw), 'В настройках остались старый бот/почта поддержки');
+
+      const cms = await ctx.request('GET', '/cms/pages');
+      ctx.expectStatus(cms, [200, 401, 403]);
+    },
+  },
+  {
+    id: 'A-09',
+    group: 'admin',
+    title: 'Роль модератора: доступ к модерации/поддержке, запрет банов, смены роли на admin и настроек',
+    expected: 'Модератор открывает очередь и поддержку, но POST /users/:id/status → 403, назначение admin → 403, POST /settings → 403.',
+    async run(ctx) {
+      const mod = await ensureModerator(ctx);
+      const admin = await ensureAdmin(ctx);
+      const target = await ensureModelB(ctx);
+
+      const queue = await ctx.request('GET', '/models/moderation/queue', { token: mod.accessToken });
+      ctx.expectStatus(queue, 200);
+      const support = await ctx.request('GET', '/support-chat/staff/threads', { token: mod.accessToken });
+      ctx.expectStatus(support, 200);
+
+      const ban = await ctx.request('POST', `/users/${target.user.id}/status`, { token: mod.accessToken, body: { status: 'suspended' } });
+      ctx.expectStatus(ban, 403);
+      const esc = await ctx.request('PATCH', `/users/${mod.user.id}/role`, { token: mod.accessToken, body: { role: 'admin' } });
+      ctx.expectStatus(esc, [400, 403]);
+      const adminId = (await ctx.request('GET', '/users?role=admin', { token: admin.accessToken })).data.find((u: any) => u.login === 'admin')?.id;
+      if (adminId) {
+        const touchAdmin = await ctx.request('PATCH', `/users/${adminId}/role`, { token: mod.accessToken, body: { role: 'moderator' } });
+        ctx.expectStatus(touchAdmin, 403);
+      }
+      const settings = await ctx.request('POST', '/settings', { token: mod.accessToken, body: { textLogo: 'HACK' } });
+      ctx.expectStatus(settings, 403);
+    },
+  },
+];

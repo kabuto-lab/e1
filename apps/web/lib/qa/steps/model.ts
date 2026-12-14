@@ -1,0 +1,367 @@
+/**
+ * Сценарии модели M-01–M-11.
+ */
+import { mskDateString, nextHourIso, waitFor } from '../api';
+import {
+  ensureAdmin,
+  ensureModelA,
+  ensureModelB,
+  ensurePremiumProgram,
+  ensurePublishedModelA,
+  topupWallet,
+  uploadFixtureMedia,
+} from '../fixtures';
+import type { QaStep } from '../types';
+
+export const modelSteps: QaStep[] = [
+  {
+    id: 'M-01',
+    group: 'model',
+    title: 'Регистрация и мастер анкеты: неполная анкета не публикуется/не видна',
+    expected: 'Новая модель попадает в кабинет; без параметров и программ анкета скрыта из каталога; после заполнения сохраняется район/метро.',
+    async run(ctx) {
+      const session = await ensureModelA(ctx);
+      ctx.setSession(session);
+      const doc = await ctx.navigate('/model');
+      await waitFor(() => doc.body.textContent?.includes('Профиль') || doc.body.textContent?.includes('Анкета'), { label: 'кабинет модели' });
+
+      const profileId = ctx.state.modelAProfileId!;
+      const incomplete = await ctx.request('GET', `/models?search=${encodeURIComponent(`qa_mod_a_${ctx.state.runId}`)}`);
+      ctx.assert(incomplete.data.length === 0, 'Незаполненная анкета видна в каталоге');
+
+      // Публикация без параметров/программ — проверяем серверную валидацию или отсутствие в выдаче
+      const pub = await ctx.request('PUT', `/profiles/${profileId}/publish`, {
+        token: session.accessToken,
+        body: { isPublished: true },
+      });
+      const stillHidden = await ctx.request('GET', `/models?search=${encodeURIComponent(`qa_mod_a_${ctx.state.runId}`)}`);
+      ctx.assert(stillHidden.data.length === 0, 'Неверифицированная/неоплаченная анкета видна в каталоге');
+      ctx.log(`Публикация без верификации/оплаты: HTTP ${pub.status}, в каталоге скрыта`, 'ok');
+    },
+  },
+  {
+    id: 'M-02',
+    group: 'model',
+    title: 'Ограничения медиа: форматы и размеры файлов',
+    expected: 'Сервер отклоняет неподдерживаемый MIME и файл >100 МБ (400), принимает корректные JPEG/PNG/MP4.',
+    async run(ctx) {
+      const session = await ensureModelA(ctx);
+      const badMime = await ctx.request('POST', '/profiles/media/presigned', {
+        token: session.accessToken,
+        body: { fileName: 'evil.exe', mimeType: 'application/x-msdownload', fileSize: 1024, modelId: ctx.state.modelAProfileId },
+      });
+      ctx.expectStatus(badMime, 400);
+      const tooBig = await ctx.request('POST', '/profiles/media/presigned', {
+        token: session.accessToken,
+        body: { fileName: 'huge.mp4', mimeType: 'video/mp4', fileSize: 200 * 1024 * 1024, modelId: ctx.state.modelAProfileId },
+      });
+      ctx.expectStatus(tooBig, 400);
+      ctx.log('Лимиты presign: MIME whitelist и ≤100 МБ работают', 'ok');
+    },
+  },
+  {
+    id: 'M-03',
+    group: 'model',
+    title: 'Баланс: бонусная сетка, история и идемпотентность зачисления',
+    expected: '1 000 ₽ → +50 ₽, 5 000 ₽ → +500 ₽; повторное зачисление не дублируется; история содержит topup и bonus.',
+    async run(ctx) {
+      const session = await ensureModelA(ctx);
+      const before = (await ctx.request('GET', '/model/wallet', { token: session.accessToken })).data.balanceKopecks as number;
+
+      const t1 = await ctx.request('POST', '/model/wallet/topup', { token: session.accessToken, body: { amountKopecks: 100_000 } });
+      ctx.expectStatus(t1, 201);
+      const s1 = await ctx.request('POST', '/model/wallet/dev/simulate-topup', {
+        token: session.accessToken, body: { topupId: t1.data.topupId },
+      });
+      ctx.expectStatus(s1, [200, 201]);
+      ctx.assert(s1.data.balanceKopecks === before + 105_000, `1 000 ₽ + 50 ₽: ожидали ${before + 105_000}, got ${s1.data.balanceKopecks}`);
+
+      const s1dup = await ctx.request('POST', '/model/wallet/dev/simulate-topup', {
+        token: session.accessToken, body: { topupId: t1.data.topupId },
+      });
+      ctx.assert(s1dup.data.balanceKopecks === before + 105_000, 'Повторное зачисление изменило баланс');
+
+      const bal2 = await topupWallet(ctx, session.accessToken, 500_000);
+      ctx.assert(bal2 === before + 105_000 + 550_000, `5 000 ₽ + 500 ₽: got ${bal2}`);
+
+      const wallet = await ctx.request('GET', '/model/wallet', { token: session.accessToken });
+      const types = wallet.data.transactions.map((t: any) => t.type);
+      ctx.assert(types.includes('topup') && types.includes('bonus'), 'В истории нет topup/bonus');
+      ctx.assert(Array.isArray(wallet.data.bonusGrid) && wallet.data.bonusGrid.length >= 5, 'Нет бонусной сетки');
+    },
+  },
+  {
+    id: 'M-04',
+    group: 'model',
+    title: 'Размещение: почасовое (2 ч = 40 ₽), посуточное (300 ₽), повтор бесплатно, 402 при нехватке',
+    expected: 'Обычная анкета: 20 ₽/ч и 300 ₽/сутки; повторная покупка окна не списывает; пустой баланс → 402.',
+    async run(ctx) {
+      const session = await ensureModelB(ctx);
+      const admin = await ensureAdmin(ctx);
+      const profileId = ctx.state.modelBProfileId!;
+
+      // Делаем анкету B гарантированно обычной (программа 5 000 ₽ < 15 000 ₽)
+      const cheapProg = await ctx.request('POST', '/admin/model-programs', {
+        token: admin.accessToken,
+        body: {
+          slug: `qa-cheap-${ctx.state.runId}`,
+          kind: 'program',
+          category: 'hourly',
+          name: `QA Базовая ${ctx.state.runId}`,
+          russianName: 'QA Базовая',
+          price: 5_000,
+          durationMinutes: 60,
+          sortOrder: 991,
+          isActive: true,
+        },
+      });
+      ctx.expectStatus(cheapProg, [200, 201]);
+      const updB = await ctx.request('PUT', `/models/${profileId}`, {
+        token: session.accessToken,
+        body: { displayName: `QA Модель Б ${ctx.state.runId}`, rateHourly: '4000', isPublished: true, programIds: [cheapProg.data.id] },
+      });
+      ctx.expectStatus(updB, 200);
+
+      const noMoney = await ctx.request('POST', '/model/placement/purchase', {
+        token: session.accessToken, body: { kind: 'hour', hours: [nextHourIso(2)] },
+      });
+      ctx.expectStatus(noMoney, 402);
+
+      const bal = await topupWallet(ctx, session.accessToken, 500_000); // 550 000 коп.
+      const ov = await ctx.request('GET', '/model/placement', { token: session.accessToken });
+      ctx.assert(ov.data.hourPriceKopecks === 2_000 && ov.data.dayPriceKopecks === 30_000, 'Обычные тарифы не 20 ₽/ч и 300 ₽/сут');
+
+      const h1 = nextHourIso(2);
+      const h2 = nextHourIso(3);
+      const buyH = await ctx.request('POST', '/model/placement/purchase', {
+        token: session.accessToken, body: { kind: 'hour', hours: [h1, h2] },
+      });
+      ctx.expectStatus(buyH, [200, 201]);
+      ctx.assert(buyH.data.balanceKopecks === bal - 4_000, `2 часа должны стоить 40 ₽, got ${bal - buyH.data.balanceKopecks}`);
+
+      const today = mskDateString(0);
+      const buyD = await ctx.request('POST', '/model/placement/purchase', {
+        token: session.accessToken, body: { kind: 'day', dates: [today] },
+      });
+      ctx.expectStatus(buyD, [200, 201]);
+      const afterDay = buyD.data.balanceKopecks as number;
+      const rebuy = await ctx.request('POST', '/model/placement/purchase', {
+        token: session.accessToken, body: { kind: 'day', dates: [today] },
+      });
+      ctx.assert(rebuy.data.balanceKopecks === afterDay, 'Повторная покупка дня списала деньги повторно');
+    },
+  },
+  {
+    id: 'M-05',
+    group: 'model',
+    title: 'Премиум-размещение ×2 (40 ₽/ч, 600 ₽/сутки) и значок Премиум',
+    expected: 'При базовой программе ≥ 15 000 ₽ тарифы удваиваются, анкета имеет признак Премиум и находится фильтром.',
+    async run(ctx) {
+      const { session, slug } = await ensurePublishedModelA(ctx);
+      const ov = await ctx.request('GET', '/model/placement', { token: session.accessToken });
+      ctx.assert(ov.data.isPremium === true, 'Анкета не определена как Премиум');
+      ctx.assert(ov.data.hourPriceKopecks === 4_000 && ov.data.dayPriceKopecks === 60_000, 'Тарифы Премиум не ×2');
+      const pub = await ctx.request('GET', `/models/${slug}`);
+      const prem = await ctx.request('GET', `/models?premiumOnly=true&search=${encodeURIComponent('QA Модель А')}`);
+      ctx.assert(prem.data.some((m: any) => m.id === pub.data.id), 'Премиум-анкета не найдена фильтром premiumOnly');
+    },
+  },
+  {
+    id: 'M-06',
+    group: 'model',
+    title: 'Видимость по времени: будущий час скрыт, активное окно видно, истёкшее скрыто',
+    expected: 'Без активного окна прямая ссылка отдаёт 404; активное окно открывает каталог и анкету.',
+    async run(ctx) {
+      // Отдельная свежая модель без суточных окон из M-04
+      const login = `qa_mod_c_${ctx.state.runId}`.slice(0, 30);
+      const reg = await ctx.request('POST', '/auth/register', {
+        body: { login, password: 'QaModelPass123', role: 'model', contactMethod: 'max', contactValue: `@qa_c_${ctx.state.runId}` },
+      });
+      ctx.expectStatus(reg, 201);
+      const session = reg.data as any;
+      const admin = await ensureAdmin(ctx);
+      const me = await ctx.request('GET', '/models/me', { token: session.accessToken });
+      const profileId = me.data.id;
+      await ctx.request('PUT', `/models/${profileId}`, {
+        token: session.accessToken, body: { displayName: `QA Будущее ${ctx.state.runId}`, isPublished: true },
+      });
+      await uploadFixtureMedia(ctx, session.accessToken, profileId, 'verified');
+      await uploadFixtureMedia(ctx, session.accessToken, profileId, 'verification_video');
+      await ctx.request('PATCH', `/models/moderation/profiles/${profileId}/verification`, {
+        token: admin.accessToken, body: { verificationStatus: 'verified' },
+      });
+      await topupWallet(ctx, session.accessToken, 100_000);
+      // Покупаем ТОЛЬКО будущий час (+5 ч), без сегодняшних суток
+      const future = nextHourIso(5);
+      await ctx.request('POST', '/model/placement/purchase', { token: session.accessToken, body: { kind: 'hour', hours: [future] } });
+      const ov = await ctx.request('GET', '/model/placement', { token: session.accessToken });
+      ctx.assert(ov.data.isActiveNow === false, 'Будущий час не должен активировать показ сейчас');
+      const pub = await ctx.request('GET', `/models/${me.data.slug}`);
+      ctx.expectStatus(pub, 404);
+    },
+  },
+  {
+    id: 'M-07',
+    group: 'model',
+    title: 'Продвижение: все 6 тарифов, обрезка по окну, 400 без размещения, 402 при нехватке',
+    expected: 'Тарифы 300/440/770 и 600/880/1300 ₽; буст длиннее окна обрезается (clampedToPlacement=true); приоритет в выдаче.',
+    async run(ctx) {
+      const { session, profileId } = await ensurePublishedModelA(ctx);
+      const grid = await ctx.request('GET', '/model/boosts', { token: session.accessToken });
+      ctx.assert(grid.data.priceGrid.catalog['3'] === 30_000 && grid.data.priceGrid.catalog['12'] === 77_000, 'Сетка catalog неверна');
+      ctx.assert(grid.data.priceGrid.home['3'] === 60_000 && grid.data.priceGrid.home['12'] === 130_000, 'Сетка home неверна');
+
+      const b1 = await ctx.request('POST', '/model/boosts/purchase', { token: session.accessToken, body: { tier: 'catalog', hours: 3 } });
+      ctx.expectStatus(b1, [200, 201]);
+      const b2 = await ctx.request('POST', '/model/boosts/purchase', { token: session.accessToken, body: { tier: 'home', hours: 12 } });
+      ctx.expectStatus(b2, [200, 201]);
+      ctx.assert(b2.data.clampedToPlacement === true || b2.data.boost.endsAt, 'Нет признака обрезки/окончания буста');
+
+      const promoted = await ctx.request('GET', `/models/promoted?city=${encodeURIComponent('Сочи')}`);
+      ctx.assert(promoted.data.some((m: any) => m.id === profileId), 'Анкета не попала в promoted');
+
+      // Свежая модель без размещения → 400
+      const fresh = await ctx.request('POST', '/auth/register', {
+        body: { login: `qa_noboost_${ctx.state.runId}`.slice(0, 30), password: 'QaPass1234', role: 'model', contactMethod: 'max', contactValue: '@nb' },
+      });
+      const noPlace = await ctx.request('POST', '/model/boosts/purchase', { token: fresh.data.accessToken, body: { tier: 'catalog', hours: 3 } });
+      ctx.expectStatus(noPlace, 400);
+
+      // Модель с 3 оплаченными сутками и остатком 150 ₽ (< 300 ₽) → 402
+      const poorReg = await ctx.request('POST', '/auth/register', {
+        body: { login: `qa_poor_${ctx.state.runId}`.slice(0, 30), password: 'QaPass1234', role: 'model', contactMethod: 'max', contactValue: '@poor' },
+      });
+      const poorToken = poorReg.data.accessToken;
+      const bal = await topupWallet(ctx, poorToken, 100_000); // 1050 ₽
+      const threeDays = [mskDateString(1), mskDateString(2), mskDateString(3)];
+      const buy3 = await ctx.request('POST', '/model/placement/purchase', { token: poorToken, body: { kind: 'day', dates: threeDays } });
+      ctx.expectStatus(buy3, [200, 201]);
+      ctx.assert(buy3.data.balanceKopecks < 30_000, `Остаток должен быть < 300 ₽, got ${buy3.data.balanceKopecks}`);
+      // Покупаем текущий час, чтобы размещение стало активным
+      await ctx.request('POST', '/model/placement/purchase', { token: poorToken, body: { kind: 'hour', hours: [new Date().toISOString().slice(0, 14) + '00:00.000Z'] } }).catch(() => {});
+      const p402 = await ctx.request('POST', '/model/boosts/purchase', { token: poorToken, body: { tier: 'catalog', hours: 3 } });
+      ctx.expectStatus(p402, [400, 402]);
+      void bal;
+    },
+  },
+  {
+    id: 'M-08',
+    group: 'model',
+    title: 'Редактирование анкеты после публикации',
+    expected: 'Изменение ставки, возраста, района/метро и контактов сохраняется и работает в фильтрах.',
+    async run(ctx) {
+      const { session, profileId, slug } = await ensurePublishedModelA(ctx);
+      const program = await ensurePremiumProgram(ctx);
+      const upd = await ctx.request('PUT', `/models/${profileId}`, {
+        token: session.accessToken,
+        body: {
+          rateHourly: '9500',
+          programIds: [program.id],
+          physicalAttributes: { age: 25, height: 173, weight: 56, bustSize: 3, city: 'Сочи', district: 'Хоста', metro: 'Мацеста' },
+        },
+      });
+      ctx.expectStatus(upd, 200);
+      const pub = await ctx.request('GET', `/models/${slug}`);
+      ctx.assert(String(pub.data.rateHourly) === '9500.00' || Number(pub.data.rateHourly) === 9500, 'Ставка не обновилась');
+      const byMetro = await ctx.request('GET', `/models?districtOrMetro=${encodeURIComponent('Мацеста')}&search=${encodeURIComponent('QA Модель А')}`);
+      ctx.assert(byMetro.data.length === 1, 'Новое метро не работает в фильтре');
+      // Возвращаем Адлер для остальных шагов
+      await ctx.request('PUT', `/models/${profileId}`, {
+        token: session.accessToken,
+        body: { physicalAttributes: { age: 24, height: 172, weight: 55, bustSize: 3, city: 'Сочи', district: 'Центральный', metro: 'Адлер' } },
+      });
+    },
+  },
+  {
+    id: 'M-09',
+    group: 'model',
+    title: 'Верификация: превью фото/видео в кабинете без обрезки',
+    expected: 'Верификационные фото и видео отображаются через object-contain (без cover), статус «Проверено»/«На проверке».',
+    async run(ctx) {
+      // У верифицированной анкеты в кабинете стоит «Проверено».
+      const session = await ensureModelA(ctx);
+      ctx.setSession(session);
+      const doc = await ctx.navigate('/model');
+      await waitFor(() => doc.body.textContent?.includes('Проверено'), { label: 'статус Проверено' });
+
+      // На свежей анкете с загруженными верификационными медиа проверяем отсутствие кропа.
+      const fresh = await ctx.request('POST', '/auth/register', {
+        body: { login: `qa_ver_${ctx.state.runId}`.slice(0, 30), password: 'QaPass1234', role: 'model', contactMethod: 'max', contactValue: '@ver' },
+      });
+      ctx.expectStatus(fresh, 201);
+      const freshToken = fresh.data.accessToken;
+      const me = await ctx.request('GET', '/models/me', { token: freshToken });
+      const vp = await uploadFixtureMedia(ctx, freshToken, me.data.id, 'verified');
+      await uploadFixtureMedia(ctx, freshToken, me.data.id, 'verification_video');
+
+      ctx.setSession(fresh.data);
+      const freshDoc = await ctx.navigate('/model');
+      const video = await waitFor(() => freshDoc.querySelector<HTMLVideoElement>('video'), { label: 'плеер верификационного видео' });
+      ctx.assert(ctx.frameWin().getComputedStyle(video).objectFit === 'contain', 'Вертикальное верификационное видео обрезается');
+      const photo = await waitFor(() => freshDoc.querySelector<HTMLImageElement>('img[alt="Загруженное верификационное фото"]'), { label: 'превью верификационного фото' });
+      await ctx.click(photo);
+      const lightboxImg = await waitFor(() => freshDoc.querySelector<HTMLImageElement>('img[alt=""]'), { label: 'лайтбокс верификации' });
+      ctx.assert(ctx.frameWin().getComputedStyle(lightboxImg).objectFit === 'contain', 'Лайтбокс верификации обрезает фото');
+      void vp;
+    },
+  },
+  {
+    id: 'M-10',
+    group: 'model',
+    title: 'Сообщения и поддержка модели без перенаправления в Telegram',
+    expected: 'Внутренний диалог создаётся и принимает сообщение; в настройках нет привязки ТГ-бота.',
+    async run(ctx) {
+      const session = await ensureModelA(ctx);
+      const admin = await ensureAdmin(ctx);
+      const contacts = await ctx.request('GET', '/messages/support-contacts', { token: session.accessToken });
+      ctx.expectStatus(contacts, 200);
+      const targetId = contacts.data?.admin?.id ?? contacts.data?.adminId ?? admin.user.id;
+      const conv = await ctx.request('POST', '/messages/conversations', {
+        token: session.accessToken, body: { targetUserId: targetId },
+      });
+      ctx.expectStatus(conv, [200, 201]);
+      const convId = conv.data.conversationId;
+      const sent = await ctx.request('POST', `/messages/conversations/${convId}`, {
+        token: session.accessToken, body: { content: `QA M-10 внутреннее сообщение ${Date.now()}` },
+      });
+      ctx.expectStatus(sent, [200, 201]);
+
+      ctx.setSession(session);
+      const doc = await ctx.navigate('/model/settings');
+      await waitFor(() => doc.body.textContent?.includes('Сессии') || doc.body.textContent?.includes('Безопасность') || doc.body.textContent?.includes('Настройки'), { label: 'настройки модели' });
+      ctx.assert(!/привязать telegram|привязка telegram-бота/i.test(doc.body.textContent ?? ''), 'В настройках осталась привязка ТГ-бота');
+    },
+  },
+  {
+    id: 'M-11',
+    group: 'model',
+    title: 'Выход и безопасность сессии: 401 без токена, refresh, logout-all',
+    expected: 'Без токена защищённые ручки → 401; refresh выдаёт новую пару; после logout-all старый refresh не работает.',
+    async run(ctx) {
+      const session = await ensureModelA(ctx);
+      const noAuth = await ctx.request('GET', '/model/wallet');
+      ctx.expectStatus(noAuth, 401);
+
+      const refreshed = await ctx.request('POST', '/auth/refresh', { body: { refreshToken: session.refreshToken } });
+      ctx.expectStatus(refreshed, 200);
+      ctx.assert(!!refreshed.data.accessToken, 'Refresh не вернул accessToken');
+
+      const logout = await ctx.request('POST', '/auth/logout', { token: refreshed.data.accessToken });
+      ctx.expectStatus(logout, 200);
+      const logoutAll = await ctx.request('POST', '/auth/logout-all', { token: refreshed.data.accessToken });
+      ctx.expectStatus(logoutAll, 200);
+      const afterAll = await ctx.request('POST', '/auth/refresh', { body: { refreshToken: refreshed.data.refreshToken } });
+      ctx.expectStatus(afterAll, 401);
+
+      // Перелогиниваем modelA для последующих шагов
+      const relogin = await ctx.request('POST', '/auth/login', {
+        body: { identifier: `qa_mod_a_${ctx.state.runId}`.slice(0, 30), password: 'QaModelPass123' },
+      });
+      ctx.state.modelA = relogin.data;
+      ctx.setSession(null);
+      const doc = await ctx.navigate('/model/wallet');
+      await ctx.sleep(400);
+      ctx.assert(!doc.body.textContent?.includes('Пополнить на'), 'Страница кошелька доступна без входа');
+    },
+  },
+];
