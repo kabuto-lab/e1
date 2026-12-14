@@ -349,12 +349,11 @@ export function ModelsLanding({
               aria-label="Топ анкеты"
             >
               <div className="mx-auto max-w-[1080px] px-4 md:px-8">
-                <div className="mb-3 flex items-center justify-between gap-3">
+                <div className="mb-3 flex items-center gap-3">
                   <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-[#1b1712] md:text-xl">
                     <Crown className="h-5 w-5" strokeWidth={2} aria-hidden />
                     Топ анкеты
                   </h2>
-                  <span className="font-body text-xs font-medium text-[#1b1712]/65">Продвигаемые анкеты</span>
                 </div>
                 <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4">
                   {promoted.map((model) => (
