@@ -185,19 +185,11 @@ export function CatalogModelCard({
           <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/85 via-black/30 to-transparent" />
         </Link>
 
-        {/* Бейджи сверху */}
-        <div className="pointer-events-none absolute left-2.5 top-2.5 z-10 flex flex-col items-start gap-1">
+        {/* Бейджи сверху в одну строку: NEW и Топ (все анкеты в каталоге уже проверены, отдельный бейдж не нужен) */}
+        <div className="pointer-events-none absolute left-2.5 top-2.5 z-10 flex flex-row flex-wrap items-center gap-1">
           {fresh ? (
             <span className="rounded bg-[#d4af37] px-1.5 py-0.5 font-body text-[10px] font-bold uppercase tracking-wide text-black">
               NEW
-            </span>
-          ) : null}
-          {model.verificationStatus === 'verified' ? (
-            <span
-              className="rounded bg-black/65 px-1.5 py-0.5 font-body text-[10px] font-medium text-emerald-100 backdrop-blur-sm"
-              title="Личность и фотографии проверены"
-            >
-              ✓ Проверена
             </span>
           ) : null}
           {model.activeBoostTier ? (
