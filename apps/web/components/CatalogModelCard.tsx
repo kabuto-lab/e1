@@ -240,6 +240,15 @@ export function CatalogModelCard({
  * слева портрет 3:4 с избранным, счётчиками фото/видео и бейджем Premium;
  * справа на тёмной панели — имя/возраст, цена, разделитель, тип и локация/статус.
  */
+function pluralRu(n: number, forms: [string, string, string]): string {
+  const mod100 = Math.abs(n) % 100;
+  const mod10 = mod100 % 10;
+  if (mod100 > 10 && mod100 < 20) return forms[2];
+  if (mod10 > 1 && mod10 < 5) return forms[1];
+  if (mod10 === 1) return forms[0];
+  return forms[2];
+}
+
 export function TopModelCard({ model }: { model: CatalogCardModel }) {
   const router = useRouter();
   const media = resolveMedia(model);
@@ -253,6 +262,13 @@ export function TopModelCard({ model }: { model: CatalogCardModel }) {
   const photoTotal = Math.max(photos.length, model.photoCount ?? 0);
   const isPremium = Boolean(model.eliteStatus) || Number(model.rateHourly ?? 0) >= 15000;
   const locationLine = [pa?.city, pa?.district || (pa?.metro ? `м. ${pa.metro}` : null)].filter(Boolean).join(' · ');
+  const ageWord = pa?.age ? pluralRu(pa.age, ['год', 'года', 'лет']) : '';
+  const paramsLine = [
+    pa?.age ? `${pa.age} ${ageWord}` : null,
+    pa?.height ? `${pa.height} см` : null,
+    pa?.weight ? `${pa.weight} кг` : null,
+    pa?.bustSize ? `${pa.bustSize} размер` : null,
+  ].filter(Boolean).join(' · ');
 
   return (
     <article
@@ -310,7 +326,6 @@ export function TopModelCard({ model }: { model: CatalogCardModel }) {
           title={pa?.age ? `${model.displayName}, ${pa.age}` : model.displayName}
         >
           {model.displayName}
-          {pa?.age ? <span className="font-normal">, {pa.age}</span> : null}
         </Link>
 
         <div className="mt-1 flex items-baseline gap-1 whitespace-nowrap">
@@ -328,7 +343,12 @@ export function TopModelCard({ model }: { model: CatalogCardModel }) {
 
         <div className="my-2 h-px w-full bg-white/10 sm:my-2.5 lg:my-2" />
 
-        <div className="whitespace-nowrap font-body text-[11.5px] font-bold uppercase tracking-[0.04em] text-[#f0dfae] sm:text-[13px] lg:text-[11px]">
+        {paramsLine ? (
+          <div className="whitespace-nowrap font-body text-[11.5px] font-medium tabular-nums text-white/90 sm:text-[13px] lg:text-[11.5px]">
+            {paramsLine}
+          </div>
+        ) : null}
+        <div className="mt-0.5 whitespace-nowrap font-body text-[11.5px] font-bold uppercase tracking-[0.04em] text-[#f0dfae] sm:text-[13px] lg:text-[11px]">
           частная модель
         </div>
         <div className="mt-0.5 truncate font-body text-[11px] text-white/50 sm:text-xs lg:text-[11px]">
