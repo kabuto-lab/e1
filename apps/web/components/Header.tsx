@@ -121,9 +121,9 @@ function HeaderAction({
         strokeWidth={1.8}
         aria-hidden
       />
-      <span className="flex flex-col leading-tight">
-        <span className="pub-text font-body text-[12px] font-semibold whitespace-nowrap">{top}</span>
-        <span className="pub-text-muted font-body text-[10.5px] whitespace-nowrap tabular-nums">{bottom}</span>
+      <span className="flex flex-col items-start text-left leading-tight">
+        <span className="pub-text block whitespace-nowrap text-left font-body text-[12px] font-semibold">{top}</span>
+        <span className="pub-text-muted block whitespace-nowrap text-left font-body text-[10.5px] tabular-nums">{bottom}</span>
       </span>
     </>
   );
