@@ -11,6 +11,7 @@ import { notFound } from 'next/navigation';
 import {
   CheckCircle2, ChevronDown, ChevronRight, Circle, Loader2, Monitor, Pause, Play,
   RotateCcw, SkipForward, Smartphone, XCircle, AlertTriangle, Terminal,
+  PanelLeftClose, PanelLeftOpen,
 } from 'lucide-react';
 import { QA_STEPS } from '@/lib/qa/scenarios';
 import { qaRequest, qaSupportRequest, applySessionToWindow, highlightElement, QaAssertionError } from '@/lib/qa/api';
@@ -43,6 +44,8 @@ function QaRunnerClient() {
   const [running, setRunning] = useState<'all' | 'step' | null>(null);
   const [speed, setSpeed] = useState(1);
   const [mobile, setMobile] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [frameWidth, setFrameWidth] = useState(0);
   const [previewKey, setPreviewKey] = useState(0);
   const [autorunDone, setAutorunDone] = useState(false);
 
@@ -65,6 +68,17 @@ function QaRunnerClient() {
     }
     setRunLabel(stateRef.current.runId);
   }, []);
+
+  // Следим за реальной шириной фрейма: каталог переключается на мобильную панель фильтров при <1024px.
+  useEffect(() => {
+    const el = iframeRef.current;
+    if (!el) return;
+    const update = () => setFrameWidth(Math.round(el.getBoundingClientRect().width));
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [sidebarOpen, mobile, previewKey]);
 
   const visibleSteps = useMemo(
     () => (selectedGroup === 'all' ? QA_STEPS : QA_STEPS.filter((s) => s.group === selectedGroup)),
@@ -182,7 +196,10 @@ function QaRunnerClient() {
       signal,
       speed: speedRef.current,
       log,
-      request: qaRequest,
+      request: (method, path, opts) => qaRequest(method, path, {
+        onRetry: (msg) => log(msg, 'warn'),
+        ...opts,
+      }),
       supportRequest: qaSupportRequest,
       expectStatus: (res, expected, label) => {
         const list = Array.isArray(expected) ? expected : [expected];
@@ -375,7 +392,7 @@ function QaRunnerClient() {
   return (
     <div data-qa-runner className="flex h-screen overflow-hidden bg-[#0a0a0a] text-white" style={{ fontFamily: 'var(--font-inter), Inter, sans-serif' }}>
       {/* Левая панель: все контролы, шаги и журнал */}
-      <aside className="flex w-[380px] shrink-0 flex-col border-r border-white/10 bg-[#111]">
+      <aside className={sidebarOpen ? 'flex w-[340px] shrink-0 flex-col border-r border-white/10 bg-[#111]' : 'hidden'}>
         <div className="border-b border-white/10 bg-[#141210] px-3 py-3">
           <div className="mb-2.5 flex items-start justify-between gap-2">
             <div>
@@ -385,9 +402,14 @@ function QaRunnerClient() {
                 {autorunDone ? <span className="ml-1.5 text-emerald-400">· завершён</span> : null}
               </p>
             </div>
-            <button type="button" onClick={resetRun} title="Сбросить прогон" className="inline-flex items-center gap-1 rounded border border-white/15 px-2 py-1 text-[11px] text-white/60 hover:bg-white/5">
-              <RotateCcw size={12} /> Сбросить
-            </button>
+            <div className="flex items-center gap-1">
+              <button type="button" onClick={resetRun} title="Сбросить прогон" className="inline-flex items-center gap-1 rounded border border-white/15 px-2 py-1 text-[11px] text-white/60 hover:bg-white/5">
+                <RotateCcw size={12} /> Сбросить
+              </button>
+              <button type="button" onClick={() => setSidebarOpen(false)} title="Свернуть панель (сайт на всю ширину)" className="inline-flex items-center justify-center rounded border border-white/15 p-1 text-white/60 hover:bg-white/5">
+                <PanelLeftClose size={14} />
+              </button>
+            </div>
           </div>
 
           <div className="grid grid-cols-2 gap-2">
@@ -422,6 +444,12 @@ function QaRunnerClient() {
               <button type="button" onClick={() => setMobile(true)} className={`flex items-center gap-1 px-2 py-0.5 ${mobile ? 'bg-white/15 text-white' : 'text-white/50'}`}><Smartphone size={12} /> 390px</button>
             </div>
           </div>
+          <p className="mt-1.5 text-[10px] text-white/35">
+            Ширина фрейма: {frameWidth}px
+            {!mobile && frameWidth > 0 && frameWidth < 1024 ? (
+              <span className="text-amber-300/80"> · &lt;1024px — мобильная панель фильтров; сверни сайдбар для десктопной</span>
+            ) : null}
+          </p>
         </div>
 
         <div className="flex flex-wrap gap-1 border-b border-white/10 p-2">
@@ -510,7 +538,17 @@ function QaRunnerClient() {
       </aside>
 
       {/* Сайт занимает всю правую часть экрана без шапки и отступов */}
-      <main className="flex min-w-0 flex-1 items-stretch justify-center bg-[#0d0c0b]">
+      <main className="relative flex min-w-0 flex-1 items-stretch justify-center bg-[#0d0c0b]">
+        {!sidebarOpen ? (
+          <button
+            type="button"
+            onClick={() => setSidebarOpen(true)}
+            title="Показать панель QA-контролов"
+            className="absolute left-3 top-3 z-50 inline-flex items-center gap-1.5 rounded-lg border border-[#d4af37]/50 bg-[#141210]/90 px-2.5 py-1.5 text-[11px] font-medium text-[#f5e6a3] shadow-lg backdrop-blur transition hover:bg-[#141210]"
+          >
+            <PanelLeftOpen size={14} /> QA ({counts.passed}/{counts.total})
+          </button>
+        ) : null}
         <iframe
           key={previewKey}
           ref={iframeRef}

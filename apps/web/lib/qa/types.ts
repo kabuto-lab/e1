@@ -38,6 +38,9 @@ export interface QaRequestOptions {
   token?: string;
   body?: unknown;
   headers?: Record<string, string>;
+  /** Не повторять запрос при HTTP 429 (для проверок самого rate-limit). */
+  expect429?: boolean;
+  onRetry?: (message: string) => void;
 }
 
 export interface QaAuthSession {

@@ -139,7 +139,18 @@ export async function uploadFixtureMedia(
 }
 
 export async function topupWallet(ctx: QaRunnerContext, token: string, amountKopecks: number): Promise<number> {
-  const topup = await ctx.request('POST', '/model/wallet/topup', { token, body: { amountKopecks } });
+  // На /model/wallet/topup стоит лимит 10/мин: при повторном прогоне сразу после предыдущего
+  // дожидаемся конца минутного окна, чтобы фикстура не падала на 429.
+  let topup = await ctx.request('POST', '/model/wallet/topup', { token, body: { amountKopecks }, expect429: true });
+  for (let attempt = 0; topup.status === 429 && attempt < 5; attempt++) {
+    const retryAfterSec = Number(topup.headers.get('retry-after'));
+    const waitMs = Number.isFinite(retryAfterSec) && retryAfterSec > 0
+      ? Math.min(retryAfterSec * 1000 + 300, 65_000)
+      : 13_000;
+    ctx.log(`Rate-limit на пополнении (10/мин) — ждём ${Math.ceil(waitMs / 1000)} сек до сброса окна`, 'warn');
+    await new Promise((r) => setTimeout(r, waitMs));
+    topup = await ctx.request('POST', '/model/wallet/topup', { token, body: { amountKopecks }, expect429: true });
+  }
   if (topup.status !== 201 && topup.status !== 200) {
     throw new QaAssertionError(`Topup ${amountKopecks} failed: HTTP ${topup.status}`);
   }

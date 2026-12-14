@@ -14,6 +14,9 @@ export const negativeSteps: QaStep[] = [
     async run(ctx) {
       const session = await ensureModelA(ctx);
       const bal = await topupWallet(ctx, session.accessToken, 100_000);
+      const overview = await ctx.request('GET', '/model/placement', { token: session.accessToken });
+      ctx.expectStatus(overview, 200);
+      const dayPrice = overview.data.dayPriceKopecks as number;
       const tomorrow = mskDateString(1);
       const [r1, r2] = await Promise.all([
         ctx.request('POST', '/model/placement/purchase', { token: session.accessToken, body: { kind: 'day', dates: [tomorrow] } }),
@@ -21,8 +24,8 @@ export const negativeSteps: QaStep[] = [
       ]);
       ctx.expectStatus(r1, [200, 201]);
       ctx.expectStatus(r2, [200, 201]);
-      ctx.assert(r1.data.balanceKopecks === bal - 60_000 && r2.data.balanceKopecks === bal - 60_000,
-        `Гонка покупки списала дважды: ${r1.data.balanceKopecks}, ${r2.data.balanceKopecks}`);
+      ctx.assert(r1.data.balanceKopecks === bal - dayPrice && r2.data.balanceKopecks === bal - dayPrice,
+        `Гонка покупки списала дважды (тариф ${dayPrice}): ${r1.data.balanceKopecks}, ${r2.data.balanceKopecks}`);
     },
   },
   {
@@ -33,7 +36,7 @@ export const negativeSteps: QaStep[] = [
     async run(ctx) {
       const session = await ensureModelA(ctx);
       for (const amount of [-100, 0, 0.001, 1]) {
-        const res = await ctx.request('POST', '/model/wallet/topup', { token: session.accessToken, body: { amountKopecks: amount } });
+        const res = await ctx.request('POST', '/model/wallet/topup', { token: session.accessToken, body: { amountKopecks: amount }, expect429: true });
         if (res.status === 429) {
           ctx.log('Сработал rate-limit 10/мин на /model/wallet/topup — проверка валидации сумм продолжается на boosts/placement', 'warn');
           break;

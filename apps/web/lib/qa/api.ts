@@ -19,14 +19,30 @@ export async function qaRequest<T = any>(
   const headers: Record<string, string> = { Accept: 'application/json', ...(opts.headers ?? {}) };
   if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
   if (opts.token) headers.Authorization = `Bearer ${opts.token}`;
-  const res = await fetch(apiUrl(path), {
-    method,
-    headers,
-    body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
-    credentials: 'same-origin',
-    cache: 'no-store',
-  });
-  const text = await res.text();
+
+  // ThrottlerGuard на API считает лимит по IP: при параллельном прогоне или быстрых кликах
+  // возможен 429. Ждём Retry-After (или backoff) и повторяем, кроме явных негативных проверок 429.
+  const maxAttempts = opts.expect429 ? 1 : 4;
+  let res!: Response;
+  let text = '';
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    res = await fetch(apiUrl(path), {
+      method,
+      headers,
+      body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+      credentials: 'same-origin',
+      cache: 'no-store',
+    });
+    text = await res.text();
+    if (res.status !== 429 || attempt === maxAttempts) break;
+    const retryAfterSec = Number(res.headers.get('retry-after'));
+    const waitMs = Number.isFinite(retryAfterSec) && retryAfterSec > 0
+      ? Math.min(retryAfterSec * 1000, 5000)
+      : attempt * 800;
+    opts.onRetry?.(`HTTP 429 на ${method} ${path} — повтор через ${waitMs} мс (${attempt}/${maxAttempts - 1})`);
+    await new Promise((r) => setTimeout(r, waitMs));
+  }
+
   let data: any = null;
   if (text) {
     try { data = JSON.parse(text); } catch { data = text; }
