@@ -190,10 +190,7 @@ export function ModelsLanding({ initialModels, initialTotal, initialCity }: Mode
         <div className="min-w-0">
           {showPromoted && promoted.length > 0 ? (
             <section className="mb-7 rounded-2xl border border-[#d4af37]/25 bg-[#d4af37]/[0.04] p-4 md:p-5" aria-label="Топ анкеты">
-              <div className="mb-4 flex items-center justify-between gap-2">
-                <h2 className="pub-text font-display text-base font-semibold md:text-lg">Топ анкеты</h2>
-                <span className="pub-text-faint font-body text-xs">Приоритетное размещение</span>
-              </div>
+              <h2 className="pub-text mb-4 font-display text-base font-semibold md:text-lg">Топ анкеты</h2>
               <div className="grid grid-cols-2 gap-3 min-[560px]:grid-cols-3 md:gap-5">
                 {promoted.map((model) => (
                   <CatalogModelCard key={`promoted-${model.id}`} model={model} />

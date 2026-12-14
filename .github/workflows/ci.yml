@@ -172,17 +172,23 @@ jobs:
           # development нужен только для WALLET_SIMULATION_ENABLED=true в изолированном CI-контуре
           NODE_ENV: development
         run: |
-          echo "JWT_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
-          echo "JWT_REFRESH_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
-          echo "ENCRYPTION_KEY=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+          export JWT_SECRET=$(openssl rand -hex 32)
+          export JWT_REFRESH_SECRET=$(openssl rand -hex 32)
+          export ENCRYPTION_KEY=$(openssl rand -hex 32)
           API_MAIN=apps/api/dist/api/src/main.js
           [ -f "$API_MAIN" ] || API_MAIN=apps/api/dist/main.js
           nohup node "$API_MAIN" > /tmp/e2e-api.log 2>&1 &
+          API_PID=$!
           nohup npm run start --workspace=@escort/web > /tmp/e2e-web.log 2>&1 &
+          WEB_PID=$!
           for i in $(seq 1 60); do
             if curl -sf http://127.0.0.1:3100/health >/dev/null && curl -sf http://127.0.0.1:3001/ >/dev/null; then
               echo "API and Web are ready"
               exit 0
+            fi
+            if ! kill -0 "$API_PID" 2>/dev/null || ! kill -0 "$WEB_PID" 2>/dev/null; then
+              echo "A server process exited early"
+              break
             fi
             sleep 2
           done
