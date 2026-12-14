@@ -75,7 +75,7 @@ async function main() {
         const cur = await page.evaluate(() => ({
           running: document.querySelector('[data-qa-runner] .animate-spin')?.parentElement?.parentElement?.textContent?.trim(),
           done: !!window.__QA_RESULT__,
-          lastLogs: Array.from(document.querySelectorAll('main .font-mono > div')).slice(-3).map((d) => d.textContent),
+          lastLogs: Array.from(document.querySelectorAll('[data-qa-runner] aside .font-mono > div')).slice(-3).map((d) => d.textContent),
         }));
         if (!cur.done) console.log('  …', cur.running ?? '', '|', cur.lastLogs.join(' // '));
       } catch { /* navigating */ }

@@ -272,6 +272,9 @@ function QaRunnerClient() {
     };
     commit({ id: step.id, status: 'running', durationMs: 0 });
     log(`▶ ${step.id} — ${step.title}`);
+    if (step.actions?.length) {
+      log(`  План: ${step.actions.map((a, i) => `${i + 1}) ${a}`).join('  ·  ')}`);
+    }
     const start = performance.now();
     const ctx = buildContext(controller.signal);
     try {
@@ -473,6 +476,13 @@ function QaRunnerClient() {
               <span className="font-mono text-[#d4af37]">{currentStep.id}</span>
               <span className="ml-1.5 font-medium text-white/90">{currentStep.title}</span>
               <p className="mt-0.5 text-white/45"><span className="text-white/30">Ожидается:</span> {currentStep.expected}</p>
+              {currentStep.actions?.length ? (
+                <ol className="mt-1.5 list-decimal space-y-0.5 pl-4 text-white/55 marker:text-[#d4af37]/70">
+                  {currentStep.actions.map((action, i) => (
+                    <li key={i}>{action}</li>
+                  ))}
+                </ol>
+              ) : null}
               {results[currentStep.id]?.error ? (
                 <p className="mt-1 flex items-start gap-1 text-red-400"><AlertTriangle size={12} className="mt-0.5 shrink-0" /> <span className="break-words">{results[currentStep.id].error}</span></p>
               ) : null}

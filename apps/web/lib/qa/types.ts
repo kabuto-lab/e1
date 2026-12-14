@@ -102,6 +102,8 @@ export interface QaStep {
   group: QaGroupId;
   title: string;
   expected: string;
+  /** Конкретные действия автотеста — показываются в карточке шага и в журнале при запуске. */
+  actions?: string[];
   run: (ctx: QaRunnerContext) => Promise<void>;
 }
 
