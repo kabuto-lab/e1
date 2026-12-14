@@ -348,8 +348,8 @@ export function ModelsLanding({
               className="relative left-1/2 mb-7 w-screen -translate-x-1/2 bg-gradient-to-r from-[#c9a22e] via-[#d4af37] to-[#e0c25a] py-4 md:py-5"
               aria-label="Топ анкеты"
             >
-              <div className="mx-auto max-w-[1080px] px-4 md:px-8">
-                <div className="mb-3 flex items-center gap-3">
+              <div className="mx-auto max-w-[1080px] md:px-8">
+                <div className="mb-3 flex items-center gap-3 px-4 md:px-0">
                   <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-[#1b1712] md:text-xl">
                     <Crown className="h-5 w-5" strokeWidth={2} aria-hidden />
                     Топ анкеты

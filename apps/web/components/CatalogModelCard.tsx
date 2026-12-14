@@ -258,17 +258,17 @@ export function TopModelCard({ model }: { model: CatalogCardModel }) {
     <article
       data-qa-top-card
       onClick={() => router.push(profileHref)}
-      className="group relative flex w-full cursor-pointer overflow-hidden rounded-xl bg-[#262626] shadow-[0_8px_24px_-12px_rgba(0,0,0,0.45)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_30px_-12px_rgba(0,0,0,0.5)]"
+      className="group relative flex w-full cursor-pointer overflow-hidden rounded-none bg-[#262626] shadow-[0_8px_24px_-12px_rgba(0,0,0,0.45)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_30px_-12px_rgba(0,0,0,0.5)] md:rounded-xl"
     >
-      {/* Фото слева: на десктопе (lg) 65% карточки = 325×433px, как у обычной карточки в 3-колоночной сетке */}
-      <div className="relative aspect-[3/4] w-[42%] shrink-0 overflow-hidden bg-black/30 sm:w-[40%] md:w-[44%] lg:w-[65%]">
+      {/* Фото слева: на мобиле 50% ширины карточки; на десктопе (lg) 65% = 325×433px, как у обычной карточки */}
+      <div className="relative aspect-[3/4] w-1/2 shrink-0 overflow-hidden bg-black/30 md:w-[44%] lg:w-[65%]">
         <Link href={profileHref} className="absolute inset-0 z-[5] block" aria-label={`Открыть анкету ${model.displayName}`}>
           {rawImage ? (
             <Image
               src={rawImage}
               alt={model.displayName}
               fill
-              sizes="(max-width: 768px) 42vw, 220px"
+              sizes="(max-width: 768px) 50vw, 325px"
               unoptimized={isProxyUrl(rawImage)}
               onError={(e) => { e.currentTarget.style.opacity = '0'; }}
               className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
@@ -279,28 +279,26 @@ export function TopModelCard({ model }: { model: CatalogCardModel }) {
           <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
         </Link>
 
-        {/* Premium + счётчики фото/видео слева внизу фото */}
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex flex-col items-start gap-1 px-2 pb-2">
+        {/* Premium и счётчики фото/видео — в один ряд слева внизу фото */}
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex flex-wrap items-center gap-1.5 px-2 pb-2">
           {isPremium ? (
             <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-[#f5d67b] to-[#d4af37] px-2 py-0.5 font-body text-[9px] font-bold uppercase tracking-wide text-black shadow-sm">
               <Crown className="h-2.5 w-2.5" strokeWidth={2.5} aria-hidden />
               Premium
             </span>
           ) : null}
-          <div className="flex items-center gap-1.5">
-            {photoTotal > 0 ? (
-              <span className="inline-flex items-center gap-1 font-body text-[10.5px] font-medium tabular-nums text-white drop-shadow">
-                <ImageIcon className="h-3 w-3" strokeWidth={2} aria-hidden />
-                {photoTotal}
-              </span>
-            ) : null}
-            {videos.length > 0 ? (
-              <span className="inline-flex items-center gap-1 font-body text-[10.5px] font-medium tabular-nums text-white drop-shadow">
-                <Play className="h-3 w-3 fill-current" strokeWidth={0} aria-hidden />
-                {videos.length}
-              </span>
-            ) : null}
-          </div>
+          {photoTotal > 0 ? (
+            <span className="inline-flex items-center gap-1 font-body text-[10.5px] font-medium tabular-nums text-white drop-shadow">
+              <ImageIcon className="h-3 w-3" strokeWidth={2} aria-hidden />
+              {photoTotal}
+            </span>
+          ) : null}
+          {videos.length > 0 ? (
+            <span className="inline-flex items-center gap-1 font-body text-[10.5px] font-medium tabular-nums text-white drop-shadow">
+              <Play className="h-3 w-3 fill-current" strokeWidth={0} aria-hidden />
+              {videos.length}
+            </span>
+          ) : null}
         </div>
       </div>
 
