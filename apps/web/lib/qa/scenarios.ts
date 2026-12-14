@@ -1,5 +1,5 @@
 /**
- * Полный набор E2E-сценариев из TEST_PLAN_MY_MUSE.md (47 шагов с ~170 проверками).
+ * Полный набор E2E-сценариев из TEST_PLAN_MY_MUSE.md (48 шагов с ~180 проверками).
  */
 import type { QaStep } from './types';
 import { smokeSteps } from './steps/smoke';

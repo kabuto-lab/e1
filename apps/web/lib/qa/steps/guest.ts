@@ -463,4 +463,41 @@ export const guestSteps: QaStep[] = [
       ctx.log('Сквозная переписка клиент ↔ модель и модель ↔ админ через UI работает', 'ok');
     },
   },
+  {
+    id: 'G-12',
+    group: 'guest',
+    title: 'Избранное гостя без регистрации: лайк в каталоге и просмотр на /favorites',
+    expected: 'Клик по сердечку не ведёт на логин; кнопка «Избранное» открывает /favorites со списком; удаление и перезагрузка сохраняют состояние.',
+    async run(ctx) {
+      ctx.setSession(null);
+      await ctx.navigate('/');
+      ctx.frameWin().localStorage.removeItem('lovnge_client_favorites_v1');
+      const reloaded = await ctx.navigate('/');
+      await waitFor(() => reloaded.querySelectorAll('article button[aria-label="В избранное"]').length >= 2, { label: 'карточки с сердечками' });
+
+      const hearts = Array.from(reloaded.querySelectorAll<HTMLButtonElement>('article button[aria-label="В избранное"]')).slice(0, 2);
+      await ctx.click(hearts[0]);
+      await ctx.click(hearts[1]);
+      ctx.assert(!ctx.frameWin().location.pathname.startsWith('/login'), 'Лайк гостя перекинул на логин');
+      await waitFor(() => {
+        const link = Array.from(reloaded.querySelectorAll<HTMLAnchorElement>('a[href="/favorites"]')).find((a) => a.getBoundingClientRect().width > 0);
+        return link?.textContent?.includes('2') ? link : null;
+      }, { label: 'счётчик «Избранное 2» в шапке' });
+
+      const favLink = Array.from(reloaded.querySelectorAll<HTMLAnchorElement>('a[href="/favorites"]')).find((a) => a.getBoundingClientRect().width > 0)!;
+      await ctx.click(favLink);
+      await waitFor(() => ctx.frameWin().location.pathname === '/favorites', { label: 'открылась /favorites без логина' });
+      const favDoc = ctx.frameDoc();
+      await waitFor(() => favDoc.querySelectorAll('ul button[aria-label^="Убрать"]').length === 2, { label: '2 анкеты на /favorites' });
+      ctx.assert(!favDoc.body.textContent?.includes('Войдите, чтобы'), 'На /favorites требуют войти');
+
+      const removeBtn = favDoc.querySelector<HTMLButtonElement>('ul button[aria-label^="Убрать"]')!;
+      await ctx.click(removeBtn);
+      await waitFor(() => ctx.frameDoc().querySelectorAll('ul button[aria-label^="Убрать"]').length === 1, { label: 'осталась 1 анкета' });
+
+      const afterReload = await ctx.navigate('/favorites');
+      await waitFor(() => afterReload.querySelectorAll('ul button[aria-label^="Убрать"]').length === 1, { label: 'избранное сохранилось после перезагрузки' });
+      ctx.log('Избранное гостя работает без регистрации и переживает перезагрузку', 'ok');
+    },
+  },
 ];

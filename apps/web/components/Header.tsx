@@ -168,7 +168,7 @@ export function Header({
         { href: '/for-models', label: 'Разместить анкету', icon: 'dashboard' },
         { href: '/help', label: 'FAQ', icon: 'help' },
         { href: '/contacts', label: 'Поддержка', icon: 'contacts' },
-        { href: '/cabinet/favorites', label: 'Избранное', icon: 'heart' },
+        { href: '/favorites', label: 'Избранное', icon: 'heart' },
         { href: user ? privateAreaHref : '/login', label: user ? 'Личный кабинет' : 'Войти', icon: user ? 'home' : 'login' },
         ...(isStaffUser ? [{ href: '/cabinet', label: 'Кабинет', icon: 'dashboard' as const }] : []),
       ]
@@ -270,12 +270,12 @@ export function Header({
                     className="hidden md:inline-flex"
                   />
                   <HeaderAction
-                    href={user?.role === 'client' ? '/cabinet/favorites' : '/login'}
+                    href="/favorites"
                     icon={Heart}
                     top="Избранное"
                     bottom={favoriteCount === null ? '…' : String(favoriteCount)}
                     className="hidden md:inline-flex"
-                    title={user?.role === 'client' ? 'Избранные анкеты' : 'Войдите, чтобы открыть избранное'}
+                    title="Избранные анкеты"
                   />
                   <HeaderAction
                     onClick={openCatalogFilters}

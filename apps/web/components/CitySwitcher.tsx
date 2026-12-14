@@ -128,9 +128,9 @@ export function CitySwitcher({
           className="group hidden items-center gap-2 rounded-lg px-1.5 py-1 transition-colors hover:bg-[var(--pub-gold-soft)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]/40 md:inline-flex"
         >
           <MapPin className="pub-gold h-5 w-5 shrink-0 md:h-[22px] md:w-[22px]" strokeWidth={1.8} aria-hidden />
-          <span className="flex flex-col leading-tight">
-            <span className="pub-text-muted font-body text-[10.5px]">Город</span>
-            <span className="pub-text inline-flex items-center gap-1 whitespace-nowrap font-body text-[12px] font-semibold">
+          <span className="flex flex-col items-start text-left leading-tight">
+            <span className="pub-text-muted block text-left font-body text-[10.5px]">Город</span>
+            <span className="pub-text inline-flex items-center gap-1 whitespace-nowrap text-left font-body text-[12px] font-semibold">
               {activeLabel}
               <ChevronDown className={`pub-gold h-3.5 w-3.5 transition-transform ${mobileOpen ? 'rotate-180' : ''}`} aria-hidden />
             </span>

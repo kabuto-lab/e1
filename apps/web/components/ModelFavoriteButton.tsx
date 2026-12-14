@@ -65,7 +65,7 @@ export function ModelFavoriteButton({
         setBusy(false);
       }
     } else {
-      toggleFavoriteModel(slug, displayName);
+      toggleFavoriteModel(slug, displayName, modelId);
     }
   }, [busy, on, modelId, slug, displayName, user?.role]);
 
