@@ -683,7 +683,7 @@ export default function ModelProfilePage() {
         {step === 4 ? (
           <Section title="Расценки">
             <p className="mc-text-muted -mt-2 font-body text-xs leading-relaxed">
-              Укажите стоимость часа и ночи в рублях — посетители увидят её в вашей анкете.
+              Укажите стоимость часа и ночи в рублях — посетители увидят её в вашей анкете. При ставке от 15 000 ₽/час анкета получает статус Премиум (стоимость размещения ×2).
             </p>
             <div className="grid grid-cols-1 gap-4">
               <div>

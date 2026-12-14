@@ -134,20 +134,21 @@ jobs:
       - name: Install locked dependencies
         run: npm ci --include=dev
 
-      - name: Start MinIO and create media bucket
+      - name: Start RustFS (S3) and create media bucket
         run: |
-          docker run -d --name minio -p 19004:9000 \
-            -e MINIO_ROOT_USER="$MINIO_ACCESS_KEY" \
-            -e MINIO_ROOT_PASSWORD="$MINIO_SECRET_KEY" \
-            quay.io/minio/minio:latest server /data
+          docker run -d --name rustfs -p 19004:9000 \
+            -e RUSTFS_ACCESS_KEY="$MINIO_ACCESS_KEY" \
+            -e RUSTFS_SECRET_KEY="$MINIO_SECRET_KEY" \
+            -e RUSTFS_CONSOLE_ENABLE=false \
+            -e RUSTFS_VOLUMES=/data \
+            rustfs/rustfs:latest rustfs
           ready=0
           for i in $(seq 1 30); do
-            if curl -sf http://127.0.0.1:19004/minio/health/live >/dev/null; then ready=1; break; fi
+            if curl -sf http://127.0.0.1:19004/health/live >/dev/null; then ready=1; break; fi
             sleep 1
           done
-          if [ "$ready" -ne 1 ]; then docker logs minio; exit 1; fi
-          docker run --rm --network host quay.io/minio/mc:latest sh -c \
-            "mc alias set local http://127.0.0.1:19004 '$MINIO_ACCESS_KEY' '$MINIO_SECRET_KEY' && mc mb local/escort-media --ignore-existing && mc anonymous set download local/escort-media"
+          if [ "$ready" -ne 1 ]; then docker logs rustfs; exit 1; fi
+          node scripts/init-e2e-storage.mjs
 
       - name: Build database, API and web (QA runner enabled)
         run: |

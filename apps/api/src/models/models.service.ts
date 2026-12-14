@@ -21,7 +21,7 @@ import {
   type ModelProgram,
 } from '@escort/db';
 import { UsersService } from '../users/users.service';
-import { PREMIUM_MIN_PROGRAM_PRICE_KOPECKS } from '../placement/placement.constants';
+import { PREMIUM_MIN_HOURLY_RATE_KOPECKS } from '../placement/placement.constants';
 
 /** Экранирование спецсимволов LIKE (% и _), чтобы поиск по подстроке работал буквально. */
 function escapeLikePattern(term: string): string {
@@ -53,7 +53,7 @@ type CatalogFilters = {
   priceMax?: number;
   /** Подстрока в physicalAttributes.district или physicalAttributes.metro. */
   districtOrMetro?: string;
-  /** Только Премиум-анкеты (активная базовая программа от 15 000 ₽). */
+  /** Только Премиум-анкеты (ставка от 15 000 ₽ в час). */
   premiumOnly?: boolean;
   /** Только анкеты с одобренным публичным видео. */
   hasVideoOnly?: boolean;
@@ -381,14 +381,7 @@ export class ModelsService {
     }
 
     if (filters?.premiumOnly) {
-      conditions.push(sql`EXISTS (
-        SELECT 1 FROM ${modelProfilePrograms}
-        INNER JOIN ${modelPrograms} ON ${modelPrograms.id} = ${modelProfilePrograms.programId}
-        WHERE ${modelProfilePrograms.modelId} = ${modelProfiles.id}
-          AND ${modelPrograms.kind} = 'program'
-          AND ${modelPrograms.isActive} = true
-          AND ${modelPrograms.price} >= ${PREMIUM_MIN_PROGRAM_PRICE_KOPECKS / 100}
-      )`);
+      conditions.push(sql`${modelProfiles.rateHourly} >= ${PREMIUM_MIN_HOURLY_RATE_KOPECKS / 100}`);
     }
 
     if (filters?.hasVideoOnly) {

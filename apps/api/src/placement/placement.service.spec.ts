@@ -4,7 +4,7 @@ import { PLACEMENT_DAY_PRICE_KOPECKS, PLACEMENT_HOUR_PRICE_KOPECKS } from './pla
 
 function makeDb(options: {
   balanceKopecks?: number;
-  programPrices?: string[];
+  rateHourly?: string | null;
   existingStarts?: Date[];
   verified?: boolean;
   published?: boolean;
@@ -17,6 +17,7 @@ function makeDb(options: {
     id: 'profile-1',
     userId: 'user-1',
     slug: 'anna',
+    rateHourly: options.rateHourly ?? null,
     verificationStatus: options.verified === false ? 'pending' : 'verified',
     isPublished: options.published !== false,
   };
@@ -30,7 +31,6 @@ function makeDb(options: {
         chain.for = () => chain;
         chain.where = () => chain;
         chain.then = (resolve: (rows: unknown[]) => unknown) => {
-          if (tableName === 'model_profile_programs') return Promise.resolve((options.programPrices ?? []).map((price) => ({ price }))).then(resolve);
           if (tableName === 'wallet_accounts') return Promise.resolve([{ userId: 'user-1', balanceKopecks: currentBalance }]).then(resolve);
           if (tableName === 'model_placement_slots') return Promise.resolve(existing.map((startsAt) => ({ startsAt }))).then(resolve);
           return Promise.resolve([profile]).then(resolve);
@@ -80,8 +80,10 @@ describe('PlacementService', () => {
     expect(walletService.debit).not.toHaveBeenCalled();
   });
 
-  it('doubles placement price for Premium (base program >= 15 000 ₽)', async () => {
-    const { service } = makeDb({ balanceKopecks: 200_000, programPrices: ['14999.00', '15000.00'] });
+  it('doubles placement price and charge for Premium (hourly rate >= 15 000 ₽/час)', async () => {
+    const tomorrow = new Date(Date.now() + 48 * 3600_000).toISOString().slice(0, 10);
+    const debits: number[] = [];
+    const { service } = makeDb({ balanceKopecks: 200_000, rateHourly: '15000.00', onDebit: (a) => debits.push(a) });
     const overview = await service.getOverview('user-1');
     expect(overview.isPremium).toBe(true);
     expect(overview.dayPriceKopecks).toBe(60_000);
@@ -89,6 +91,18 @@ describe('PlacementService', () => {
 
     const quote = await service.quote('user-1', { kind: 'hour', hours: [new Date(Date.now() + 3600_000).toISOString()] });
     expect(quote.unitPriceKopecks).toBe(PLACEMENT_HOUR_PRICE_KOPECKS * 2);
+
+    // Само списание за сутки тоже идёт по Премиум-тарифу ×2 (600 ₽)
+    await service.purchase('user-1', { kind: 'day', dates: [tomorrow] });
+    expect(debits).toEqual([60_000]);
+  });
+
+  it('does NOT treat expensive program or 14 999 ₽/час as Premium', async () => {
+    const { service } = makeDb({ balanceKopecks: 200_000, rateHourly: '14999.00' });
+    const overview = await service.getOverview('user-1');
+    expect(overview.isPremium).toBe(false);
+    expect(overview.dayPriceKopecks).toBe(30_000);
+    expect(overview.hourPriceKopecks).toBe(2_000);
   });
 
   it('charges wallet and inserts slots atomically on purchase; re-purchase is idempotent', async () => {

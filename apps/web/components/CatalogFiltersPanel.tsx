@@ -173,7 +173,7 @@ export function CatalogFiltersPanel({
         onToggle={() => onChange({ ...value, onlineOnly: !value.onlineOnly })}
       />
       <FilterSwitch
-        label="Премиум (от 15 000 ₽)"
+        label="Премиум (от 15 000 ₽/час)"
         checked={value.premiumOnly}
         onToggle={() => onChange({ ...value, premiumOnly: !value.premiumOnly })}
       />

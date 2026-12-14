@@ -139,7 +139,7 @@ async function main() {
     token: model,
     body: {
       displayName,
-      rateHourly: '9000',
+      rateHourly: '16000',
       isPublished: true,
       programIds: [programId],
       physicalAttributes: {
@@ -226,12 +226,12 @@ async function main() {
   const q = (extra) => req('GET', `/models?city=${encodeURIComponent('Сочи')}&search=${encodeURIComponent(displayName)}&${extra}`);
   ok((await q('districtOrMetro=%D0%90%D0%B4%D0%BB%D0%B5%D1%80')).data?.length === 1, 'метро «Адлер» → найдена');
   ok((await q(`districtOrMetro=${encodeURIComponent('Несуществующий район')}`)).data?.length === 0, 'чужой район → не найдена');
-  ok((await q('premiumOnly=true')).data?.length === 1, 'premiumOnly=true → найдена (программа ≥ 15 000 ₽)');
+  ok((await q('premiumOnly=true')).data?.length === 1, 'premiumOnly=true → найдена (ставка ≥ 15 000 ₽/час)');
   ok((await q('hasVideoOnly=true')).data?.length === 1, 'hasVideoOnly=true → найдена (есть одобренное видео)');
   ok((await q(`programIds=${programId}`)).data?.length === 1, 'programIds=<наша программа> → найдена');
   ok((await q(`programIds=${randomUuid}`)).data?.length === 0, 'programIds=<чужой uuid> → не найдена');
-  ok((await q('priceMin=8000&priceMax=10000')).data?.length === 1, 'цена 8 000–10 000 ₽ → найдена');
-  ok((await q('priceMin=10000')).data?.length === 0, 'цена от 10 000 ₽ → не найдена (ставка 9 000 ₽)');
+  ok((await q('priceMin=15000&priceMax=17000')).data?.length === 1, 'цена 15 000–17 000 ₽ → найдена');
+  ok((await q('priceMax=15000')).data?.length === 0, 'цена до 15 000 ₽ → не найдена (ставка 16 000 ₽/час)');
   ok((await q('ageMin=23&ageMax=25&heightMin=170&heightMax=175&weightMin=50&weightMax=60&bustMin=2&bustMax=4')).data?.length === 1,
     'диапазоны возраста/роста/веса/груди → найдена');
 

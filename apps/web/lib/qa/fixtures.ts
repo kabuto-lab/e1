@@ -179,7 +179,7 @@ export async function ensurePublishedModelA(ctx: QaRunnerContext): Promise<{
       token: session.accessToken,
       body: {
         displayName: `QA Модель А ${ctx.state.runId}`,
-        rateHourly: '9000',
+        rateHourly: '16000',
         isPublished: true,
         availabilityStatus: 'online',
         contactTelegram: `@qa_tg_${ctx.state.runId}`,

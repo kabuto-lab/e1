@@ -3,9 +3,7 @@ import { randomUUID } from 'crypto';
 import { and, asc, eq, gt, inArray } from 'drizzle-orm';
 import {
   modelPlacementSlots,
-  modelProfilePrograms,
   modelProfiles,
-  modelPrograms,
   walletAccounts,
   type ModelPlacementSlot,
 } from '@escort/db';
@@ -15,7 +13,7 @@ import {
   MAX_HOURS_PER_PURCHASE,
   PLACEMENT_DAY_PRICE_KOPECKS,
   PLACEMENT_HOUR_PRICE_KOPECKS,
-  PREMIUM_MIN_PROGRAM_PRICE_KOPECKS,
+  PREMIUM_MIN_HOURLY_RATE_KOPECKS,
   PREMIUM_PLACEMENT_MULTIPLIER,
 } from './placement.constants';
 import { buildDaySlots, buildHourSlots, type PlacementSlotInterval } from './placement.slots';
@@ -61,14 +59,14 @@ export class PlacementService {
     private readonly walletService: WalletService,
   ) {}
 
-  /** Базовая программа от 15 000 ₽ делает анкету Премиум — размещение ×2. */
+  /** Ставка от 15 000 ₽ в час делает анкету Премиум — размещение ×2 (цена программ и ночи не влияют). */
   private async computeIsPremium(modelProfileId: string, db: any = this.db): Promise<boolean> {
-    const rows = await db
-      .select({ price: modelPrograms.price })
-      .from(modelProfilePrograms)
-      .innerJoin(modelPrograms, eq(modelProfilePrograms.programId, modelPrograms.id))
-      .where(and(eq(modelProfilePrograms.modelId, modelProfileId), eq(modelPrograms.kind, 'program'), eq(modelPrograms.isActive, true)));
-    return rows.some((row: { price: string | null }) => Math.round(Number(row.price ?? 0) * 100) >= PREMIUM_MIN_PROGRAM_PRICE_KOPECKS);
+    const [profile] = await db
+      .select({ rateHourly: modelProfiles.rateHourly })
+      .from(modelProfiles)
+      .where(eq(modelProfiles.id, modelProfileId))
+      .limit(1);
+    return Math.round(Number(profile?.rateHourly ?? 0) * 100) >= PREMIUM_MIN_HOURLY_RATE_KOPECKS;
   }
 
   private unitPrice(kind: PlacementKind, isPremium: boolean): number {

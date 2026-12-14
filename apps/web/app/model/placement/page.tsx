@@ -363,7 +363,7 @@ export default function ModelPlacementPage() {
             </p>
             <p className="mt-1 font-body text-xs mc-text-muted">
               {newSelection.length} {kind === 'day' ? 'сут.' : 'час.'} × {formatRubles(unitPrice)} ₽
-              {overview?.isPremium ? ' (Премиум ×2)' : ''}
+              {overview?.isPremium ? ' (Премиум ×2 — ставка от 15 000 ₽/час)' : ''}
             </p>
           </div>
           <button

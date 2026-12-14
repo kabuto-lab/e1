@@ -202,7 +202,7 @@ export const modelSteps: QaStep[] = [
     id: 'M-05',
     group: 'model',
     title: 'Премиум-размещение ×2 (40 ₽/ч, 600 ₽/сутки) и значок Премиум',
-    expected: 'При базовой программе ≥ 15 000 ₽ тарифы удваиваются, анкета имеет признак Премиум и находится фильтром.',
+    expected: 'При ставке от 15 000 ₽/час тарифы размещения удваиваются, анкета имеет признак Премиум и находится фильтром.',
     actions: [
       'Проверить признак Премиум и тарифы 40 ₽/ч и 600 ₽/сутки',
       'Проверить нахождение анкеты фильтром premiumOnly',
@@ -360,10 +360,13 @@ export const modelSteps: QaStep[] = [
       ctx.expectStatus(byMetro, 200);
       ctx.assert(byMetro.data.length === 1, 'Новое метро не работает в фильтре');
 
-      ctx.action('Возвращаем исходное метро');
+      ctx.action('Возвращаем исходные метро и ставку');
       await ctx.request('PUT', `/models/${profileId}`, {
         token: session.accessToken,
-        body: { physicalAttributes: { age: 24, height: 172, weight: 55, bustSize: 3, city: 'Сочи', district: 'Центральный', metro: 'Адлер' } },
+        body: {
+          rateHourly: '16000',
+          physicalAttributes: { age: 24, height: 172, weight: 55, bustSize: 3, city: 'Сочи', district: 'Центральный', metro: 'Адлер' },
+        },
       });
     },
   },

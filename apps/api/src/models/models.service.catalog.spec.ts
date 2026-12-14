@@ -183,10 +183,9 @@ describe('Catalog filters — controller parsing and service SQL', () => {
     const whereSql = sqlText(capturedWhere);
     expect(whereSql).toContain('district');
     expect(whereSql).toContain('metro');
-    expect(whereSql).toContain('model_programs');
-    expect(whereSql).toContain('price >=');
+    expect(whereSql).toContain('rate_hourly >=');
     expect(whereSql).toContain('media_files');
-    expect(whereSql).toContain('model_profile_programs');
+    expect(whereSql).toContain('exists');
     expect(capturedOrders.length).toBeGreaterThanOrEqual(2);
     expect(sqlText(capturedOrders[0])).toContain('model_boosts');
 

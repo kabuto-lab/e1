@@ -190,7 +190,7 @@ export class ModelsController {
   @ApiQuery({ name: 'priceMin', required: false, type: Number })
   @ApiQuery({ name: 'priceMax', required: false, type: Number })
   @ApiQuery({ name: 'districtOrMetro', required: false, type: String, description: 'Подстрока в районе или метро' })
-  @ApiQuery({ name: 'premiumOnly', required: false, type: Boolean, description: 'Только Премиум (программа от 15 000 ₽)' })
+  @ApiQuery({ name: 'premiumOnly', required: false, type: Boolean, description: 'Только Премиум (ставка от 15 000 ₽/час)' })
   @ApiQuery({ name: 'hasVideoOnly', required: false, type: Boolean, description: 'Только анкеты с одобренным видео' })
   @ApiQuery({ name: 'programIds', required: false, type: String, description: 'UUID программ через запятую или повторяющийся параметр' })
   @ApiQuery({ name: 'limit', required: false, type: Number })
