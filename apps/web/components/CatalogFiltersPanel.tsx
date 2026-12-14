@@ -103,6 +103,7 @@ export function CatalogFiltersPanel({
   loading,
   programs = [],
   mobile = false,
+  drawer,
   onClose,
 }: {
   value: CatalogFilterState;
@@ -110,22 +111,26 @@ export function CatalogFiltersPanel({
   resultCount: number;
   loading: boolean;
   programs?: ModelProgram[];
+  /** @deprecated Используйте drawer — оставлено для обратной совместимости. */
   mobile?: boolean;
+  /** Выезжающая панель: bottom-sheet на мобиле, правый сайдбар на десктопе (lg+). */
+  drawer?: boolean;
   onClose?: () => void;
 }) {
   const dirty = hasActiveFilters(value);
   const activeCount = countActiveFilters(value);
+  const isDrawer = drawer ?? mobile;
 
   const body = (
     <div className="space-y-4">
       <div>
-        <label htmlFor={mobile ? 'catalog-search-mobile' : 'catalog-search'} className="pub-text-2 mb-1.5 block font-body text-xs font-medium">
+        <label htmlFor="catalog-search" className="pub-text-2 mb-1.5 block font-body text-xs font-medium">
           Поиск по имени
         </label>
         <div className="relative">
           <Search className="pub-text-faint pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2" strokeWidth={2} aria-hidden />
           <input
-            id={mobile ? 'catalog-search-mobile' : 'catalog-search'}
+            id="catalog-search"
             type="search"
             value={value.search}
             maxLength={80}
@@ -147,11 +152,11 @@ export function CatalogFiltersPanel({
       </div>
 
       <div>
-        <label htmlFor={mobile ? 'catalog-metro-mobile' : 'catalog-metro'} className="pub-text-2 mb-1.5 block font-body text-xs font-medium">
+        <label htmlFor="catalog-metro" className="pub-text-2 mb-1.5 block font-body text-xs font-medium">
           Метро или район
         </label>
         <input
-          id={mobile ? 'catalog-metro-mobile' : 'catalog-metro'}
+          id="catalog-metro"
           type="text"
           value={value.districtOrMetro}
           maxLength={80}
@@ -228,6 +233,7 @@ export function CatalogFiltersPanel({
       <div>
         <label className="pub-text-2 mb-1.5 block font-body text-xs font-medium">Сортировка</label>
         <SelectDropdown
+          pub
           size="md"
           value={value.sort}
           onChange={(sort) => onChange({ ...value, sort: sort as CatalogFilterState['sort'] })}
@@ -248,14 +254,24 @@ export function CatalogFiltersPanel({
     </button>
   ) : null;
 
-  if (mobile) {
+  if (isDrawer) {
     return (
-      <div className="fixed inset-0 z-[220] lg:hidden" role="dialog" aria-modal="true" aria-label="Фильтры каталога">
+      <div
+        className="fixed inset-0 z-[220] flex items-end lg:items-stretch lg:justify-end"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Фильтры каталога"
+      >
         <button type="button" className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} aria-label="Закрыть фильтры" />
-        <div className="pub-drawer absolute inset-x-0 bottom-0 flex max-h-[88dvh] flex-col rounded-t-[24px] border-t pub-border">
+        <div className="pub-drawer relative flex max-h-[88dvh] w-full flex-col rounded-t-[24px] border-t pub-border shadow-2xl lg:h-full lg:max-h-none lg:w-[380px] lg:rounded-none lg:border-l lg:border-t-0">
           <div className="flex items-center justify-between border-b pub-border px-5 py-4">
             <h2 className="pub-text font-display text-base font-semibold">Фильтры{activeCount ? ` · ${activeCount}` : ''}</h2>
-            {resetButton}
+            <div className="flex items-center gap-3">
+              {resetButton}
+              <button type="button" onClick={onClose} aria-label="Закрыть панель фильтров" className="pub-text-muted rounded-lg p-1 hover:text-[#d4af37]">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">{body}</div>
           <div className="border-t pub-border p-4">
@@ -269,7 +285,7 @@ export function CatalogFiltersPanel({
   }
 
   return (
-    <aside className="pub-card hidden self-start rounded-2xl p-4 lg:sticky lg:top-[calc(var(--site-header-height)+16px)] lg:block" aria-label="Фильтры каталога">
+    <aside className="pub-card self-start rounded-2xl p-4" aria-label="Фильтры каталога">
       <div className="mb-4 flex items-center justify-between gap-2">
         <h2 className="pub-text font-display text-sm font-semibold">Фильтры</h2>
         {resetButton}

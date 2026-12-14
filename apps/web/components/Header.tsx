@@ -3,22 +3,16 @@
 import { useState, useEffect, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Ban, Heart, Info, LayoutDashboard, LifeBuoy, LogIn, Sparkles, UserPlus } from 'lucide-react';
+import { Ban, Heart, Info, LayoutDashboard, LifeBuoy, LogIn, SlidersHorizontal, Sparkles, UserPlus } from 'lucide-react';
 import { openSupportChat } from '@/lib/support-chat-api';
+import { CATALOG_FILTERS_STATE_EVENT, openCatalogFilters } from '@/lib/catalog-filters-drawer';
 import Logo from '@/components/Logo';
+import { CitySwitcher } from '@/components/CitySwitcher';
 import { MobileNavDrawer, MobileMenuTrigger } from '@/components/MobileNavDrawer';
 import { useAuthOrGuest } from '@/components/AuthProvider';
 import { useMassageMode } from '@/hooks/useMassageMode';
 import { useFavoriteCount } from '@/hooks/useFavoriteCount';
 import type { PublicMobileNavItem } from '@/lib/public-mobile-nav';
-
-/** Основной режим: одно и то же меню на всех публичных страницах (главная и внутренние). */
-const MAIN_NAV = [
-  { href: '/#catalog', label: 'Каталог' },
-  { href: '/for-models', label: 'Для моделей' },
-  { href: '/help', label: 'FAQ' },
-  { href: '/contacts', label: 'Поддержка' },
-] as const;
 
 /** Массажный режим: свой короткий набор («Мастера», «Контакты»), без «Вопросов и ответов». */
 const MASSAGE_NAV = [
@@ -87,13 +81,13 @@ function DesktopNav({
 
 function BrandLogo() {
   return (
-    <Link href="/" className="flex shrink-0 items-center gap-2.5" aria-label="My Muse — на главную">
-      <span className="pub-gold-soft pub-border-gold flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border md:h-10 md:w-10">
+    <Link href="/" className="flex shrink-0 items-center gap-2 md:gap-2.5" aria-label="My Muse — на главную">
+      <span className="pub-gold-soft pub-border-gold hidden h-9 w-9 shrink-0 items-center justify-center rounded-xl border min-[400px]:flex md:h-10 md:w-10">
         <Sparkles className="pub-gold h-4.5 w-4.5 md:h-5 md:w-5" strokeWidth={1.8} aria-hidden />
       </span>
       <span className="flex flex-col justify-center">
-        <Logo className="text-lg uppercase leading-none tracking-[0.06em] md:text-[20px]" />
-        <span className="pub-text-muted mt-1 font-body text-[7.5px] font-medium uppercase leading-none tracking-[0.13em] md:text-[8.5px]">
+        <Logo className="text-base uppercase leading-none tracking-[0.05em] min-[400px]:text-lg md:text-[20px]" />
+        <span className="pub-text-muted mt-1 hidden font-body text-[7.5px] font-medium uppercase leading-none tracking-[0.13em] min-[400px]:block md:text-[8.5px]">
           Все красивые модели
         </span>
       </span>
@@ -109,6 +103,7 @@ function HeaderAction({
   bottom,
   className = '',
   title,
+  qaOpenFilters = false,
 }: {
   href?: string;
   onClick?: () => void;
@@ -117,6 +112,7 @@ function HeaderAction({
   bottom: string;
   className?: string;
   title?: string;
+  qaOpenFilters?: boolean;
 }) {
   const inner = (
     <>
@@ -135,7 +131,7 @@ function HeaderAction({
   const label = title ?? `${top} ${bottom}`;
   if (onClick) {
     return (
-      <button type="button" onClick={onClick} title={label} className={cls}>
+      <button type="button" onClick={onClick} title={label} data-qa-open-filters={qaOpenFilters ? '' : undefined} className={cls}>
         {inner}
       </button>
     );
@@ -161,10 +157,11 @@ export function Header({
   const { user, privateAreaHref } = useAuthOrGuest();
   const massage = useMassageMode();
   const favoriteCount = useFavoriteCount();
+  const [activeFiltersCount, setActiveFiltersCount] = useState(0);
   const isStaffUser = Boolean(
     user && (user.role === 'admin' || user.role === 'manager' || user.role === 'moderator' || user.role === 'employee'),
   );
-  const navItems = massage.enabled ? MASSAGE_NAV : MAIN_NAV;
+  const navItems = massage.enabled ? MASSAGE_NAV : [];
   const mobileItems: PublicMobileNavItem[] | undefined = !massage.enabled
     ? [
         { href: '/#catalog', label: 'Каталог', icon: 'models' },
@@ -182,6 +179,12 @@ export function Header({
     fn();
     window.addEventListener('scroll', fn, { passive: true });
     return () => window.removeEventListener('scroll', fn);
+  }, []);
+
+  useEffect(() => {
+    const onFilters = (e: Event) => setActiveFiltersCount(Number((e as CustomEvent<number>).detail) || 0);
+    window.addEventListener(CATALOG_FILTERS_STATE_EVENT, onFilters);
+    return () => window.removeEventListener(CATALOG_FILTERS_STATE_EVENT, onFilters);
   }, []);
 
   const handleAnchor = (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
@@ -204,19 +207,46 @@ export function Header({
             scrolled ? 'shadow-[0_10px_30px_-18px_rgba(0,0,0,0.45)]' : ''
           }`}
         >
-          <div className="mx-auto flex h-[var(--site-header-inner)] max-w-[1280px] items-center justify-between gap-3 px-4 md:px-8">
-            {/* Логотип + меню (как в референсе: слева бренд, рядом разделы) */}
-            <div className="flex min-w-0 items-center gap-5 xl:gap-6">
+          <div className="relative mx-auto flex h-[var(--site-header-inner)] max-w-[1280px] items-center justify-between gap-3 px-4 md:px-8">
+            {/* Слева: на мобиле — бургер; на десктопе — логотип (ведёт на каталог) + выбор города в две строки */}
+            <div className="flex min-w-0 flex-1 items-center justify-between gap-2 md:flex-none md:justify-start md:gap-5">
+              <MobileMenuTrigger open={menuOpen} onClick={() => setMenuOpen((o) => !o)} className="md:hidden" />
               <BrandLogo />
-              <div className="hidden shrink-0 xl:block">
-                <DesktopNav items={navItems} onAnchor={handleAnchor} pathname={pathname} />
-              </div>
+              {!massage.enabled ? (
+                <div className="hidden shrink-0 md:block">
+                  <CitySwitcher variant="headerAction" allowAll />
+                </div>
+              ) : null}
+              {navItems.length > 0 ? (
+                <div className="hidden shrink-0 lg:block">
+                  <DesktopNav items={navItems} onAnchor={handleAnchor} pathname={pathname} />
+                </div>
+              ) : null}
             </div>
 
-            {/* Правые действия в стиле референса: иконка + две строки */}
-            <div className="flex shrink-0 items-center gap-1.5 md:gap-3">
+            {/* Справа: действия в две строки + кнопка фильтров каталога (на мобиле — город + фильтры, как в референсе) */}
+            <div className="flex shrink-0 items-center gap-1.5 md:gap-2.5">
               {!massage.enabled ? (
                 <>
+                  <div className="md:hidden">
+                    <CitySwitcher variant="headerAction" allowAll />
+                  </div>
+                  <button
+                    type="button"
+                    data-qa-open-filters
+                    onClick={openCatalogFilters}
+                    aria-label={activeFiltersCount > 0 ? `Фильтры каталога (активно: ${activeFiltersCount})` : 'Фильтры каталога'}
+                    title="Фильтры каталога"
+                    className="pub-border pub-pill relative inline-flex h-10 w-10 items-center justify-center rounded-full border transition-colors hover:border-[#d4af37]/50 md:hidden"
+                  >
+                    <SlidersHorizontal className="pub-gold h-4.5 w-4.5" strokeWidth={2} aria-hidden />
+                    {activeFiltersCount > 0 ? (
+                      <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#d4af37] px-1 text-[9px] font-bold text-black">
+                        {activeFiltersCount}
+                      </span>
+                    ) : null}
+                  </button>
+
                   <HeaderAction
                     href="/for-models"
                     icon={UserPlus}
@@ -244,14 +274,23 @@ export function Header({
                     icon={Heart}
                     top="Избранное"
                     bottom={favoriteCount === null ? '…' : String(favoriteCount)}
-                    className="inline-flex"
+                    className="hidden md:inline-flex"
                     title={user?.role === 'client' ? 'Избранные анкеты' : 'Войдите, чтобы открыть избранное'}
+                  />
+                  <HeaderAction
+                    onClick={openCatalogFilters}
+                    icon={SlidersHorizontal}
+                    top="Фильтры"
+                    bottom={activeFiltersCount > 0 ? `выбрано: ${activeFiltersCount}` : 'поиск анкет'}
+                    className="hidden md:inline-flex"
+                    title="Открыть фильтры каталога"
+                    qaOpenFilters
                   />
                   {afterLoginCta ? <div className="hidden shrink-0 items-center md:flex">{afterLoginCta}</div> : null}
                 </>
               ) : (
                 <>
-                  {!massage.enabled || isStaffUser ? (
+                  {isStaffUser ? (
                     <HeaderAction
                       href={privateAreaHref}
                       icon={user ? LayoutDashboard : LogIn}
@@ -271,7 +310,6 @@ export function Header({
                   ) : null}
                 </>
               )}
-              <MobileMenuTrigger open={menuOpen} onClick={() => setMenuOpen((o) => !o)} className="xl:hidden" />
             </div>
           </div>
         </div>

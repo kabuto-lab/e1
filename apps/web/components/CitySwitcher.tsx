@@ -20,7 +20,7 @@ export function CitySwitcher({
   breakpoint = 'md',
   className = '',
 }: {
-  variant?: 'header' | 'page';
+  variant?: 'header' | 'headerAction' | 'page';
   defaultCity?: CatalogCity | '';
   syncUrl?: boolean;
   allowAll?: boolean;
@@ -65,6 +65,97 @@ export function CitySwitcher({
   }
 
   const activeLabel = city ? SHORT_LABEL[city] : 'Все города';
+
+  if (variant === 'headerAction') {
+    const options: { value: CatalogCity | ''; label: string; count: number }[] = [
+      ...(allowAll ? [{ value: '' as const, label: 'Все города', count: counts.all }] : []),
+      ...CATALOG_CITIES.map((c) => ({ value: c as CatalogCity | '', label: c, count: counts[c] })),
+    ];
+    const listbox = mobileOpen ? (
+      <>
+        <button
+          type="button"
+          className="fixed inset-0 z-[140] cursor-default"
+          aria-label="Закрыть выбор города"
+          onClick={() => setMobileOpen(false)}
+        />
+        <div
+          role="listbox"
+          aria-label="Город"
+          className="pub-drawer pub-border absolute right-0 top-full z-[150] mt-2 w-60 overflow-hidden rounded-xl border p-1.5 shadow-2xl md:left-0 md:right-auto"
+        >
+          <div className="pub-text-faint px-3 pb-1.5 pt-1 font-body text-[10px] uppercase tracking-wider">Выберите город</div>
+          {options.map((opt) => {
+            const active = city === opt.value;
+            return (
+              <button
+                key={opt.value || 'all'}
+                type="button"
+                role="option"
+                data-city={opt.value || 'all'}
+                aria-selected={active}
+                onClick={() => {
+                  setCity(opt.value);
+                  setMobileOpen(false);
+                }}
+                className={`flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left font-body text-sm transition-colors ${
+                  active ? 'pub-gold' : 'pub-text-2 hover:opacity-80'
+                }`}
+                style={active ? { backgroundColor: 'var(--pub-gold-soft)' } : undefined}
+              >
+                <span>{opt.label}</span>
+                <span className="pub-text-faint flex items-center gap-2 text-xs tabular-nums">
+                  {opt.count}
+                  {active ? <Check className="pub-gold h-4 w-4" aria-hidden /> : null}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </>
+    ) : null;
+
+    return (
+      <div className={`relative ${className}`}>
+        {/* Десктоп: две строки, как правые пункты шапки */}
+        <button
+          type="button"
+          data-qa-city-trigger
+          onClick={() => setMobileOpen((v) => !v)}
+          aria-expanded={mobileOpen}
+          aria-haspopup="listbox"
+          title="Выбрать город"
+          className="group hidden items-center gap-2 rounded-lg px-1.5 py-1 transition-colors hover:bg-[var(--pub-gold-soft)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]/40 md:inline-flex"
+        >
+          <MapPin className="pub-gold h-5 w-5 shrink-0 md:h-[22px] md:w-[22px]" strokeWidth={1.8} aria-hidden />
+          <span className="flex flex-col leading-tight">
+            <span className="pub-text-muted font-body text-[10.5px]">Город</span>
+            <span className="pub-text inline-flex items-center gap-1 whitespace-nowrap font-body text-[12px] font-semibold">
+              {activeLabel}
+              <ChevronDown className={`pub-gold h-3.5 w-3.5 transition-transform ${mobileOpen ? 'rotate-180' : ''}`} aria-hidden />
+            </span>
+          </span>
+        </button>
+
+        {/* Мобилка: компактная кнопка «Москва ▾» рядом с фильтрами, как в референсе */}
+        <button
+          type="button"
+          data-qa-city-trigger
+          onClick={() => setMobileOpen((v) => !v)}
+          aria-expanded={mobileOpen}
+          aria-haspopup="listbox"
+          aria-label={`Город: ${activeLabel}`}
+          className="pub-border pub-pill pub-text inline-flex h-10 items-center gap-1 rounded-full border px-2.5 font-body text-xs font-medium md:hidden"
+        >
+          <MapPin className="pub-gold h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden />
+          <span className="max-w-[64px] truncate min-[400px]:max-w-[76px]">{activeLabel}</span>
+          <ChevronDown className={`pub-text-faint h-3.5 w-3.5 shrink-0 transition-transform ${mobileOpen ? 'rotate-180' : ''}`} aria-hidden />
+        </button>
+
+        {listbox}
+      </div>
+    );
+  }
 
   return (
     <>

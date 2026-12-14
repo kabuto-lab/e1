@@ -99,29 +99,29 @@ test('server-provided profiles and pagination render on the home page in the fir
   assert.doesNotMatch(html, /Все модели — /);
 });
 
-test('catalog filters panel receives programs and subtitle no longer mentions removed reviews', () => {
-  let receivedPrograms = null;
-  const { ModelsLanding } = load('page/Home/ui/ModelsLanding.tsx', {
-    '@/components/CitySwitcher': { CitySwitcher: () => null },
-    '@/components/CatalogModelCard': { CatalogModelCard: () => null },
-    '@/components/CatalogFiltersPanel': {
-      CatalogFiltersPanel: (props) => {
-        if (!props.mobile) receivedPrograms = props.programs;
-        return null;
-      },
-    },
-    '@/components/AuthProvider': { useAuth: () => ({ user: null }) },
-    '@/lib/api-client': { __esModule: true, default: {}, api: { getModelProgramCatalog: async () => [], getPromotedModels: async () => [] } },
+test('catalog filters drawer renders programs and subtitle no longer mentions removed reviews', () => {
+  const { CatalogFiltersPanel } = load('components/CatalogFiltersPanel.tsx', {
+    '@/components/SelectDropdown': { SelectDropdown: () => null },
   });
   const html = renderToStaticMarkup(
-    React.createElement(ModelsLanding, {
-      initialModels: [{ id: 'm1', slug: 'm1', displayName: 'Анна' }],
-      initialTotal: 1,
-      initialCity: 'Москва',
+    React.createElement(CatalogFiltersPanel, {
+      drawer: true,
+      value: {
+        search: '', districtOrMetro: '', onlineOnly: false, premiumOnly: false, hasVideoOnly: false,
+        priceMin: '', priceMax: '', ageMin: '', ageMax: '', heightMin: '', heightMax: '',
+        weightMin: '', weightMax: '', bustMin: '', bustMax: '', programIds: [], sort: 'default',
+      },
+      onChange() {},
+      resultCount: 3,
+      loading: false,
+      programs: [{ id: 'p1', name: 'Classic', russianName: 'Классическая', kind: 'program', category: 'hourly', price: 16000, isActive: true }],
     }),
   );
-  assert.ok(receivedPrograms, 'CatalogFiltersPanel must receive the programs prop');
-  assert.doesNotMatch(html, /отзывы/);
+  assert.match(html, /Классическая/);
+  assert.match(html, /16/);
+  const landingSource = fs.readFileSync(path.join(web, 'page/Home/ui/ModelsLanding.tsx'), 'utf8');
+  assert.match(landingSource, /programs=\{programs\}/);
+  assert.doesNotMatch(landingSource, /отзывы/);
 });
 
 test('boosted catalog card renders the Top badge and seed creates paid placement slots', () => {
@@ -139,14 +139,14 @@ test('boosted catalog card renders the Top badge and seed creates paid placement
   assert.match(seed, /INSERT INTO model_placement_slots/);
 });
 
-test('retired /models route redirects to /#catalog and header has no city switcher or crumbs', () => {
+test('retired /models route redirects to /#catalog and header keeps city select without duplicated left nav', () => {
   const config = require(path.join(web, 'next.config.js'));
   assert.equal(fs.existsSync(path.join(web, 'app/models/page.tsx')), false);
   return config.redirects().then((rules) => {
     assert.ok(rules.some((r) => r.source === '/models' && r.destination === '/#catalog' && r.permanent === true));
     const headerSource = fs.readFileSync(path.join(web, 'components/Header.tsx'), 'utf8');
-    assert.doesNotMatch(headerSource, /CitySwitcher/);
-    assert.doesNotMatch(headerSource, /SiteHeaderCrumbs|segment\?:/);
+    assert.match(headerSource, /CitySwitcher/);
+    assert.doesNotMatch(headerSource, /MAIN_NAV|SiteHeaderCrumbs|segment\?:/);
     assert.match(headerSource, /интим-услуги запрещены/);
     assert.match(headerSource, /только эротический массаж/);
     assert.doesNotMatch(headerSource, /Проверенные анкеты/);

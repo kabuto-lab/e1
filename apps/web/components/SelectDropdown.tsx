@@ -27,6 +27,8 @@ interface IProps {
   size?: 'sm' | 'md' | 'lg';
   /** id кнопки — чтобы <label htmlFor> по-прежнему фокусировал поле. */
   id?: string;
+  /** Публичная тема (следует за светлой/тёмной темой ОС через pub-* переменные). */
+  pub?: boolean;
 }
 
 const SIZE_CLS = {
@@ -36,7 +38,7 @@ const SIZE_CLS = {
 } as const;
 
 /** Кастомный select — тот же паттерн/размер, что «Способ связи» на странице логина. */
-export function SelectDropdown({ value, onChange, options, placeholder = '-', light = false, disabled = false, size = 'md', id }: IProps) {
+export function SelectDropdown({ value, onChange, options, placeholder = '-', light = false, disabled = false, size = 'md', id, pub = false }: IProps) {
   const L = light;
   const S = SIZE_CLS[size];
   const [open, setOpen] = useState(false);
@@ -52,9 +54,11 @@ export function SelectDropdown({ value, onChange, options, placeholder = '-', li
   // кастомные dropdown'ы проекта (DatePickerDropdown, TimePickerDropdown, «Способ связи» на
   // логине): border-white/[0.08] + bg-white/[0.04], а не сплошной bg-[#0a0a0a]/[0.06] — раньше
   // этот селект визуально отличался от них более тёмным и контрастным фоном.
-  const buttonBase = L
-    ? 'w-full rounded border border-[#8c8f94] bg-white px-2 py-1.5 text-sm text-[#2c3338] shadow-[inset_0_1px_2px_rgba(0,0,0,0.04)] outline-none focus:border-[#2271b1] focus:shadow-[0_0_0_1px_#2271b1]'
-    : `w-full rounded-lg border border-white/[0.08] bg-white/[0.04] text-white outline-none focus-visible:border-[#d4af37]/40 ${S.button}`;
+  const buttonBase = pub
+    ? `pub-border pub-surface-2 pub-text w-full rounded-lg border outline-none focus-visible:border-[#d4af37]/50 ${S.button}`
+    : L
+      ? 'w-full rounded border border-[#8c8f94] bg-white px-2 py-1.5 text-sm text-[#2c3338] shadow-[inset_0_1px_2px_rgba(0,0,0,0.04)] outline-none focus:border-[#2271b1] focus:shadow-[0_0_0_1px_#2271b1]'
+      : `w-full rounded-lg border border-white/[0.08] bg-white/[0.04] text-white outline-none focus-visible:border-[#d4af37]/40 ${S.button}`;
 
   const handleToggle = () => {
     if (disabled) return;
@@ -84,7 +88,7 @@ export function SelectDropdown({ value, onChange, options, placeholder = '-', li
         } ${open ? (L ? 'border-[#2271b1]' : 'border-[#d4af37]/40') : ''}`}
       >
         {/* Ничего не выбрано (показан placeholder) или селект неактивен — текст приглушён, как placeholder у полей. */}
-        <span className={`truncate ${!L && (disabled || !current) ? 'text-white/40' : ''}`}>{currentLabel}</span>
+        <span className={`truncate ${!L && !pub && (disabled || !current) ? 'text-white/40' : ''} ${pub && (disabled || !current) ? 'pub-text-faint' : ''}`}>{currentLabel}</span>
         <ChevronDown
           className={`${S.icon} shrink-0 transition-transform duration-200 ${open ? 'rotate-180' : ''} ${
             L ? 'text-[#2271b1]/60' : 'text-[#d4af37]/60'
@@ -96,14 +100,14 @@ export function SelectDropdown({ value, onChange, options, placeholder = '-', li
         <div
           className={`absolute z-20 max-h-56 w-full overflow-y-auto overscroll-contain rounded-lg border shadow-[0_16px_40px_rgba(0,0,0,0.5)] max-[640px]:max-h-48 ${
             openUpward ? 'bottom-full mb-2' : 'top-full mt-2'
-          } ${L ? 'border-[#c3c4c7] bg-white' : 'border-white/[0.08] bg-[#141414]'}`}
+          } ${pub ? 'pub-border pub-drawer' : L ? 'border-[#c3c4c7] bg-white' : 'border-white/[0.08] bg-[#141414]'}`}
         >
           {options.map((opt) => {
             const active = value === opt.value;
             return (
               <div key={opt.value || '_empty'}>
                 {opt.dividerBefore && (
-                  <div className={`my-1 border-t ${L ? 'border-[#c3c4c7]' : 'border-white/[0.08]'}`} />
+                  <div className={`my-1 border-t ${pub ? 'pub-border' : L ? 'border-[#c3c4c7]' : 'border-white/[0.08]'}`} />
                 )}
                 <button
                   type="button"
@@ -113,8 +117,8 @@ export function SelectDropdown({ value, onChange, options, placeholder = '-', li
                   }}
                   className={`flex w-full items-center justify-between gap-2.5 text-left transition-colors ${S.option} ${
                     active
-                      ? L ? 'bg-[#f0f6fc] text-[#2271b1]' : 'bg-[#d4af37]/10 text-[#d4af37]'
-                      : L ? 'text-[#2c3338] hover:bg-[#f6f7f7]' : 'text-white/60 hover:bg-white/[0.04] hover:text-white'
+                      ? pub ? 'pub-gold bg-[#d4af37]/10' : L ? 'bg-[#f0f6fc] text-[#2271b1]' : 'bg-[#d4af37]/10 text-[#d4af37]'
+                      : pub ? 'pub-text-2 hover:opacity-80' : L ? 'text-[#2c3338] hover:bg-[#f6f7f7]' : 'text-white/60 hover:bg-white/[0.04] hover:text-white'
                   }`}
                 >
                   {opt.label}

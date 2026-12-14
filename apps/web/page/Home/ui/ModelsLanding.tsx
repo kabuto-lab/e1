@@ -1,19 +1,17 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { SlidersHorizontal } from 'lucide-react';
-import { CitySwitcher } from '@/components/CitySwitcher';
+import { RotateCcw } from 'lucide-react';
 import { CatalogModelCard, type CatalogCardModel } from '@/components/CatalogModelCard';
 import { CatalogFiltersPanel } from '@/components/CatalogFiltersPanel';
-import { SelectDropdown } from '@/components/SelectDropdown';
 import { useAuth } from '@/components/AuthProvider';
 import { useCatalogCity } from '@/hooks/useCatalogCity';
 import { api } from '@/lib/api-client';
 import { apiUrl } from '@/lib/api-url';
 import { CATALOG_CITY_STORAGE_KEY, type CatalogCity } from '@/lib/cities';
+import { OPEN_CATALOG_FILTERS_EVENT, publishCatalogFiltersCount } from '@/lib/catalog-filters-drawer';
 import {
   buildCatalogParams,
-  CATALOG_SORTS,
   countActiveFilters,
   DEFAULT_CATALOG_FILTERS,
   hasActiveFilters,
@@ -39,7 +37,7 @@ export function ModelsLanding({ initialModels, initialTotal, initialCity }: Mode
   const [city, setCity] = useCatalogCity({ defaultCity: initialCity, syncUrl: true });
   const [filters, setFilters] = useState<CatalogFilterState>(DEFAULT_CATALOG_FILTERS);
   const [debouncedFilters, setDebouncedFilters] = useState<CatalogFilterState>(DEFAULT_CATALOG_FILTERS);
-  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [models, setModels] = useState<CatalogCardModel[]>(initialModels ?? []);
   const [total, setTotal] = useState(initialTotal);
   const [offset, setOffset] = useState(0);
@@ -110,15 +108,28 @@ export function ModelsLanding({ initialModels, initialTotal, initialCity }: Mode
   }, [city, offset, initialCity, loadCatalog, debouncedFilters, filtersKey]);
 
   useEffect(() => {
-    if (!mobileFiltersOpen) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setMobileFiltersOpen(false); };
+    if (!filtersOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setFiltersOpen(false); };
     document.addEventListener('keydown', onKey);
     document.body.style.overflow = 'hidden';
     return () => {
       document.removeEventListener('keydown', onKey);
       document.body.style.overflow = '';
     };
-  }, [mobileFiltersOpen]);
+  }, [filtersOpen]);
+
+  // Кнопка «Фильтры» живёт в фиксированной шапке (и на внутренних страницах ведёт на /?filters=1#catalog).
+  useEffect(() => {
+    const open = () => setFiltersOpen(true);
+    window.addEventListener(OPEN_CATALOG_FILTERS_EVENT, open);
+    if (new URLSearchParams(window.location.search).get('filters') === '1') {
+      setFiltersOpen(true);
+      const url = new URL(window.location.href);
+      url.searchParams.delete('filters');
+      window.history.replaceState(window.history.state, '', url);
+    }
+    return () => window.removeEventListener(OPEN_CATALOG_FILTERS_EVENT, open);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -146,6 +157,10 @@ export function ModelsLanding({ initialModels, initialTotal, initialCity }: Mode
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const activeFilterCount = countActiveFilters(filters);
 
+  useEffect(() => {
+    publishCatalogFiltersCount(activeFilterCount);
+  }, [activeFilterCount]);
+
   const goToPage = (page: number) => {
     const nextOffset = Math.max(0, (page - 1) * PAGE_SIZE);
     setOffset(nextOffset);
@@ -169,152 +184,121 @@ export function ModelsLanding({ initialModels, initialTotal, initialCity }: Mode
                   ? 'Загружаем анкеты…'
                   : total > 0
                     ? `${total} ${pluralModels(total)} · фотографии, параметры и программы в каждой анкете.`
-                    : 'Выберите город или настройте фильтры, чтобы найти анкету.'}
+                    : 'Выберите город в шапке или настройте фильтры, чтобы найти анкету.'}
               </p>
             </div>
           </div>
-
-          <CitySwitcher
-            variant="page"
-            defaultCity={initialCity}
-            syncUrl
-            allowAll
-            className="mt-4 md:mt-5"
-          />
         </div>
       </section>
 
       <section ref={gridRef} id="catalog" className="mx-auto max-w-[1280px] scroll-mt-28 px-4 py-6 md:px-8 md:py-8" aria-label="Анкеты моделей">
-        {/* Мобильная панель: кнопка фильтров + сортировка */}
-        <div className="mb-4 flex items-center gap-2 lg:hidden">
-          <button
-            type="button"
-            onClick={() => setMobileFiltersOpen(true)}
-            className="pub-border pub-pill pub-text inline-flex h-10 shrink-0 items-center gap-2 rounded-full border px-4 font-body text-sm font-medium"
-            aria-expanded={mobileFiltersOpen}
-          >
-            <SlidersHorizontal className="pub-gold h-4 w-4" strokeWidth={2} aria-hidden />
-            Фильтры
-            {activeFilterCount > 0 ? (
-              <span className="flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-[#d4af37] px-1 text-[10px] font-bold text-black">
-                {activeFilterCount}
-              </span>
-            ) : null}
-          </button>
-          <div className="min-w-0 flex-1">
-            <SelectDropdown
-              size="md"
-              value={filters.sort}
-              onChange={(sort) => setFilters((f) => ({ ...f, sort: sort as CatalogFilterState['sort'] }))}
-              options={CATALOG_SORTS.map((s) => ({ value: s.value, label: s.label }))}
-            />
+        {activeFilterCount > 0 ? (
+          <div className="mb-4 flex items-center">
+            <button
+              type="button"
+              onClick={() => setFilters(DEFAULT_CATALOG_FILTERS)}
+              className="pub-border pub-pill pub-text-2 inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 font-body text-xs transition-colors hover:text-[#d4af37]"
+            >
+              <RotateCcw className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
+              Сбросить фильтры ({activeFilterCount})
+            </button>
           </div>
-        </div>
+        ) : null}
 
-        <div className="grid gap-5 lg:grid-cols-[236px_minmax(0,1fr)] xl:grid-cols-[250px_minmax(0,1fr)] xl:gap-6">
-          <CatalogFiltersPanel
-            value={filters}
-            onChange={setFilters}
-            resultCount={total}
-            loading={loading}
-            programs={programs}
-          />
-
-          <div className="min-w-0">
-            {showPromoted && promoted.length > 0 ? (
-              <section className="mb-6 rounded-2xl border border-[#d4af37]/25 bg-[#d4af37]/[0.04] p-4" aria-label="Продвигаемые анкеты">
-                <div className="mb-3 flex items-center justify-between gap-2">
-                  <h2 className="pub-text font-display text-sm font-semibold">
-                    Продвигаемые анкеты<span className="pub-gold"> · Топ</span>
-                  </h2>
-                  <span className="pub-text-faint font-body text-xs">Приоритетное размещение</span>
-                </div>
-                <div className="grid grid-cols-2 gap-3 min-[560px]:grid-cols-3 md:gap-4 xl:grid-cols-4">
-                  {promoted.map((model) => (
-                    <CatalogModelCard key={`promoted-${model.id}`} model={model} />
-                  ))}
-                </div>
-              </section>
-            ) : null}
-
-            {loading && models.length === 0 ? (
-              <div className="grid grid-cols-2 gap-3 min-[560px]:grid-cols-3 md:gap-4 xl:grid-cols-4">
-                {Array.from({ length: 8 }).map((_, i) => (
-                  <div key={i} className="h-[380px] animate-pulse rounded-[20px] pub-card">
-                    <div className="h-[46px]" />
-                    <div className="mx-0 h-[250px] pub-surface-2" />
-                  </div>
+        <div className="min-w-0">
+          {showPromoted && promoted.length > 0 ? (
+            <section className="mb-6 rounded-2xl border border-[#d4af37]/25 bg-[#d4af37]/[0.04] p-4" aria-label="Продвигаемые анкеты">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <h2 className="pub-text font-display text-sm font-semibold">
+                  Продвигаемые анкеты<span className="pub-gold"> · Топ</span>
+                </h2>
+                <span className="pub-text-faint font-body text-xs">Приоритетное размещение</span>
+              </div>
+              <div className="grid grid-cols-2 gap-3 min-[560px]:grid-cols-3 md:gap-4 lg:grid-cols-4">
+                {promoted.map((model) => (
+                  <CatalogModelCard key={`promoted-${model.id}`} model={model} />
                 ))}
               </div>
-            ) : error ? (
-              <div className="pub-card rounded-2xl py-16 text-center">
-                <p className="font-body text-sm text-amber-600 dark:text-amber-200">{error}</p>
-              </div>
-            ) : models.length === 0 ? (
-              <div className="pub-card rounded-2xl px-6 py-16 text-center">
-                <h2 className="pub-text font-display text-xl font-semibold">
-                  {activeFilterCount > 0 ? 'По выбранным фильтрам ничего не найдено' : `В городе ${city || 'выбранном городе'} пока нет анкет`}
-                </h2>
-                <p className="pub-text-muted mx-auto mt-3 max-w-md font-body text-sm leading-relaxed">
-                  {activeFilterCount > 0
-                    ? 'Попробуйте расширить диапазон параметров или сбросить фильтры.'
-                    : 'Мы добавляем новые профили. Попробуйте выбрать другой город или посмотреть весь каталог.'}
-                </p>
-                <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-                  {activeFilterCount > 0 ? (
-                    <button
-                      type="button"
-                      onClick={() => setFilters(DEFAULT_CATALOG_FILTERS)}
-                      className="pub-btn-primary !rounded-full !px-5 !py-2.5 !text-sm"
-                    >
-                      Сбросить фильтры
-                    </button>
-                  ) : null}
+            </section>
+          ) : null}
+
+          {loading && models.length === 0 ? (
+            <div className="grid grid-cols-2 gap-3 min-[560px]:grid-cols-3 md:gap-4 lg:grid-cols-4 xl:grid-cols-5">
+              {Array.from({ length: 10 }).map((_, i) => (
+                <div key={i} className="h-[380px] animate-pulse rounded-[20px] pub-card">
+                  <div className="h-[46px]" />
+                  <div className="mx-0 h-[250px] pub-surface-2" />
+                </div>
+              ))}
+            </div>
+          ) : error ? (
+            <div className="pub-card rounded-2xl py-16 text-center">
+              <p className="font-body text-sm text-amber-600 dark:text-amber-200">{error}</p>
+            </div>
+          ) : models.length === 0 ? (
+            <div className="pub-card rounded-2xl px-6 py-16 text-center">
+              <h2 className="pub-text font-display text-xl font-semibold">
+                {activeFilterCount > 0 ? 'По выбранным фильтрам ничего не найдено' : `В городе ${city || 'выбранном городе'} пока нет анкет`}
+              </h2>
+              <p className="pub-text-muted mx-auto mt-3 max-w-md font-body text-sm leading-relaxed">
+                {activeFilterCount > 0
+                  ? 'Попробуйте расширить диапазон параметров или сбросить фильтры.'
+                  : 'Мы добавляем новые профили. Попробуйте выбрать другой город в шапке или посмотреть весь каталог.'}
+              </p>
+              <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+                {activeFilterCount > 0 ? (
                   <button
                     type="button"
-                    onClick={() => setCity('')}
-                    className="pub-btn-secondary !rounded-full !px-5 !py-2.5 !text-sm"
+                    onClick={() => setFilters(DEFAULT_CATALOG_FILTERS)}
+                    className="pub-btn-primary !rounded-full !px-5 !py-2.5 !text-sm"
                   >
-                    Показать все города
+                    Сбросить фильтры
                   </button>
-                </div>
-              </div>
-            ) : (
-              <>
-                <div className={`grid grid-cols-2 gap-3 min-[560px]:grid-cols-3 md:gap-4 xl:grid-cols-4 ${loading ? 'opacity-60 transition-opacity' : 'transition-opacity'}`}>
-                  {models.map((model) => {
-                    const role = user?.role;
-                    const canEdit = Boolean(
-                      user &&
-                        (role === 'admin' ||
-                          role === 'moderator' ||
-                          (role === 'model' && model.userId === user.id) ||
-                          (role === 'manager' && model.managerId === user.id) ||
-                          (role === 'employee' && user.employeeAccess?.canEditModels)),
-                    );
-                    const editHref = role === 'model' ? '/model/profile' : `/dashboard/models/${model.id}/edit`;
-                    return <CatalogModelCard key={model.id} model={model} canEdit={canEdit} editHref={editHref} />;
-                  })}
-                </div>
-
-                {totalPages > 1 ? (
-                  <CatalogPagination page={currentPage} totalPages={totalPages} onPageChange={goToPage} />
                 ) : null}
-              </>
-            )}
-          </div>
+                <button
+                  type="button"
+                  onClick={() => setCity('')}
+                  className="pub-btn-secondary !rounded-full !px-5 !py-2.5 !text-sm"
+                >
+                  Показать все города
+                </button>
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className={`grid grid-cols-2 gap-3 min-[560px]:grid-cols-3 md:gap-4 lg:grid-cols-4 xl:grid-cols-5 ${loading ? 'opacity-60 transition-opacity' : 'transition-opacity'}`}>
+                {models.map((model) => {
+                  const role = user?.role;
+                  const canEdit = Boolean(
+                    user &&
+                      (role === 'admin' ||
+                        role === 'moderator' ||
+                        (role === 'model' && model.userId === user.id) ||
+                        (role === 'manager' && model.managerId === user.id) ||
+                        (role === 'employee' && user.employeeAccess?.canEditModels)),
+                  );
+                  const editHref = role === 'model' ? '/model/profile' : `/dashboard/models/${model.id}/edit`;
+                  return <CatalogModelCard key={model.id} model={model} canEdit={canEdit} editHref={editHref} />;
+                })}
+              </div>
+
+              {totalPages > 1 ? (
+                <CatalogPagination page={currentPage} totalPages={totalPages} onPageChange={goToPage} />
+              ) : null}
+            </>
+          )}
         </div>
       </section>
 
-      {mobileFiltersOpen ? (
+      {filtersOpen ? (
         <CatalogFiltersPanel
-          mobile
+          drawer
           value={filters}
           onChange={setFilters}
           resultCount={total}
           loading={loading}
           programs={programs}
-          onClose={() => setMobileFiltersOpen(false)}
+          onClose={() => setFiltersOpen(false)}
         />
       ) : null}
     </div>

@@ -3,12 +3,23 @@
  */
 import { findButtonByText, installClipboardSpy, waitFor } from '../api';
 import { ensurePublishedModelA } from '../fixtures';
-import type { QaStep } from '../types';
+import type { QaRunnerContext, QaStep } from '../types';
 
-function desktopPanel(doc: Document): HTMLElement {
-  const el = doc.querySelector<HTMLElement>('aside[aria-label="Фильтры каталога"]');
-  if (!el) throw new Error('Панель фильтров не найдена');
-  return el;
+function isVisible(el: HTMLElement | null | undefined): el is HTMLElement {
+  return !!el && el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().height > 0;
+}
+
+function visibleCityTrigger(doc: Document): HTMLElement | null {
+  return Array.from(doc.querySelectorAll<HTMLElement>('[data-qa-city-trigger]')).find(isVisible) ?? null;
+}
+
+async function openFiltersDrawer(ctx: QaRunnerContext): Promise<HTMLElement> {
+  const existing = ctx.frameDoc().querySelector<HTMLElement>('[role="dialog"][aria-label="Фильтры каталога"]');
+  if (existing) return existing;
+  const trigger = Array.from(ctx.frameDoc().querySelectorAll<HTMLElement>('[data-qa-open-filters]')).find(isVisible);
+  if (!trigger) throw new Error('Кнопка фильтров в шапке не найдена');
+  await ctx.click(trigger);
+  return waitFor(() => ctx.frameDoc().querySelector<HTMLElement>('[role="dialog"][aria-label="Фильтры каталога"]'), { label: 'дравер фильтров' });
 }
 
 function catalogCards(doc: Document): HTMLAnchorElement[] {
@@ -26,18 +37,23 @@ export const guestSteps: QaStep[] = [
     async run(ctx) {
       const { slug } = await ensurePublishedModelA(ctx);
       const doc = await ctx.navigate('/');
-      await waitFor(() => desktopPanel(doc), { label: 'панель фильтров' });
-      const group = doc.querySelector('[role="group"][aria-label="Выбор города"]')!;
-      const cities = ['Все города', 'Москва', 'Санкт-Петербург', 'Сочи'];
-      for (const label of cities) {
-        const btn = Array.from(group.querySelectorAll('button')).find((b) => b.textContent?.includes(label))!;
-        await ctx.click(btn);
-        await waitFor(() => btn.getAttribute('aria-pressed') === 'true', { label: `город ${label}` });
-        await ctx.sleep(350);
+      await waitFor(() => visibleCityTrigger(doc), { label: 'селектор города в шапке' });
+      const cities: { label: string; value: string; short: string }[] = [
+        { label: 'Все города', value: 'all', short: 'Все города' },
+        { label: 'Москва', value: 'Москва', short: 'Москва' },
+        { label: 'Санкт-Петербург', value: 'Санкт-Петербург', short: 'Петербург' },
+        { label: 'Сочи', value: 'Сочи', short: 'Сочи' },
+      ];
+      for (const { label, value, short } of cities) {
+        await ctx.click(visibleCityTrigger(doc)!);
+        const opt = await waitFor(
+          () => doc.querySelector<HTMLElement>(`[role="listbox"][aria-label="Город"] [role="option"][data-city="${value}"]`),
+          { label: `опция города ${label}` },
+        );
+        await ctx.click(opt);
+        await waitFor(() => visibleCityTrigger(doc)?.textContent?.includes(short) ?? false, { label: `город ${label} выбран` });
+        await ctx.sleep(250);
       }
-      const sochiBtn = Array.from(group.querySelectorAll('button')).find((b) => b.textContent?.includes('Сочи'))!;
-      await ctx.click(sochiBtn);
-      await waitFor(() => sochiBtn.getAttribute('aria-pressed') === 'true', { label: 'Сочи активен' });
 
       const api = await ctx.request('GET', `/models?city=${encodeURIComponent('Сочи')}&limit=1`);
       const totalHeader = Number(api.headers.get('x-total-count'));
@@ -47,9 +63,8 @@ export const guestSteps: QaStep[] = [
       await ctx.navigate('/?city=' + encodeURIComponent('Сочи'));
       const docBack = ctx.frameDoc();
       await waitFor(() => {
-        const g = docBack.querySelector('[role="group"][aria-label="Выбор города"]');
-        const active = g?.querySelector('button[aria-pressed="true"]');
-        return active?.textContent?.includes('Сочи') ? active : null;
+        const trigger = visibleCityTrigger(docBack);
+        return trigger?.textContent?.includes('Сочи') ? trigger : null;
       }, { label: 'Сочи сохранён после возврата' });
       ctx.log(`Счётчик API для Сочи: ${totalHeader}`, 'ok');
     },
@@ -62,7 +77,7 @@ export const guestSteps: QaStep[] = [
     async run(ctx) {
       const { profileId } = await ensurePublishedModelA(ctx);
       const doc = await ctx.navigate('/');
-      const panel = await waitFor(() => desktopPanel(doc), { label: 'панель фильтров' });
+      const panel = await openFiltersDrawer(ctx);
       await waitFor(() => catalogCards(doc).length > 0, { label: 'карточки каталога' });
 
       // Поиск по имени (несуществующее → пустое состояние → сброс)
@@ -286,10 +301,10 @@ export const guestSteps: QaStep[] = [
         await waitFor(() => doc.body.textContent?.includes('Модели'), { label: 'главная на мобиле' });
         const overflow = doc.documentElement.scrollWidth - doc.documentElement.clientWidth;
         ctx.assert(overflow <= 2, `Горизонтальный скролл на 390px: +${overflow}px`);
-        const btn = Array.from(doc.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.trim().startsWith('Фильтры'));
-        ctx.assert(!!btn, 'Нет кнопки «Фильтры» на мобиле');
+        const btn = Array.from(doc.querySelectorAll<HTMLButtonElement>('[data-qa-open-filters]')).find(isVisible);
+        ctx.assert(!!btn, 'Нет кнопки «Фильтры» в мобильной шапке');
         await ctx.click(btn!);
-        const dialog = await waitFor(() => doc.querySelector('[role="dialog"][aria-label="Фильтры каталога"]'), { label: 'bottom-sheet фильтров' });
+        const dialog = await waitFor(() => doc.querySelector<HTMLElement>('[role="dialog"][aria-label="Фильтры каталога"]'), { label: 'bottom-sheet фильтров' });
         ctx.assert(dialog.className.includes('fixed'), 'Панель фильтров не является фиксированным bottom-sheet');
         await ctx.click(dialog.querySelector('button[aria-label="Закрыть фильтры"]')!);
       } finally {
