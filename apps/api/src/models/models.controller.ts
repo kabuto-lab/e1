@@ -157,18 +157,30 @@ export class ModelsController {
   }
 
   @Get('promoted')
-  @ApiOperation({ summary: 'Продвигаемые анкеты для блока на главной (активный буст «Главная + частные»)' })
+  @ApiOperation({ summary: 'Все продвигаемые анкеты для блока на главной (FIFO по времени оплаты буста)' })
   @ApiQuery({ name: 'city', required: false, type: String })
-  @ApiQuery({ name: 'limit', required: false, type: Number })
+  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'До 24 анкет, по умолчанию 24' })
   async getPromoted(
     @Query('city') city: string | undefined,
     @Query('limit') limit: string | undefined,
   ): Promise<CatalogModelProfile[]> {
     const profiles = await this.modelsService.findPromotedPublic(
       city?.trim() || undefined,
-      Math.min(24, Math.max(1, parseInt(limit ?? '', 10) || 8)),
+      Math.min(24, Math.max(1, parseInt(limit ?? '', 10) || 24)),
     );
     return this.withMedia(profiles, true);
+  }
+
+  @Get('public/batch')
+  @ApiOperation({ summary: 'Пакетная выдача публичных анкет по slug (для гостевого избранного)' })
+  @ApiQuery({ name: 'slugs', required: true, type: String, description: 'До 50 slug через запятую' })
+  async getPublicBatch(@Query('slugs') slugsParam: string): Promise<CatalogModelProfile[]> {
+    const slugs = Array.from(new Set(
+      String(slugsParam ?? '').split(',').map((s) => s.trim()).filter(Boolean),
+    )).slice(0, 50);
+    if (slugs.length === 0) return [];
+    const profiles = await this.modelsService.findBySlugsPublic(slugs);
+    return this.withMedia(profiles);
   }
 
   @Get()

@@ -283,17 +283,18 @@ export class ModelsService {
     const found = await this.db
       .select()
       .from(modelProfiles)
-      .where(
-        and(
-          eq(modelProfiles.slug, slug),
-          eq(modelProfiles.isPublished, true),
-          eq(modelProfiles.verificationStatus, 'verified'),
-          sql`NOT EXISTS (SELECT 1 FROM ${users} WHERE ${users.id} = ${modelProfiles.userId} AND ${users.status} IN ('blacklisted', 'suspended'))`,
-          this.activePlacementCondition(),
-        ),
-      )
+      .where(and(eq(modelProfiles.slug, slug), ...this.publicVisibilityConditions()))
       .limit(1);
     return found[0] || null;
+  }
+
+  /** Пакетная выдача публичных анкет по slug (те же правила видимости, что и у findBySlugPublic). */
+  async findBySlugsPublic(slugs: string[]): Promise<ModelProfile[]> {
+    if (slugs.length === 0) return [];
+    return this.db
+      .select()
+      .from(modelProfiles)
+      .where(and(inArray(modelProfiles.slug, slugs), ...this.publicVisibilityConditions()));
   }
 
   /** Анкета видна публично только при наличии оплаченного окна, включающего текущий момент (E2). */
@@ -305,6 +306,15 @@ export class ModelsService {
   private activeBoostCondition(tier?: 'catalog' | 'home') {
     const tierFilter = tier ? sql`AND ${modelBoosts.tier} = ${tier}` : sql``;
     return sql`EXISTS (SELECT 1 FROM ${modelBoosts} WHERE ${modelBoosts.modelProfileId} = ${modelProfiles.id} AND ${modelBoosts.startsAt} <= now() AND ${modelBoosts.endsAt} > now() ${tierFilter})`;
+  }
+
+  /**
+   * Начало самого раннего активного буста (FIFO-очередь: кто первый оплатил, тот и выше).
+   * У анкет без активного буста значение NULL — при ASC NULLS LAST они идут после продвигаемых.
+   */
+  private minActiveBoostStartsAt(tier?: 'catalog' | 'home') {
+    const tierFilter = tier ? sql`AND ${modelBoosts.tier} = ${tier}` : sql``;
+    return sql`(SELECT min(${modelBoosts.startsAt}) FROM ${modelBoosts} WHERE ${modelBoosts.modelProfileId} = ${modelProfiles.id} AND ${modelBoosts.startsAt} <= now() AND ${modelBoosts.endsAt} > now() ${tierFilter})`;
   }
 
   /** Базовая опубликованная и верифицированная анкета владельца с активным аккаунтом и оплаченным показом. */
@@ -385,10 +395,12 @@ export class ModelsService {
     }
 
     if (filters?.hasVideoOnly) {
+      // Верификационные ролики — не публичное видео анкеты, в фильтр «Только с видео» не входят.
       conditions.push(sql`EXISTS (
         SELECT 1 FROM ${mediaFiles}
         WHERE ${mediaFiles.modelId} = ${modelProfiles.id}
           AND ${mediaFiles.fileType} = 'video'
+          AND (${mediaFiles.albumCategory} IS NULL OR ${mediaFiles.albumCategory} NOT IN ('verified', 'verification_video'))
           AND ${mediaFiles.moderationStatus} = 'approved'
           AND ${mediaFiles.isPublicVisible} IS NOT FALSE
       )`);
@@ -473,8 +485,14 @@ export class ModelsService {
     }
 
     const secondaryOrder = rawOrder ?? orderFunc(orderByColumn);
+    // FIFO-очередь продвижения: внутри бустнутых первым идёт тот, кто раньше оплатил буст.
     const orderings = boostFirst
-      ? [desc(this.activeBoostCondition()), secondaryOrder, desc(modelProfiles.createdAt)]
+      ? [
+          desc(this.activeBoostCondition()),
+          sql`${this.minActiveBoostStartsAt()} ASC NULLS LAST`,
+          secondaryOrder,
+          desc(modelProfiles.createdAt),
+        ]
       : [secondaryOrder];
 
     return await qb
@@ -483,8 +501,8 @@ export class ModelsService {
       .offset(offset);
   }
 
-  /** Продвигаемые анкеты для блока на главной (активный буст «Главная + частные» + оплаченный показ). */
-  async findPromotedPublic(city?: string, limit = 8): Promise<ModelProfile[]> {
+  /** Продвигаемые анкеты для блока на главной (все активные бусты «Главная + частные» по очереди оплаты). */
+  async findPromotedPublic(city?: string, limit = 24): Promise<ModelProfile[]> {
     const conditions = [
       ...this.publicVisibilityConditions(),
       this.activeBoostCondition('home'),
@@ -497,7 +515,7 @@ export class ModelsService {
       .select()
       .from(modelProfiles)
       .where(and(...conditions))
-      .orderBy(desc(modelProfiles.createdAt))
+      .orderBy(sql`${this.minActiveBoostStartsAt('home')} ASC NULLS LAST`, asc(modelProfiles.createdAt))
       .limit(Math.min(24, Math.max(1, limit)));
   }
 

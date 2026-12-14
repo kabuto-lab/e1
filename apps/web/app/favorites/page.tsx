@@ -30,13 +30,26 @@ interface FavoriteCardItem {
   modelId?: string;
 }
 
-async function fetchPublicModelBrief(slug: string): Promise<{ id: string; displayName: string; mainPhotoUrl: string | null; rateHourly?: string | number | null; physicalAttributes?: { city?: string } | null } | null> {
+interface PublicModelBrief {
+  id: string;
+  slug: string;
+  displayName: string;
+  mainPhotoUrl: string | null;
+  rateHourly?: string | number | null;
+  physicalAttributes?: { city?: string } | null;
+}
+
+/** Пакетная загрузка анкет избранного одним запросом вместо N обращений к /models/:slug. */
+async function fetchPublicModelBriefs(slugs: string[]): Promise<Map<string, PublicModelBrief>> {
+  const unique = Array.from(new Set(slugs.filter(Boolean))).slice(0, 50);
+  if (unique.length === 0) return new Map();
   try {
-    const res = await fetch(apiUrl(`/models/${encodeURIComponent(slug)}`), { cache: 'no-store' });
-    if (!res.ok) return null;
-    return await res.json();
+    const res = await fetch(apiUrl(`/models/public/batch?slugs=${encodeURIComponent(unique.join(','))}`), { cache: 'no-store' });
+    if (!res.ok) return new Map();
+    const rows = (await res.json()) as PublicModelBrief[];
+    return new Map(rows.map((row) => [row.slug, row]));
   } catch {
-    return null;
+    return new Map();
   }
 }
 
@@ -50,14 +63,16 @@ export default function FavoritesPage() {
     if (authLoading) return;
     setLoading(true);
     try {
+      const local = getFavoriteModels();
+      const briefs = await fetchPublicModelBriefs(local.map((fav) => fav.slug));
+
       if (isClient) {
         // Переносим лайки, поставленные гостем до входа, в серверное избранное клиента.
-        const local = getFavoriteModels();
         if (local.length > 0) {
           const syncedSlugs: string[] = [];
           for (const fav of local) {
             try {
-              const modelId = fav.modelId ?? (await fetchPublicModelBrief(fav.slug))?.id;
+              const modelId = fav.modelId ?? briefs.get(fav.slug)?.id;
               if (!modelId) continue;
               await api.addServerFavorite(modelId);
               syncedSlugs.push(fav.slug);
@@ -77,9 +92,8 @@ export default function FavoritesPage() {
         return;
       }
 
-      const local = getFavoriteModels();
-      const resolved = await Promise.all(local.map(async (fav): Promise<FavoriteCardItem | null> => {
-        const brief = await fetchPublicModelBrief(fav.slug);
+      const resolved = local.map((fav): FavoriteCardItem | null => {
+        const brief = briefs.get(fav.slug);
         if (!brief) return null;
         return {
           key: fav.slug,
@@ -90,7 +104,7 @@ export default function FavoritesPage() {
           city: brief.physicalAttributes?.city ?? null,
           modelId: brief.id,
         };
-      }));
+      });
       setItems(resolved.filter((x): x is FavoriteCardItem => x !== null));
     } finally {
       setLoading(false);

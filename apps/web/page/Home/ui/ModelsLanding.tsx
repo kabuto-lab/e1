@@ -139,7 +139,8 @@ export function ModelsLanding({ initialModels, initialTotal, initialCity }: Mode
     return () => { cancelled = true; };
   }, []);
 
-  // Блок «Продвигаемые анкеты» (E3) — только на чистой выдаче первой страницы без фильтров.
+  // Блок «Топ анкеты» — все продвигаемые города (до 24) в порядке очереди оплаты буста.
+  // Показывается только на чистой выдаче первой страницы без фильтров.
   const showPromoted = offset === 0 && !hasActiveFilters(debouncedFilters);
   useEffect(() => {
     if (!showPromoted) {
@@ -147,7 +148,7 @@ export function ModelsLanding({ initialModels, initialTotal, initialCity }: Mode
       return;
     }
     let cancelled = false;
-    api.getPromotedModels(city || undefined, 3)
+    api.getPromotedModels(city || undefined, 24)
       .then((items) => { if (!cancelled) setPromoted(items as unknown as CatalogCardModel[]); })
       .catch(() => { if (!cancelled) setPromoted([]); });
     return () => { cancelled = true; };

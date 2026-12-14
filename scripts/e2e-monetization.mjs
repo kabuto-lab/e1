@@ -273,6 +273,10 @@ async function main() {
   ok(profilePage.status === 200 && !('contactPhone' in (profilePage.data ?? {})) && !('reviews' in (profilePage.data ?? {})),
     'публичная анкета 200, без открытого телефона и отзывов');
 
+  const batch = await req('GET', `/models/public/batch?slugs=${encodeURIComponent(`${upd.data.slug},${upd.data.slug},missing-slug`)}`);
+  ok(batch.status === 200 && batch.data?.length === 1 && batch.data[0]?.id === profileId && !('contactPhone' in batch.data[0]),
+    'GET /models/public/batch дедуплицирует slug и возвращает только публичные поля');
+
   for (const [method, path] of [
     ['POST', '/bookings'],
     ['GET', '/bookings'],

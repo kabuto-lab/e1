@@ -22,6 +22,26 @@ try {
   // Некорректный URL в env — просто не добавляем паттерн, остальной конфиг не ломаем.
 }
 
+/**
+ * Dev-прокси /api/* → Nest. Явный API_PROXY_UPSTREAM имеет приоритет; иначе берём PORT
+ * из корневого .env монорепо (Next читает только apps/web/.env*), чтобы локальный
+ * `npm run dev:apps` не проксировал запросы на чужой сервис на :3000.
+ */
+function resolveDevApiUpstream() {
+  if (process.env.API_PROXY_UPSTREAM?.trim()) {
+    return process.env.API_PROXY_UPSTREAM.trim().replace(/\/$/, '');
+  }
+  try {
+    const fs = require('fs');
+    const rootEnv = fs.readFileSync(path.join(__dirname, '../../.env'), 'utf8');
+    const match = rootEnv.match(/^(?:API_PORT|PORT)\s*=\s*["']?(\d+)["']?\s*(?:#.*)?$/m);
+    if (match) return `http://127.0.0.1:${match[1]}`;
+  } catch {
+    // Корневого .env нет — используем стандартный порт Nest по умолчанию.
+  }
+  return 'http://127.0.0.1:3000';
+}
+
 const nextConfig = {
   reactStrictMode: true,
   // Линт запускается отдельно (npm run lint); сборку/деплой он не блокирует, как и до появления eslint.config.mjs.
@@ -93,7 +113,7 @@ const nextConfig = {
     if (process.env.VERCEL === '1') {
       return imageProxies;
     }
-    const upstream = (process.env.API_PROXY_UPSTREAM || 'http://127.0.0.1:3000').replace(/\/$/, '');
+    const upstream = resolveDevApiUpstream();
     // afterFiles: сначала срабатывают явные Route Handlers (app/api/.../route.ts), остальное /api/* — на Nest.
     // beforeFiles для /api/* перехватывал бы всё до файловой системы и ломал app/api/contact/message.
     return {

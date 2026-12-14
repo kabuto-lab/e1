@@ -230,4 +230,53 @@ describe('Catalog filters — controller parsing and service SQL', () => {
     expect(boundValues).toContain('home');
     expect(boundValues).toContain('Москва');
   });
+
+  it('hasVideoOnly excludes verification videos; boost ordering is FIFO (earliest paid first)', async () => {
+    let capturedWhere: unknown;
+    let catalogOrders: unknown[] = [];
+    let promotedOrders: unknown[] = [];
+    const chain: any = {
+      from: () => chain,
+      where: (w: unknown) => { capturedWhere = w; return chain; },
+      orderBy: (...o: unknown[]) => { catalogOrders = o; return chain; },
+      limit: () => chain,
+      offset: () => Promise.resolve([]),
+    };
+    const db = { select: () => chain };
+    const service = new ModelsService(db as any, {} as any, {} as any);
+
+    await service.getCatalog({ hasVideoOnly: true });
+    const whereSql = sqlText(capturedWhere);
+    expect(whereSql).toContain('verification_video');
+    expect(whereSql).toContain('verified');
+    expect(catalogOrders[0]).toBeDefined();
+    expect(sqlText(catalogOrders[1])).toContain('min(');
+    expect(sqlText(catalogOrders[1])).toContain('ASC NULLS LAST');
+
+    chain.limit = () => Promise.resolve([]);
+    chain.orderBy = (...o: unknown[]) => { promotedOrders = o; return chain; };
+    await service.findPromotedPublic(undefined, 24);
+    expect(sqlText(promotedOrders[0])).toContain('min(');
+    expect(sqlText(promotedOrders[0])).toContain('ASC NULLS LAST');
+  });
+
+  it('getPublicBatch deduplicates, trims slugs, caps at 50 and returns [] for empty input', async () => {
+    const modelsService = {
+      findBySlugsPublic: jest.fn().mockResolvedValue([{ id: 'm1', slug: 'anna' }]),
+    };
+    const mediaService = { getPublicMediaForModels: jest.fn().mockResolvedValue({}) };
+    const controller = new ModelsController(modelsService as any, mediaService as any, {} as any, {} as any, {} as any);
+
+    expect(await controller.getPublicBatch(' , ')).toEqual([]);
+    expect(modelsService.findBySlugsPublic).not.toHaveBeenCalled();
+
+    const result = await controller.getPublicBatch(' anna,anna, bella , ');
+    expect(modelsService.findBySlugsPublic).toHaveBeenCalledWith(['anna', 'bella']);
+    expect(result).toEqual([expect.objectContaining({ id: 'm1', slug: 'anna', media: [] })]);
+
+    const many = Array.from({ length: 60 }, (_, i) => `slug-${i}`).join(',');
+    await controller.getPublicBatch(many);
+    expect(modelsService.findBySlugsPublic).toHaveBeenLastCalledWith(expect.arrayContaining(['slug-0', 'slug-49']));
+    expect(modelsService.findBySlugsPublic.mock.calls.at(-1)?.[0]).toHaveLength(50);
+  });
 });

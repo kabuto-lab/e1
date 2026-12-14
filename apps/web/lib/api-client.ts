@@ -389,7 +389,7 @@ export const api = {
   },
 
   /** Продвигаемые анкеты для блока на главной (буст «Главная + частные»). */
-  async getPromotedModels(city?: string, limit = 8): Promise<Profile[]> {
+  async getPromotedModels(city?: string, limit = 24): Promise<Profile[]> {
     const params = new URLSearchParams({ limit: String(limit) });
     if (city) params.set('city', city);
     const response = await fetch(apiUrl(`/models/promoted?${params.toString()}`));
