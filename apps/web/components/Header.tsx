@@ -23,20 +23,20 @@ const MASSAGE_NAV = [
 
 function HeaderWarningStrip() {
   const items = [
-    { icon: Info, text: '18+ только для совершеннолетних пользователей' },
-    { icon: Info, text: 'только эротический массаж' },
-    { icon: Ban, text: 'интим-услуги запрещены' },
+    { icon: Info, text: <>18+ только для совершеннолетних<span className="max-md:hidden"> пользователей</span></>, key: '18+' },
+    { icon: Info, text: 'только эротический массаж', key: 'массаж' },
+    { icon: Ban, text: 'интим-услуги запрещены', key: 'запрет' },
   ];
   return (
     <div className="pub-header-strip pointer-events-auto h-[var(--site-header-strip)]">
-      <div className="mx-auto flex h-full max-w-[1280px] items-center gap-4 overflow-x-auto px-4 scrollbar-hide md:justify-center md:gap-8 md:px-8">
-        {items.map(({ icon: Icon, text }) => (
+      <div className="mx-auto grid h-full max-w-[1280px] grid-cols-3 items-center gap-1.5 px-2 md:flex md:justify-center md:gap-8 md:px-8">
+        {items.map(({ icon: Icon, text, key }) => (
           <span
-            key={text}
-            className="inline-flex shrink-0 items-center gap-1.5 font-body text-[9.5px] uppercase tracking-[0.05em] leading-none md:text-[10.5px]"
+            key={key}
+            className="inline-flex min-w-0 items-center justify-center gap-1 text-center font-body text-[8.5px] uppercase leading-[1.15] tracking-[0.02em] min-[390px]:text-[9px] md:gap-1.5 md:text-[10.5px] md:leading-none md:tracking-[0.05em]"
           >
-            <Icon className="h-3.5 w-3.5 shrink-0 opacity-90" strokeWidth={2} aria-hidden />
-            {text}
+            <Icon className="h-3 w-3 shrink-0 opacity-90 min-[390px]:h-3.5 min-[390px]:w-3.5" strokeWidth={2} aria-hidden />
+            <span>{text}</span>
           </span>
         ))}
       </div>
