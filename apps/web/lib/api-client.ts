@@ -1548,6 +1548,7 @@ export interface PlacementQuote {
   requestedCount: number;
   newSlotsCount: number;
   alreadyPaidCount: number;
+  creditKopecks: number;
   totalKopecks: number;
   balanceKopecks: number;
   enoughBalance: boolean;

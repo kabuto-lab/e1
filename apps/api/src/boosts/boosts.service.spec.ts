@@ -24,6 +24,7 @@ describe('computePlacementCoverageEnd', () => {
 function makeDb(options: {
   balanceKopecks?: number;
   slots?: Array<{ startsAt: Date; endsAt: Date }>;
+  activeBoosts?: Array<{ id: string; tier: 'catalog' | 'home'; startsAt: Date; endsAt: Date }>;
   verified?: boolean;
   published?: boolean;
   onDebit?: (amount: number) => void;
@@ -47,6 +48,7 @@ function makeDb(options: {
         chain.then = (resolve: (rows: unknown[]) => unknown) => {
           if (tableName === 'wallet_accounts') return Promise.resolve([{ userId: 'user-1', balanceKopecks: balance }]).then(resolve);
           if (tableName === 'model_placement_slots') return Promise.resolve(options.slots ?? []).then(resolve);
+          if (tableName === 'model_boosts') return Promise.resolve(options.activeBoosts ?? []).then(resolve);
           return Promise.resolve([]).then(resolve);
         };
         return chain;
@@ -139,5 +141,30 @@ describe('BoostsService', () => {
     await expect(service.purchase('user-1', { tier: 'home', hours: 12 })).rejects.toMatchObject({ status: 402 });
     await expect(service.purchase('user-1', { tier: 'vip' as any, hours: 3 })).rejects.toBeInstanceOf(BadRequestException);
     await expect(service.purchase('user-1', { tier: 'catalog', hours: 5 as any })).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('rejects duplicate active tier and catalog boost while home boost is active (400, no debit)', async () => {
+    const now = Date.now();
+    const debits: number[] = [];
+    const { service } = makeDb({
+      balanceKopecks: 500_000,
+      slots: activeSlot(),
+      activeBoosts: [{ id: 'b1', tier: 'home', startsAt: new Date(now - HOUR_MS), endsAt: new Date(now + 5 * HOUR_MS) }],
+      onDebit: (a) => debits.push(a),
+    });
+
+    await expect(service.purchase('user-1', { tier: 'home', hours: 3 })).rejects.toMatchObject({ status: 400 });
+    await expect(service.purchase('user-1', { tier: 'catalog', hours: 3 })).rejects.toMatchObject({ status: 400 });
+    expect(debits).toEqual([]);
+  });
+
+  it('rejects buying a second catalog boost while one is already active', async () => {
+    const now = Date.now();
+    const { service } = makeDb({
+      balanceKopecks: 500_000,
+      slots: activeSlot(),
+      activeBoosts: [{ id: 'b2', tier: 'catalog', startsAt: new Date(now - HOUR_MS), endsAt: new Date(now + 2 * HOUR_MS) }],
+    });
+    await expect(service.purchase('user-1', { tier: 'catalog', hours: 3 })).rejects.toMatchObject({ status: 400 });
   });
 });

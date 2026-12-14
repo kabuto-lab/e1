@@ -67,7 +67,7 @@ export const guestSteps: QaStep[] = [
       ctx.action('Перебираем города');
       const cities: { label: string; value: string; short: string }[] = [
         { label: 'Москва', value: 'Москва', short: 'Москва' },
-        { label: 'Санкт-Петербург', value: 'Санкт-Петербург', short: 'Петербург' },
+        { label: 'Санкт-Петербург', value: 'Санкт-Петербург', short: 'Питер' },
         { label: 'Сочи', value: 'Сочи', short: 'Сочи' },
       ];
       for (const { label, value, short } of cities) {

@@ -228,10 +228,23 @@ export async function ensurePublishedModelA(ctx: QaRunnerContext): Promise<{
   if (!placement.data?.isActiveNow) {
     const today = mskDateString(0);
     await topupWallet(ctx, session.accessToken, 500_000);
-    const buy = await ctx.request('POST', '/model/placement/purchase', {
+    let buy = await ctx.request('POST', '/model/placement/purchase', {
       token: session.accessToken,
       body: { kind: 'day', dates: [today] },
     });
+    if (buy.status === 400) {
+      // До конца суток < 4 часов: покупаем текущий час + завтрашние сутки (окно > 24 ч для бустов).
+      buy = await ctx.request('POST', '/model/placement/purchase', {
+        token: session.accessToken,
+        body: { kind: 'hour', hours: [new Date().toISOString()] },
+      });
+      if (buy.status === 200 || buy.status === 201) {
+        await ctx.request('POST', '/model/placement/purchase', {
+          token: session.accessToken,
+          body: { kind: 'day', dates: [mskDateString(1)] },
+        });
+      }
+    }
     if (buy.status !== 200 && buy.status !== 201) {
       throw new QaAssertionError(`Покупка размещения A: HTTP ${buy.status}`);
     }

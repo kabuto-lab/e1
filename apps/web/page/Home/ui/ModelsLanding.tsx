@@ -305,47 +305,55 @@ export function ModelsLanding({
         ) : null}
 
         <div className="min-w-0">
-          {/* 1. Свежачок: новые анкеты за последнюю неделю, один горизонтальный ряд */}
+          {/* 1. Свежачок: новые анкеты за 7 дней — отдельная редакционная полоса во всю ширину */}
           {isCleanCatalog && fresh.length > 0 ? (
-            <section className="mb-7" aria-label="Свежачок">
-              <div className="mb-3 flex items-center justify-between gap-3">
-                <h2 className="pub-text font-display text-lg font-semibold md:text-xl">Свежачок</h2>
-                <div className="hidden items-center gap-2 md:flex">
-                  <button
-                    type="button"
-                    onClick={() => scrollFresh(-1)}
-                    aria-label="Прокрутить «Свежачок» назад"
-                    className="pub-border pub-card pub-text-2 inline-flex h-9 w-9 items-center justify-center rounded-full border transition-colors hover:border-[#d4af37]/50 hover:text-[#d4af37]"
-                  >
-                    <ChevronLeft className="h-4.5 w-4.5" strokeWidth={2} aria-hidden />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => scrollFresh(1)}
-                    aria-label="Прокрутить «Свежачок» вперёд"
-                    className="pub-border pub-card pub-text-2 inline-flex h-9 w-9 items-center justify-center rounded-full border transition-colors hover:border-[#d4af37]/50 hover:text-[#d4af37]"
-                  >
-                    <ChevronRight className="h-4.5 w-4.5" strokeWidth={2} aria-hidden />
-                  </button>
-                </div>
-              </div>
-              <div
-                ref={freshTrackRef}
-                className="-mt-2 flex snap-x snap-mandatory gap-3 overflow-x-auto px-0.5 pb-2 pt-2 [-ms-overflow-style:none] [scrollbar-width:none] md:gap-4 [&::-webkit-scrollbar]:hidden"
-              >
-                {fresh.map((model) => (
-                  <div key={`fresh-${model.id}`} data-fresh-card className="w-[152px] shrink-0 snap-start min-[420px]:w-[168px] md:w-[184px]">
-                    <CatalogModelCard model={model} />
+            <section
+              className="relative left-1/2 mb-6 w-screen -translate-x-1/2 border-y border-[#d4af37]/15 bg-[#f3ede3] py-5 md:py-6 dark:bg-[#151310]"
+              aria-label="Свежачок"
+            >
+              <div className="mx-auto max-w-[1080px] md:px-8">
+                <div className="flex items-center justify-between gap-3 px-4 md:px-0">
+                  <div className="flex items-baseline gap-2.5">
+                    <h2 className="pub-text font-display text-lg font-semibold md:text-xl">Свежачок</h2>
+                    <span className="pub-text-muted font-body text-xs tabular-nums">{fresh.length}</span>
                   </div>
-                ))}
+                  <div className="hidden items-center gap-2 md:flex">
+                    <button
+                      type="button"
+                      onClick={() => scrollFresh(-1)}
+                      aria-label="Прокрутить «Свежачок» назад"
+                      className="pub-border pub-surface pub-text-2 inline-flex h-9 w-9 items-center justify-center rounded-full border transition-colors hover:border-[#d4af37]/50 hover:text-[#d4af37]"
+                    >
+                      <ChevronLeft className="h-4 w-4" strokeWidth={2} aria-hidden />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => scrollFresh(1)}
+                      aria-label="Прокрутить «Свежачок» вперёд"
+                      className="pub-border pub-surface pub-text-2 inline-flex h-9 w-9 items-center justify-center rounded-full border transition-colors hover:border-[#d4af37]/50 hover:text-[#d4af37]"
+                    >
+                      <ChevronRight className="h-4 w-4" strokeWidth={2} aria-hidden />
+                    </button>
+                  </div>
+                </div>
+                <div
+                  ref={freshTrackRef}
+                  className="-my-2 mt-2 flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-pl-4 px-4 py-2 [-ms-overflow-style:none] [scrollbar-width:none] [scroll-padding-top:8px] md:scroll-pl-0 md:gap-4 md:px-0 [&::-webkit-scrollbar]:hidden"
+                >
+                  {fresh.map((model) => (
+                    <div key={`fresh-${model.id}`} data-fresh-card className="w-[150px] shrink-0 snap-start">
+                      <CatalogModelCard model={model} />
+                    </div>
+                  ))}
+                </div>
               </div>
             </section>
           ) : null}
 
-          {/* 2. Топ анкеты (продвигаемые): золотая полоса во всю ширину без рамки и лишних отступов */}
+          {/* 2. Топ анкеты (продвигаемые): плоская золотая полоса во всю ширину без рамки */}
           {isCleanCatalog && promoted.length > 0 ? (
             <section
-              className="relative left-1/2 mb-7 w-screen -translate-x-1/2 bg-gradient-to-r from-[#c9a22e] via-[#d4af37] to-[#e0c25a] py-4 md:py-5"
+              className="relative left-1/2 mb-8 w-screen -translate-x-1/2 bg-[#d4af37] py-5 md:py-6"
               aria-label="Топ анкеты"
             >
               <div className="mx-auto max-w-[1080px] md:px-8">
@@ -373,11 +381,11 @@ export function ModelsLanding({
           </div>
 
           {loading && models.length === 0 ? (
-            <div className="grid grid-cols-2 gap-3 min-[560px]:grid-cols-3 md:gap-5">
-              {Array.from({ length: 9 }).map((_, i) => (
-                <div key={i} className="h-[440px] animate-pulse rounded-[20px] pub-card">
-                  <div className="h-[50px]" />
-                  <div className="mx-0 aspect-[3/4] pub-surface-2" />
+            <div className="grid grid-cols-2 gap-3 min-[560px]:grid-cols-3 md:gap-4 lg:grid-cols-4">
+              {Array.from({ length: 12 }).map((_, i) => (
+                <div key={i} className="pub-card h-[420px] animate-pulse rounded-xl">
+                  <div className="h-10" />
+                  <div className="aspect-[3/4] pub-surface-2" />
                 </div>
               ))}
             </div>
@@ -418,7 +426,7 @@ export function ModelsLanding({
             </div>
           ) : (
             <>
-              <div data-qa-catalog-grid className={`grid grid-cols-2 gap-3 min-[560px]:grid-cols-3 md:gap-5 ${loading ? 'opacity-60 transition-opacity' : 'transition-opacity'}`}>
+              <div data-qa-catalog-grid className={`grid grid-cols-2 gap-3 min-[560px]:grid-cols-3 md:gap-4 lg:grid-cols-4 ${loading ? 'opacity-60 transition-opacity' : 'transition-opacity'}`}>
                 {models.map((model) => {
                   const role = user?.role;
                   const canEdit = Boolean(

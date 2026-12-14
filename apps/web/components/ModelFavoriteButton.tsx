@@ -25,6 +25,8 @@ interface IProps {
   slug: string;
   displayName: string;
   modelId?: string;
+  /** Подписанный токен просмотра анкеты (сохраняется в локальное избранное на 1 час). */
+  viewToken?: string;
   className?: string;
   /** Показывать гостю — избранное сохраняется в localStorage (как на референсе) */
   allowGuest?: boolean;
@@ -35,6 +37,7 @@ export function ModelFavoriteButton({
   slug,
   displayName,
   modelId,
+  viewToken,
   className = '',
   allowGuest = false,
   size = 'md',
@@ -81,9 +84,9 @@ export function ModelFavoriteButton({
         setBusy(false);
       }
     } else {
-      toggleFavoriteModel(slug, displayName, modelId);
+      toggleFavoriteModel(slug, displayName, modelId, viewToken);
     }
-  }, [busy, on, modelId, slug, displayName, user?.role]);
+  }, [busy, on, modelId, slug, displayName, viewToken, user?.role]);
 
   if (!allowGuest && user?.role !== 'client') return null;
 

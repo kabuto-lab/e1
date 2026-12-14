@@ -1,5 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import { DAY_MS, HOUR_MS, MAX_DAYS_PER_PURCHASE, MAX_HOURS_PER_PURCHASE, MSK_OFFSET_MS } from './placement.constants';
+import { DAY_MS, HOUR_MS, MAX_DAYS_PER_PURCHASE, MAX_HOURS_PER_PURCHASE, MIN_DAY_REMAINING_MS, MSK_OFFSET_MS } from './placement.constants';
 
 export interface PlacementSlotInterval {
   startsAt: Date;
@@ -55,7 +55,11 @@ export function buildDaySlots(dates: string[], now: Date): PlacementSlotInterval
   if (dates.length > MAX_DAYS_PER_PURCHASE) {
     throw new BadRequestException(`За один раз можно выбрать не больше ${MAX_DAYS_PER_PURCHASE} суток`);
   }
-  return normalizeFutureSlots(dates.map(daySlotFromMskDate), now);
+  const slots = normalizeFutureSlots(dates.map(daySlotFromMskDate), now);
+  if (slots.some((slot) => slot.endsAt.getTime() - now.getTime() < MIN_DAY_REMAINING_MS)) {
+    throw new BadRequestException('До конца суток осталось меньше 4 часов — выберите показ по часам или следующие сутки');
+  }
+  return slots;
 }
 
 export function buildHourSlots(instants: string[], now: Date): PlacementSlotInterval[] {

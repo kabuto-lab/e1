@@ -1,6 +1,6 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { randomUUID } from 'crypto';
-import { and, asc, eq, gt, inArray } from 'drizzle-orm';
+import { and, asc, eq, gt, lt } from 'drizzle-orm';
 import {
   modelPlacementSlots,
   modelProfiles,
@@ -33,9 +33,84 @@ export interface PlacementQuote {
   requestedCount: number;
   newSlotsCount: number;
   alreadyPaidCount: number;
+  /** Зачёт уже оплаченных часов, входящих в выбранные сутки (в копейках). */
+  creditKopecks: number;
   totalKopecks: number;
   balanceKopecks: number;
   enoughBalance: boolean;
+}
+
+interface ExistingSlotRow {
+  startsAt: Date | string;
+  endsAt: Date | string;
+  priceKopecks: number;
+}
+
+interface PricedSlot {
+  slot: PlacementSlotInterval;
+  covered: boolean;
+  priceKopecks: number;
+}
+
+/**
+ * Полное покрытие слота уже оплаченным интервалом → бесплатно.
+ * Частичное покрытие (например, 3 часа дня при покупке суток) → зачёт их фактической стоимости.
+ */
+function priceRequestedSlots(requested: PlacementSlotInterval[], existing: ExistingSlotRow[], unitPriceKopecks: number) {
+  const normalized = existing.map((r) => ({
+    start: new Date(r.startsAt).getTime(),
+    end: new Date(r.endsAt).getTime(),
+    unitPerMs: r.priceKopecks / (new Date(r.endsAt).getTime() - new Date(r.startsAt).getTime()),
+  }));
+
+  const perSlot: PricedSlot[] = [];
+  let alreadyPaidCount = 0;
+  let creditKopecks = 0;
+  let totalKopecks = 0;
+
+  for (const slot of requested) {
+    const start = slot.startsAt.getTime();
+    const end = slot.endsAt.getTime();
+    const overlapping = normalized
+      .filter((r) => r.start < end && r.end > start)
+      .map((r) => ({
+        start: Math.max(start, r.start),
+        end: Math.min(end, r.end),
+        origStart: r.start,
+        origEnd: r.end,
+        unitPerMs: r.unitPerMs,
+      }))
+      .sort((a, b) => a.start - b.start);
+
+    if (overlapping.some((r) => r.origStart <= start && r.origEnd >= end)) {
+      alreadyPaidCount += 1;
+      perSlot.push({ slot, covered: true, priceKopecks: 0 });
+      continue;
+    }
+
+    let rawCredit = 0;
+    let cursor = start;
+    for (const r of overlapping) {
+      const from = Math.max(cursor, r.start);
+      if (r.end > from) {
+        rawCredit += (r.end - from) * r.unitPerMs;
+        cursor = r.end;
+      }
+    }
+    const credit = Math.min(unitPriceKopecks, Math.round(rawCredit));
+    const charge = Math.max(0, unitPriceKopecks - credit);
+    creditKopecks += credit;
+    totalKopecks += charge;
+    perSlot.push({ slot, covered: false, priceKopecks: charge });
+  }
+
+  return {
+    perSlot,
+    newSlotsCount: perSlot.filter((p) => !p.covered).length,
+    alreadyPaidCount,
+    creditKopecks,
+    totalKopecks,
+  };
 }
 
 export interface PlacementOverview extends PlacementQuote {
@@ -123,6 +198,7 @@ export class PlacementService {
       requestedCount: 0,
       newSlotsCount: 0,
       alreadyPaidCount: 0,
+      creditKopecks: 0,
       totalKopecks: 0,
       balanceKopecks,
       enoughBalance: true,
@@ -142,11 +218,10 @@ export class PlacementService {
     const [isPremium, balanceKopecks, existing] = await Promise.all([
       this.computeIsPremium(profile.id),
       this.getBalance(userId),
-      this.findExistingSlots(profile.id, requested),
+      this.findOverlappingSlots(profile.id, requested),
     ]);
     const unitPriceKopecks = this.unitPrice(selection.kind, isPremium);
-    const newSlotsCount = requested.length - existing.size;
-    const totalKopecks = newSlotsCount * unitPriceKopecks;
+    const { newSlotsCount, alreadyPaidCount, creditKopecks, totalKopecks } = priceRequestedSlots(requested, existing, unitPriceKopecks);
 
     return {
       kind: selection.kind,
@@ -154,7 +229,8 @@ export class PlacementService {
       unitPriceKopecks,
       requestedCount: requested.length,
       newSlotsCount,
-      alreadyPaidCount: existing.size,
+      alreadyPaidCount,
+      creditKopecks,
       totalKopecks,
       balanceKopecks,
       enoughBalance: balanceKopecks >= totalKopecks,
@@ -182,13 +258,13 @@ export class PlacementService {
 
       const isPremium = await this.computeIsPremium(profile.id, tx);
       const unitPriceKopecks = this.unitPrice(selection.kind, isPremium);
-      const existing = await this.findExistingSlots(profile.id, requested, tx);
-      const fresh = requested.filter((slot) => !existing.has(slot.startsAt.getTime()));
+      const existing = await this.findOverlappingSlots(profile.id, requested, tx);
+      const { perSlot, newSlotsCount, totalKopecks } = priceRequestedSlots(requested, existing, unitPriceKopecks);
+      const fresh = perSlot.filter((p) => !p.covered);
 
-      if (fresh.length > 0) {
-        const totalKopecks = fresh.length * unitPriceKopecks;
+      if (fresh.length > 0 && totalKopecks > 0) {
         const unitLabel = selection.kind === 'day' ? 'сут.' : 'час.';
-        const description = `Размещение анкеты${isPremium ? ' (Премиум ×2)' : ''}: ${fresh.length} ${unitLabel} × ${unitPriceKopecks / 100} ₽`;
+        const description = `Размещение анкеты${isPremium ? ' (Премиум ×2)' : ''}: ${newSlotsCount} ${unitLabel} × ${unitPriceKopecks / 100} ₽`;
         await this.walletService.debit({
           tx,
           userId,
@@ -197,14 +273,16 @@ export class PlacementService {
           idempotencyKey: `placement:${profile.id}:${randomUUID()}`,
           description,
         });
+      }
+      if (fresh.length > 0) {
         await tx.insert(modelPlacementSlots).values(
-          fresh.map((slot) => ({
+          fresh.map((p) => ({
             modelProfileId: profile.id,
             userId,
             kind: selection.kind,
-            startsAt: slot.startsAt,
-            endsAt: slot.endsAt,
-            priceKopecks: unitPriceKopecks,
+            startsAt: p.slot.startsAt,
+            endsAt: p.slot.endsAt,
+            priceKopecks: p.priceKopecks,
           })),
         );
       }
@@ -213,14 +291,21 @@ export class PlacementService {
     });
   }
 
-  private async findExistingSlots(modelProfileId: string, slots: PlacementSlotInterval[], db: any = this.db): Promise<Set<number>> {
-    const rows = await db
-      .select({ startsAt: modelPlacementSlots.startsAt })
+  private async findOverlappingSlots(modelProfileId: string, slots: PlacementSlotInterval[], db: any = this.db): Promise<ExistingSlotRow[]> {
+    if (slots.length === 0) return [];
+    const minStart = new Date(Math.min(...slots.map((s) => s.startsAt.getTime())));
+    const maxEnd = new Date(Math.max(...slots.map((s) => s.endsAt.getTime())));
+    return db
+      .select({
+        startsAt: modelPlacementSlots.startsAt,
+        endsAt: modelPlacementSlots.endsAt,
+        priceKopecks: modelPlacementSlots.priceKopecks,
+      })
       .from(modelPlacementSlots)
       .where(and(
         eq(modelPlacementSlots.modelProfileId, modelProfileId),
-        inArray(modelPlacementSlots.startsAt, slots.map((slot) => slot.startsAt)),
+        lt(modelPlacementSlots.startsAt, maxEnd),
+        gt(modelPlacementSlots.endsAt, minStart),
       ));
-    return new Set(rows.map((row: { startsAt: Date | string }) => new Date(row.startsAt).getTime()));
   }
 }

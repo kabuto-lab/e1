@@ -4,12 +4,12 @@ import { Footer } from '@/components/Footer';
 import { Navbar } from '@/components/Navbar';
 import type { CatalogCardModel } from '@/components/CatalogModelCard';
 import type { CatalogCity } from '@/lib/cities';
-import { CTA } from '@/page/Home/ui';
 import { ModelsLanding } from '@/page/Home/ui/ModelsLanding';
-import { HomeFAQ, HowItWorks, Support, Verification } from '@/page/Home/ui/TrustContent';
+import { HomeFAQ, TrustStrip } from '@/page/Home/ui/TrustContent';
 
 /**
- * Главная страница с каталогом: шапка, hero с городами, сетка карточек с пагинацией и нижние блоки.
+ * Главная страница с каталогом: шапка, фильтры, «Свежачок», «Топ анкеты», сетка анкет,
+ * компактный блок доверия, FAQ и подвал.
  */
 export function ModelsCatalogView({
   initialModels,
@@ -34,11 +34,8 @@ export function ModelsCatalogView({
         initialPromoted={initialPromoted}
         initialFresh={initialFresh}
       />
-      <Verification />
-      <HowItWorks />
+      <TrustStrip />
       <HomeFAQ />
-      <Support />
-      <CTA />
       <div id="contact">
         <Footer variant="home" />
       </div>

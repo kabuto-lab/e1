@@ -165,17 +165,17 @@ async function main() {
 
   // Реальная загрузка через presigned URL в MinIO: верификационные фото+видео и публичное видео.
   const PNG_1PX = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
-  async function uploadMedia(fileName, mimeType, buffer, albumCategory) {
+  async function uploadMedia(fileName, mimeType, buffer, albumCategory, token = model, modelId = profileId) {
     const pre = await req('POST', '/profiles/media/presigned', {
-      token: model,
-      body: { fileName, mimeType, fileSize: buffer.byteLength, modelId: profileId },
+      token,
+      body: { fileName, mimeType, fileSize: buffer.byteLength, modelId },
     });
     if (pre.status !== 200 && pre.status !== 201) throw new Error(`presign failed: ${pre.status} ${JSON.stringify(pre.data)}`);
     const put = await fetch(pre.data.uploadUrl, { method: 'PUT', headers: { 'Content-Type': mimeType }, body: buffer });
     if (!put.ok) throw new Error(`MinIO PUT failed: ${put.status}`);
     const conf = await req('POST', `/profiles/media/${pre.data.mediaId}/confirm`, {
-      token: model,
-      body: { modelId: profileId, albumCategory, isPublicVisible: true, cdnUrl: pre.data.cdnUrl },
+      token,
+      body: { modelId, albumCategory, isPublicVisible: true, cdnUrl: pre.data.cdnUrl },
     });
     ok(conf.status === 200 || conf.status === 201, `загружено и подтверждено ${albumCategory}`, `got ${conf.status}`);
     return conf.data;
@@ -184,6 +184,9 @@ async function main() {
   const verPhoto = await uploadMedia('ver.png', 'image/png', PNG_1PX, 'verified');
   await uploadMedia('ver.mp4', 'video/mp4', Buffer.from('00000018667479706d70343200000000', 'hex'), 'verification_video');
   const pubVideo = await uploadMedia('show.mp4', 'video/mp4', Buffer.from('00000018667479706d70343200000000', 'hex'), 'portfolio');
+
+  const verOnly = await req('GET', `/models?city=${encodeURIComponent('Сочи')}&search=${encodeURIComponent(displayName)}&hasVideoOnly=true`);
+  ok(verOnly.status === 200 && verOnly.data?.length === 0, 'hasVideoOnly не ловит только верификационное видео');
 
   const approveVideo = await req('PUT', `/profiles/media/${pubVideo.id}/approve`, { token: admin, body: {} });
   ok(approveVideo.status === 200, 'админ одобрил публичное видео', `got ${approveVideo.status}`);
@@ -244,6 +247,9 @@ async function main() {
   ok((b1.status === 200 || b1.status === 201) && b1.data?.boost?.priceKopecks === 30_000 && b1.data?.overview?.balanceKopecks === 400_000,
     'буст «Частные» 3 ч = 300 ₽ (остаток 4 000 ₽)', `got ${b1.status}: ${JSON.stringify(b1.data)}`);
 
+  const dupCatalog = await req('POST', '/model/boosts/purchase', { token: model, body: { tier: 'catalog', hours: 3 } });
+  ok(dupCatalog.status === 400, 'повторная покупка активного тарифа catalog → 400 (без двойного списания)', `got ${dupCatalog.status}`);
+
   const afterCatalogBoost = await q('');
   ok(afterCatalogBoost.data?.[0]?.activeBoostTier === 'catalog', 'в каталоге activeBoostTier = catalog');
 
@@ -256,6 +262,11 @@ async function main() {
   const b2 = await req('POST', '/model/boosts/purchase', { token: model, body: { tier: 'home', hours: 12 } });
   ok(b2.data?.boost?.priceKopecks === 130_000 && b2.data?.overview?.balanceKopecks === 270_000,
     'буст «Главная + частные» 12 ч = 1 300 ₽ (остаток 2 700 ₽)', `got ${b2.status}`);
+
+  const dupHome = await req('POST', '/model/boosts/purchase', { token: model, body: { tier: 'home', hours: 3 } });
+  ok(dupHome.status === 400, 'повторная покупка активного тарифа home → 400', `got ${dupHome.status}`);
+  const catalogOverHome = await req('POST', '/model/boosts/purchase', { token: model, body: { tier: 'catalog', hours: 3 } });
+  ok(catalogOverHome.status === 400, 'покупка catalog поверх активного home → 400', `got ${catalogOverHome.status}`);
 
   const promoted = await req('GET', `/models/promoted?city=${encodeURIComponent('Сочи')}`);
   ok(promoted.status === 200 && promoted.data.some((m) => m.id === profileId && m.activeBoostTier === 'home'),
@@ -292,6 +303,73 @@ async function main() {
 
   const support = await req('GET', '/support-chat/status');
   ok(support.status === 200 && support.data?.available === true, 'поддержка на сайте доступна без TELEGRAM_BOT_TOKEN');
+
+  // 9. Неактивная анкета (контакты вместо 404), зачёт часов в сутки и бусты первыми в поиске
+  console.log('\n9. Контакты без показа, зачёт часов и приоритет бустов в поиске');
+  const bLogin = `e2e_mon_b_${ts}`.slice(0, 30);
+  const bReg = await req('POST', '/auth/register', {
+    body: { login: bLogin, password, role: 'model', contactMethod: 'telegram', contactValue: '@e2e_b' },
+  });
+  const modelB = bReg.data?.accessToken;
+  const bMe = await req('GET', '/models/me', { token: modelB });
+  const bProfileId = bMe.data?.id;
+  const bUpd = await req('PUT', `/models/${bProfileId}`, {
+    token: modelB,
+    body: {
+      displayName: `E2E Дешевле ${ts}`,
+      rateHourly: '10000', // дешевле продвигаемой модели A (16 000 ₽/час)
+      isPublished: true,
+      contactTelegram: '@e2e_b',
+      physicalAttributes: { age: 23, city: 'Сочи', country: 'Россия' },
+    },
+  });
+  await uploadMedia('ver-b.png', 'image/png', PNG_1PX, 'verified', modelB, bProfileId);
+  await uploadMedia('ver-b.mp4', 'video/mp4', Buffer.from('00000018667479706d70343200000000', 'hex'), 'verification_video', modelB, bProfileId);
+  await req('PATCH', `/models/moderation/profiles/${bProfileId}/verification`, { token: admin, body: { verificationStatus: 'verified' } });
+  const bSlug = bUpd.data?.slug;
+
+  const inactivePage = await req('GET', `/models/${encodeURIComponent(bSlug)}`);
+  ok(inactivePage.status === 200 && inactivePage.data?.isPlacementActive === false && inactivePage.data?.hasViewGrant === false && inactivePage.data?.contactTelegram === null,
+    'анкета без активного показа и без токена просмотра отдаёт 200-визитку БЕЗ контактов', `got ${inactivePage.status}: ${JSON.stringify(inactivePage.data?.contactTelegram)}`);
+  const inactivePhone = await req('GET', `/models/${encodeURIComponent(bSlug)}/phone`);
+  ok(inactivePhone.status === 404, 'телефон анкеты без активного показа скрыт (404)', `got ${inactivePhone.status}`);
+  const inactiveBatch = await req('GET', `/models/public/batch?slugs=${encodeURIComponent(bSlug)}`);
+  ok(inactiveBatch.status === 200 && inactiveBatch.data?.[0]?.isPlacementActive === false,
+    'пакетный эндпоинт избранного сохраняет анкету без показа');
+
+  const topupB = await req('POST', '/model/wallet/topup', { token: modelB, body: { amountKopecks: 100_000 } });
+  await req('POST', '/model/wallet/dev/simulate-topup', { token: modelB, body: { topupId: topupB.data?.topupId } });
+  const bPlace = await req('POST', '/model/placement/purchase', {
+    token: modelB,
+    body: {
+      kind: 'hour',
+      hours: [
+        new Date().toISOString(), // активный час сейчас — для видимости в каталоге
+        new Date(`${tomorrow}T12:00:00+03:00`).toISOString(),
+        new Date(`${tomorrow}T13:00:00+03:00`).toISOString(),
+      ],
+    },
+  });
+  const balAfterHours = bPlace.data?.balanceKopecks;
+  const dayQuote = await req('POST', '/model/placement/quote', { token: modelB, body: { kind: 'day', dates: [tomorrow] } });
+  ok(dayQuote.data?.creditKopecks === 4_000 && dayQuote.data?.totalKopecks === 26_000,
+    'покупка суток зачитывает 2 оплаченных часа (300 ₽ − 40 ₽ = 260 ₽)', JSON.stringify(dayQuote.data));
+  const dayBuy = await req('POST', '/model/placement/purchase', { token: modelB, body: { kind: 'day', dates: [tomorrow] } });
+  ok(dayBuy.data?.balanceKopecks === balAfterHours - 26_000, 'списана только доплата 260 ₽ за сутки', `got ${dayBuy.data?.balanceKopecks}`);
+
+  const activeView = await req('GET', `/models/${encodeURIComponent(bSlug)}`);
+  ok(activeView.data?.isPlacementActive === true && typeof activeView.data?.viewToken === 'string' && activeView.data.viewToken.length > 20,
+    'при активном показе анкета выдаёт подписанный токен просмотра viewToken (TTL 1 час)');
+  const withToken = await req('GET', `/models/${encodeURIComponent(bSlug)}?t=${encodeURIComponent(activeView.data?.viewToken ?? '')}`);
+  ok(withToken.status === 200 && withToken.data?.hasViewGrant === true && withToken.data?.contactTelegram === '@e2e_b',
+    'ссылка с ?t=<viewToken> открывает полную анкету с контактами');
+
+  const searchSorted = await req('GET', `/models?city=${encodeURIComponent('Сочи')}&search=${encodeURIComponent('E2E')}&orderBy=price&order=asc&limit=50`);
+  const idxA = (searchSorted.data ?? []).findIndex((m) => m.id === profileId);
+  const idxB = (searchSorted.data ?? []).findIndex((m) => m.id === bProfileId);
+  ok(idxA !== -1 && idxB !== -1 && idxA < idxB,
+    'при поиске с сортировкой по цене (asc) продвигаемая дорогая анкета A идёт раньше более дешёвой B',
+    `idxA=${idxA}, idxB=${idxB}`);
 
   console.log(`\nИтог: ${passed} passed, ${failed} failed`);
   if (failed > 0) process.exit(1);

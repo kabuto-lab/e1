@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Ban, Heart, Info, LayoutDashboard, LogIn, SlidersHorizontal, Sparkles, UserPlus } from 'lucide-react';
+import { Ban, Heart, Info, LayoutDashboard, LogIn, SlidersHorizontal, UserPlus } from 'lucide-react';
 import { CATALOG_FILTERS_STATE_EVENT, openCatalogFilters } from '@/lib/catalog-filters-drawer';
 import Logo from '@/components/Logo';
 import { CatalogCityButtons } from '@/components/CatalogCityButtons';
@@ -81,12 +81,10 @@ function DesktopNav({
 
 function BrandLogo() {
   return (
-    <Link href="/" className="flex shrink-0 cursor-pointer items-center gap-2 md:gap-2.5" aria-label="My Muse — на главную">
-      <span className="pub-gold-soft pub-border-gold flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border md:h-10 md:w-10">
-        <Sparkles className="pub-gold h-4.5 w-4.5 md:h-5 md:w-5" strokeWidth={1.8} aria-hidden />
-      </span>
-      <span className="hidden min-[420px]:inline md:inline">
-        <Logo className="text-base uppercase leading-none tracking-[0.05em] min-[420px]:text-lg md:text-[20px]" />
+    <Link href="/" className="flex shrink-0 cursor-pointer items-baseline gap-2" aria-label="My Muse — на главную">
+      <span className="h-1.5 w-1.5 shrink-0 self-center rounded-full bg-[#d4af37]" aria-hidden />
+      <span className="hidden min-[360px]:inline md:inline">
+        <Logo className="text-base uppercase leading-none tracking-[0.05em] min-[360px]:text-lg md:text-[20px]" />
       </span>
     </Link>
   );

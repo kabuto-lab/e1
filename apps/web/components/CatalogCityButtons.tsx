@@ -7,7 +7,7 @@ import { CATALOG_CITIES, type CatalogCity } from '@/lib/cities';
 
 const CITY_META: Record<CatalogCity, { label: string; icon: typeof Landmark }> = {
   Москва: { label: 'Москва', icon: Landmark },
-  'Санкт-Петербург': { label: 'Петербург', icon: Building2 },
+  'Санкт-Петербург': { label: 'Питер', icon: Building2 },
   Сочи: { label: 'Сочи', icon: Waves },
 };
 

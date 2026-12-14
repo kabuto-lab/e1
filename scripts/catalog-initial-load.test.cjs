@@ -59,6 +59,8 @@ test('SSR failure passes no initialModels so the existing mount effect fetches a
     '@/page/Home': { Home: () => null },
     '@/lib/api-server': {
       serverFetchModelsWithTotal: async () => null,
+      serverFetchModels: async () => [],
+      serverFetchPromotedModels: async () => [],
       serverFetchPreviewModels: async () => [],
       serverFetchMassageMode: async () => ({ enabled: false, catalogMode: 'open', siteName: 'My Muse', landingMode: 'main' }),
     },
@@ -73,6 +75,8 @@ test('successful empty SSR is not converted into an unavailable request', async 
     '@/page/Home': { Home: () => null },
     '@/lib/api-server': {
       serverFetchModelsWithTotal: async () => ({ items: [], total: 0 }),
+      serverFetchModels: async () => [],
+      serverFetchPromotedModels: async () => [],
       serverFetchPreviewModels: async () => [],
       serverFetchMassageMode: async () => ({ enabled: false, catalogMode: 'open', siteName: 'My Muse', landingMode: 'main' }),
     },
@@ -132,7 +136,7 @@ test('catalog filters drawer renders programs and subtitle no longer mentions re
   assert.doesNotMatch(landingSource, /отзывы/);
 });
 
-test('boosted catalog card renders the Top badge and seed creates paid placement slots', () => {
+test('catalog card renders name/params without a duplicated Top badge and seed creates paid placement slots', () => {
   const { CatalogModelCard } = load('components/CatalogModelCard.tsx', {
     'next/image': { __esModule: true, default: () => null },
     'next/link': { __esModule: true, default: ({ children, href }) => React.createElement('a', { href }, children) },
@@ -142,7 +146,8 @@ test('boosted catalog card renders the Top badge and seed creates paid placement
   const html = renderToStaticMarkup(
     React.createElement(CatalogModelCard, { model: { id: 'b1', slug: 'b1', displayName: 'Буст', activeBoostTier: 'home' } }),
   );
-  assert.match(html, /Топ/);
+  assert.match(html, /Буст/);
+  assert.doesNotMatch(html, /Топ/);
   const seed = fs.readFileSync(path.resolve(web, '../api/src/scripts/seed-models-simple.ts'), 'utf8');
   assert.match(seed, /INSERT INTO model_placement_slots/);
 });

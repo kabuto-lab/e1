@@ -43,6 +43,8 @@ export interface CatalogCardModel {
   photos?: Array<{ id?: string; url: string; fileType?: string; isVisible?: boolean }>;
   /** Активный буст продвижения (E3): home — главная + каталог, catalog — приоритет в каталоге. */
   activeBoostTier?: 'catalog' | 'home' | null;
+  /** Подписанный токен просмотра (TTL 1 час), выдаётся для активных анкет каталога. */
+  viewToken?: string;
 }
 
 function isProxyUrl(url?: string): boolean {
@@ -81,9 +83,10 @@ function resolveMedia(model: CatalogCardModel): CatalogCardMedia[] {
 }
 
 /**
- * Карточка анкеты в стиле list-girls-item референса:
- * шапка «Имя, возраст» + избранное → фото (цена слева внизу, счётчики справа) →
- * плашка статуса → подвал «частная · город». Поддерживает светлую и тёмную тему ОС.
+ * Компактная вертикальная карточка анкеты в едином стиле с TopModelCard:
+ * шапка — только имя (возраст и параметры внизу, чтобы имя не обрезалось) →
+ * фото 3:4 (Premium + счётчики слева внизу) → инфо-блок (цена, разделитель,
+ * параметры в две строки, «частная · локация», статус + избранное справа внизу).
  *
  * Кроп фото: aspect-[3/4] + object-cover — держать в паритете с сеткой фото
  * в кабинете модели (components/model/ModelMediaManager.tsx) и hero анкеты на мобиле.
@@ -109,45 +112,46 @@ export function CatalogModelCard({
   const profileHref = `/models/${model.slug || model.id}`;
   const pa = model.physicalAttributes;
   const photoTotal = Math.max(photos.length, model.photoCount ?? 0);
+  const isPremium = Boolean(model.eliteStatus) || Number(model.rateHourly ?? 0) >= 15000;
+  const locationLine = pa?.city || '';
+  const paramsLine1 = [
+    pa?.age ? `${pa.age} ${pluralRu(pa.age, ['год', 'года', 'лет'])}` : null,
+    pa?.height ? `${pa.height} см` : null,
+  ].filter(Boolean).join(' · ');
+  const paramsLine2 = [
+    pa?.weight ? `${pa.weight} кг` : null,
+    pa?.bustSize ? `${pa.bustSize} размер` : null,
+  ].filter(Boolean).join(' · ');
+  const paramsFull = [paramsLine1, paramsLine2].filter(Boolean).join(' · ');
 
   return (
     <article
       onClick={() => router.push(profileHref)}
-      className="pub-card pub-hover-gold group relative flex h-auto w-full cursor-pointer flex-col overflow-hidden rounded-[20px] shadow-[0_14px_36px_-22px_rgba(0,0,0,0.55)] transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_22px_44px_-20px_rgba(0,0,0,0.35)]"
+      className="pub-card pub-hover-gold group relative flex h-full w-full cursor-pointer flex-col overflow-hidden rounded-xl transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_30px_-14px_rgba(0,0,0,0.35)]"
     >
-      {/* Шапка карточки: Имя, возраст + избранное */}
-      <div className="flex h-[50px] shrink-0 items-center justify-between gap-2 px-4">
+      {/* Шапка: только имя — возраст и параметры вынесены в инфо-блок */}
+      <div className="flex h-10 shrink-0 items-center justify-between gap-1.5 px-3">
         <Link
           href={profileHref}
-          className="pub-text pub-hover-text-gold min-w-0 flex-1 truncate font-body text-[19px] font-semibold tracking-tight transition-colors"
+          className="pub-text pub-hover-text-gold min-w-0 flex-1 truncate font-display text-[15.5px] font-semibold tracking-tight transition-colors min-[380px]:text-[16.5px]"
           title={pa?.age ? `${model.displayName}, ${pa.age}` : model.displayName}
         >
           {model.displayName}
-          {pa?.age ? <span className="pub-text-2 font-normal">, {pa.age}</span> : null}
         </Link>
-        <div className="flex shrink-0 items-center gap-1" onClick={(e) => e.stopPropagation()}>
-          {canEdit && editHref ? (
-            <Link
-              href={editHref}
-              aria-label={`Редактировать профиль ${model.displayName}`}
-              title="Правка"
-              className="pub-border pub-gold inline-flex h-8 w-8 items-center justify-center rounded-full border transition-colors hover:opacity-80"
-            >
-              <Pencil className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
-            </Link>
-          ) : null}
-          <ModelFavoriteButton
-            slug={model.slug || model.id}
-            displayName={model.displayName}
-            modelId={model.id}
-            allowGuest
-            size="sm"
-          />
-        </div>
+        {canEdit && editHref ? (
+          <Link
+            href={editHref}
+            aria-label={`Редактировать профиль ${model.displayName}`}
+            title="Правка"
+            onClick={(e) => e.stopPropagation()}
+            className="pub-border pub-gold inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border transition-colors hover:opacity-80"
+          >
+            <Pencil className="h-3 w-3" strokeWidth={2} aria-hidden />
+          </Link>
+        ) : null}
       </div>
 
-      {/* Фото 3:4 (как в кабинете модели): фиксированное соотношение сторон, а не flex-1 внутри h-[440px] —
-          иначе на узких мобильных колонках фото вытягивалось в 9:16 */}
+      {/* Фото 3:4 (как в кабинете модели): фиксированное соотношение сторон, а не flex-1 внутри h-[440px] */}
       <div
         className="pub-surface-2 relative aspect-[3/4] w-full shrink-0 overflow-hidden"
         onMouseMove={(e) => {
@@ -165,7 +169,7 @@ export function CatalogModelCard({
               src={rawImage}
               alt={model.displayName}
               fill
-              sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 280px"
+              sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 245px"
               unoptimized={isProxyUrl(rawImage)}
               onError={(e) => { e.currentTarget.style.opacity = '0'; }}
               className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
@@ -175,61 +179,82 @@ export function CatalogModelCard({
               <Image src="/placeholder-model.svg" alt="" fill className="object-cover opacity-80" />
             </div>
           )}
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/85 via-black/30 to-transparent" />
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/80 via-black/25 to-transparent" />
         </Link>
 
-        {/* Бейджи NEW и «Топ» не выводим: у новых и продвигаемых анкет свои отдельные блоки */}
-        {model.eliteStatus ? (
-          <span className="pointer-events-none absolute right-2.5 top-2.5 z-10 rounded border border-[#d4af37]/40 bg-black/65 px-1.5 py-0.5 font-body text-[10px] font-semibold uppercase tracking-wide text-[#f5e6b8] backdrop-blur-sm">
-            Элитная
-          </span>
+        {/* Бейджи NEW и «Топ» не выводим: у новых и продвигаемых анкет свои отдельные блоки.
+            Premium + счётчики фото/видео — в один ряд слева внизу, как в «Топ анкеты». */}
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex flex-nowrap items-center gap-1 px-2 pb-2">
+          {isPremium ? (
+            <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-[#d4af37] px-1.5 py-0.5 font-body text-[8px] font-bold uppercase tracking-wide text-black">
+              <Crown className="h-2.5 w-2.5" strokeWidth={2.5} aria-hidden />
+              Premium
+            </span>
+          ) : null}
+          {photoTotal > 0 ? (
+            <span className="inline-flex items-center gap-1 font-body text-[10.5px] font-medium tabular-nums text-white drop-shadow">
+              <ImageIcon className="h-3 w-3" strokeWidth={2} aria-hidden />
+              {photoTotal}
+            </span>
+          ) : null}
+          {videos.length > 0 ? (
+            <span className="inline-flex items-center gap-1 font-body text-[10.5px] font-medium tabular-nums text-white drop-shadow">
+              <Play className="h-3 w-3 fill-current" strokeWidth={0} aria-hidden />
+              {videos.length}
+            </span>
+          ) : null}
+        </div>
+      </div>
+
+      {/* Инфо-блок в стиле «Топ анкеты»: цена → разделитель → параметры → тип/локация → статус + лайк */}
+      <div className="flex min-w-0 flex-1 flex-col px-3 pb-2.5 pt-2">
+        <div className="flex items-baseline gap-1 whitespace-nowrap">
+          {model.rateHourly && Number(model.rateHourly) > 0 ? (
+            <>
+              <span className="pub-text font-display text-[15px] font-bold tabular-nums leading-none min-[380px]:text-[16px]">
+                {formatPrice(model.rateHourly)}
+              </span>
+              <span className="pub-text-muted font-body text-[10.5px]">р./час</span>
+            </>
+          ) : (
+            <span className="pub-text-muted font-body text-xs">Цена по запросу</span>
+          )}
+        </div>
+
+        <div className="pub-divider my-1.5 h-px w-full" />
+
+        {paramsLine1 || paramsLine2 ? (
+          <div
+            className="pub-text-2 font-body text-[11px] font-medium leading-[1.35] tabular-nums min-[380px]:text-[11.5px]"
+            title={paramsFull}
+          >
+            {paramsLine1 ? <div className="truncate whitespace-nowrap">{paramsLine1}</div> : null}
+            {paramsLine2 ? <div className="truncate whitespace-nowrap">{paramsLine2}</div> : null}
+          </div>
         ) : null}
 
-        {/* Цена слева внизу + счётчики фото/видео справа внизу */}
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex items-end justify-between gap-2 px-3 pb-2.5">
-          <div className="flex shrink-0 items-baseline gap-1 whitespace-nowrap text-white">
-            {model.rateHourly && Number(model.rateHourly) > 0 ? (
-              <>
-                <span className="font-display text-[14px] font-bold tabular-nums min-[420px]:text-[16px]">
-                  {formatPrice(model.rateHourly)} ₽
-                </span>
-                <span className="font-body text-[10px] text-white/65 min-[420px]:text-[11px]">/ час</span>
-              </>
-            ) : (
-              <span className="font-body text-xs text-white/75">Цена по запросу</span>
-            )}
+        <div className="mt-0.5 flex min-w-0 items-baseline gap-1 whitespace-nowrap font-body text-[10px] leading-[1.35]">
+          <span className="pub-gold shrink-0 font-bold uppercase tracking-[0.04em]">частная</span>
+          <span className="pub-text-muted min-w-0 truncate">{locationLine || 'Локация уточняется'}</span>
+        </div>
+
+        <div className="mt-auto flex items-center justify-between gap-1.5 pt-1.5">
+          <div className="pub-text-2 flex min-w-0 items-center gap-1.5 font-body text-[10.5px]">
+            <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${availabilityDot(model)} shadow-[0_0_6px] shadow-current`} />
+            <span className="truncate">{availabilityLabel(model)}</span>
           </div>
-          <div className="flex items-center gap-1">
-            {photoTotal > 0 ? (
-              <span className="inline-flex items-center gap-1 rounded bg-black/60 px-1.5 py-0.5 font-body text-[10px] tabular-nums text-white/85 backdrop-blur-sm">
-                <ImageIcon className="h-3 w-3" strokeWidth={2} aria-hidden />
-                {photoTotal}
-              </span>
-            ) : null}
-            {videos.length > 0 ? (
-              <span className="inline-flex items-center gap-1 rounded bg-black/60 px-1.5 py-0.5 font-body text-[10px] tabular-nums text-white/85 backdrop-blur-sm">
-                <Play className="h-3 w-3 fill-current" strokeWidth={0} aria-hidden />
-                {videos.length}
-              </span>
-            ) : null}
+          <div className="shrink-0" onClick={(e) => e.stopPropagation()}>
+            <ModelFavoriteButton
+              slug={model.slug || model.id}
+              displayName={model.displayName}
+              modelId={model.id}
+              viewToken={model.viewToken}
+              allowGuest
+              size="sm"
+              className="!h-7 !w-7"
+            />
           </div>
         </div>
-      </div>
-
-      {/* Плашка статуса (аналог teal-полосы расписания у референса) */}
-      <div className="pub-status-strip shrink-0 px-3 py-1.5 text-center">
-        <div className="flex items-center justify-center gap-1.5 font-body text-[12px] font-medium">
-          <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${availabilityDot(model)} shadow-[0_0_6px] shadow-current`} />
-          <span className="truncate">{availabilityLabel(model)}</span>
-        </div>
-      </div>
-
-      {/* Подвал: тип анкеты + город */}
-      <div className="flex h-[40px] shrink-0 items-center justify-between gap-2 px-4 text-[13px]">
-        <span className="pub-gold shrink-0 font-body font-medium">частная</span>
-        <span className="pub-text-muted min-w-0 truncate text-right font-body">
-          {pa?.city || '—'}
-        </span>
       </div>
     </article>
   );
@@ -279,7 +304,7 @@ export function TopModelCard({ model }: { model: CatalogCardModel }) {
       onClick={() => router.push(profileHref)}
       className="group relative flex w-full cursor-pointer overflow-hidden rounded-none bg-[#262626] shadow-[0_8px_24px_-12px_rgba(0,0,0,0.45)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_30px_-12px_rgba(0,0,0,0.5)] md:rounded-xl"
     >
-      {/* Фото слева: на мобиле 50% ширины карточки; на десктопе (lg) 65% = 325×433px, как у обычной карточки */}
+      {/* Фото слева: на мобиле 50% ширины карточки; на десктопе (lg) 65% = 325×433px */}
       <div className="relative aspect-[3/4] w-1/2 shrink-0 overflow-hidden bg-black/30 md:w-[44%] lg:w-[65%]">
         <Link href={profileHref} className="absolute inset-0 z-[5] block" aria-label={`Открыть анкету ${model.displayName}`}>
           {rawImage ? (
@@ -301,7 +326,7 @@ export function TopModelCard({ model }: { model: CatalogCardModel }) {
         {/* Premium и счётчики фото/видео — в один ряд слева внизу фото */}
         <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex flex-wrap items-center gap-1.5 px-2 pb-2">
           {isPremium ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-[#f5d67b] to-[#d4af37] px-2 py-0.5 font-body text-[9px] font-bold uppercase tracking-wide text-black shadow-sm">
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#d4af37] px-2 py-0.5 font-body text-[9px] font-bold uppercase tracking-wide text-black">
               <Crown className="h-2.5 w-2.5" strokeWidth={2.5} aria-hidden />
               Premium
             </span>
@@ -358,7 +383,7 @@ export function TopModelCard({ model }: { model: CatalogCardModel }) {
         <div className="mt-0.5 whitespace-nowrap font-body text-[11.5px] font-bold uppercase tracking-[0.04em] text-[#f0dfae] sm:text-[13px] lg:text-[11px]">
           частная модель
         </div>
-        <div className="mt-0.5 truncate font-body text-[11px] text-white/50 sm:text-xs lg:text-[11px]">
+        <div className="mt-0.5 truncate font-body text-[11px] text-white/65 sm:text-xs lg:text-[11px]">
           {locationLine || 'Локация уточняется'}
         </div>
 
@@ -373,6 +398,7 @@ export function TopModelCard({ model }: { model: CatalogCardModel }) {
               slug={model.slug || model.id}
               displayName={model.displayName}
               modelId={model.id}
+              viewToken={model.viewToken}
               allowGuest
               size="sm"
               className="border-white/25 bg-black/45 text-white hover:border-[#d4af37]/60"

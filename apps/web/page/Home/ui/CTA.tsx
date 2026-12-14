@@ -15,7 +15,7 @@ export const CTA = () => {
                 <p className={`mx-auto mb-8 mt-4 max-w-2xl font-body text-base leading-relaxed md:text-lg ${isMassage.enabled ? 'text-white/60' : 'pub-text-2'}`}>
                     {isMassage.enabled
                         ? 'Выберите мастера и забронируйте программу всего за несколько минут.'
-                        : 'Каталог и контакты моделей открыты без регистрации. А если вы модель — создайте аккаунт и разместите свою анкету.'}
+                        : 'Каталог и контакты моделей открыты без регистрации. Если вы модель, создайте аккаунт и разместите свою анкету.'}
                 </p>
                 <div className="flex flex-wrap justify-center gap-4">
                     {isMassage.enabled ? (

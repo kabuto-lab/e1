@@ -83,7 +83,14 @@ export default function ModelBoostsPage() {
     : 0;
   const exceedsPlacement = placementActive && hours > remainingPlacementHours;
   const enoughBalance = balanceKopecks >= priceKopecks;
-  const canBuy = placementActive && !exceedsPlacement && enoughBalance && priceKopecks > 0 && !buying;
+  const activeSameTier = overview?.activeBoosts.find((b) => b.tier === tier);
+  const activeHome = overview?.activeBoosts.find((b) => b.tier === 'home');
+  const blockedReason = activeSameTier
+    ? `Тариф уже активен до ${formatMsk(activeSameTier.endsAt)} МСК — дождитесь окончания текущего пакета.`
+    : tier === 'catalog' && activeHome
+      ? 'Приоритет в каталоге уже входит в активный тариф «Главная + частные».'
+      : null;
+  const canBuy = placementActive && !exceedsPlacement && !blockedReason && enoughBalance && priceKopecks > 0 && !buying;
 
   const handleBuy = async () => {
     if (!canBuy) return;
@@ -262,6 +269,9 @@ export default function ModelBoostsPage() {
             Оплатить с баланса
           </button>
         </div>
+        {blockedReason ? (
+          <p className="mt-3 font-body text-xs mc-warn">{blockedReason}</p>
+        ) : null}
         {exceedsPlacement ? (
           <p className="mt-3 font-body text-xs mc-warn">
             Пакет на {hours} ч длиннее оплаченного показа (осталось ~{remainingPlacementHours} ч).{' '}

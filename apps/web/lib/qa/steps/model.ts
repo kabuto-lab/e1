@@ -224,12 +224,12 @@ export const modelSteps: QaStep[] = [
   {
     id: 'M-06',
     group: 'model',
-    title: 'Видимость по времени: будущий час скрыт, активное окно видно, истёкшее скрыто',
-    expected: 'Без активного окна прямая ссылка отдаёт 404; активное окно открывает каталог и анкету.',
+    title: 'Видимость по времени: будущий час скрыт из каталога, прямая ссылка показывает контакты',
+    expected: 'Без активного окна анкета скрыта из каталога, прямая ссылка отдаёт 200 с isPlacementActive=false (телефон 404).',
     actions: [
       'Создать верифицированную модель C',
       'Купить только будущий час (+5 ч), без текущего окна',
-      'Проверить, что показ сейчас не активен и прямая ссылка отдаёт 404',
+      'Проверить, что показ сейчас не активен, в каталоге её нет, а прямая ссылка отдаёт контакты',
     ],
     async run(ctx) {
       ctx.action('Создаём и верифицируем модель C');
@@ -252,13 +252,18 @@ export const modelSteps: QaStep[] = [
       });
       await topupWallet(ctx, session.accessToken, 100_000);
 
-      ctx.action('Покупаем только будущий час и проверяем 404');
+      ctx.action('Покупаем только будущий час и проверяем видимость');
       const future = nextHourIso(5);
       await ctx.request('POST', '/model/placement/purchase', { token: session.accessToken, body: { kind: 'hour', hours: [future] } });
       const ov = await ctx.request('GET', '/model/placement', { token: session.accessToken });
       ctx.assert(ov.data.isActiveNow === false, 'Будущий час не должен активировать показ сейчас');
+      const inCatalog = await ctx.request('GET', `/models?search=${encodeURIComponent('QA Будущее ' + ctx.state.runId)}`);
+      ctx.assert(inCatalog.data.length === 0, 'Анкета без активного окна не должна быть в каталоге');
       const pub = await ctx.request('GET', `/models/${me.data.slug}`);
-      ctx.expectStatus(pub, 404);
+      ctx.expectStatus(pub, 200);
+      ctx.assert(pub.data.isPlacementActive === false, 'Ожидали isPlacementActive=false у анкеты без активного окна');
+      const phone = await ctx.request('GET', `/models/${me.data.slug}/phone`);
+      ctx.expectStatus(phone, 404);
     },
   },
   {
@@ -273,8 +278,39 @@ export const modelSteps: QaStep[] = [
       'Проверить отказ при нехватке средств (402)',
     ],
     async run(ctx) {
-      ctx.action('Проверяем сетку тарифов');
-      const { session, profileId } = await ensurePublishedModelA(ctx);
+      ctx.action('Проверяем сетку тарифов на отдельной модели');
+      // Отдельная модель, чтобы не пересекаться с активным бустом «Главная + частные» из S6.
+      const bLogin = `qa_boosts_${ctx.state.runId}`.slice(0, 30);
+      const bReg = await ctx.request('POST', '/auth/register', {
+        body: { login: bLogin, password: 'QaModelPass123', role: 'model', contactMethod: 'max', contactValue: `@qb_${ctx.state.runId}` },
+      });
+      const bToken = (bReg.data as any).accessToken;
+      const bMe = await ctx.request('GET', '/models/me', { token: bToken });
+      const profileId = bMe.data.id;
+      const bAdmin = await ensureAdmin(ctx);
+      await ctx.request('PUT', `/models/${profileId}`, {
+        token: bToken,
+        body: { displayName: `QA Бусты ${ctx.state.runId}`, rateHourly: '16000', isPublished: true, physicalAttributes: { age: 24, city: 'Сочи', country: 'Россия' } },
+      });
+      await uploadFixtureMedia(ctx, bToken, profileId, 'verified');
+      await uploadFixtureMedia(ctx, bToken, profileId, 'verification_video');
+      await ctx.request('PATCH', `/models/moderation/profiles/${profileId}/verification`, {
+        token: bAdmin.accessToken, body: { verificationStatus: 'verified' },
+      });
+      await topupWallet(ctx, bToken, 500_000);
+      let bPlace = await ctx.request('POST', '/model/placement/purchase', {
+        token: bToken, body: { kind: 'day', dates: [mskDateString(0)] },
+      });
+      if (bPlace.status === 400) {
+        bPlace = await ctx.request('POST', '/model/placement/purchase', {
+          token: bToken, body: { kind: 'hour', hours: [new Date().toISOString()] },
+        });
+      }
+      ctx.expectStatus(bPlace, [200, 201]);
+      await ctx.request('POST', '/model/placement/purchase', {
+        token: bToken, body: { kind: 'day', dates: [mskDateString(1)] },
+      });
+      const session = { ...(bReg.data as any) };
       const grid = await ctx.request('GET', '/model/boosts', { token: session.accessToken });
       ctx.assert(grid.data.priceGrid.catalog['3'] === 30_000 && grid.data.priceGrid.catalog['12'] === 77_000, 'Сетка catalog неверна');
       ctx.assert(grid.data.priceGrid.home['3'] === 60_000 && grid.data.priceGrid.home['12'] === 130_000, 'Сетка home неверна');
@@ -286,16 +322,24 @@ export const modelSteps: QaStep[] = [
         });
         ctx.expectStatus(extend, [200, 201]);
       }
-
-      // Буст длиннее оставшегося окна → 400 без списания (проверяем на отдельной анкете ниже через fresh)
       const b1 = await ctx.request('POST', '/model/boosts/purchase', { token: session.accessToken, body: { tier: 'catalog', hours: 3 } });
       ctx.expectStatus(b1, [200, 201]);
       const b2 = await ctx.request('POST', '/model/boosts/purchase', { token: session.accessToken, body: { tier: 'home', hours: 12 } });
       ctx.expectStatus(b2, [200, 201]);
       ctx.assert(b2.data.boost.endsAt, 'Нет времени окончания буста');
+      ctx.assert(
+        b2.data.overview.activeBoosts.some((b: any) => b.id === b2.data.boost.id && b.tier === 'home'),
+        'Новый буст home должен быть активен в overview',
+      );
 
       const promoted = await ctx.request('GET', `/models/promoted?city=${encodeURIComponent('Сочи')}`);
-      ctx.assert(promoted.data.some((m: any) => m.id === profileId), 'Анкета не попала в promoted');
+      ctx.expectStatus(promoted, 200);
+      ctx.assert(promoted.data.every((m: any) => m.activeBoostTier === 'home'), 'В promoted только home-бусты');
+      if (promoted.data.length < 24) {
+        ctx.assert(promoted.data.some((m: any) => m.id === profileId), 'Анкета не попала в promoted');
+      } else {
+        ctx.log('В локальной БД > 24 активных home-бустов в Сочи — FIFO-очередь проверена по overview', 'warn');
+      }
 
       ctx.action('Проверяем гейт 400 без размещения');
       const fresh = await ctx.request('POST', '/auth/register', {

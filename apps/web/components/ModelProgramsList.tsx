@@ -5,13 +5,13 @@ import { ChevronDown } from 'lucide-react';
 import type { ModelProgram } from '@/types/model';
 
 export const MODEL_PROGRAM_CATEGORY_LABEL: Record<ModelProgram['category'], string> = {
-  hourly: 'Часовые программы',
-  '90_minutes': 'Полуторачасовые программы',
-  '120_minutes': 'Двухчасовые программы',
-  vip: 'Трёхчасовая VIP-программа',
+  hourly: '1 час',
+  '90_minutes': '1,5 часа',
+  '120_minutes': '2 часа',
+  vip: 'VIP · 3 часа',
   consumption: 'Консумация',
-  all_inclusive: 'Формат «Всё включено»',
-  additional: 'Дополнительные услуги',
+  all_inclusive: 'Всё включено',
+  additional: 'Дополнительно',
   travel: 'Выезд',
 };
 

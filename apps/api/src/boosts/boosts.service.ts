@@ -123,7 +123,7 @@ export class BoostsService {
       placementActive: computePlacementCoverageEnd(slots, now) !== null,
       placementEndsAt: computePlacementCoverageEnd(slots, now),
       priceGrid: BOOST_PRICES_KOPECKS,
-      activeBoosts: recentBoosts.filter((b: ModelBoost) => new Date(b.endsAt) > now),
+      activeBoosts: recentBoosts.filter((b: ModelBoost) => new Date(b.startsAt) <= now && new Date(b.endsAt) > now),
       historyBoosts: recentBoosts,
     };
   }
@@ -150,6 +150,30 @@ export class BoostsService {
       const coverageEnd = computePlacementCoverageEnd(slots, now);
       if (!coverageEnd) {
         throw new BadRequestException('Сначала оплатите размещение анкеты — продвижение доступно только при активном показе');
+      }
+
+      // Параллельные одинаковые бусты сгорают впустую, а catalog уже входит в активный home.
+      const activeBoosts: ModelBoost[] = await tx
+        .select()
+        .from(modelBoosts)
+        .where(and(
+          eq(modelBoosts.modelProfileId, profile.id),
+          lte(modelBoosts.startsAt, now),
+          gt(modelBoosts.endsAt, now),
+        ));
+      const sameTierActive = activeBoosts.find((b) => b.tier === selection.tier);
+      if (sameTierActive) {
+        const until = new Date(sameTierActive.endsAt).toLocaleString('ru-RU', {
+          timeZone: 'Europe/Moscow',
+          day: 'numeric',
+          month: 'short',
+          hour: '2-digit',
+          minute: '2-digit',
+        });
+        throw new BadRequestException(`Тариф «${BOOST_TIER_LABELS[selection.tier]}» уже активен до ${until} МСК — дождитесь окончания текущего пакета`);
+      }
+      if (selection.tier === 'catalog' && activeBoosts.some((b) => b.tier === 'home')) {
+        throw new BadRequestException('У вас уже активно продвижение «Главная + частные» — оно включает приоритет в каталоге');
       }
 
       const desiredEndMs = now.getTime() + selection.hours * HOUR_MS;

@@ -2,7 +2,8 @@
  * Models Controller - endpoints для каталога моделей
  */
 
-import { Controller, Get, Post, Put, Delete, Body, Param, Query, Res, UseGuards, Request, BadRequestException, NotFoundException, ForbiddenException } from '@nestjs/common';
+import { Controller, Get, Post, Put, Delete, Body, Param, Query, Res, UseGuards, Request, BadRequestException, NotFoundException, ForbiddenException, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
@@ -17,6 +18,7 @@ import { TelegramRelayService } from '../telegram-relay/telegram-relay.service';
 import { EmployeesService } from '../employees/employees.service';
 import { BoostsService } from '../boosts/boosts.service';
 import { toPublicMediaFile, toPublicModelProfile, type PublicModelProfile } from './public-model.serializer';
+import { signViewToken, verifyViewToken } from './view-token';
 import type { BoostTier, ModelProfile, ModelProgram } from '@escort/db';
 
 type CatalogMedia = { id: string; url: string; fileType: 'photo' | 'video' };
@@ -130,6 +132,7 @@ export class ModelsController {
     private readonly telegramRelayService: TelegramRelayService,
     private readonly employeesService: EmployeesService,
     private readonly boostsService: BoostsService,
+    @Optional() private readonly configService?: ConfigService,
   ) {}
 
   /** Батч-приложение публичных фото/видео и активных бустов к списку профилей (для каталога). */
@@ -139,8 +142,12 @@ export class ModelsController {
       this.mediaService.getPublicMediaForModels(ids),
       withBoosts ? this.boostsService.getActiveTiers(ids) : Promise.resolve({} as Record<string, BoostTier>),
     ]);
+    const isActive = (p: ModelProfile) => !('isPlacementActive' in p) || Boolean((p as ModelProfile & { isPlacementActive?: boolean }).isPlacementActive);
+    const secret = this.getViewTokenSecret();
     return profiles.map((p) => ({
       ...toPublicModelProfile(p),
+      ...('isPlacementActive' in p ? { isPlacementActive: Boolean(p.isPlacementActive) } : {}),
+      ...(isActive(p) ? { viewToken: signViewToken(p.id, secret) } : {}),
       media: (mediaByModel[p.id] ?? []).map(toPublicMediaFile),
       ...(withBoosts ? { activeBoostTier: boostTiers[p.id] ?? null } : {}),
     }));
@@ -393,23 +400,55 @@ export class ModelsController {
   @ApiResponse({ status: 404, description: 'Профиль не найден' })
   async getPublicPhone(@Param('slug') slug: string): Promise<{ phone: string | null }> {
     const profile = await this.modelsService.findBySlugPublic(slug);
-    if (!profile) {
+    if (!profile || !profile.isPlacementActive) {
       throw new NotFoundException('Model profile not found');
     }
     return { phone: profile.contactPhone?.trim() || null };
   }
 
+  private getViewTokenSecret(): string {
+    const secret = this.configService?.get<string>('JWT_SECRET') ?? process.env.JWT_SECRET;
+    if (!secret) throw new Error('JWT_SECRET is not configured');
+    return secret;
+  }
+
   @Get(':slug')
-  @ApiOperation({ summary: 'Профиль модели по slug (только опубликованные и верифицированные)' })
+  @ApiOperation({ summary: 'Профиль модели по slug (без активного показа — контакты по токену ?t= с TTL 1 час)' })
+  @ApiQuery({ name: 't', required: false, type: String, description: 'Подписанный токен просмотра из ссылки /models/<slug>?t=...' })
   @ApiResponse({ status: 200, description: 'Профиль найден' })
   @ApiResponse({ status: 404, description: 'Профиль не найден' })
-  async getBySlug(@Param('slug') slug: string) {
+  async getBySlug(@Param('slug') slug: string, @Query('t') token?: string) {
     const profile = await this.modelsService.findBySlugPublic(slug);
     if (!profile) {
       throw new NotFoundException('Model profile not found');
     }
-    // Телефон и email не отдаём в открытом JSON анкеты — телефон запрашивается по клику (/phone).
-    return this.withPrograms(profile);
+    const secret = this.getViewTokenSecret();
+
+    if (profile.isPlacementActive) {
+      // Анкета в каталоге: выдаём подписанный токен на 1 час для шаринга ссылки с контактами.
+      return {
+        ...(await this.withPrograms(profile)),
+        isPlacementActive: true,
+        hasViewGrant: true,
+        viewToken: signViewToken(profile.id, secret),
+      };
+    }
+
+    if (verifyViewToken(token, profile.id, secret)) {
+      // Показ завершён, но ссылка с валидным токеном была выдана меньше часа назад во время показа.
+      return { ...(await this.withPrograms(profile)), isPlacementActive: false, hasViewGrant: true };
+    }
+
+    // Прямая ссылка без активного показа и валидного токена: визитка без мессенджеров, программ и галереи.
+    return {
+      ...toPublicModelProfile(profile),
+      contactTelegram: null,
+      contactWhatsapp: null,
+      contactMax: null,
+      programs: [],
+      isPlacementActive: false,
+      hasViewGrant: false,
+    };
   }
 
   @Post()

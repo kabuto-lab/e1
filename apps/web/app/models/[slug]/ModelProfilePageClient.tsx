@@ -9,7 +9,7 @@ import { apiUrl } from '@/lib/api-url';
 import api from '@/lib/api-client';
 import { useAuth } from '@/components/AuthProvider';
 import { ModelFavoriteButton } from '@/components/ModelFavoriteButton';
-import { Cake, Check, Clock, Copy, Heart, MapPin, MessageCircle, MessageSquare, Pencil, Phone, Play, Ruler, Send, Weight, X } from 'lucide-react';
+import { Check, Copy, MapPin, MessageCircle, MessageSquare, Pencil, Phone, Play, Send, X } from 'lucide-react';
 import { normalizeMaxUrl, normalizeTelegramUrl, normalizeWhatsappUrl } from '@/lib/model-contacts';
 import { Footer } from '@/components/Footer';
 import type { HeroSliderTypography } from '@/lib/hero-slider-typography';
@@ -52,6 +52,9 @@ interface ModelProfile {
   contactTelegram?: string | null;
   contactWhatsapp?: string | null;
   contactMax?: string | null;
+  isPlacementActive?: boolean;
+  hasViewGrant?: boolean;
+  viewToken?: string;
   mainPhotoUrl?: string;
   heroSliderTypography?: HeroSliderTypography | null;
   programs?: ModelProgram[];
@@ -71,7 +74,7 @@ const AVAILABILITY_BADGE: Record<string, { label: string; dot: string; cls: stri
   online: { label: AVAILABILITY_CLIENT_LABEL.online, dot: AVAILABILITY_DOT_COLOR.online, cls: 'bg-emerald-400/15 text-emerald-300' },
   in_shift: { label: AVAILABILITY_CLIENT_LABEL.in_shift, dot: AVAILABILITY_DOT_COLOR.in_shift, cls: 'bg-sky-400/15 text-sky-300' },
   busy: { label: AVAILABILITY_CLIENT_LABEL.busy, dot: AVAILABILITY_DOT_COLOR.busy, cls: 'bg-amber-400/15 text-amber-300' },
-  offline: { label: AVAILABILITY_CLIENT_LABEL.offline, dot: AVAILABILITY_DOT_COLOR.offline, cls: 'bg-white/10 text-white/50' },
+  offline: { label: AVAILABILITY_CLIENT_LABEL.offline, dot: AVAILABILITY_DOT_COLOR.offline, cls: 'bg-white/10 text-white/65' },
 };
 
 function formatNextAvailable(iso: string): string {
@@ -295,7 +298,9 @@ export function ModelProfilePageClient({
 
   const loadProfile = useCallback(async () => {
     try {
-      const response = await fetch(apiUrl(`/models/${slug}`));
+      const queryToken = new URLSearchParams(window.location.search).get('t');
+      const qs = queryToken ? `?t=${encodeURIComponent(queryToken)}` : '';
+      const response = await fetch(apiUrl(`/models/${slug}${qs}`));
       if (!response.ok) {
         throw new Error(response.status === 404 ? 'Модель не найдена' : 'Ошибка загрузки');
       }
@@ -304,8 +309,18 @@ export function ModelProfilePageClient({
       if (typeof data.mainPhotoUrl === 'string' && data.mainPhotoUrl) {
         data.mainPhotoUrl = publicMediaUrl(data.mainPhotoUrl);
       }
+      // Пока анкета в каталоге, фиксируем в адресной строке ссылку с часовым токеном —
+      // её можно скопировать и отправить клиенту, контакты будут доступны ещё час после выдачи.
+      if (data.isPlacementActive === true && typeof data.viewToken === 'string' && data.viewToken) {
+        window.history.replaceState(null, '', `${window.location.pathname}?t=${encodeURIComponent(data.viewToken)}${window.location.hash}`);
+      }
 
       try {
+        if (data.isPlacementActive === false) {
+          setProfile(data);
+          setLoading(false);
+          return;
+        }
         const mediaRes = await fetch(apiUrl(`/media/model/${data.id}`));
         if (mediaRes.ok) {
           const mediaFiles = await mediaRes.json();
@@ -611,11 +626,11 @@ export function ModelProfilePageClient({
   }
 
   const primaryAttrs = [
-    pa?.age ? { label: 'Возраст', value: `${pa.age}`, icon: Cake } : null,
-    pa?.height ? { label: 'Рост, см', value: `${pa.height}`, icon: Ruler } : null,
-    pa?.weight ? { label: 'Вес, кг', value: `${pa.weight}`, icon: Weight } : null,
-    pa?.bustSize ? { label: 'Грудь', value: `${pa.bustSize}`, icon: Heart } : null,
-  ].filter((x): x is { label: string; value: string; icon: typeof Cake } => x !== null);
+    pa?.age ? { label: 'Возраст', value: `${pa.age}` } : null,
+    pa?.height ? { label: 'Рост, см', value: `${pa.height}` } : null,
+    pa?.weight ? { label: 'Вес, кг', value: `${pa.weight}` } : null,
+    pa?.bustSize ? { label: 'Грудь', value: `${pa.bustSize}` } : null,
+  ].filter((x): x is { label: string; value: string } => x !== null);
 
   const BODY_TYPE_LABEL: Record<string, string> = {
     slim: 'Стройная',
@@ -639,11 +654,10 @@ export function ModelProfilePageClient({
   const renderSchedule = () => {
     if (!statusText) return null;
     return (
-      <div className="pub-card flex items-center gap-3 rounded-2xl px-5 py-4">
-        <Clock className="pub-gold h-5 w-5 shrink-0" strokeWidth={1.8} aria-hidden />
-        <p className="pub-text-muted font-body text-[15px]">
-          Режим работы: <span className="pub-text font-medium">{statusText}</span>
-        </p>
+      <div className="pub-border mt-4 flex items-center gap-2 border-t pt-3.5 font-body text-[13px]">
+        <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${statusInfo?.dot ?? 'bg-white/40'}`} aria-hidden />
+        <span className="pub-text-muted">Режим работы:</span>
+        <span className="pub-text font-medium">{statusText}</span>
       </div>
     );
   };
@@ -657,7 +671,7 @@ export function ModelProfilePageClient({
             type="button"
             onClick={handleRevealPhone}
             disabled={phoneLoading}
-            className="pub-btn-secondary h-[50px] w-full !rounded-2xl !text-[16px]"
+            className="pub-btn-secondary h-12 w-full !rounded-xl !text-[15px]"
           >
             <Phone className="h-5 w-5" strokeWidth={2} aria-hidden />
             {phoneLoading ? 'Загрузка…' : 'Показать телефон'}
@@ -668,7 +682,7 @@ export function ModelProfilePageClient({
     }
     if (!revealedPhone) {
       return (
-        <div className="pub-card pub-text-muted flex h-[50px] w-full max-w-[420px] items-center gap-2.5 rounded-2xl px-4 font-body text-sm">
+        <div className="pub-card pub-text-muted flex h-12 w-full max-w-[420px] items-center gap-2.5 rounded-xl px-4 font-body text-sm">
           <Phone className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden />
           Телефон не указан — напишите в чат на сайте или мессенджер
         </div>
@@ -676,7 +690,7 @@ export function ModelProfilePageClient({
     }
     const telHref = `tel:${revealedPhone.replace(/[^+\d]/g, '')}`;
     return (
-      <div className="pub-card flex h-[54px] w-full max-w-[420px] items-center justify-between gap-3 rounded-2xl px-4">
+      <div className="pub-card flex h-12 w-full max-w-[420px] items-center justify-between gap-3 rounded-xl px-4">
         <a href={telHref} className="pub-gold font-body text-[19px] font-semibold tracking-wide transition-opacity hover:opacity-80">
           {revealedPhone}
         </a>
@@ -704,16 +718,16 @@ export function ModelProfilePageClient({
     const whatsappUrl = normalizeWhatsappUrl(profile.contactWhatsapp);
 
     const tileClass =
-      'pub-border-gold pub-tile pub-hover-gold flex h-[96px] flex-col items-center justify-center gap-2 rounded-2xl border-2 transition-colors';
+      'pub-border pub-tile pub-hover-gold flex h-12 items-center justify-center gap-2.5 rounded-xl border transition-colors';
 
     return (
-      <div className="grid w-full max-w-[420px] grid-cols-2 gap-3">
+      <div className="grid w-full max-w-[420px] grid-cols-2 gap-2.5">
         <button
           type="button"
           onClick={handleMessageModel}
           className={tileClass}
         >
-          <MessageCircle className="pub-gold h-7 w-7" strokeWidth={1.7} aria-hidden />
+          <MessageCircle className="pub-gold h-[18px] w-[18px]" strokeWidth={1.8} aria-hidden />
           <span className="pub-text-2 font-body text-[13px]">Чат на сайте</span>
         </button>
 
@@ -725,7 +739,7 @@ export function ModelProfilePageClient({
             onClick={() => api.recordModelContactEvent(profile.id, 'telegram')}
             className={tileClass}
           >
-            <Send className="pub-gold h-7 w-7" strokeWidth={1.7} aria-hidden />
+            <Send className="pub-gold h-[18px] w-[18px]" strokeWidth={1.8} aria-hidden />
             <span className="pub-text-2 font-body text-[13px]">Telegram</span>
           </a>
         ) : null}
@@ -738,7 +752,7 @@ export function ModelProfilePageClient({
             onClick={() => api.recordModelContactEvent(profile.id, 'click')}
             className={tileClass}
           >
-            <MessageSquare className="pub-gold h-7 w-7" strokeWidth={1.7} aria-hidden />
+            <MessageSquare className="pub-gold h-[18px] w-[18px]" strokeWidth={1.8} aria-hidden />
             <span className="pub-text-2 font-body text-[13px]">MAX</span>
           </a>
         ) : null}
@@ -751,7 +765,7 @@ export function ModelProfilePageClient({
             onClick={() => api.recordModelContactEvent(profile.id, 'click')}
             className={tileClass}
           >
-            <Phone className="pub-gold h-7 w-7" strokeWidth={1.7} aria-hidden />
+            <Phone className="pub-gold h-[18px] w-[18px]" strokeWidth={1.8} aria-hidden />
             <span className="pub-text-2 font-body text-[13px]">WhatsApp</span>
           </a>
         ) : null}
@@ -759,14 +773,57 @@ export function ModelProfilePageClient({
     );
   };
 
+  // Анкета без активного показа: не 404, а компактная карточка с контактами (клиенты из чата/избранного).
+  if (profile.isPlacementActive === false) {
+    const inactivePhoto = publicMediaUrl(profile.mainPhotoUrl || profile.photos?.find((p) => p.fileType !== 'video')?.url || '');
+    return (
+      <div className="pub-page flex min-h-[100dvh] flex-col">
+        <Header variant="page" />
+        <main className="mx-auto flex w-full max-w-[860px] flex-1 items-center px-4 py-10 pt-[calc(var(--site-header-height)+32px)] md:px-8">
+          <div className="pub-card grid w-full gap-6 rounded-2xl p-5 sm:p-7 md:grid-cols-[240px_minmax(0,1fr)] md:items-center">
+            <div className="pub-surface-2 relative mx-auto aspect-[3/4] w-full max-w-[240px] overflow-hidden rounded-xl">
+              {inactivePhoto ? (
+                <Image src={inactivePhoto} alt={profile.displayName} fill unoptimized={isProxyUrl(inactivePhoto)} className="object-cover" priority />
+              ) : (
+                <Image src="/placeholder-model.svg" alt={profile.displayName} fill className="object-cover opacity-80" />
+              )}
+            </div>
+            <div className="min-w-0">
+              <h1 className="pub-text font-display text-2xl font-bold tracking-tight">{profile.displayName}</h1>
+              {city ? <p className="pub-text-muted mt-1.5 font-body text-sm">{city}</p> : null}
+              <p className="pub-border pub-surface-2 pub-text-2 mt-4 rounded-xl border px-3.5 py-3 font-body text-[13px] leading-relaxed">
+                {profile.hasViewGrant
+                  ? 'Анкета сейчас не показывается в каталоге, но вы открывали её во время активного показа — контакты доступны вам.'
+                  : 'Анкета сейчас не показывается в каталоге. Контакты доступны по ссылке с токеном, выданным во время активного показа (действует 1 час).'}
+              </p>
+              <div className="mt-4">
+                {isOwnProfile ? (
+                  <Link href="/model/placement" className="pub-btn-primary inline-flex !rounded-xl !px-5 !py-2.5 !text-sm">
+                    Оплатить размещение
+                  </Link>
+                ) : profile.hasViewGrant ? (
+                  renderMessengerTiles()
+                ) : (
+                  <Link href="/#catalog" className="pub-btn-secondary inline-flex !rounded-xl !px-5 !py-2.5 !text-sm">
+                    Перейти в каталог
+                  </Link>
+                )}
+              </div>
+            </div>
+          </div>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
+
   const renderPrimaryAttrs = (large = false) => {
     if (!primaryAttrs.length) return null;
     return (
       <div className="grid grid-cols-4 gap-2">
-        {primaryAttrs.map(({ label, value, icon: Icon }) => (
-          <div key={label} className="flex min-w-0 flex-col items-center px-1 py-1 text-center">
-            <Icon className={`pub-gold mb-2 ${large ? 'h-6 w-6' : 'h-5 w-5'}`} strokeWidth={1.6} aria-hidden />
-            <span className={`font-body font-semibold tabular-nums leading-none pub-text ${large ? 'text-[30px]' : 'text-[26px]'}`}>
+        {primaryAttrs.map(({ label, value }) => (
+          <div key={label} className="flex min-w-0 flex-col items-center px-1 text-center">
+            <span className={`font-display font-semibold tabular-nums leading-none pub-text ${large ? 'text-[24px] md:text-[26px]' : 'text-[22px]'}`}>
               {value}
             </span>
             <span className="pub-text-muted mt-1.5 font-body text-[11px] leading-tight">{label}</span>
@@ -801,7 +858,7 @@ export function ModelProfilePageClient({
               key={video.id}
               type="button"
               onClick={() => setVideoLightboxUrl(video.url)}
-              className="pub-border group relative aspect-[9/16] w-[112px] shrink-0 overflow-hidden rounded-2xl border bg-black"
+              className="pub-border group relative aspect-[9/16] w-[112px] shrink-0 overflow-hidden rounded-xl border bg-black"
               aria-label="Смотреть видео"
             >
               <video src={video.url} muted playsInline preload="metadata" className="h-full w-full object-cover" />
@@ -818,35 +875,34 @@ export function ModelProfilePageClient({
   };
 
   const renderLocationAndPrice = () => (
-    <section className="pub-card rounded-2xl p-5">
-      <div>
-        <h2 className="pub-text font-body text-[19px] font-medium">Частная модель</h2>
-        {city ? (
-          <Link
-            href={`/models?city=${encodeURIComponent(city)}`}
-            className="pub-gold mt-1.5 inline-flex items-center gap-1.5 font-body text-sm transition-opacity hover:opacity-80"
-          >
-            <MapPin className="h-4 w-4" strokeWidth={2} aria-hidden />
-            {city} · все анкеты города
-          </Link>
-        ) : null}
-      </div>
-      <div className="pub-border mt-4 space-y-2.5 border-t pt-4">
-        <div className="flex items-baseline justify-between gap-3">
-          <span className="pub-text-muted font-body text-sm">Базовая программа · 1 час</span>
-          <span className="pub-gold font-body text-[22px] font-semibold tabular-nums">
-            {profile.rateHourly ? `${formatPrice(profile.rateHourly)} ₽` : 'По запросу'}
-          </span>
+    <section className="pub-border border-t pt-5">
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h2 className="pub-text font-body text-[16px] font-semibold">Частная модель</h2>
+          {city ? (
+            <Link
+              href={`/?city=${encodeURIComponent(city)}#catalog`}
+              className="pub-gold mt-1.5 inline-flex items-center gap-1 font-body text-[13px] transition-opacity hover:opacity-80"
+            >
+              <MapPin className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
+              {city} · все анкеты города
+            </Link>
+          ) : null}
         </div>
-        {profile.rateOvernight ? (
-          <div className="flex items-baseline justify-between gap-3">
-            <span className="pub-text-muted font-body text-sm">Ночь</span>
-            <span className="pub-text font-body text-lg font-medium tabular-nums">
-              {formatPrice(profile.rateOvernight)} ₽
-            </span>
+        <div className="shrink-0 text-right">
+          <div className="pub-text font-display text-[22px] font-semibold tabular-nums leading-none">
+            {profile.rateHourly ? `${formatPrice(profile.rateHourly)} ₽` : 'По запросу'}
           </div>
-        ) : null}
+          <div className="pub-text-muted mt-1.5 font-body text-[11px]">Базовая программа · 1 час</div>
+        </div>
       </div>
+      {profile.rateOvernight ? (
+        <div className="mt-3.5 flex items-baseline justify-between gap-3 font-body text-sm">
+          <span className="pub-text-muted">Ночь</span>
+          <span className="pub-text font-medium tabular-nums">{formatPrice(profile.rateOvernight)} ₽</span>
+        </div>
+      ) : null}
+      {renderSchedule()}
     </section>
   );
 
@@ -906,7 +962,7 @@ export function ModelProfilePageClient({
                     key={`${photo.full}-${i}`}
                     type="button"
                     onClick={() => openLightbox(i)}
-                    className="pub-border pub-surface-2 group relative block w-full cursor-zoom-in overflow-hidden rounded-[20px] border text-left"
+                    className="pub-border pub-surface-2 group relative block w-full cursor-zoom-in overflow-hidden rounded-xl border text-left"
                     aria-label={`Открыть фото ${i + 1}`}
                   >
                     <Image
@@ -922,7 +978,7 @@ export function ModelProfilePageClient({
                   </button>
                 ))
               ) : (
-                <div className="pub-border pub-surface-2 overflow-hidden rounded-[20px] border">
+                <div className="pub-border pub-surface-2 overflow-hidden rounded-xl border">
                   <Image src="/placeholder-model.svg" alt={profile.displayName} width={600} height={800} className="h-auto w-full object-contain" priority />
                 </div>
               )}
@@ -955,6 +1011,7 @@ export function ModelProfilePageClient({
                     slug={profile.slug}
                     displayName={profile.displayName}
                     modelId={profile.id}
+                    viewToken={profile.viewToken}
                     allowGuest
                     size="sm"
                   />
@@ -985,7 +1042,6 @@ export function ModelProfilePageClient({
 
               <div className="pub-divider my-7 h-px" />
               {renderLocationAndPrice()}
-              <div className="mt-4">{renderSchedule()}</div>
 
               {profile.biography ? (
                 <section className="mt-7">
@@ -1024,6 +1080,7 @@ export function ModelProfilePageClient({
               slug={profile.slug}
               displayName={profile.displayName}
               modelId={profile.id}
+              viewToken={profile.viewToken}
               allowGuest
               size="sm"
               className="shrink-0"
@@ -1114,7 +1171,7 @@ export function ModelProfilePageClient({
 
           {/* Карточка параметров с закруглённым верхом, заходящая на фото (-28px) */}
           {primaryAttrs.length > 0 ? (
-            <div className="pub-surface relative z-[3] -mt-7 rounded-t-[28px] px-3 pb-5 pt-6 shadow-[0_-10px_24px_-16px_rgba(0,0,0,0.4)]">
+            <div className="pub-surface relative z-[3] -mt-5 rounded-t-[20px] px-3 pb-5 pt-5 shadow-[0_-10px_24px_-16px_rgba(0,0,0,0.4)]">
               {renderPrimaryAttrs(true)}
             </div>
           ) : null}
@@ -1164,10 +1221,9 @@ export function ModelProfilePageClient({
             ) : null}
 
             {renderLocationAndPrice()}
-            {renderSchedule()}
 
             {detailAttrs.length ? (
-              <div className="pub-card rounded-2xl p-4">{renderDetailAttrs()}</div>
+              <div className="pub-border border-t pt-5">{renderDetailAttrs()}</div>
             ) : null}
 
             {profile.biography ? (

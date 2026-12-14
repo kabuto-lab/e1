@@ -14,6 +14,36 @@ import { api, type PlacementKind, type PlacementOverview } from '@/lib/api-clien
 
 const HOUR_MS = 3_600_000;
 const DAY_MS = 24 * HOUR_MS;
+/** До конца суток осталось меньше 4 часов — сутки не продаём, предлагаем почасовой показ. */
+const MIN_DAY_REMAINING_MS = 4 * HOUR_MS;
+
+interface PaidSlot {
+  start: number;
+  end: number;
+  priceKopecks: number;
+}
+
+function isSlotCovered(paidSlots: PaidSlot[], start: number, end: number): boolean {
+  return paidSlots.some((s) => s.start <= start && s.end >= end);
+}
+
+/** Зачёт уже оплаченных часов внутри суток (фактическая стоимость, не больше цены суток). */
+function dayCreditKopecks(paidSlots: PaidSlot[], start: number, end: number, dayPriceKopecks: number): number {
+  const overlapping = paidSlots
+    .filter((s) => s.start < end && s.end > start)
+    .map((s) => ({ start: Math.max(start, s.start), end: Math.min(end, s.end), unitPerMs: s.priceKopecks / (s.end - s.start) }))
+    .sort((a, b) => a.start - b.start);
+  let credit = 0;
+  let cursor = start;
+  for (const s of overlapping) {
+    const from = Math.max(cursor, s.start);
+    if (s.end > from) {
+      credit += (s.end - from) * s.unitPerMs;
+      cursor = s.end;
+    }
+  }
+  return Math.min(dayPriceKopecks, Math.round(credit));
+}
 
 function formatRubles(kopecks: number): string {
   return Math.round(kopecks / 100).toLocaleString('ru-RU');
@@ -75,12 +105,17 @@ export default function ModelPlacementPage() {
 
   const todayMs = Date.parse(`${mskDateStr(Date.now())}T00:00:00+03:00`);
 
+  const nowMs = Date.now();
   const dayOptions = useMemo(
     () => Array.from({ length: 31 }, (_, i) => {
       const ms = todayMs + i * DAY_MS;
-      return { value: mskDateStr(ms), ...mskDayLabel(ms) };
+      return {
+        value: mskDateStr(ms),
+        ...mskDayLabel(ms),
+        tooLate: ms + DAY_MS > nowMs && ms + DAY_MS - nowMs < MIN_DAY_REMAINING_MS,
+      };
     }),
-    [todayMs],
+    [todayMs, nowMs],
   );
 
   const hourOptions = useMemo(() => {
@@ -96,8 +131,12 @@ export default function ModelPlacementPage() {
     });
   }, [hourDate]);
 
-  const paidStarts = useMemo(
-    () => new Set((overview?.upcomingSlots ?? []).map((s) => new Date(s.startsAt).getTime())),
+  const paidSlots = useMemo<PaidSlot[]>(
+    () => (overview?.upcomingSlots ?? []).map((s) => ({
+      start: new Date(s.startsAt).getTime(),
+      end: new Date(s.endsAt).getTime(),
+      priceKopecks: s.priceKopecks,
+    })),
     [overview],
   );
 
@@ -105,14 +144,28 @@ export default function ModelPlacementPage() {
     ? (kind === 'day' ? overview.dayPriceKopecks : overview.hourPriceKopecks)
     : 0;
 
-  const newSelection = useMemo(() => {
-    if (kind === 'day') {
-      return [...selected].filter((d) => !paidStarts.has(Date.parse(`${d}T00:00:00+03:00`)));
-    }
-    return [...selected].filter((iso) => !paidStarts.has(Date.parse(iso)));
-  }, [kind, selected, paidStarts]);
+  const dayPrice = overview?.dayPriceKopecks ?? 30_000;
 
-  const totalKopecks = newSelection.length * unitPrice;
+  const { newSelection, creditKopecks, totalKopecks } = useMemo(() => {
+    let credit = 0;
+    let total = 0;
+    const fresh: string[] = [];
+    for (const value of selected) {
+      const start = kind === 'day' ? Date.parse(`${value}T00:00:00+03:00`) : Date.parse(value);
+      const end = start + (kind === 'day' ? DAY_MS : HOUR_MS);
+      if (isSlotCovered(paidSlots, start, end)) continue;
+      fresh.push(value);
+      if (kind === 'day') {
+        const c = dayCreditKopecks(paidSlots, start, end, dayPrice);
+        credit += c;
+        total += dayPrice - c;
+      } else {
+        total += unitPrice;
+      }
+    }
+    return { newSelection: fresh, creditKopecks: credit, totalKopecks: total };
+  }, [kind, selected, paidSlots, dayPrice, unitPrice]);
+
   const balanceKopecks = overview?.balanceKopecks ?? 0;
   const enoughBalance = balanceKopecks >= totalKopecks;
 
@@ -128,7 +181,11 @@ export default function ModelPlacementPage() {
 
   const selectDayRange = (count: number) => {
     setNotice(null);
-    setSelected(new Set(dayOptions.slice(0, count).map((d) => d.value)));
+    const pickable = dayOptions.filter((d) => {
+      const start = Date.parse(`${d.value}T00:00:00+03:00`);
+      return !d.tooLate && !isSlotCovered(paidSlots, start, start + DAY_MS);
+    });
+    setSelected(new Set(pickable.slice(0, count).map((d) => d.value)));
   };
 
   const switchKind = (next: PlacementKind) => {
@@ -286,13 +343,16 @@ export default function ModelPlacementPage() {
           </div>
           <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-7">
             {dayOptions.map((day) => {
-              const alreadyPaid = paidStarts.has(Date.parse(`${day.value}T00:00:00+03:00`));
+              const start = Date.parse(`${day.value}T00:00:00+03:00`);
+              const alreadyPaid = isSlotCovered(paidSlots, start, start + DAY_MS);
+              const unavailable = alreadyPaid || day.tooLate;
               const active = selected.has(day.value);
               return (
                 <button
                   key={day.value}
                   type="button"
-                  disabled={alreadyPaid}
+                  disabled={unavailable}
+                  title={day.tooLate && !alreadyPaid ? 'До конца суток осталось меньше 4 часов — выберите показ по часам' : undefined}
                   onClick={() => toggle(day.value)}
                   className={`flex flex-col items-center rounded-xl border px-2 py-2.5 transition-all disabled:cursor-default disabled:opacity-45 ${
                     active
@@ -305,14 +365,14 @@ export default function ModelPlacementPage() {
                   <span className="font-body text-[10px] uppercase opacity-60">{day.weekday}</span>
                   <span className="mt-0.5 font-body text-sm font-medium">{day.dayMonth}</span>
                   <span className="mt-0.5 font-body text-[10px] opacity-70">
-                    {alreadyPaid ? 'Оплачен' : `${formatRubles(unitPrice)} ₽`}
+                    {alreadyPaid ? 'Оплачен' : day.tooLate ? 'По часам' : `${formatRubles(unitPrice)} ₽`}
                   </span>
                 </button>
               );
             })}
           </div>
           <p className="mt-3 font-body text-[11px] mc-text-faint">
-            Сутки — с 00:00 до 00:00 по Москве. Неполные сутки (если купить днём) стоят как полные. Уже оплаченные дни отмечены зелёным.
+            Сутки — с 00:00 до 00:00 по Москве. Если до конца суток осталось меньше 4 часов, доступен только почасовой показ. Уже оплаченные часы внутри суток засчитываются в стоимость.
           </p>
         </section>
       ) : (
@@ -329,7 +389,8 @@ export default function ModelPlacementPage() {
           </div>
           <div className="mt-3 grid grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-8">
             {hourOptions.map((hour) => {
-              const alreadyPaid = paidStarts.has(Date.parse(hour.value));
+              const start = Date.parse(hour.value);
+              const alreadyPaid = isSlotCovered(paidSlots, start, start + HOUR_MS);
               const active = selected.has(hour.value);
               return (
                 <button
@@ -365,6 +426,11 @@ export default function ModelPlacementPage() {
               {newSelection.length} {kind === 'day' ? 'сут.' : 'час.'} × {formatRubles(unitPrice)} ₽
               {overview?.isPremium ? ' (Премиум ×2 — ставка от 15 000 ₽/час)' : ''}
             </p>
+            {creditKopecks > 0 ? (
+              <p className="mt-1 font-body text-xs mc-ok">
+                Учтены уже оплаченные часы: −{formatRubles(creditKopecks)} ₽
+              </p>
+            ) : null}
           </div>
           <button
             type="button"

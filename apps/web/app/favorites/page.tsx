@@ -28,6 +28,8 @@ interface FavoriteCardItem {
   rateHourly?: string | number | null;
   city?: string | null;
   modelId?: string;
+  isPlacementActive?: boolean;
+  viewToken?: string;
 }
 
 interface PublicModelBrief {
@@ -37,6 +39,7 @@ interface PublicModelBrief {
   mainPhotoUrl: string | null;
   rateHourly?: string | number | null;
   physicalAttributes?: { city?: string } | null;
+  isPlacementActive?: boolean;
 }
 
 /** Пакетная загрузка анкет избранного одним запросом вместо N обращений к /models/:slug. */
@@ -103,6 +106,8 @@ export default function FavoritesPage() {
           rateHourly: brief.rateHourly ?? null,
           city: brief.physicalAttributes?.city ?? null,
           modelId: brief.id,
+          isPlacementActive: brief.isPlacementActive,
+          viewToken: fav.viewToken,
         };
       });
       setItems(resolved.filter((x): x is FavoriteCardItem => x !== null));
@@ -176,7 +181,10 @@ export default function FavoritesPage() {
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-4 lg:grid-cols-4">
             {items.map((item) => (
               <li key={item.key} className="pub-card group relative flex flex-col overflow-hidden rounded-[20px]">
-                <Link href={`/models/${encodeURIComponent(item.slug)}`} className="flex flex-1 flex-col">
+                <Link
+                  href={`/models/${encodeURIComponent(item.slug)}${item.viewToken ? `?t=${encodeURIComponent(item.viewToken)}` : ''}`}
+                  className="flex flex-1 flex-col"
+                >
                   <div className="pub-surface-2 relative aspect-[3/4] w-full overflow-hidden">
                     {item.photoUrl ? (
                       <Image
@@ -195,9 +203,14 @@ export default function FavoritesPage() {
                       </span>
                     ) : null}
                   </div>
-                  <div className="flex items-center justify-between gap-2 px-4 py-3">
-                    <span className="pub-text truncate font-body text-[15px] font-semibold">{item.displayName}</span>
-                    {item.city ? <span className="pub-text-muted shrink-0 font-body text-xs">{item.city}</span> : null}
+                  <div className="flex flex-col gap-0.5 px-4 py-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="pub-text truncate font-body text-[15px] font-semibold">{item.displayName}</span>
+                      {item.city ? <span className="pub-text-muted shrink-0 font-body text-xs">{item.city}</span> : null}
+                    </div>
+                    {item.isPlacementActive === false ? (
+                      <span className="pub-text-faint font-body text-[11px]">Показ завершён · доступны контакты</span>
+                    ) : null}
                   </div>
                 </Link>
                 <button

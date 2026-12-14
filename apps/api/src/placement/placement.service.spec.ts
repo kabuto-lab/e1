@@ -1,17 +1,23 @@
 import { BadRequestException, HttpException, HttpStatus } from '@nestjs/common';
 import { PlacementService } from './placement.service';
 import { PLACEMENT_DAY_PRICE_KOPECKS, PLACEMENT_HOUR_PRICE_KOPECKS } from './placement.constants';
+import { daySlotFromMskDate, mskDateString } from './placement.slots';
 
 function makeDb(options: {
   balanceKopecks?: number;
   rateHourly?: string | null;
   existingStarts?: Date[];
+  existingSlots?: Array<{ startsAt: Date; endsAt: Date; priceKopecks: number }>;
   verified?: boolean;
   published?: boolean;
   onDebit?: (amount: number) => void;
   onInsertSlots?: (rows: unknown[]) => void;
 }) {
-  const existing = options.existingStarts ?? [];
+  const existing = options.existingSlots ?? (options.existingStarts ?? []).map((startsAt) => ({
+    startsAt,
+    endsAt: new Date(startsAt.getTime() + 24 * 3600_000),
+    priceKopecks: PLACEMENT_DAY_PRICE_KOPECKS,
+  }));
   let currentBalance = options.balanceKopecks ?? 0;
   const profile = {
     id: 'profile-1',
@@ -32,7 +38,7 @@ function makeDb(options: {
         chain.where = () => chain;
         chain.then = (resolve: (rows: unknown[]) => unknown) => {
           if (tableName === 'wallet_accounts') return Promise.resolve([{ userId: 'user-1', balanceKopecks: currentBalance }]).then(resolve);
-          if (tableName === 'model_placement_slots') return Promise.resolve(existing.map((startsAt) => ({ startsAt }))).then(resolve);
+          if (tableName === 'model_placement_slots') return Promise.resolve(existing).then(resolve);
           return Promise.resolve([profile]).then(resolve);
         };
         return chain;
@@ -155,5 +161,59 @@ describe('PlacementService', () => {
     const overview = await service.getOverview('user-1');
     expect(overview.verificationStatus).toBe('verified');
     expect(overview.isPublished).toBe(true);
+  });
+
+  it('does not charge again for an hour already covered by a paid day slot', async () => {
+    const day = daySlotFromMskDate(mskDateString(new Date(Date.now() + 48 * 3600_000)));
+    const hourStart = new Date(day.startsAt.getTime() + 14 * 3600_000);
+    const debits: number[] = [];
+    const { service } = makeDb({
+      balanceKopecks: 100_000,
+      existingSlots: [{ ...day, priceKopecks: 30_000 }],
+      onDebit: (a) => debits.push(a),
+    });
+
+    const quote = await service.quote('user-1', { kind: 'hour', hours: [hourStart.toISOString()] });
+    expect(quote.alreadyPaidCount).toBe(1);
+    expect(quote.newSlotsCount).toBe(0);
+    expect(quote.totalKopecks).toBe(0);
+
+    await service.purchase('user-1', { kind: 'hour', hours: [hourStart.toISOString()] });
+    expect(debits).toEqual([]);
+  });
+
+  it('credits already-paid hours toward a day purchase and charges the difference', async () => {
+    const date = mskDateString(new Date(Date.now() + 48 * 3600_000));
+    const day = daySlotFromMskDate(date);
+    const paidHours = [12, 13, 14].map((h) => ({
+      startsAt: new Date(day.startsAt.getTime() + h * 3600_000),
+      endsAt: new Date(day.startsAt.getTime() + (h + 1) * 3600_000),
+      priceKopecks: 2_000, // 20 ₽/час × 3 = 60 ₽
+    }));
+    const debits: number[] = [];
+    const inserted: any[] = [];
+    const { service } = makeDb({
+      balanceKopecks: 100_000,
+      existingSlots: paidHours,
+      onDebit: (a) => debits.push(a),
+      onInsertSlots: (rows) => inserted.push(...rows),
+    });
+
+    const quote = await service.quote('user-1', { kind: 'day', dates: [date] });
+    expect(quote.creditKopecks).toBe(6_000);
+    expect(quote.totalKopecks).toBe(24_000);
+
+    await service.purchase('user-1', { kind: 'day', dates: [date] });
+    expect(debits).toEqual([24_000]);
+    expect(inserted[0]).toMatchObject({ kind: 'day', priceKopecks: 24_000 });
+  });
+
+  it('rejects full-day purchase when less than 4 hours remain before end of MSK day', async () => {
+    const now = new Date();
+    const today = daySlotFromMskDate(mskDateString(now));
+    const remainingMs = today.endsAt.getTime() - now.getTime();
+    if (remainingMs <= 0 || remainingMs >= 4 * 3600_000) return; // днём/ночью (>4ч) сутки доступны
+    const { service } = makeDb({ balanceKopecks: 100_000 });
+    await expect(service.purchase('user-1', { kind: 'day', dates: [mskDateString(now)] })).rejects.toMatchObject({ status: 400 });
   });
 });

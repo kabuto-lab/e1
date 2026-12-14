@@ -8,7 +8,7 @@ import { useCityCounts } from '@/hooks/useCityCounts';
 
 const SHORT_LABEL: Record<CatalogCity, string> = {
   Москва: 'Москва',
-  'Санкт-Петербург': 'Петербург',
+  'Санкт-Петербург': 'Питер',
   Сочи: 'Сочи',
 };
 

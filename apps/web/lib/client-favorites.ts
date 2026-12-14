@@ -7,6 +7,8 @@ export type FavoriteModel = {
   addedAt: number;
   /** ID анкеты, если известен — нужен для переноса гостевых лайков в аккаунт клиента. */
   modelId?: string;
+  /** Подписанный токен просмотра (TTL 1 час), выданный пока анкета была в каталоге. */
+  viewToken?: string;
 };
 
 function readAll(): FavoriteModel[] {
@@ -29,6 +31,7 @@ function readAll(): FavoriteModel[] {
         displayName: x.displayName.trim() || x.slug,
         addedAt: typeof x.addedAt === 'number' ? x.addedAt : Date.now(),
         ...(typeof x.modelId === 'string' && x.modelId.trim() ? { modelId: x.modelId.trim() } : {}),
+        ...(typeof x.viewToken === 'string' && x.viewToken.trim() ? { viewToken: x.viewToken.trim() } : {}),
       }))
       .filter((x) => x.slug.length > 0);
   } catch {
@@ -60,12 +63,19 @@ export function isFavoriteSlug(slug: string): boolean {
   return readAll().some((x) => x.slug.toLowerCase() === s);
 }
 
-export function addFavoriteModel(slug: string, displayName: string, modelId?: string) {
+export function addFavoriteModel(slug: string, displayName: string, modelId?: string, viewToken?: string) {
   const s = slug.trim();
   if (!s) return;
   const list = readAll().filter((x) => x.slug.toLowerCase() !== s.toLowerCase());
   const id = modelId?.trim();
-  list.push({ slug: s, displayName: displayName.trim() || s, addedAt: Date.now(), ...(id ? { modelId: id } : {}) });
+  const token = viewToken?.trim();
+  list.push({
+    slug: s,
+    displayName: displayName.trim() || s,
+    addedAt: Date.now(),
+    ...(id ? { modelId: id } : {}),
+    ...(token ? { viewToken: token } : {}),
+  });
   writeAll(list);
 }
 
@@ -74,12 +84,12 @@ export function removeFavoriteModel(slug: string) {
   writeAll(readAll().filter((x) => x.slug.toLowerCase() !== s));
 }
 
-export function toggleFavoriteModel(slug: string, displayName: string, modelId?: string): boolean {
+export function toggleFavoriteModel(slug: string, displayName: string, modelId?: string, viewToken?: string): boolean {
   if (isFavoriteSlug(slug)) {
     removeFavoriteModel(slug);
     return false;
   }
-  addFavoriteModel(slug, displayName, modelId);
+  addFavoriteModel(slug, displayName, modelId, viewToken);
   return true;
 }
 

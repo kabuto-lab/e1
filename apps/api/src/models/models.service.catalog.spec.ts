@@ -2,6 +2,8 @@ import { SQL } from 'drizzle-orm';
 import { ModelsController } from './models.controller';
 import { ModelsService } from './models.service';
 
+process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-secret-key';
+
 function sqlText(node: unknown): string {
   if (node instanceof SQL) return node.queryChunks.map((c) => sqlText(c)).join('');
   if (Array.isArray(node)) return node.map(sqlText).join('');
@@ -118,7 +120,7 @@ describe('Catalog filters — controller parsing and service SQL', () => {
     const chain: any = {
       from: () => chain,
       where: (w: unknown) => { capturedWhere = w; return chain; },
-      orderBy: (o: unknown) => { capturedOrder = o; return chain; },
+      orderBy: (...o: unknown[]) => { capturedOrder = o.length === 1 ? o[0] : o; return chain; },
       limit: () => chain,
       offset: () => Promise.resolve([]),
     };
@@ -126,8 +128,11 @@ describe('Catalog filters — controller parsing and service SQL', () => {
     const service = new ModelsService(db as any, {} as any, {} as any);
 
     await service.getCatalog({ orderBy: 'price', order: 'asc', priceMin: 1000, heightMin: 165, bustMax: 4, ageMax: 35 });
-    expect(sqlText(capturedOrder).replace(/\s+/g, ' ')).toContain('ASC NULLS LAST');
-    expect(sqlText(capturedOrder).indexOf('ASC')).toBeLessThan(sqlText(capturedOrder).indexOf('NULLS LAST'));
+    // С активными фильтрами первым идёт приоритет бустов, вторым — цена ASC NULLS LAST
+    const orders = (Array.isArray(capturedOrder) ? capturedOrder : [capturedOrder]).map((o) => sqlText(o).replace(/\s+/g, ' '));
+    const priceOrder = orders.find((t) => t.includes('NULLS LAST')) ?? '';
+    expect(priceOrder).toContain('ASC NULLS LAST');
+    expect(priceOrder.indexOf('ASC')).toBeLessThan(priceOrder.indexOf('NULLS LAST'));
     const whereSql = sqlText(capturedWhere);
     expect(whereSql).toContain('jsonb_typeof');
     expect(whereSql).toContain('rate_hourly');
@@ -136,15 +141,20 @@ describe('Catalog filters — controller parsing and service SQL', () => {
     expect(sqlText(capturedOrder)).toContain('DESC NULLS LAST');
   });
 
-  it('public catalog and public slug lookup require an active paid placement slot', async () => {
+  it('public catalog requires an active paid placement slot; direct slug lookup returns inactive profiles with isPlacementActive=false', async () => {
     let capturedWhere: unknown;
+    let rows: unknown[] = [];
+    let activeSlotRows: unknown[] = [];
     const chain: any = {
-      from: () => chain,
+      from: (table: any) => {
+        chain.isSlots = table?.[Symbol.for('drizzle:Name')] === 'model_placement_slots';
+        return chain;
+      },
       where: (w: unknown) => { capturedWhere = w; return chain; },
       orderBy: () => chain,
       limit: () => chain,
-      offset: () => Promise.resolve([]),
-      then: (resolve: (rows: unknown[]) => unknown) => Promise.resolve([]).then(resolve),
+      offset: () => Promise.resolve(rows),
+      then: (resolve: (rows: unknown[]) => unknown) => Promise.resolve(chain.isSlots ? activeSlotRows : rows).then(resolve),
     };
     const db = { select: () => chain };
     const service = new ModelsService(db as any, {} as any, {} as any);
@@ -156,8 +166,21 @@ describe('Catalog filters — controller parsing and service SQL', () => {
     await service.getCatalog({ includeDrafts: true });
     expect(capturedWhere).toBeUndefined();
 
-    await service.findBySlugPublic('anna');
-    expect(sqlText(capturedWhere)).toContain('model_placement_slots');
+    rows = [{ id: 'm1', slug: 'anna' }];
+    activeSlotRows = [];
+    const inactive = await service.findBySlugPublic('anna');
+    expect(inactive).toMatchObject({ slug: 'anna', isPlacementActive: false });
+    activeSlotRows = [{ id: 'slot-1' }];
+    const active = await service.findBySlugPublic('anna');
+    expect(active).toMatchObject({ slug: 'anna', isPlacementActive: true });
+    expect(sqlText(capturedWhere)).toContain('model_profile_id =');
+
+    // Поиск с явной сортировкой по цене всё равно ставит продвигаемые анкеты первыми
+    let capturedOrders: unknown[] = [];
+    chain.orderBy = (...o: unknown[]) => { capturedOrders = o; return chain; };
+    await service.getCatalog({ search: 'Анна', orderBy: 'price', order: 'asc' });
+    expect(capturedOrders.length).toBeGreaterThanOrEqual(2);
+    expect(sqlText(capturedOrders[0])).toContain('model_boosts');
   });
 
   it('service emits metro/district, premium, video and program filters and boost-first default order', async () => {

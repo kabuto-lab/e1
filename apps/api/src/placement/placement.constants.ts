@@ -14,3 +14,6 @@ export const MAX_HOURS_PER_PURCHASE = 72;
 export const MSK_OFFSET_MS = 3 * 60 * 60 * 1000;
 export const HOUR_MS = 60 * 60 * 1000;
 export const DAY_MS = 24 * HOUR_MS;
+
+/** Если до конца суток осталось меньше 4 часов — сутки целиком не продаём, только почасовой показ. */
+export const MIN_DAY_REMAINING_MS = 4 * HOUR_MS;

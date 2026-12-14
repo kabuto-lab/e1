@@ -282,23 +282,47 @@ export class ModelsService {
     return found[0] || null;
   }
 
-  /** Публичная карточка: только опубликовано, verified и внутри оплаченного окна показа (E2). */
-  async findBySlugPublic(slug: string): Promise<ModelProfile | null> {
+  /**
+   * Прямая ссылка на анкету: опубликованная, verified и активный владелец.
+   * Без активного окна показа анкета не 404 — отдаётся с isPlacementActive=false (контакты для клиентов из чата/избранного).
+   */
+  async findBySlugPublic(slug: string): Promise<(ModelProfile & { isPlacementActive: boolean }) | null> {
     const found = await this.db
       .select()
       .from(modelProfiles)
-      .where(and(eq(modelProfiles.slug, slug), ...this.publicVisibilityConditions()))
+      .where(and(eq(modelProfiles.slug, slug), ...this.basePublicProfileConditions()))
       .limit(1);
-    return found[0] || null;
+    if (!found[0]) return null;
+    const active = await this.db
+      .select({ id: modelPlacementSlots.id })
+      .from(modelPlacementSlots)
+      .where(and(
+        eq(modelPlacementSlots.modelProfileId, found[0].id),
+        sql`${modelPlacementSlots.startsAt} <= now()`,
+        sql`${modelPlacementSlots.endsAt} > now()`,
+      ))
+      .limit(1);
+    return { ...found[0], isPlacementActive: active.length > 0 };
   }
 
-  /** Пакетная выдача публичных анкет по slug (те же правила видимости, что и у findBySlugPublic). */
-  async findBySlugsPublic(slugs: string[]): Promise<ModelProfile[]> {
+  /** Пакетная выдача анкет по slug для избранного: анкеты без показа остаются с isPlacementActive=false. */
+  async findBySlugsPublic(slugs: string[]): Promise<Array<ModelProfile & { isPlacementActive: boolean }>> {
     if (slugs.length === 0) return [];
-    return this.db
+    const rows: ModelProfile[] = await this.db
       .select()
       .from(modelProfiles)
-      .where(and(inArray(modelProfiles.slug, slugs), ...this.publicVisibilityConditions()));
+      .where(and(inArray(modelProfiles.slug, slugs), ...this.basePublicProfileConditions()));
+    if (rows.length === 0) return [];
+    const activeRows = await this.db
+      .select({ modelProfileId: modelPlacementSlots.modelProfileId })
+      .from(modelPlacementSlots)
+      .where(and(
+        inArray(modelPlacementSlots.modelProfileId, rows.map((r) => r.id)),
+        sql`${modelPlacementSlots.startsAt} <= now()`,
+        sql`${modelPlacementSlots.endsAt} > now()`,
+      ));
+    const activeIds = new Set(activeRows.map((r: { modelProfileId: string }) => r.modelProfileId));
+    return rows.map((r) => ({ ...r, isPlacementActive: activeIds.has(r.id) }));
   }
 
   /** Анкета видна публично только при наличии оплаченного окна, включающего текущий момент (E2). */
@@ -321,14 +345,18 @@ export class ModelsService {
     return sql`(SELECT min(${modelBoosts.startsAt}) FROM ${modelBoosts} WHERE ${modelBoosts.modelProfileId} = ${modelProfiles.id} AND ${modelBoosts.startsAt} <= now() AND ${modelBoosts.endsAt} > now() ${tierFilter})`;
   }
 
-  /** Базовая опубликованная и верифицированная анкета владельца с активным аккаунтом и оплаченным показом. */
-  private publicVisibilityConditions() {
+  /** Опубликованная и верифицированная анкета владельца с активным аккаунтом (без требования оплаченного показа). */
+  private basePublicProfileConditions() {
     return [
       eq(modelProfiles.isPublished, true),
       eq(modelProfiles.verificationStatus, 'verified'),
       sql`NOT EXISTS (SELECT 1 FROM ${users} WHERE ${users.id} = ${modelProfiles.userId} AND ${users.status} IN ('blacklisted', 'suspended'))`,
-      this.activePlacementCondition(),
     ];
+  }
+
+  /** Каталог и «Топ анкеты»: дополнительно требуется оплаченное окно показа (E2). */
+  private publicVisibilityConditions() {
+    return [...this.basePublicProfileConditions(), this.activePlacementCondition()];
   }
 
   /**
@@ -489,9 +517,24 @@ export class ModelsService {
     const limit = filters?.limit ?? 50;
     const offset = filters?.offset ?? 0;
     const isPublicCatalog = !filters?.managerId && !filters?.includeDrafts;
-    // На дефолтной выдаче (по рейтингу) продвигаемые анкеты идут первыми (E3);
-    // при явном выборе сортировки (цена/имя/новые) уважаем выбор пользователя.
-    const boostFirst = isPublicCatalog && (!filters?.orderBy || filters.orderBy === 'rating');
+    // Продвигаемые анкеты идут первыми и на дефолтной выдаче, и при любом поиске/фильтрах
+    // (поиск по имени, метро, цене, программам и т.п.), независимо от выбранной сортировки.
+    const hasSearchOrFilters = Boolean(
+      filters?.search?.trim() ||
+      filters?.availabilityStatus ||
+      filters?.eliteStatus ||
+      filters?.ageMin != null || filters?.ageMax != null ||
+      filters?.heightMin != null || filters?.heightMax != null ||
+      filters?.weightMin != null || filters?.weightMax != null ||
+      filters?.bustMin != null || filters?.bustMax != null ||
+      filters?.priceMin != null || filters?.priceMax != null ||
+      filters?.districtOrMetro?.trim() ||
+      filters?.premiumOnly ||
+      filters?.hasVideoOnly ||
+      filters?.programIds?.length ||
+      filters?.createdAfter,
+    );
+    const boostFirst = isPublicCatalog && (hasSearchOrFilters || !filters?.orderBy || filters.orderBy === 'rating');
 
     let qb = this.db.select().from(modelProfiles);
 
