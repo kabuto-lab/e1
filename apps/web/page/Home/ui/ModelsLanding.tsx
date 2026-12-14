@@ -173,17 +173,17 @@ export function ModelsLanding({ initialModels, initialTotal, initialCity }: Mode
     <div className="pub-page">
       <section className="relative pub-border border-b pb-6 pt-[calc(var(--site-header-height)+20px)] md:pb-7 md:pt-[calc(var(--site-header-height)+28px)]">
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,var(--pub-gold-soft),transparent_60%)]" />
-        <div className="relative mx-auto max-w-[1280px] px-4 md:px-8">
+        <div className="relative mx-auto max-w-[1000px] px-4 md:px-8">
           <div className="flex flex-col gap-4">
             <div className="min-w-0">
               <h1 className="pub-text font-display text-3xl font-bold leading-tight md:text-[36px]">
                 Модели{city ? <span className="pub-gold"> — {city}</span> : ''}
               </h1>
-              <p className="pub-text-muted mt-2 max-w-2xl font-body text-sm leading-relaxed">
+              <p className="pub-text-muted mt-2 font-body text-sm leading-relaxed">
                 {loading && models.length === 0
                   ? 'Загружаем анкеты…'
                   : total > 0
-                    ? `${total} ${pluralModels(total)} · фотографии, параметры и программы в каждой анкете.`
+                    ? `${total} ${pluralModels(total)}`
                     : 'Выберите город в шапке или настройте фильтры, чтобы найти анкету.'}
               </p>
             </div>
@@ -191,7 +191,7 @@ export function ModelsLanding({ initialModels, initialTotal, initialCity }: Mode
         </div>
       </section>
 
-      <section ref={gridRef} id="catalog" className="mx-auto max-w-[1280px] scroll-mt-28 px-4 py-6 md:px-8 md:py-8" aria-label="Анкеты моделей">
+      <section ref={gridRef} id="catalog" className="mx-auto max-w-[1000px] scroll-mt-28 px-4 py-6 md:px-8 md:py-8" aria-label="Анкеты моделей">
         {activeFilterCount > 0 ? (
           <div className="mb-4 flex items-center">
             <button
