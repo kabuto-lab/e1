@@ -22,7 +22,7 @@ export const physicalAttributesSchema = z.object({
   weight: optionalNumber,
   bustSize: optionalNumber,
   bustType: optionalEnum(['natural', 'silicone']),
-  bodyType: optionalEnum(['slim', 'curvy', 'bbw', 'pear', 'fit']),
+  bodyType: optionalEnum(['slim', 'normal', 'curvy', 'bbw', 'pear', 'fit']),
   temperament: optionalEnum(['gentle', 'active', 'adaptable']),
   sexuality: optionalEnum(['active', 'passive', 'universal']),
   hairColor: z.string().optional().nullable(),

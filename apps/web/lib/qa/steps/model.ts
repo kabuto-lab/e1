@@ -276,13 +276,13 @@ export const modelSteps: QaStep[] = [
     id: 'M-09',
     group: 'model',
     title: 'Верификация: превью фото/видео в кабинете без обрезки',
-    expected: 'Верификационные фото и видео отображаются через object-contain (без cover), статус «Проверено»/«На проверке».',
+    expected: 'Верификационные фото и видео отображаются через object-contain (без cover), статус «Проверена»/«На проверке».',
     async run(ctx) {
-      // У верифицированной анкеты в кабинете стоит «Проверено».
+      // У верифицированной анкеты в кабинете стоит «Проверена».
       const session = await ensureModelA(ctx);
       ctx.setSession(session);
       const doc = await ctx.navigate('/model');
-      await waitFor(() => doc.body.textContent?.includes('Проверено'), { label: 'статус Проверено' });
+      await waitFor(() => doc.body.textContent?.includes('Проверена'), { label: 'статус Проверена' });
 
       // На свежей анкете с загруженными верификационными медиа проверяем отсутствие кропа.
       const fresh = await ctx.request('POST', '/auth/register', {

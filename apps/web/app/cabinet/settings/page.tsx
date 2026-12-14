@@ -11,20 +11,20 @@ export default function CabinetSettingsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-display text-2xl font-bold text-white md:text-3xl">Настройки</h1>
-        <p className="mt-2 font-body text-sm text-white/40">
+        <h1 className="font-display text-2xl font-bold mc-text md:text-3xl">Настройки</h1>
+        <p className="mt-2 font-body text-sm mc-text-muted">
           Безопасность аккаунта и поддержка.
         </p>
       </div>
 
-      <section className="rounded-2xl border border-white/[0.06] bg-[#141414]/80 p-6">
+      <section className="rounded-2xl mc-card p-6">
         <header className="mb-4 flex items-start gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#d4af37]/10 text-[#d4af37]">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#d4af37]/10 mc-gold">
             <MessageSquare className="h-5 w-5" />
           </div>
           <div>
-            <h2 className="font-display text-lg font-semibold text-white">Поддержка My Muse</h2>
-            <p className="font-body text-xs text-white/40">
+            <h2 className="font-display text-lg font-semibold mc-text">Поддержка My Muse</h2>
+            <p className="font-body text-xs mc-text-muted">
               Вопросы по работе каталога или анкетам — оператор ответит прямо в чате на сайте.
             </p>
           </div>
@@ -77,8 +77,8 @@ function DangerZoneCard() {
           <AlertTriangle className="h-5 w-5" />
         </div>
         <div>
-          <h2 className="font-display text-lg font-semibold text-white">Удаление аккаунта</h2>
-          <p className="font-body text-xs text-white/40">
+          <h2 className="font-display text-lg font-semibold mc-text">Удаление аккаунта</h2>
+          <p className="font-body text-xs mc-text-muted">
             Необратимо. Личные данные (email, телефон, мессенджеры) будут стёрты, вход в аккаунт заблокирован.
           </p>
         </div>
@@ -90,7 +90,7 @@ function DangerZoneCard() {
           onClick={() => isClient && setOpen(true)}
           disabled={!isClient}
           title={isClient ? undefined : 'Самостоятельное удаление доступно только клиентским аккаунтам'}
-          className={`inline-flex items-center gap-2 rounded-lg border border-red-500/30 bg-red-500/5 px-4 py-2 font-body text-sm text-red-300 transition-colors ${isClient ? 'hover:bg-red-500/10' : 'cursor-not-allowed opacity-30'
+          className={`inline-flex items-center gap-2 rounded-lg border border-red-500/30 bg-red-500/5 px-4 py-2 font-body text-sm mc-err transition-colors ${isClient ? 'hover:bg-red-500/10' : 'cursor-not-allowed opacity-30'
             }`}
         >
           <Trash2 className="h-4 w-4" />
@@ -98,7 +98,7 @@ function DangerZoneCard() {
         </button>
       ) : (
         <div className="space-y-3">
-          <p className="font-body text-sm text-white/60">
+          <p className="font-body text-sm mc-text-muted">
             Введите свой логин или email, чтобы подтвердить удаление.
           </p>
           <input
@@ -107,10 +107,10 @@ function DangerZoneCard() {
             onChange={(e) => setConfirmation(e.target.value)}
             placeholder="Логин или email"
             autoComplete="off"
-            className="w-full max-w-sm rounded-lg border border-white/[0.1] bg-[#0a0a0a] px-4 py-2.5 font-body text-sm text-white placeholder:text-white/25 focus:border-red-500/40 focus:outline-none"
+            className="w-full max-w-sm rounded-lg border mc-border-strong mc-page px-4 py-2.5 font-body text-sm mc-text placeholder:mc-text-faint focus:border-red-500/40 focus:outline-none"
           />
           {error ? (
-            <p className="rounded-lg border border-red-500/20 bg-red-500/5 px-3 py-2 font-body text-xs text-red-300">
+            <p className="rounded-lg border border-red-500/20 bg-red-500/5 px-3 py-2 font-body text-xs mc-err">
               {error}
             </p>
           ) : null}
@@ -119,7 +119,7 @@ function DangerZoneCard() {
               type="button"
               onClick={handleDelete}
               disabled={!confirmation.trim() || submitting}
-              className="inline-flex items-center gap-2 rounded-lg bg-red-500/90 px-4 py-2 font-body text-sm font-medium text-white transition-colors hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-lg bg-red-500/90 px-4 py-2 font-body text-sm font-medium mc-text transition-colors hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
               {submitting ? 'Удаляем…' : 'Подтвердить удаление'}
@@ -128,7 +128,7 @@ function DangerZoneCard() {
               type="button"
               onClick={() => { setOpen(false); setConfirmation(''); setError(null); }}
               disabled={submitting}
-              className="inline-flex items-center gap-2 rounded-lg border border-white/[0.08] bg-white/[0.02] px-4 py-2 font-body text-sm text-white/70 transition-colors hover:border-white/20 hover:bg-white/[0.05] disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-lg border mc-border mc-pill px-4 py-2 font-body text-sm mc-text-2 transition-colors hover:mc-border-strong mc-hover-row disabled:cursor-not-allowed disabled:opacity-50"
             >
               Отмена
             </button>

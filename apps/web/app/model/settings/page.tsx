@@ -8,18 +8,18 @@ export default function ModelSettingsPage() {
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="font-display text-2xl font-bold text-white">Настройки</h1>
-        <p className="mt-1 font-body text-sm text-white/35">Безопасность аккаунта и поддержка.</p>
+        <h1 className="font-display text-2xl font-bold mc-text">Настройки</h1>
+        <p className="mt-1 font-body text-sm mc-text-faint">Безопасность аккаунта и поддержка.</p>
       </div>
 
-      <section className="rounded-2xl border border-white/[0.06] bg-[#141414]/80 p-6">
+      <section className="rounded-2xl mc-card p-6">
         <header className="mb-4 flex items-start gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#d4af37]/10 text-[#d4af37]">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#d4af37]/10 mc-gold">
             <MessageSquare className="h-5 w-5" />
           </div>
           <div>
-            <h2 className="font-display text-lg font-semibold text-white">Поддержка My Muse</h2>
-            <p className="font-body text-xs text-white/40">
+            <h2 className="font-display text-lg font-semibold mc-text">Поддержка My Muse</h2>
+            <p className="font-body text-xs mc-text-muted">
               Вопросы по анкете, верификации или работе каталога — оператор ответит прямо в чате на сайте.
             </p>
           </div>

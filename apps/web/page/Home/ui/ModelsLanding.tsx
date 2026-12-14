@@ -207,14 +207,12 @@ export function ModelsLanding({ initialModels, initialTotal, initialCity }: Mode
 
         <div className="min-w-0">
           {showPromoted && promoted.length > 0 ? (
-            <section className="mb-6 rounded-2xl border border-[#d4af37]/25 bg-[#d4af37]/[0.04] p-4" aria-label="Продвигаемые анкеты">
-              <div className="mb-3 flex items-center justify-between gap-2">
-                <h2 className="pub-text font-display text-sm font-semibold">
-                  Продвигаемые анкеты<span className="pub-gold"> · Топ</span>
-                </h2>
+            <section className="mb-7 rounded-2xl border border-[#d4af37]/25 bg-[#d4af37]/[0.04] p-4 md:p-5" aria-label="Топ анкеты">
+              <div className="mb-4 flex items-center justify-between gap-2">
+                <h2 className="pub-text font-display text-base font-semibold md:text-lg">Топ анкеты</h2>
                 <span className="pub-text-faint font-body text-xs">Приоритетное размещение</span>
               </div>
-              <div className="grid grid-cols-2 gap-3 min-[560px]:grid-cols-3 md:gap-4 lg:grid-cols-4">
+              <div className="grid grid-cols-2 gap-3 min-[560px]:grid-cols-3 md:gap-5">
                 {promoted.map((model) => (
                   <CatalogModelCard key={`promoted-${model.id}`} model={model} />
                 ))}
@@ -223,11 +221,11 @@ export function ModelsLanding({ initialModels, initialTotal, initialCity }: Mode
           ) : null}
 
           {loading && models.length === 0 ? (
-            <div className="grid grid-cols-2 gap-3 min-[560px]:grid-cols-3 md:gap-4 lg:grid-cols-4 xl:grid-cols-5">
-              {Array.from({ length: 10 }).map((_, i) => (
-                <div key={i} className="h-[380px] animate-pulse rounded-[20px] pub-card">
-                  <div className="h-[46px]" />
-                  <div className="mx-0 h-[250px] pub-surface-2" />
+            <div className="grid grid-cols-2 gap-3 min-[560px]:grid-cols-3 md:gap-5">
+              {Array.from({ length: 9 }).map((_, i) => (
+                <div key={i} className="h-[440px] animate-pulse rounded-[20px] pub-card">
+                  <div className="h-[50px]" />
+                  <div className="mx-0 aspect-[3/4] pub-surface-2" />
                 </div>
               ))}
             </div>
@@ -266,7 +264,7 @@ export function ModelsLanding({ initialModels, initialTotal, initialCity }: Mode
             </div>
           ) : (
             <>
-              <div className={`grid grid-cols-2 gap-3 min-[560px]:grid-cols-3 md:gap-4 lg:grid-cols-4 xl:grid-cols-5 ${loading ? 'opacity-60 transition-opacity' : 'transition-opacity'}`}>
+              <div className={`grid grid-cols-2 gap-3 min-[560px]:grid-cols-3 md:gap-5 ${loading ? 'opacity-60 transition-opacity' : 'transition-opacity'}`}>
                 {models.map((model) => {
                   const role = user?.role;
                   const canEdit = Boolean(

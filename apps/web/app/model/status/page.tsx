@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { api } from '@/lib/api-client';
 import { AlertCircle, Loader2, WifiOff, Zap, Radio, Clock } from 'lucide-react';
 import { DatePickerDropdown } from '@/components/DatePickerDropdown';
@@ -23,7 +24,7 @@ const STATUSES: {
     label: AVAILABILITY_LABEL.online,
     desc: 'Готова к встречам, принимаю заявки',
     Icon: Zap,
-    color: 'text-emerald-300',
+    color: 'mc-ok',
     ring: 'ring-emerald-400/50',
     bg: 'border-emerald-400/25 bg-emerald-400/[0.06]',
     iconColor: 'text-emerald-400 bg-emerald-400/10',
@@ -33,7 +34,7 @@ const STATUSES: {
     label: AVAILABILITY_LABEL.in_shift,
     desc: 'Работаю, но могу ответить',
     Icon: Radio,
-    color: 'text-sky-300',
+    color: 'mc-info',
     ring: 'ring-sky-400/50',
     bg: 'border-sky-400/25 bg-sky-400/[0.06]',
     iconColor: 'text-sky-400 bg-sky-400/10',
@@ -43,7 +44,7 @@ const STATUSES: {
     label: AVAILABILITY_LABEL.busy,
     desc: 'Сейчас недоступна, не беспокоить',
     Icon: Clock,
-    color: 'text-amber-300',
+    color: 'mc-warn',
     ring: 'ring-amber-400/50',
     bg: 'border-amber-400/25 bg-amber-400/[0.06]',
     iconColor: 'text-amber-400 bg-amber-400/10',
@@ -53,10 +54,10 @@ const STATUSES: {
     label: AVAILABILITY_LABEL.offline,
     desc: 'Не принимаю заявки',
     Icon: WifiOff,
-    color: 'text-white/40',
+    color: 'mc-text-muted',
     ring: 'ring-white/20',
-    bg: 'border-white/[0.08] bg-white/[0.02]',
-    iconColor: 'text-white/30 bg-white/[0.05]',
+    bg: 'mc-border mc-pill',
+    iconColor: 'mc-text-faint mc-pill',
   },
 ];
 
@@ -132,7 +133,7 @@ export default function ModelStatusPage() {
 
   if (loading) {
     return (
-      <div className="flex items-center gap-2 font-body text-sm text-white/40">
+      <div className="flex items-center gap-2 font-body text-sm mc-text-muted">
         <Loader2 className="h-4 w-4 animate-spin" />
         Загрузка…
       </div>
@@ -141,11 +142,11 @@ export default function ModelStatusPage() {
 
   if (!profile) {
     return (
-      <div className="flex items-start gap-3 rounded-xl border border-amber-400/20 bg-amber-400/5 p-4">
+      <div className="flex items-start gap-3 rounded-xl border mc-warn-badge p-4">
         <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-400" />
-        <div className="font-body text-sm text-amber-200/80">
+        <div className="font-body text-sm mc-warn">
           <p className="font-medium">Анкета не привязана к аккаунту</p>
-          <p className="mt-0.5 text-amber-200/50">Обратитесь к менеджеру.</p>
+          <p className="mt-0.5 mc-warn">Обратитесь к менеджеру.</p>
         </div>
       </div>
     );
@@ -157,28 +158,33 @@ export default function ModelStatusPage() {
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="font-display text-2xl font-bold text-white">Статус доступности</h1>
-        <p className="mt-1 font-body text-sm text-white/35">
+        <h1 className="font-display text-2xl font-bold mc-text">Статус доступности</h1>
+        <p className="mt-1 font-body text-sm mc-text-faint">
           Выберите статус — он сразу обновится в каталоге.
         </p>
       </div>
 
       {isUnverified && (
-        <div className="flex items-start gap-3 rounded-xl border border-amber-400/20 bg-amber-400/[0.06] p-4">
-          <AlertCircle className="mt-0.5 h-5 w-5 flex-shrink-0 text-amber-400" />
-          <div className="font-body text-sm">
-            <p className="font-medium text-amber-300">Анкета ещё не верифицирована</p>
-            <p className="mt-0.5 text-amber-300/50">
-              До прохождения верификации доступен только статус «Офлайн».
-            </p>
+        <div className="flex flex-wrap items-start justify-between gap-3 rounded-xl border mc-warn-badge p-4">
+          <div className="flex items-start gap-3 font-body text-sm">
+            <AlertCircle className="mt-0.5 h-5 w-5 flex-shrink-0 mc-warn" />
+            <div>
+              <p className="font-medium mc-warn">Анкета ещё не верифицирована</p>
+              <p className="mt-0.5 mc-text-2">
+                До прохождения верификации доступен только статус «Офлайн».
+              </p>
+            </div>
           </div>
+          <Link href="/model#verification" className="mc-warn shrink-0 font-body text-sm font-semibold underline underline-offset-4">
+            Пройти верификацию →
+          </Link>
         </div>
       )}
 
       {/* Current status */}
       {current && (
         <div className="flex items-center gap-3">
-          <span className="font-body text-sm text-white/40">Сейчас:</span>
+          <span className="font-body text-sm mc-text-muted">Сейчас:</span>
           <span className={`flex items-center gap-1.5 rounded-full border px-3 py-1 font-body text-sm font-medium ${current.bg} ${current.color}`}>
             <current.Icon className="h-3.5 w-3.5" />
             {current.label}
@@ -187,7 +193,7 @@ export default function ModelStatusPage() {
       )}
 
       {error && (
-        <div className="flex items-center gap-2 rounded-xl border border-red-500/20 bg-red-500/5 px-4 py-3 font-body text-sm text-red-300">
+        <div className="flex items-center gap-2 rounded-xl border border-red-500/20 bg-red-500/5 px-4 py-3 font-body text-sm mc-err">
           <AlertCircle className="h-4 w-4 shrink-0" />
           {error}
         </div>
@@ -212,11 +218,11 @@ export default function ModelStatusPage() {
               } ${
                 isActive
                   ? `${s.bg} ring-2 ${s.ring}`
-                  : 'border-white/[0.06] bg-[#141414]/80 hover:border-white/15'
+                  : 'mc-border mc-surface hover:mc-border-strong'
               }`}
             >
               <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-colors ${
-                isActive ? s.iconColor : 'bg-white/[0.05] text-white/25 group-hover:bg-white/[0.08] group-hover:text-white/40'
+                isActive ? s.iconColor : 'mc-pill mc-text-faint group-hover:bg-white/[0.08] group-hover:mc-text-2'
               }`}>
                 {isLoading
                   ? <Loader2 className="h-5 w-5 animate-spin" />
@@ -225,11 +231,11 @@ export default function ModelStatusPage() {
               </div>
               <div className="min-w-0 flex-1">
                 <p className={`font-display text-base font-semibold transition-colors ${
-                  isActive ? s.color : 'text-white/50 group-hover:text-white/70'
+                  isActive ? s.color : 'mc-text-muted group-hover:mc-text-2'
                 }`}>
                   {s.label}
                 </p>
-                <p className="mt-0.5 font-body text-sm text-white/30">{s.desc}</p>
+                <p className="mt-0.5 font-body text-sm mc-text-faint">{s.desc}</p>
               </div>
               {isActive && (
                 <div className={`absolute right-4 top-4 h-2 w-2 rounded-full ${
@@ -245,9 +251,9 @@ export default function ModelStatusPage() {
       </div>
 
       {profile.availabilityStatus === 'offline' && (
-        <div className="rounded-2xl border border-white/[0.06] bg-[#141414]/80 p-5">
-          <p className="font-body text-sm font-medium text-white/70">Свободна с</p>
-          <p className="mt-1 font-body text-xs text-white/30">
+        <div className="rounded-2xl mc-card p-5">
+          <p className="font-body text-sm font-medium mc-text-2">Свободна с</p>
+          <p className="mt-1 font-body text-xs mc-text-faint">
             Показывается клиентам на карточке анкеты вместо статуса «Офлайн».
           </p>
           <div className="mt-3 flex flex-wrap items-end gap-2">
@@ -261,7 +267,7 @@ export default function ModelStatusPage() {
               type="button"
               onClick={saveNextAvailable}
               disabled={savingNextAvailable || !nextDate || !nextTime}
-              className="flex items-center gap-2 rounded-lg border border-[#d4af37]/30 bg-[#d4af37]/10 px-4 py-2.5 font-body text-sm font-medium text-[#d4af37] transition-colors hover:bg-[#d4af37]/15 disabled:cursor-not-allowed disabled:opacity-40"
+              className="flex items-center gap-2 rounded-lg border border-[#d4af37]/30 bg-[#d4af37]/10 px-4 py-2.5 font-body text-sm font-medium mc-gold transition-colors hover:bg-[#d4af37]/15 disabled:cursor-not-allowed disabled:opacity-40"
             >
               {savingNextAvailable ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
               Сохранить

@@ -31,7 +31,7 @@ const TIER_META: Record<BoostTier, { title: string; subtitle: string; points: st
   home: {
     title: 'Главная + частные',
     subtitle: 'Каталог + блок на главной странице',
-    points: ['Всё из тарифа «Частные массажистки»', 'Показ в блоке «Продвигаемые анкеты» на главной'],
+    points: ['Всё из тарифа «Частные массажистки»', 'Показ в блоке «Топ анкеты» на главной'],
     icon: Crown,
   },
 };
@@ -104,7 +104,7 @@ export default function ModelBoostsPage() {
 
   if (loading) {
     return (
-      <div className="flex min-h-[50vh] items-center justify-center text-white/40">
+      <div className="flex min-h-[50vh] items-center justify-center mc-text-muted">
         <Loader2 className="h-6 w-6 animate-spin" />
       </div>
     );
@@ -113,8 +113,8 @@ export default function ModelBoostsPage() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="font-display text-2xl font-bold text-white">Продвижение анкеты</h1>
-        <p className="mt-1 font-body text-sm text-white/35">
+        <h1 className="font-display text-2xl font-bold mc-text">Продвижение анкеты</h1>
+        <p className="mt-1 font-body text-sm mc-text-faint">
           Поднимите анкету в выдаче или выведите её в блок на главной на 3, 6 или 12 часов.
         </p>
       </div>
@@ -122,14 +122,14 @@ export default function ModelBoostsPage() {
       {error ? (
         <div className="flex items-start gap-2 rounded-xl border border-red-500/20 bg-red-500/5 px-4 py-3">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
-          <p className="flex-1 font-body text-sm text-red-300">{error}</p>
+          <p className="flex-1 font-body text-sm mc-err">{error}</p>
         </div>
       ) : null}
 
       {notice ? (
-        <div className="flex items-start gap-2 rounded-xl border border-emerald-400/20 bg-emerald-400/5 px-4 py-3">
-          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" />
-          <p className="flex-1 font-body text-sm text-emerald-200">{notice}</p>
+        <div className="flex items-start gap-2 rounded-xl border mc-ok-badge px-4 py-3">
+          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 mc-ok" />
+          <p className="flex-1 font-body text-sm mc-ok">{notice}</p>
         </div>
       ) : null}
 
@@ -137,14 +137,14 @@ export default function ModelBoostsPage() {
       <section className={`rounded-2xl border p-4 sm:p-5 ${placementActive ? 'border-emerald-400/25 bg-emerald-400/[0.05]' : 'border-amber-300/20 bg-amber-300/[0.03]'}`}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <span className={`flex h-10 w-10 items-center justify-center rounded-xl ${placementActive ? 'bg-emerald-400/15 text-emerald-300' : 'bg-amber-300/10 text-amber-200'}`}>
+            <span className={`flex h-10 w-10 items-center justify-center rounded-xl ${placementActive ? 'bg-emerald-400/15 mc-ok' : 'bg-amber-300/10 mc-warn'}`}>
               <CalendarClock className="h-5 w-5" />
             </span>
             <div>
-              <p className="font-display text-base font-semibold text-white">
+              <p className="font-display text-base font-semibold mc-text">
                 {placementActive ? 'Размещение активно' : 'Нет активного размещения'}
               </p>
-              <p className="mt-0.5 font-body text-xs text-white/45">
+              <p className="mt-0.5 font-body text-xs mc-text-muted">
                 {placementActive && overview?.placementEndsAt
                   ? `Оплаченный показ до ${formatMsk(overview.placementEndsAt)} МСК — буст не будет работать дольше этого времени`
                   : 'Сначала оплатите размещение анкеты — продвижение доступно только при активном показе'}
@@ -154,14 +154,14 @@ export default function ModelBoostsPage() {
           <div className="flex flex-wrap items-center gap-2">
             <Link
               href="/model/wallet"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-3 py-2 font-body text-xs font-medium text-white/80 transition-colors hover:border-[#d4af37]/40 hover:text-[#d4af37]"
+              className="inline-flex items-center gap-1.5 rounded-lg border mc-border px-3 py-2 font-body text-xs font-medium mc-text-2 transition-colors mc-hover-gold mc-hover-gold-text"
             >
               <Wallet className="h-3.5 w-3.5" />
               Баланс: {formatRubles(balanceKopecks)} ₽
             </Link>
             <Link
               href="/model/placement"
-              className="inline-flex items-center rounded-lg border border-[#d4af37]/30 bg-[#d4af37]/10 px-3 py-2 font-body text-xs font-medium text-[#d4af37] transition-colors hover:bg-[#d4af37]/15"
+              className="inline-flex items-center rounded-lg border border-[#d4af37]/30 bg-[#d4af37]/10 px-3 py-2 font-body text-xs font-medium mc-gold transition-colors hover:bg-[#d4af37]/15"
             >
               {placementActive ? 'Продлить показ' : 'Оплатить размещение'}
             </Link>
@@ -184,22 +184,22 @@ export default function ModelBoostsPage() {
               className={`rounded-2xl border p-4 text-left transition-all sm:p-5 ${
                 active
                   ? 'border-[#d4af37] bg-[#d4af37]/[0.07] shadow-[0_0_0_1px_#d4af37]'
-                  : 'border-white/[0.08] bg-[#141414] hover:border-white/20'
+                  : 'mc-border mc-surface hover:mc-border-strong'
               }`}
             >
               <div className="flex items-center gap-3">
-                <span className={`flex h-10 w-10 items-center justify-center rounded-xl ${active ? 'bg-[#d4af37]/20 text-[#d4af37]' : 'bg-white/[0.05] text-white/50'}`}>
+                <span className={`flex h-10 w-10 items-center justify-center rounded-xl ${active ? 'bg-[#d4af37]/20 mc-gold' : 'mc-pill mc-text-muted'}`}>
                   <Icon className="h-5 w-5" />
                 </span>
                 <div>
-                  <p className="font-display text-base font-semibold text-white">{meta.title}</p>
-                  <p className="font-body text-xs text-white/45">{meta.subtitle}</p>
+                  <p className="font-display text-base font-semibold mc-text">{meta.title}</p>
+                  <p className="font-body text-xs mc-text-muted">{meta.subtitle}</p>
                 </div>
               </div>
               <ul className="mt-3 space-y-1.5">
                 {meta.points.map((point) => (
-                  <li key={point} className="flex items-start gap-2 font-body text-xs text-white/60">
-                    <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#d4af37]" />
+                  <li key={point} className="flex items-start gap-2 font-body text-xs mc-text-muted">
+                    <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 mc-gold" />
                     {point}
                   </li>
                 ))}
@@ -210,8 +210,8 @@ export default function ModelBoostsPage() {
       </div>
 
       {/* Длительность и оплата */}
-      <section className="rounded-2xl border border-[#d4af37]/20 bg-gradient-to-br from-[#1c1910] to-[#141414] p-4 sm:p-5">
-        <h2 className="font-display text-sm font-semibold uppercase tracking-wide text-white/60">Длительность пакета</h2>
+      <section className="rounded-2xl border border-[#d4af37]/20 mc-hero p-4 sm:p-5">
+        <h2 className="font-display text-sm font-semibold uppercase tracking-wide mc-text-muted">Длительность пакета</h2>
         <div className="mt-3 grid grid-cols-3 gap-2">
           {DURATIONS.map((h) => {
             const active = hours === h;
@@ -224,8 +224,8 @@ export default function ModelBoostsPage() {
                 aria-pressed={active}
                 className={`flex flex-col items-center rounded-xl border px-3 py-3 transition-all ${
                   active
-                    ? 'border-[#d4af37] bg-[#d4af37]/10 text-[#d4af37] shadow-[0_0_0_1px_#d4af37]'
-                    : 'border-white/[0.08] bg-white/[0.02] text-white/75 hover:border-white/25'
+                    ? 'border-[#d4af37] bg-[#d4af37]/10 mc-gold shadow-[0_0_0_1px_#d4af37]'
+                    : 'mc-border mc-pill mc-text-2 hover:mc-border-strong'
                 }`}
               >
                 <span className="font-display text-base font-bold">{h} ч</span>
@@ -235,13 +235,13 @@ export default function ModelBoostsPage() {
           })}
         </div>
 
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.06] pt-4">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t mc-border pt-4">
           <div>
-            <p className="font-body text-xs uppercase tracking-wide text-white/40">К оплате</p>
-            <p className="mt-1 font-display text-2xl font-bold tabular-nums text-white">
-              {formatRubles(priceKopecks)} <span className="text-[#d4af37]">₽</span>
+            <p className="font-body text-xs uppercase tracking-wide mc-text-muted">К оплате</p>
+            <p className="mt-1 font-display text-2xl font-bold tabular-nums mc-text">
+              {formatRubles(priceKopecks)} <span className="mc-gold">₽</span>
             </p>
-            <p className="mt-1 font-body text-xs text-white/40">
+            <p className="mt-1 font-body text-xs mc-text-muted">
               {TIER_META[tier].title} · {hours} ч
             </p>
           </div>
@@ -256,9 +256,9 @@ export default function ModelBoostsPage() {
           </button>
         </div>
         {placementActive && !enoughBalance ? (
-          <p className="mt-3 font-body text-xs text-amber-200/80">
+          <p className="mt-3 font-body text-xs mc-warn">
             Недостаточно средств: на балансе {formatRubles(balanceKopecks)} ₽.{' '}
-            <Link href="/model/wallet" className="font-semibold text-[#d4af37] underline underline-offset-4">
+            <Link href="/model/wallet" className="font-semibold mc-gold underline underline-offset-4">
               Пополнить баланс
             </Link>
           </p>
@@ -267,16 +267,16 @@ export default function ModelBoostsPage() {
 
       {/* Активные бусты */}
       {overview && overview.activeBoosts.length > 0 ? (
-        <section className="rounded-2xl border border-white/[0.06] bg-[#141414]/80 p-4 sm:p-5">
-          <h2 className="font-display text-sm font-semibold uppercase tracking-wide text-white/60">Активные бусты</h2>
-          <ul className="mt-3 divide-y divide-white/[0.06]">
+        <section className="rounded-2xl mc-card p-4 sm:p-5">
+          <h2 className="font-display text-sm font-semibold uppercase tracking-wide mc-text-muted">Активные бусты</h2>
+          <ul className="mt-3 divide-y mc-divide">
             {overview.activeBoosts.map((boost) => (
               <li key={boost.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
                 <div>
-                  <p className="font-body text-sm font-medium text-white">{TIER_META[boost.tier].title}</p>
-                  <p className="font-body text-xs text-white/40">Пакет на {boost.durationHours} ч · {formatRubles(boost.priceKopecks)} ₽</p>
+                  <p className="font-body text-sm font-medium mc-text">{TIER_META[boost.tier].title}</p>
+                  <p className="font-body text-xs mc-text-muted">Пакет на {boost.durationHours} ч · {formatRubles(boost.priceKopecks)} ₽</p>
                 </div>
-                <span className="rounded-full border border-emerald-400/25 bg-emerald-400/10 px-2.5 py-1 font-body text-xs text-emerald-200">
+                <span className="rounded-full border mc-ok-badge px-2.5 py-1 font-body text-xs mc-ok">
                   до {formatMsk(boost.endsAt)} МСК
                 </span>
               </li>

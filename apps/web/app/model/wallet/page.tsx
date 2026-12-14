@@ -107,7 +107,7 @@ export default function ModelWalletPage() {
 
   if (loading) {
     return (
-      <div className="flex min-h-[50vh] items-center justify-center text-white/40">
+      <div className="flex min-h-[50vh] items-center justify-center mc-text-muted">
         <Loader2 className="h-6 w-6 animate-spin" />
       </div>
     );
@@ -120,14 +120,14 @@ export default function ModelWalletPage() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="font-display text-2xl font-bold text-white">Баланс</h1>
-          <p className="mt-1 font-body text-sm text-white/35">
+          <h1 className="font-display text-2xl font-bold mc-text">Баланс</h1>
+          <p className="mt-1 font-body text-sm mc-text-faint">
             С баланса оплачивается размещение анкеты: 300 ₽/сутки или 20 ₽/час (Премиум ×2).
           </p>
         </div>
         <Link
           href="/model/placement"
-          className="rounded-lg border border-[#d4af37]/30 bg-[#d4af37]/10 px-3 py-2 font-body text-xs font-semibold text-[#d4af37] transition-colors hover:bg-[#d4af37]/20"
+          className="rounded-lg border border-[#d4af37]/30 bg-[#d4af37]/10 px-3 py-2 font-body text-xs font-semibold mc-gold transition-colors hover:bg-[#d4af37]/20"
         >
           Оплатить размещение →
         </Link>
@@ -136,39 +136,39 @@ export default function ModelWalletPage() {
       {error ? (
         <div className="flex items-start gap-2 rounded-xl border border-red-500/20 bg-red-500/5 px-4 py-3">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
-          <p className="flex-1 font-body text-sm text-red-300">{error}</p>
+          <p className="flex-1 font-body text-sm mc-err">{error}</p>
         </div>
       ) : null}
 
       {notice ? (
-        <div className="flex items-start gap-2 rounded-xl border border-emerald-400/20 bg-emerald-400/5 px-4 py-3">
-          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" />
-          <p className="flex-1 font-body text-sm text-emerald-200">{notice}</p>
+        <div className="flex items-start gap-2 rounded-xl border mc-ok-badge px-4 py-3">
+          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 mc-ok" />
+          <p className="flex-1 font-body text-sm mc-ok">{notice}</p>
         </div>
       ) : null}
 
       {/* Текущий остаток */}
-      <section className="rounded-2xl border border-[#d4af37]/20 bg-gradient-to-br from-[#1c1910] to-[#141414] p-5 sm:p-6">
-        <div className="flex items-center gap-2 font-body text-xs uppercase tracking-wide text-white/40">
-          <Wallet className="h-4 w-4 text-[#d4af37]" />
+      <section className="rounded-2xl border border-[#d4af37]/20 mc-hero p-5 sm:p-6">
+        <div className="flex items-center gap-2 font-body text-xs uppercase tracking-wide mc-text-muted">
+          <Wallet className="h-4 w-4 mc-gold" />
           Текущий баланс
         </div>
-        <p className="mt-2 font-display text-4xl font-bold tabular-nums text-white">
-          {formatRubles(wallet?.balanceKopecks ?? 0)} <span className="text-[#d4af37]">₽</span>
+        <p className="mt-2 font-display text-4xl font-bold tabular-nums mc-text">
+          {formatRubles(wallet?.balanceKopecks ?? 0)} <span className="mc-gold">₽</span>
         </p>
         {wallet && wallet.balanceKopecks < 30000 ? (
-          <p className="mt-2 font-body text-xs text-amber-200/70">
+          <p className="mt-2 font-body text-xs mc-warn">
             Баланса меньше 300 ₽ — при нуле анкета автоматически скрывается из каталога.
           </p>
         ) : null}
       </section>
 
       {/* Пополнение */}
-      <section className="rounded-2xl border border-white/[0.06] bg-[#141414]/80 p-4 sm:p-5">
-        <h2 className="font-display text-sm font-semibold uppercase tracking-wide text-white/60">
+      <section className="rounded-2xl mc-card p-4 sm:p-5">
+        <h2 className="font-display text-sm font-semibold uppercase tracking-wide mc-text-muted">
           Пополнить баланс
         </h2>
-        <p className="mt-1 font-body text-xs text-white/35">
+        <p className="mt-1 font-body text-xs mc-text-faint">
           Чем больше сумма пополнения, тем больше бонус от My Muse.
         </p>
 
@@ -183,13 +183,13 @@ export default function ModelWalletPage() {
                 className={`flex flex-col items-start rounded-xl border p-3 text-left transition-all ${
                   active
                     ? 'border-[#d4af37] bg-[#d4af37]/10 shadow-[0_0_0_1px_#d4af37]'
-                    : 'border-white/[0.08] bg-white/[0.02] hover:border-white/20'
+                    : 'mc-border mc-pill hover:mc-border-strong'
                 }`}
               >
-                <span className={`font-display text-lg font-bold tabular-nums ${active ? 'text-[#d4af37]' : 'text-white'}`}>
+                <span className={`font-display text-lg font-bold tabular-nums ${active ? 'mc-gold' : 'mc-text'}`}>
                   {formatRubles(preset.amountKopecks)} ₽
                 </span>
-                <span className="mt-0.5 inline-flex items-center gap-1 font-body text-xs font-medium text-emerald-300">
+                <span className="mt-0.5 inline-flex items-center gap-1 font-body text-xs font-medium mc-ok">
                   <Gift className="h-3 w-3" />
                   +{formatRubles(preset.bonusKopecks)} ₽ бонус
                 </span>
@@ -214,23 +214,23 @@ export default function ModelWalletPage() {
       {/* Ожидающие оплаты заявки (dev-эмуляция или повторный переход в банк) */}
       {pendingTopups.length > 0 ? (
         <section className="space-y-2.5 rounded-2xl border border-amber-300/15 bg-amber-300/[0.03] p-4 sm:p-5">
-          <h2 className="font-display text-sm font-semibold text-amber-200">Ожидают оплаты</h2>
+          <h2 className="font-display text-sm font-semibold mc-warn">Ожидают оплаты</h2>
           {pendingTopups.map((topup) => (
             <div
               key={topup.id}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.06] bg-[#141414] p-3"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border mc-border mc-surface p-3"
             >
               <div>
-                <p className="font-body text-sm font-medium text-white">
-                  {formatRubles(topup.amountKopecks)} ₽ <span className="text-emerald-300">+{formatRubles(topup.bonusKopecks)} ₽</span>
+                <p className="font-body text-sm font-medium mc-text">
+                  {formatRubles(topup.amountKopecks)} ₽ <span className="mc-ok">+{formatRubles(topup.bonusKopecks)} ₽</span>
                 </p>
-                <p className="font-body text-[11px] text-white/30">{formatDate(topup.createdAt)} · {topup.orderId}</p>
+                <p className="font-body text-[11px] mc-text-faint">{formatDate(topup.createdAt)} · {topup.orderId}</p>
               </div>
               <div className="flex gap-2">
                 {topup.paymentUrl ? (
                   <a
                     href={topup.paymentUrl}
-                    className="rounded-lg border border-white/10 px-3 py-2 font-body text-xs font-medium text-white/80 hover:border-white/25"
+                    className="rounded-lg border mc-border px-3 py-2 font-body text-xs font-medium mc-text-2 hover:mc-border-strong"
                   >
                     Оплатить
                   </a>
@@ -253,29 +253,29 @@ export default function ModelWalletPage() {
       ) : null}
 
       {/* История операций */}
-      <section className="rounded-2xl border border-white/[0.06] bg-[#141414]/80 p-4 sm:p-5">
-        <h2 className="font-display text-sm font-semibold uppercase tracking-wide text-white/60">
+      <section className="rounded-2xl mc-card p-4 sm:p-5">
+        <h2 className="font-display text-sm font-semibold uppercase tracking-wide mc-text-muted">
           История операций
         </h2>
         {!wallet?.transactions.length ? (
-          <p className="mt-4 font-body text-sm text-white/30">Операций пока нет.</p>
+          <p className="mt-4 font-body text-sm mc-text-faint">Операций пока нет.</p>
         ) : (
-          <ul className="mt-3 divide-y divide-white/[0.05]">
+          <ul className="mt-3 divide-y mc-divide">
             {wallet.transactions.map((tx) => {
               const Icon = TX_ICON[tx.type] ?? Sparkles;
               const positive = tx.amountKopecks >= 0;
               return (
                 <li key={tx.id} className="flex items-center gap-3 py-3">
-                  <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${positive ? 'bg-emerald-400/10 text-emerald-300' : 'bg-white/[0.05] text-white/60'}`}>
+                  <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${positive ? 'bg-emerald-400/10 mc-ok' : 'mc-pill mc-text-muted'}`}>
                     <Icon className="h-4 w-4" />
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate font-body text-sm text-white/85">{tx.description}</p>
-                    <p className="font-body text-[11px] text-white/30">
+                    <p className="truncate font-body text-sm mc-text-2">{tx.description}</p>
+                    <p className="font-body text-[11px] mc-text-faint">
                       {formatDate(tx.createdAt)} · остаток {formatRubles(tx.balanceAfterKopecks)} ₽
                     </p>
                   </div>
-                  <span className={`shrink-0 font-body text-sm font-semibold tabular-nums ${positive ? 'text-emerald-300' : 'text-white/80'}`}>
+                  <span className={`shrink-0 font-body text-sm font-semibold tabular-nums ${positive ? 'mc-ok' : 'mc-text-2'}`}>
                     {positive ? '+' : '−'}{formatRubles(Math.abs(tx.amountKopecks))} ₽
                   </span>
                 </li>

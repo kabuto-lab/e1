@@ -45,19 +45,19 @@ const SUBSCRIPTION_LABEL: Record<string, string> = {
   none: 'Базовый', basic: 'Basic', standard: 'Standard', premium: 'Premium',
 };
 const SUBSCRIPTION_CLASS: Record<string, string> = {
-  none: 'border-white/10 bg-white/[0.04] text-white/40',
-  basic: 'border-sky-400/25 bg-sky-400/10 text-sky-300',
+  none: 'mc-border mc-pill mc-text-muted',
+  basic: 'mc-info-badge mc-info',
   standard: 'border-violet-400/25 bg-violet-400/10 text-violet-300',
-  premium: 'border-[#d4af37]/30 bg-[#d4af37]/10 text-[#d4af37]',
+  premium: 'border-[#d4af37]/30 bg-[#d4af37]/10 mc-gold',
 };
 
 const VIP_LABEL: Record<string, string> = {
   standard: 'Стандарт', silver: 'Серебро', gold: 'Золото', platinum: 'Платина',
 };
 const VIP_CLASS: Record<string, string> = {
-  standard: 'border-white/10 bg-white/[0.04] text-white/35',
+  standard: 'mc-border mc-pill mc-text-faint',
   silver: 'border-slate-400/25 bg-slate-400/10 text-slate-300',
-  gold: 'border-[#d4af37]/30 bg-[#d4af37]/10 text-[#d4af37]',
+  gold: 'border-[#d4af37]/30 bg-[#d4af37]/10 mc-gold',
   platinum: 'border-violet-400/25 bg-violet-400/10 text-violet-300',
 };
 
@@ -76,9 +76,9 @@ function Section({ title, action, children }: {
   children: React.ReactNode;
 }) {
   return (
-    <section className="space-y-4 rounded-2xl border border-white/[0.06] bg-[#141414]/80 p-5">
+    <section className="space-y-4 rounded-2xl mc-card p-5">
       <div className="flex items-center justify-between">
-        <h2 className="font-display text-xs font-bold uppercase tracking-widest text-white/30">{title}</h2>
+        <h2 className="font-display text-xs font-bold uppercase tracking-widest mc-text-faint">{title}</h2>
         {action}
       </div>
       {children}
@@ -89,10 +89,10 @@ function Section({ title, action, children }: {
 function InfoRow({ icon: Icon, label, value }: { icon: React.ElementType; label: string; value: string }) {
   return (
     <div className="flex items-center gap-3">
-      <Icon className="mt-0.5 h-5 w-5 shrink-0 text-white/25" />
+      <Icon className="mt-0.5 h-5 w-5 shrink-0 mc-text-faint" />
       <div className="min-w-0">
-        <p className="font-body text-xs text-white/30">{label}</p>
-        <p className="mt-0.5 truncate font-body text-sm text-white/80">{value}</p>
+        <p className="font-body text-xs mc-text-faint">{label}</p>
+        <p className="mt-0.5 truncate font-body text-sm mc-text-2">{value}</p>
       </div>
     </div>
   );
@@ -152,7 +152,7 @@ export default function CabinetProfilePage() {
 
   if (loading) {
     return (
-      <div className="flex items-center gap-2 font-body text-sm text-white/40">
+      <div className="flex items-center gap-2 font-body text-sm mc-text-muted">
         <Loader2 className="h-4 w-4 animate-spin" />
         Загрузка…
       </div>
@@ -163,7 +163,7 @@ export default function CabinetProfilePage() {
     return (
       <div className="flex items-start gap-3 rounded-xl border border-red-500/20 bg-red-500/5 p-4">
         <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-400" />
-        <p className="font-body text-sm text-red-300">{error ?? 'Ошибка загрузки'}</p>
+        <p className="font-body text-sm mc-err">{error ?? 'Ошибка загрузки'}</p>
       </div>
     );
   }
@@ -178,25 +178,25 @@ export default function CabinetProfilePage() {
     return (
       <div className="space-y-6">
         {/* ── Hero ── */}
-        <div className="relative overflow-hidden rounded-2xl border border-white/[0.06] bg-[#141414]/80 p-6">
+        <div className="relative overflow-hidden rounded-2xl mc-card p-6">
           <div className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-[#d4af37]/[0.06] blur-3xl" />
           <div className="relative flex flex-wrap items-center gap-5">
             <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#d4af37]/30 to-[#d4af37]/10 ring-1 ring-[#d4af37]/20">
-              <span className="font-display text-2xl font-bold text-[#d4af37]">{mgrInitials}</span>
+              <span className="font-display text-2xl font-bold mc-gold">{mgrInitials}</span>
             </div>
             <div className="min-w-0 flex-1">
-              <h1 className="font-display text-2xl font-bold text-white">{managerProfile?.fullName ?? '—'}</h1>
+              <h1 className="font-display text-2xl font-bold mc-text">{managerProfile?.fullName ?? '—'}</h1>
               {managerProfile?.companyName && (
-                <p className="mt-0.5 font-body text-sm text-white/35">{managerProfile.companyName}</p>
+                <p className="mt-0.5 font-body text-sm mc-text-faint">{managerProfile.companyName}</p>
               )}
               <div className="mt-3 flex flex-wrap gap-2">
                 {isActive && (
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-400/10 px-3 py-1 font-body text-xs font-semibold text-emerald-400">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border mc-ok-badge px-3 py-1 font-body text-xs font-semibold text-emerald-400">
                     <CheckCircle2 className="h-3 w-3" /> Одобрен
                   </span>
                 )}
                 {isPending && (
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/25 bg-amber-400/10 px-3 py-1 font-body text-xs font-semibold text-amber-400">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border mc-warn-badge px-3 py-1 font-body text-xs font-semibold text-amber-400">
                     <Clock className="h-3 w-3" /> На проверке
                   </span>
                 )}
@@ -205,14 +205,14 @@ export default function CabinetProfilePage() {
                     <XCircle className="h-3 w-3" /> Отклонён
                   </span>
                 )}
-                <span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 font-body text-xs font-semibold text-white/40">
+                <span className="rounded-full border mc-border mc-pill px-3 py-1 font-body text-xs font-semibold mc-text-muted">
                   Менеджер
                 </span>
               </div>
             </div>
           </div>
           {managerProfile?.createdAt && (
-            <p className="relative mt-4 flex items-center gap-1.5 font-body text-xs text-white/20">
+            <p className="relative mt-4 flex items-center gap-1.5 font-body text-xs mc-text-faint">
               <Calendar className="h-3.5 w-3.5" />
               Заявка подана{' '}
               {new Date(managerProfile.createdAt).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' })}
@@ -296,13 +296,13 @@ export default function CabinetProfilePage() {
         {isRejected && managerProfile?.rejectionReason && (
           <div className="rounded-2xl border border-rose-500/20 bg-rose-500/[0.05] p-5">
             <h2 className="mb-2 font-display text-xs font-bold uppercase tracking-widest text-rose-400">Причина отклонения</h2>
-            <p className="font-body text-sm text-rose-300">{managerProfile.rejectionReason}</p>
+            <p className="font-body text-sm mc-err">{managerProfile.rejectionReason}</p>
           </div>
         )}
 
         {managerProfile?.reviewNote && !isRejected && (
           <Section title="Заметка от команды">
-            <p className="font-body text-sm text-white/70">{managerProfile.reviewNote}</p>
+            <p className="font-body text-sm mc-text-2">{managerProfile.reviewNote}</p>
           </Section>
         )}
       </div>
@@ -321,7 +321,7 @@ export default function CabinetProfilePage() {
     <div className="space-y-6">
 
       {/* ── Hero ── */}
-      <div className="relative overflow-hidden rounded-2xl border border-white/[0.06] bg-[#141414]/80 p-6">
+      <div className="relative overflow-hidden rounded-2xl mc-card p-6">
         {/* gold glow */}
         <div className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-[#d4af37]/[0.06] blur-3xl" />
 
@@ -329,11 +329,11 @@ export default function CabinetProfilePage() {
           {/* Avatar */}
           <div className="relative h-20 w-20 shrink-0">
             <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-gradient-to-br from-[#d4af37]/30 to-[#d4af37]/10 ring-1 ring-[#d4af37]/20">
-              <span className="font-display text-2xl font-bold text-[#d4af37]">{avatarLetters}</span>
+              <span className="font-display text-2xl font-bold mc-gold">{avatarLetters}</span>
             </div>
             {me.telegram.linked && (
               <div className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-[#229ED9] ring-2 ring-[#141414]">
-                <svg className="h-3 w-3 text-white" viewBox="0 0 24 24" fill="currentColor">
+                <svg className="h-3 w-3 mc-text" viewBox="0 0 24 24" fill="currentColor">
                   <path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm5.894 8.221-1.97 9.28c-.145.658-.537.818-1.084.508l-3-2.21-1.447 1.394c-.16.16-.295.295-.605.295l.213-3.053 5.56-5.023c.242-.213-.054-.333-.373-.12L8.32 13.617l-2.96-.924c-.643-.204-.657-.643.136-.953l11.57-4.461c.537-.194 1.006.131.828.942z"/>
                 </svg>
               </div>
@@ -355,7 +355,7 @@ export default function CabinetProfilePage() {
                   }}
                   maxLength={100}
                   placeholder="Введите имя…"
-                  className="min-w-0 flex-1 rounded-lg border border-[#d4af37]/30 bg-white/[0.04] px-3 py-1.5 font-body text-sm text-white outline-none placeholder:text-white/20 focus:border-[#d4af37]/50"
+                  className="min-w-0 flex-1 rounded-lg border border-[#d4af37]/30 mc-pill px-3 py-1.5 font-body text-sm mc-text outline-none placeholder:mc-text-faint focus:border-[#d4af37]/50"
                 />
                 <button
                   onClick={saveName}
@@ -366,17 +366,17 @@ export default function CabinetProfilePage() {
                 </button>
                 <button
                   onClick={cancelEditName}
-                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] text-white/40 transition-colors hover:text-white"
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border mc-border mc-text-muted transition-colors hover:mc-text"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
               </div>
             ) : (
               <div className="group flex items-center gap-2">
-                <h1 className="font-display text-2xl font-bold text-white">{name}</h1>
+                <h1 className="font-display text-2xl font-bold mc-text">{name}</h1>
                 <button
                   onClick={() => startEditName(me.fullName?.trim() ?? '')}
-                  className="opacity-0 group-hover:opacity-100 rounded-lg p-1 text-white/30 transition-all hover:text-[#d4af37]"
+                  className="opacity-0 group-hover:opacity-100 rounded-lg p-1 mc-text-faint transition-all mc-hover-gold-text"
                   title="Изменить имя"
                 >
                   <Pencil className="h-4 w-4" />
@@ -384,7 +384,7 @@ export default function CabinetProfilePage() {
               </div>
             )}
             {me.email && (
-              <p className="mt-0.5 font-body text-sm text-white/35">{me.email}</p>
+              <p className="mt-0.5 font-body text-sm mc-text-faint">{me.email}</p>
             )}
             <div className="mt-3 flex flex-wrap gap-2">
               <span className={`rounded-full border px-3 py-1 font-body text-xs font-semibold ${SUBSCRIPTION_CLASS[tier]}`}>
@@ -397,7 +397,7 @@ export default function CabinetProfilePage() {
                 </span>
               )}
               {clientProfile?.blacklistStatus && clientProfile.blacklistStatus !== 'clear' && (
-                <span className="rounded-full border border-red-500/25 bg-red-500/10 px-3 py-1 font-body text-xs font-semibold text-red-300">
+                <span className="rounded-full border border-red-500/25 bg-red-500/10 px-3 py-1 font-body text-xs font-semibold mc-err">
                   {clientProfile.blacklistStatus === 'warning' ? '⚠ Предупреждение' : '🚫 Заблокирован'}
                 </span>
               )}
@@ -407,7 +407,7 @@ export default function CabinetProfilePage() {
 
         {/* Member since */}
         {clientProfile?.createdAt && (
-          <p className="relative mt-4 flex items-center gap-1.5 font-body text-xs text-white/20">
+          <p className="relative mt-4 flex items-center gap-1.5 font-body text-xs mc-text-faint">
             <Calendar className="h-3.5 w-3.5" />
             Участник с{' '}
             {new Date(clientProfile.createdAt).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' })}
@@ -421,10 +421,10 @@ export default function CabinetProfilePage() {
           <div className="flex items-center gap-3">
             <span className="text-3xl">{PSYCHOTYPE_ICON[clientProfile.psychotype] ?? '🎭'}</span>
             <div>
-              <p className="font-display text-base font-bold text-white">
+              <p className="font-display text-base font-bold mc-text">
                 {PSYCHOTYPE_LABEL[clientProfile.psychotype] ?? clientProfile.psychotype}
               </p>
-              <p className="font-body text-xs text-white/30">Определяет подбор моделей в каталоге</p>
+              <p className="font-body text-xs mc-text-faint">Определяет подбор моделей в каталоге</p>
             </div>
           </div>
         </Section>
@@ -436,12 +436,12 @@ export default function CabinetProfilePage() {
           <div className="space-y-3">
             {langs.length > 0 && (
               <div className="flex items-start gap-3">
-                <Globe className="mt-0.5 h-4 w-4 shrink-0 text-white/25" />
+                <Globe className="mt-0.5 h-4 w-4 shrink-0 mc-text-faint" />
                 <div>
-                  <p className="font-body text-xs text-white/30">Языки</p>
+                  <p className="font-body text-xs mc-text-faint">Языки</p>
                   <div className="mt-1 flex flex-wrap gap-1.5">
                     {langs.map((l) => (
-                      <span key={l} className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-0.5 font-body text-xs text-white/60">
+                      <span key={l} className="rounded-full border mc-border mc-pill px-2.5 py-0.5 font-body text-xs mc-text-muted">
                         {l}
                       </span>
                     ))}
@@ -451,10 +451,10 @@ export default function CabinetProfilePage() {
             )}
             {clientProfile?.preferences?.temperament && (
               <div className="flex items-center gap-3">
-                <Heart className="h-4 w-4 shrink-0 text-white/25" />
+                <Heart className="h-4 w-4 shrink-0 mc-text-faint" />
                 <div>
-                  <p className="font-body text-xs text-white/30">Темперамент</p>
-                  <p className="font-body text-sm text-white/70 capitalize">{clientProfile.preferences.temperament}</p>
+                  <p className="font-body text-xs mc-text-faint">Темперамент</p>
+                  <p className="font-body text-sm mc-text-2 capitalize">{clientProfile.preferences.temperament}</p>
                 </div>
               </div>
             )}
@@ -516,10 +516,10 @@ export default function CabinetProfilePage() {
       {/* {tier === 'none' && (
         <div className="rounded-2xl border border-[#d4af37]/15 bg-[#d4af37]/[0.04] p-5">
           <div className="flex items-start gap-3">
-            <Trophy className="mt-0.5 h-5 w-5 shrink-0 text-[#d4af37]/60" />
+            <Trophy className="mt-0.5 h-5 w-5 shrink-0 mc-gold/60" />
             <div className="flex-1">
-              <p className="font-display text-sm font-bold text-white/80">Откройте доступ к отзывам</p>
-              <p className="mt-1 font-body text-xs text-white/35">
+              <p className="font-display text-sm font-bold mc-text-2">Откройте доступ к отзывам</p>
+              <p className="mt-1 font-body text-xs mc-text-faint">
                 Подписка Basic и выше — полные отзывы клиентов на каждой анкете модели.
               </p>
             </div>

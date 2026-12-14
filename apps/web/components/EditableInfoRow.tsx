@@ -55,9 +55,9 @@ export default function EditableInfoRow({
   if (editing) {
     return (
       <div className="flex items-start gap-3">
-        <Icon className="mt-0.5 h-5 w-5 shrink-0 text-white/25" />
+        <Icon className="mt-0.5 h-5 w-5 shrink-0 mc-text-faint" />
         <div className="min-w-0 flex-1">
-          <p className="mb-1 font-body text-xs text-white/30">{label}</p>
+          <p className="mb-1 font-body text-xs mc-text-faint">{label}</p>
           <div className="flex items-center gap-1.5">
             <input
               ref={inputRef}
@@ -69,7 +69,7 @@ export default function EditableInfoRow({
                 if (e.key === 'Escape') cancelEdit();
               }}
               placeholder={placeholder}
-              className="min-w-0 flex-1 rounded-lg border border-[#d4af37]/30 bg-white/[0.04] px-3 py-1.5 font-body text-sm text-white outline-none placeholder:text-white/20 focus:border-[#d4af37]/50"
+              className="min-w-0 flex-1 rounded-lg border border-[#d4af37]/30 mc-pill px-3 py-1.5 font-body text-sm mc-text outline-none placeholder:mc-text-faint focus:border-[#d4af37]/50"
             />
             <button
               type="button"
@@ -82,7 +82,7 @@ export default function EditableInfoRow({
             <button
               type="button"
               onClick={cancelEdit}
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] text-white/40 transition-colors hover:text-white"
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border mc-border mc-text-muted transition-colors hover:mc-text"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -95,15 +95,15 @@ export default function EditableInfoRow({
 
   return (
     <div className="group flex items-center gap-3">
-      <Icon className="mt-0.5 h-5 w-5 shrink-0 text-white/25" />
+      <Icon className="mt-0.5 h-5 w-5 shrink-0 mc-text-faint" />
       <div className="min-w-0 flex-1">
-        <p className="font-body text-xs text-white/30">{label}</p>
-        <p className="mt-0.5 truncate font-body text-sm text-white/80">{value || '-'}</p>
+        <p className="font-body text-xs mc-text-faint">{label}</p>
+        <p className="mt-0.5 truncate font-body text-sm mc-text-2">{value || '-'}</p>
       </div>
       <button
         type="button"
         onClick={startEdit}
-        className="opacity-0 group-hover:opacity-100 rounded-lg p-1 text-white/30 transition-all hover:text-[#d4af37]"
+        className="opacity-0 group-hover:opacity-100 rounded-lg p-1 mc-text-faint transition-all mc-hover-gold-text"
         title={`Изменить: ${label}`}
       >
         <Pencil className="h-4 w-4" />

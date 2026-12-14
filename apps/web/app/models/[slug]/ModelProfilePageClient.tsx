@@ -607,9 +607,16 @@ export function ModelProfilePageClient({
     pa?.bustSize ? { label: 'Грудь', value: `${pa.bustSize}`, icon: Heart } : null,
   ].filter((x): x is { label: string; value: string; icon: typeof Cake } => x !== null);
 
+  const BODY_TYPE_LABEL: Record<string, string> = {
+    slim: 'Стройная',
+    normal: 'Нормальная',
+    fit: 'Нормальная',
+    curvy: 'Аппетитная',
+    bbw: 'Аппетитная',
+    pear: 'Аппетитная',
+  };
   const detailAttrs = [
-    pa?.hairColor && { label: 'Цвет волос', value: pa.hairColor },
-    pa?.eyeColor && { label: 'Цвет глаз', value: pa.eyeColor },
+    pa?.bodyType && BODY_TYPE_LABEL[pa.bodyType] ? { label: 'Телосложение', value: BODY_TYPE_LABEL[pa.bodyType] } : null,
   ].filter(Boolean) as { label: string; value: string }[];
 
   const statusInfo = profile.availabilityStatus ? AVAILABILITY_BADGE[profile.availabilityStatus] : null;

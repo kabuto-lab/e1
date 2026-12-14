@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef, useCallback } from 'react';
+import Link from 'next/link';
 import { api, resolveUploadMimeType } from '@/lib/api-client';
 import { AlertCircle, Loader2, Upload, Trash2, Eye, EyeOff, Star, Video } from 'lucide-react';
 import { ModelProfile } from '@/types/model';
@@ -175,7 +176,7 @@ export default function ModelPhotosPage() {
 
   if (loading) {
     return (
-      <div className="flex items-center gap-2 font-body text-sm text-white/40">
+      <div className="flex items-center gap-2 font-body text-sm mc-text-muted">
         <Loader2 className="h-4 w-4 animate-spin" />
         Загрузка…
       </div>
@@ -184,11 +185,11 @@ export default function ModelPhotosPage() {
 
   if (!profile) {
     return (
-      <div className="flex items-start gap-3 rounded-xl border border-amber-400/20 bg-amber-400/5 p-4">
+      <div className="flex items-start gap-3 rounded-xl border mc-warn-badge p-4">
         <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-400" />
-        <div className="font-body text-sm text-amber-200/80">
+        <div className="font-body text-sm mc-warn">
           <p className="font-medium">Анкета не привязана к аккаунту</p>
-          <p className="mt-0.5 text-amber-200/50">Обратитесь к менеджеру.</p>
+          <p className="mt-0.5 mc-warn">Обратитесь к менеджеру.</p>
         </div>
       </div>
     );
@@ -200,8 +201,8 @@ export default function ModelPhotosPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="font-display text-2xl font-bold text-white">Фото и видео</h1>
-          <p className="mt-1 font-body text-sm text-white/35">
+          <h1 className="font-display text-2xl font-bold mc-text">Фото и видео</h1>
+          <p className="mt-1 font-body text-sm mc-text-faint">
             Портфолио анкеты. Первое фото — главное на карточке.
           </p>
         </div>
@@ -210,7 +211,7 @@ export default function ModelPhotosPage() {
           onClick={() => fileInputRef.current?.click()}
           disabled={uploading || isUnverified}
           title={isUnverified ? 'Доступно после верификации' : undefined}
-          className="flex items-center gap-2 rounded-xl border border-[#d4af37]/30 bg-[#d4af37]/10 px-4 py-2 font-body text-sm font-medium text-[#d4af37] transition-colors hover:bg-[#d4af37]/15 disabled:cursor-not-allowed disabled:opacity-40"
+          className="flex items-center gap-2 rounded-xl border border-[#d4af37]/30 bg-[#d4af37]/10 px-4 py-2 font-body text-sm font-medium mc-gold transition-colors hover:bg-[#d4af37]/15 disabled:cursor-not-allowed disabled:opacity-40"
         >
           {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
           {uploading ? 'Загрузка…' : 'Добавить фото'}
@@ -226,14 +227,19 @@ export default function ModelPhotosPage() {
       </div>
 
       {isUnverified && (
-        <div className="flex items-center gap-2 rounded-xl border border-amber-400/20 bg-amber-400/[0.06] px-4 py-3 font-body text-sm text-amber-300">
-          <AlertCircle className="h-4 w-4 shrink-0" />
-          Загрузка фото и видео будет доступна после верификации анкеты.
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border mc-warn-badge px-4 py-3 font-body text-sm mc-warn">
+          <span className="inline-flex items-center gap-2">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            Загрузка фото и видео будет доступна после верификации анкеты.
+          </span>
+          <Link href="/model#verification" className="font-semibold underline underline-offset-4">
+            Пройти верификацию →
+          </Link>
         </div>
       )}
 
       {error && (
-        <div className="flex items-center gap-2 rounded-xl border border-red-500/20 bg-red-500/5 px-4 py-3 font-body text-sm text-red-300">
+        <div className="flex items-center gap-2 rounded-xl border border-red-500/20 bg-red-500/5 px-4 py-3 font-body text-sm mc-err">
           <AlertCircle className="h-4 w-4 shrink-0" />
           <span className="flex-1">{error}</span>
           <button type="button" onClick={() => setError(null)} className="text-red-400/50 hover:text-red-400">✕</button>
@@ -246,12 +252,12 @@ export default function ModelPhotosPage() {
           onClick={() => fileInputRef.current?.click()}
           disabled={isUnverified}
           title={isUnverified ? 'Доступно после верификации' : undefined}
-          className="flex w-full flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-white/[0.08] bg-white/[0.02] py-16 transition-colors hover:border-[#d4af37]/30 hover:bg-[#d4af37]/[0.03] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-white/[0.08] disabled:hover:bg-white/[0.02]"
+          className="flex w-full flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed mc-border mc-pill py-16 transition-colors mc-hover-gold hover:bg-[#d4af37]/[0.03] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:mc-border disabled:hover:mc-pill"
         >
-          <Upload className="h-10 w-10 text-white/15" />
+          <Upload className="h-10 w-10 mc-text-faint" />
           <div className="text-center">
-            <p className="font-display text-sm font-semibold text-white/30">Нет фотографий</p>
-            <p className="mt-0.5 font-body text-xs text-white/20">Нажмите, чтобы загрузить первое</p>
+            <p className="font-display text-sm font-semibold mc-text-faint">Нет фотографий</p>
+            <p className="mt-0.5 font-body text-xs mc-text-faint">Нажмите, чтобы загрузить первое</p>
           </div>
         </button>
       ) : (
@@ -264,7 +270,7 @@ export default function ModelPhotosPage() {
             // (app/models/ModelsClientPage.tsx): модель видит фото ровно так, как оно
             // будет выглядеть в каталоге. Держать в паритете.
             return (
-              <div key={item.id} className="group relative aspect-[3/4] overflow-hidden rounded-xl border border-white/[0.06] bg-[#111]">
+              <div key={item.id} className="group relative aspect-[3/4] overflow-hidden rounded-xl border mc-border mc-surface-2">
                 <Image unoptimized width={0} height={0}
                   src={item.cdnUrl}
                   alt=""
@@ -284,7 +290,7 @@ export default function ModelPhotosPage() {
 
                 {/* Hidden badge */}
                 {!item.isPublicVisible && (
-                  <div className="absolute left-2 top-2 rounded-full bg-black/70 px-2 py-0.5 font-body text-[10px] text-white/60">
+                  <div className="absolute left-2 top-2 rounded-full bg-black/70 px-2 py-0.5 font-body text-[10px] mc-text-muted">
                     Скрыто
                   </div>
                 )}
@@ -292,7 +298,7 @@ export default function ModelPhotosPage() {
                 {/* Action buttons */}
                 {isBusy ? (
                   <div className="absolute inset-0 flex items-center justify-center">
-                    <Loader2 className="h-6 w-6 animate-spin text-white" />
+                    <Loader2 className="h-6 w-6 animate-spin mc-text" />
                   </div>
                 ) : (
                   <div className="absolute bottom-2 right-2 flex flex-col gap-1.5 opacity-0 transition-opacity group-hover:opacity-100">
@@ -310,7 +316,7 @@ export default function ModelPhotosPage() {
                       type="button"
                       onClick={() => handleToggleVisibility(item)}
                       title={item.isPublicVisible ? 'Скрыть' : 'Показать'}
-                      className="flex h-8 w-8 items-center justify-center rounded-lg bg-black/70 text-white shadow-lg backdrop-blur-sm transition-colors hover:bg-black/90"
+                      className="flex h-8 w-8 items-center justify-center rounded-lg bg-black/70 mc-text shadow-lg backdrop-blur-sm transition-colors hover:bg-black/90"
                     >
                       {item.isPublicVisible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                     </button>
@@ -318,7 +324,7 @@ export default function ModelPhotosPage() {
                       type="button"
                       onClick={() => handleDelete(item)}
                       title="Удалить"
-                      className="flex h-8 w-8 items-center justify-center rounded-lg bg-black/70 text-white shadow-lg backdrop-blur-sm transition-colors hover:bg-red-600/90"
+                      className="flex h-8 w-8 items-center justify-center rounded-lg bg-black/70 mc-text shadow-lg backdrop-blur-sm transition-colors hover:bg-red-600/90"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -334,7 +340,7 @@ export default function ModelPhotosPage() {
             onClick={() => fileInputRef.current?.click()}
             disabled={uploading || isUnverified}
             title={isUnverified ? 'Доступно после верификации' : undefined}
-            className="aspect-[3/4] flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-white/[0.06] text-white/20 transition-colors hover:border-[#d4af37]/30 hover:text-[#d4af37]/50 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-white/[0.06] disabled:hover:text-white/20"
+            className="aspect-[3/4] flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed mc-border mc-text-faint transition-colors mc-hover-gold mc-hover-gold-text/50 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:mc-border disabled:hover:mc-text/20"
           >
             {uploading
               ? <Loader2 className="h-6 w-6 animate-spin" />
@@ -346,7 +352,7 @@ export default function ModelPhotosPage() {
       )}
 
       {photos.length > 0 && (
-        <p className="font-body text-xs text-white/20">
+        <p className="font-body text-xs mc-text-faint">
           Наведите на фото, чтобы увидеть действия. Скрытые фото не показываются клиентам.
         </p>
       )}
@@ -354,8 +360,8 @@ export default function ModelPhotosPage() {
       {/* ── Видео ── */}
       <div className="flex flex-wrap items-start justify-between gap-3 pt-4">
         <div>
-          <h2 className="font-display text-lg font-bold text-white">Видео</h2>
-          <p className="mt-1 font-body text-sm text-white/35">
+          <h2 className="font-display text-lg font-bold mc-text">Видео</h2>
+          <p className="mt-1 font-body text-sm mc-text-faint">
             Ролики для анкеты — проходят ту же модерацию, что и фото.
           </p>
         </div>
@@ -364,7 +370,7 @@ export default function ModelPhotosPage() {
           onClick={() => videoInputRef.current?.click()}
           disabled={uploadingVideo || isUnverified}
           title={isUnverified ? 'Доступно после верификации' : undefined}
-          className="flex items-center gap-2 rounded-xl border border-[#d4af37]/30 bg-[#d4af37]/10 px-4 py-2 font-body text-sm font-medium text-[#d4af37] transition-colors hover:bg-[#d4af37]/15 disabled:cursor-not-allowed disabled:opacity-40"
+          className="flex items-center gap-2 rounded-xl border border-[#d4af37]/30 bg-[#d4af37]/10 px-4 py-2 font-body text-sm font-medium mc-gold transition-colors hover:bg-[#d4af37]/15 disabled:cursor-not-allowed disabled:opacity-40"
         >
           {uploadingVideo ? <Loader2 className="h-4 w-4 animate-spin" /> : <Video className="h-4 w-4" />}
           {uploadingVideo ? 'Загрузка…' : 'Добавить видео'}
@@ -384,12 +390,12 @@ export default function ModelPhotosPage() {
           onClick={() => videoInputRef.current?.click()}
           disabled={isUnverified}
           title={isUnverified ? 'Доступно после верификации' : undefined}
-          className="flex w-full flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-white/[0.08] bg-white/[0.02] py-16 transition-colors hover:border-[#d4af37]/30 hover:bg-[#d4af37]/[0.03] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-white/[0.08] disabled:hover:bg-white/[0.02]"
+          className="flex w-full flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed mc-border mc-pill py-16 transition-colors mc-hover-gold hover:bg-[#d4af37]/[0.03] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:mc-border disabled:hover:mc-pill"
         >
-          <Video className="h-10 w-10 text-white/15" />
+          <Video className="h-10 w-10 mc-text-faint" />
           <div className="text-center">
-            <p className="font-display text-sm font-semibold text-white/30">Нет видео</p>
-            <p className="mt-0.5 font-body text-xs text-white/20">Нажмите, чтобы загрузить первое</p>
+            <p className="font-display text-sm font-semibold mc-text-faint">Нет видео</p>
+            <p className="mt-0.5 font-body text-xs mc-text-faint">Нажмите, чтобы загрузить первое</p>
           </div>
         </button>
       ) : (
@@ -397,7 +403,7 @@ export default function ModelPhotosPage() {
           {videos.map((item) => {
             const isBusy = busy === item.id;
             return (
-              <div key={item.id} className="group relative aspect-video overflow-hidden rounded-xl border border-white/[0.06] bg-[#111]">
+              <div key={item.id} className="group relative aspect-video overflow-hidden rounded-xl border mc-border mc-surface-2">
                 <video
                   src={item.cdnUrl}
                   controls
@@ -405,14 +411,14 @@ export default function ModelPhotosPage() {
                 />
 
                 {!item.isPublicVisible && (
-                  <div className="pointer-events-none absolute left-2 top-2 rounded-full bg-black/70 px-2 py-0.5 font-body text-[10px] text-white/60">
+                  <div className="pointer-events-none absolute left-2 top-2 rounded-full bg-black/70 px-2 py-0.5 font-body text-[10px] mc-text-muted">
                     Скрыто
                   </div>
                 )}
 
                 {isBusy ? (
                   <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/40">
-                    <Loader2 className="h-6 w-6 animate-spin text-white" />
+                    <Loader2 className="h-6 w-6 animate-spin mc-text" />
                   </div>
                 ) : (
                   <div className="absolute bottom-2 right-2 flex gap-1.5 opacity-0 transition-opacity group-hover:opacity-100">
@@ -420,7 +426,7 @@ export default function ModelPhotosPage() {
                       type="button"
                       onClick={() => handleToggleVisibility(item)}
                       title={item.isPublicVisible ? 'Скрыть' : 'Показать'}
-                      className="flex h-8 w-8 items-center justify-center rounded-lg bg-black/70 text-white shadow-lg backdrop-blur-sm transition-colors hover:bg-black/90"
+                      className="flex h-8 w-8 items-center justify-center rounded-lg bg-black/70 mc-text shadow-lg backdrop-blur-sm transition-colors hover:bg-black/90"
                     >
                       {item.isPublicVisible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                     </button>
@@ -428,7 +434,7 @@ export default function ModelPhotosPage() {
                       type="button"
                       onClick={() => handleDelete(item)}
                       title="Удалить"
-                      className="flex h-8 w-8 items-center justify-center rounded-lg bg-black/70 text-white shadow-lg backdrop-blur-sm transition-colors hover:bg-red-600/90"
+                      className="flex h-8 w-8 items-center justify-center rounded-lg bg-black/70 mc-text shadow-lg backdrop-blur-sm transition-colors hover:bg-red-600/90"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -441,7 +447,7 @@ export default function ModelPhotosPage() {
       )}
 
       {videos.length > 0 && (
-        <p className="font-body text-xs text-white/20">
+        <p className="font-body text-xs mc-text-faint">
           Скрытые видео не показываются клиентам.
         </p>
       )}

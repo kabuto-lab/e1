@@ -12,8 +12,8 @@ export default function CabinetHomePage() {
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="font-display text-2xl font-bold text-white md:text-3xl">Личный кабинет</h1>
-        <p className="mt-2 font-body text-sm text-white/40">
+        <h1 className="font-display text-2xl font-bold mc-text md:text-3xl">Личный кабинет</h1>
+        <p className="mt-2 font-body text-sm mc-text-muted">
           Здесь собраны избранные анкеты, сообщения и настройки аккаунта.
         </p>
       </div>
@@ -23,14 +23,14 @@ export default function CabinetHomePage() {
           <Link
             key={s.href}
             href={s.href}
-            className="flex items-start gap-4 rounded-xl border border-white/[0.06] bg-[#141414]/80 p-5 transition-colors hover:border-[#d4af37]/25"
+            className="flex items-start gap-4 rounded-xl mc-card p-5 transition-colors hover:border-[#d4af37]/25"
           >
-            <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-[#d4af37]/10 text-[#d4af37]">
+            <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-[#d4af37]/10 mc-gold">
               <s.icon className="h-5 w-5" />
             </div>
             <div className="min-w-0">
-              <h2 className="font-display text-lg font-semibold text-[#d4af37]">{s.title}</h2>
-              <p className="mt-1 font-body text-sm text-white/35">{s.desc}</p>
+              <h2 className="font-display text-lg font-semibold mc-gold">{s.title}</h2>
+              <p className="mt-1 font-body text-sm mc-text-faint">{s.desc}</p>
             </div>
           </Link>
         ))}

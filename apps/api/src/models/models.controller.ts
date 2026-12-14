@@ -35,7 +35,7 @@ class PhysicalAttributesDto {
   @IsOptional() @IsNumber() weight?: number;
   @IsOptional() @IsNumber() bustSize?: number;
   @IsOptional() @IsEnum(['natural', 'silicone']) bustType?: string;
-  @IsOptional() @IsEnum(['slim', 'curvy', 'bbw', 'pear', 'fit']) bodyType?: string;
+  @IsOptional() @IsEnum(['slim', 'normal', 'curvy', 'bbw', 'pear', 'fit']) bodyType?: string;
   @IsOptional() @IsEnum(['gentle', 'active', 'adaptable']) temperament?: string;
   @IsOptional() @IsEnum(['active', 'passive', 'universal']) sexuality?: string;
   @IsOptional() @IsString() hairColor?: string;

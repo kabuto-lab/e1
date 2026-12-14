@@ -3,39 +3,60 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
-import { User, Calendar, CalendarClock, Images, Radio, Settings, AlertCircle, Loader2, Clock, XCircle, MessageSquare, Upload, CheckCircle2, X, FileText, Video } from 'lucide-react';
-import { api, resolveUploadMimeType } from '@/lib/api-client';
+import {
+  User, Calendar, CalendarClock, Images, Radio, Settings, AlertCircle, Loader2, Clock,
+  XCircle, MessageSquare, Upload, CheckCircle2, X, FileText, Video, Wallet, Megaphone,
+  BadgeCheck, ChevronRight,
+} from 'lucide-react';
+import { api, resolveUploadMimeType, type BoostOverview, type ModelWallet, type PlacementOverview } from '@/lib/api-client';
 import { ModelProfile } from '@/types/model';
 import { AVAILABILITY_LABEL } from '@/lib/availability';
 import { VideoGestureRecorder } from '@/components/VideoGestureRecorder';
 
 import Image from 'next/image';
+
 const SECTIONS = [
-  { href: '/model/profile', icon: User, title: 'Профиль', desc: 'Имя, биография, ставки, параметры' },
-  { href: '/model/placement', icon: CalendarClock, title: 'Размещение', desc: 'Оплата дней и часов показа в каталоге' },
-  { href: '/model/photos', icon: Images, title: 'Фото', desc: 'Портфолио и главное фото' },
+  { href: '/model/profile', icon: User, title: 'Профиль', desc: 'Контакты, параметры, языки, ставки и программы' },
+  { href: '/model/photos', icon: Images, title: 'Фото и видео', desc: 'Портфолио и главное фото анкеты' },
   { href: '/model/status', icon: Radio, title: 'Статус', desc: 'Доступность: онлайн / занята / офлайн' },
   { href: '/model/messages', icon: MessageSquare, title: 'Сообщения', desc: 'Переписка с клиентами' },
   { href: '/model/settings', icon: Settings, title: 'Настройки', desc: 'Сессии и безопасность' },
 ];
 
 const AVAILABILITY_COLOR: Record<ModelProfile['availabilityStatus'], string> = {
-  offline: 'text-white/40 bg-white/[0.06] border-white/10',
-  online: 'text-emerald-300 bg-emerald-400/10 border-emerald-400/25',
-  in_shift: 'text-sky-300 bg-sky-400/10 border-sky-400/25',
-  busy: 'text-amber-300 bg-amber-400/10 border-amber-400/25',
+  offline: 'mc-text-muted mc-pill mc-border',
+  online: 'mc-ok-badge',
+  in_shift: 'mc-info-badge',
+  busy: 'mc-warn-badge',
 };
 
 const VERIFICATION_LABEL: Record<ModelProfile['verificationStatus'], string> = {
-  verified: 'Проверено',
+  verified: 'Проверена',
   pending: 'На проверке',
   video_required: 'Нужно видео',
   document_required: 'Нужны документы',
-  rejected: 'Отклонено',
+  rejected: 'Отклонена',
 };
+
+function formatRubles(kopecks: number): string {
+  return Math.round(kopecks / 100).toLocaleString('ru-RU');
+}
+
+function formatShortDate(iso: string): string {
+  return new Date(iso).toLocaleString('ru-RU', {
+    timeZone: 'Europe/Moscow',
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
 
 export default function ModelDashboardPage() {
   const [profile, setProfile] = useState<ModelProfile | null>(null);
+  const [wallet, setWallet] = useState<ModelWallet | null>(null);
+  const [placement, setPlacement] = useState<PlacementOverview | null>(null);
+  const [boosts, setBoosts] = useState<BoostOverview | null>(null);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -71,6 +92,10 @@ export default function ModelDashboardPage() {
         refreshVerificationVideo(p.id);
       })
       .finally(() => setLoading(false));
+    // Сводка по счету, показу и продвижению — независимо от статуса верификации.
+    api.getMyWallet().then(setWallet).catch(() => {});
+    api.getMyPlacement().then(setPlacement).catch(() => {});
+    api.getMyBoosts().then(setBoosts).catch(() => {});
   }, []);
 
   /**
@@ -122,15 +147,17 @@ export default function ModelDashboardPage() {
     return () => window.removeEventListener('keydown', handler);
   }, [lightboxUrl]);
 
+  const activeBoost = boosts?.activeBoosts[0] ?? null;
+
   return (
-    <div className="space-y-8">
+    <div className="space-y-7">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
         <div className="min-w-0">
-          <h1 className="break-words font-display text-2xl font-bold text-white md:text-3xl">
+          <h1 className="mc-text break-words font-display text-2xl font-bold md:text-3xl">
             {loading ? 'Кабинет модели' : (profile?.displayName ?? 'Кабинет модели')}
           </h1>
-          <p className="mt-2 font-body text-sm text-white/40">
-            Управление анкетой, фотографиями, сообщениями и настройками.
+          <p className="mc-text-muted mt-2 font-body text-sm">
+            Баланс, размещение в каталоге, продвижение и верификация анкеты.
           </p>
         </div>
 
@@ -142,169 +169,208 @@ export default function ModelDashboardPage() {
       </div>
 
       {loading && (
-        <div className="flex items-center gap-2 font-body text-sm text-white/40">
+        <div className="mc-text-muted flex items-center gap-2 font-body text-sm">
           <Loader2 className="h-4 w-4 animate-spin" />
           Загружаем профиль…
         </div>
       )}
 
       {!loading && !profile && (
-        <div className="flex items-start gap-3 rounded-xl border border-amber-400/20 bg-amber-400/5 p-4">
-          <AlertCircle className="mt-0.5 h-5 w-5 flex-shrink-0 text-amber-400" />
-          <div className="font-body text-sm text-amber-200/80">
-            <p className="font-medium">Анкета не привязана к аккаунту</p>
-            <p className="mt-0.5 text-amber-200/50">
-              Обратитесь к менеджеру — он создаст анкету и свяжет её с вашим аккаунтом.
-            </p>
-          </div>
-        </div>
-      )}
-
-      {!loading && profile && profile.verificationStatus === 'rejected' && (
-        <div className="flex items-start gap-3 rounded-xl border border-rose-500/20 bg-rose-500/[0.06] p-4">
-          <XCircle className="mt-0.5 h-5 w-5 flex-shrink-0 text-rose-400" />
+        <div className="mc-warn-badge flex items-start gap-3 rounded-xl border p-4">
+          <AlertCircle className="mc-warn mt-0.5 h-5 w-5 flex-shrink-0" />
           <div className="font-body text-sm">
-            <p className="font-medium text-rose-300">Анкета отклонена</p>
-            <p className="mt-0.5 text-rose-300/50">
-              Свяжитесь с менеджером для уточнения причины и повторной подачи.
+            <p className="mc-warn font-medium">Анкета не привязана к аккаунту</p>
+            <p className="mc-text-2 mt-0.5">
+              Напишите в поддержку — поможем создать анкету и связать её с вашим аккаунтом.
             </p>
           </div>
         </div>
       )}
 
-      {!loading && profile && profile.verificationStatus !== 'verified' && profile.verificationStatus !== 'rejected' && (
-        <div className="overflow-hidden rounded-2xl border border-white/[0.06] bg-[#141414]/80">
-          <div className="flex items-center gap-3 border-b border-white/[0.06] bg-amber-400/[0.05] px-5 py-4">
-            <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-amber-400/10 text-amber-400">
-              <Clock className="h-4.5 w-4.5" />
-            </div>
-            <div className="min-w-0">
-              <p className="font-display text-sm font-semibold text-white">Анкета на проверке</p>
-              <p className="mt-0.5 font-body text-xs text-white/40">Нужно загрузить верификационное фото</p>
+      {/* Сводка: баланс, размещение, продвижение, верификация */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <SummaryCard
+          href="/model/wallet"
+          icon={Wallet}
+          label="Баланс"
+          value={wallet ? `${formatRubles(wallet.balanceKopecks)} ₽` : '…'}
+          hint={wallet && wallet.balanceKopecks < 30000 ? 'Меньше 300 ₽ — пополните счёт' : 'Пополнение с бонусом'}
+          tone={wallet && wallet.balanceKopecks < 30000 ? 'warn' : 'default'}
+        />
+        <SummaryCard
+          href="/model/placement"
+          icon={CalendarClock}
+          label="Размещение"
+          value={placement?.isActiveNow ? 'Активно' : 'Не оплачено'}
+          hint={
+            placement?.isActiveNow && placement.activeSlotEndsAt
+              ? `До ${formatShortDate(placement.activeSlotEndsAt)} МСК`
+              : placement?.paidThroughAt
+                ? `Оплачено до ${formatShortDate(placement.paidThroughAt)} МСК`
+                : placement?.isPremium ? 'Премиум-тариф ×2' : 'От 20 ₽/час или 300 ₽/сутки'
+          }
+          tone={placement?.isActiveNow ? 'ok' : 'warn'}
+        />
+        <SummaryCard
+          href="/model/boosts"
+          icon={Megaphone}
+          label="Продвижение"
+          value={activeBoost ? (activeBoost.tier === 'home' ? 'Главная + частные' : 'Частные') : 'Не подключено'}
+          hint={activeBoost ? `До ${formatShortDate(activeBoost.endsAt)} МСК` : 'Бусты на 3, 6 или 12 часов'}
+          tone={activeBoost ? 'ok' : 'default'}
+        />
+        <SummaryCard
+          href={profile?.verificationStatus === 'verified' ? '/model/profile' : '#verification'}
+          icon={BadgeCheck}
+          label="Верификация"
+          value={profile ? VERIFICATION_LABEL[profile.verificationStatus] : '…'}
+          hint={profile?.verificationStatus === 'verified' ? 'Анкета подтверждена' : 'Загрузить фото и видео ↓'}
+          tone={profile?.verificationStatus === 'verified' ? 'ok' : profile?.verificationStatus === 'rejected' ? 'err' : 'warn'}
+        />
+      </div>
+
+      <div id="verification" className="scroll-mt-6 space-y-5">
+        {!loading && profile && profile.verificationStatus === 'rejected' && (
+          <div className="mc-err-badge flex items-start gap-3 rounded-xl border p-4">
+            <XCircle className="mc-err mt-0.5 h-5 w-5 flex-shrink-0" />
+            <div className="font-body text-sm">
+              <p className="mc-err font-medium">Анкета отклонена</p>
+              <p className="mc-text-2 mt-0.5">
+                Напишите в поддержку для уточнения причины и повторной подачи.
+              </p>
             </div>
           </div>
+        )}
 
-          <div className="space-y-5 p-5 font-body">
-            <p className="text-sm text-white/50">
-              Чтобы подтвердить, что фотографии принадлежат вам, загрузите верификационное фото — на нём одновременно должны быть хорошо видны:
-            </p>
-
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-              <RequirementItem icon={User} label="Ваше лицо" />
-              <RequirementItem icon={FileText} label={<>Лист с надписью «My&nbsp;Muse»</>} />
-              <RequirementItem icon={Calendar} label="Текущая дата" />
-            </div>
-
-            <p className="text-xs text-white/35">
-              Фото должно быть чётким, без фильтров и обработки — надпись и дата должны хорошо читаться.
-            </p>
-
-            <div>
-              <p className="mb-2 font-display text-xs font-semibold uppercase tracking-wide text-white/30">
-                Пример правильного фото
-              </p>
-              <div className="flex flex-wrap gap-3">
-                <Image unoptimized width={0} height={0}
-                  src="/images/models/magnific_generate-a-verification-s_Doh5jdrpcl.jpg"
-                  alt="Пример верификационного фото"
-                  onClick={() => setLightboxUrl('/images/models/magnific_generate-a-verification-s_Doh5jdrpcl.jpg')}
-                  className="h-20 w-20 flex-shrink-0 cursor-zoom-in rounded-lg border border-white/10 object-cover transition-opacity hover:opacity-80 sm:h-24 sm:w-24"
-                />
-                <Image unoptimized width={0} height={0}
-                  src="/images/models/magnific_generate-a-verification-s_rgJ2WL5xtc.jpg"
-                  alt="Пример верификационного фото"
-                  onClick={() => setLightboxUrl('/images/models/magnific_generate-a-verification-s_rgJ2WL5xtc.jpg')}
-                  className="h-20 w-20 flex-shrink-0 cursor-zoom-in rounded-lg border border-white/10 object-cover transition-opacity hover:opacity-80 sm:h-24 sm:w-24"
-                />
+        {!loading && profile && profile.verificationStatus !== 'verified' && profile.verificationStatus !== 'rejected' && (
+          <div className="mc-card overflow-hidden rounded-2xl">
+            <div className="mc-warn-badge flex items-center gap-3 border-b px-5 py-4">
+              <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-amber-400/15 mc-warn">
+                <Clock className="h-4.5 w-4.5" />
+              </div>
+              <div className="min-w-0">
+                <p className="mc-text font-display text-sm font-semibold">Анкета на проверке</p>
+                <p className="mc-text-muted mt-0.5 font-body text-xs">Нужно загрузить верификационное фото</p>
               </div>
             </div>
 
-            <div className="border-t border-white/[0.06] pt-5">
-              <div className="flex flex-wrap items-center gap-3">
-                {verificationPhotoUrl && (
-                  /* Превью того же размера, что примеры выше, и кликабельно — модель
-                     должна иметь возможность проверить, что фото загрузилось целиком
-                     (lightbox внизу страницы показывает его без кропа, object-contain). */
+            <div className="space-y-5 p-5 font-body">
+              <p className="mc-text-2 text-sm">
+                Чтобы подтвердить, что фотографии принадлежат вам, загрузите верификационное фото — на нём одновременно должны быть хорошо видны:
+              </p>
+
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                <RequirementItem icon={User} label="Ваше лицо" />
+                <RequirementItem icon={FileText} label={<>Лист с надписью «My&nbsp;Muse»</>} />
+                <RequirementItem icon={Calendar} label="Текущая дата" />
+              </div>
+
+              <p className="mc-text-muted text-xs">
+                Фото должно быть чётким, без фильтров и обработки — надпись и дата должны хорошо читаться.
+              </p>
+
+              <div>
+                <p className="mc-text-faint mb-2 font-display text-xs font-semibold uppercase tracking-wide">
+                  Пример правильного фото
+                </p>
+                <div className="flex flex-wrap gap-3">
                   <Image unoptimized width={0} height={0}
-                    src={verificationPhotoUrl}
-                    alt="Загруженное верификационное фото"
-                    onClick={() => setLightboxUrl(verificationPhotoUrl)}
-                    className="h-20 w-20 flex-shrink-0 cursor-zoom-in rounded-lg border border-white/10 object-cover transition-opacity hover:opacity-80 sm:h-24 sm:w-24"
+                    src="/images/models/magnific_generate-a-verification-s_Doh5jdrpcl.jpg"
+                    alt="Пример верификационного фото"
+                    onClick={() => setLightboxUrl('/images/models/magnific_generate-a-verification-s_Doh5jdrpcl.jpg')}
+                    className="mc-border h-20 w-20 flex-shrink-0 cursor-zoom-in rounded-lg border object-cover transition-opacity hover:opacity-80 sm:h-24 sm:w-24"
                   />
-                )}
-
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/*"
-                  className="hidden"
-                  onChange={handleFileChange}
-                />
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  disabled={uploading}
-                  className="inline-flex items-center gap-2 rounded-lg bg-[#d4af37] px-4 py-2.5 text-sm font-semibold text-black transition-colors hover:bg-[#c49a2b] disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  {uploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
-                  {uploading ? 'Загрузка…' : verificationPhotoUrl ? 'Загрузить другое фото' : 'Загрузить верификационное фото'}
-                </button>
-
-                {!uploading && verificationPhotoUrl && (
-                  <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-300">
-                    <CheckCircle2 className="h-3.5 w-3.5" />
-                    Фото загружено
-                  </span>
-                )}
-
-                {uploadError && <span className="text-xs text-rose-300">{uploadError}</span>}
+                  <Image unoptimized width={0} height={0}
+                    src="/images/models/magnific_generate-a-verification-s_rgJ2WL5xtc.jpg"
+                    alt="Пример верификационного фото"
+                    onClick={() => setLightboxUrl('/images/models/magnific_generate-a-verification-s_rgJ2WL5xtc.jpg')}
+                    className="mc-border h-20 w-20 flex-shrink-0 cursor-zoom-in rounded-lg border object-cover transition-opacity hover:opacity-80 sm:h-24 sm:w-24"
+                  />
+                </div>
               </div>
 
-              <p className="mt-3 text-xs text-white/30">
-                После загрузки фотографию проверит модератор. После успешной верификации анкета получит подтверждение и появится в каталоге.
+              <div className="mc-border border-t pt-5">
+                <div className="flex flex-wrap items-center gap-3">
+                  {verificationPhotoUrl && (
+                    <Image unoptimized width={0} height={0}
+                      src={verificationPhotoUrl}
+                      alt="Загруженное верификационное фото"
+                      onClick={() => setLightboxUrl(verificationPhotoUrl)}
+                      className="mc-border h-20 w-20 flex-shrink-0 cursor-zoom-in rounded-lg border object-cover transition-opacity hover:opacity-80 sm:h-24 sm:w-24"
+                    />
+                  )}
+
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={handleFileChange}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={uploading}
+                    className="inline-flex items-center gap-2 rounded-lg bg-[#d4af37] px-4 py-2.5 text-sm font-semibold text-black transition-colors hover:bg-[#c49a2b] disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {uploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
+                    {uploading ? 'Загрузка…' : verificationPhotoUrl ? 'Загрузить другое фото' : 'Загрузить верификационное фото'}
+                  </button>
+
+                  {!uploading && verificationPhotoUrl && (
+                    <span className="mc-ok inline-flex items-center gap-1.5 text-xs font-medium">
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      Фото загружено
+                    </span>
+                  )}
+
+                  {uploadError && <span className="mc-err text-xs">{uploadError}</span>}
+                </div>
+
+                <p className="mc-text-muted mt-3 text-xs">
+                  После загрузки фотографию проверит модератор. После успешной верификации анкета получит подтверждение и появится в каталоге (при активном размещении).
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {!loading && profile && profile.verificationStatus !== 'verified' && profile.verificationStatus !== 'rejected' && (
+          <div className="mc-card overflow-hidden rounded-2xl">
+            <div className="mc-warn-badge flex items-center gap-3 border-b px-5 py-4">
+              <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-amber-400/15 mc-warn">
+                <Video className="h-4.5 w-4.5" />
+              </div>
+              <div className="min-w-0">
+                <p className="mc-text font-display text-sm font-semibold">Видео-подтверждение</p>
+                <p className="mc-text-muted mt-0.5 font-body text-xs">Нужно записать видео с камеры</p>
+              </div>
+            </div>
+
+            <div className="space-y-5 p-5 font-body">
+              <p className="mc-text-2 text-sm">
+                Запишите короткое видео прямо с камеры и повторите жест, который мы покажем — это подтверждает, что анкету ведёте именно вы.
+              </p>
+
+              {verificationVideoUrl ? (
+                <div className="mc-border flex flex-wrap items-center gap-3 border-t pt-5">
+                  <video src={verificationVideoUrl} controls className="mc-border h-40 w-auto max-w-full flex-shrink-0 rounded-lg border bg-black object-contain" />
+                  <span className="mc-ok inline-flex items-center gap-1.5 text-xs font-medium">
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    Видео загружено
+                  </span>
+                </div>
+              ) : (
+                <VideoGestureRecorder modelId={profile.id} onUploaded={(url) => setVerificationVideoUrl(url)} />
+              )}
+
+              <p className="mc-text-muted text-xs">
+                После загрузки видео проверит модератор вместе с остальной анкетой.
               </p>
             </div>
           </div>
-        </div>
-      )}
-
-      {!loading && profile && profile.verificationStatus !== 'verified' && profile.verificationStatus !== 'rejected' && (
-        <div className="overflow-hidden rounded-2xl border border-white/[0.06] bg-[#141414]/80">
-          <div className="flex items-center gap-3 border-b border-white/[0.06] bg-amber-400/[0.05] px-5 py-4">
-            <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-amber-400/10 text-amber-400">
-              <Video className="h-4.5 w-4.5" />
-            </div>
-            <div className="min-w-0">
-              <p className="font-display text-sm font-semibold text-white">Видео-подтверждение</p>
-              <p className="mt-0.5 font-body text-xs text-white/40">Нужно записать видео с камеры</p>
-            </div>
-          </div>
-
-          <div className="space-y-5 p-5 font-body">
-            <p className="text-sm text-white/50">
-              Запишите короткое видео прямо с камеры и повторите жест, который мы покажем — это подтверждает, что анкету ведёте именно вы.
-            </p>
-
-            {verificationVideoUrl ? (
-              <div className="flex flex-wrap items-center gap-3 border-t border-white/[0.06] pt-5">
-                {/* object-contain: вертикальное видео с телефона не должно резаться
-                    до горизонтальной полосы — модель проверяет, что записалось целиком. */}
-                <video src={verificationVideoUrl} controls className="h-40 w-auto max-w-full flex-shrink-0 rounded-lg border border-white/10 bg-black object-contain" />
-                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-300">
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  Видео загружено
-                </span>
-              </div>
-            ) : (
-              <VideoGestureRecorder modelId={profile.id} onUploaded={(url) => setVerificationVideoUrl(url)} />
-            )}
-
-            <p className="text-xs text-white/30">
-              После загрузки видео проверит модератор вместе с остальной анкетой.
-            </p>
-          </div>
-        </div>
-      )}
+        )}
+      </div>
 
       {lightboxUrl && typeof document !== 'undefined' && createPortal(
         <div
@@ -324,30 +390,19 @@ export default function ModelDashboardPage() {
         document.body,
       )}
 
-      {!loading && profile && (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Stat
-            label="Верификация"
-            value={VERIFICATION_LABEL[profile.verificationStatus]}
-            dim={profile.verificationStatus !== 'verified'}
-          />
-          <Stat label="Статус" value={profile.isPublished ? 'Опубликована' : 'Черновик'} dim={!profile.isPublished} />
-        </div>
-      )}
-
       <div className="grid gap-3 sm:grid-cols-2">
         {SECTIONS.map((s) => (
           <Link
             key={s.href}
             href={s.href}
-            className="flex items-start gap-4 rounded-xl border border-white/[0.06] bg-[#141414]/80 p-5 transition-colors hover:border-[#d4af37]/25"
+            className="mc-card mc-hover-gold flex items-start gap-4 rounded-xl p-5 transition-colors"
           >
-            <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-[#d4af37]/10 text-[#d4af37]">
+            <div className="mc-gold flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-[#d4af37]/10">
               <s.icon className="h-5 w-5" />
             </div>
             <div className="min-w-0">
-              <h2 className="font-display text-base font-semibold text-[#d4af37]">{s.title}</h2>
-              <p className="mt-0.5 font-body text-sm text-white/35">{s.desc}</p>
+              <h2 className="mc-gold font-display text-base font-semibold">{s.title}</h2>
+              <p className="mc-text-muted mt-0.5 font-body text-sm">{s.desc}</p>
             </div>
           </Link>
         ))}
@@ -356,22 +411,44 @@ export default function ModelDashboardPage() {
   );
 }
 
-function RequirementItem({ icon: Icon, label }: { icon: React.ElementType; label: React.ReactNode }) {
+function SummaryCard({
+  href,
+  icon: Icon,
+  label,
+  value,
+  hint,
+  tone = 'default',
+}: {
+  href: string;
+  icon: React.ElementType;
+  label: string;
+  value: string;
+  hint: string;
+  tone?: 'default' | 'ok' | 'warn' | 'err';
+}) {
+  const valueCls = tone === 'ok' ? 'mc-ok' : tone === 'warn' ? 'mc-warn' : tone === 'err' ? 'mc-err' : 'mc-text';
   return (
-    <div className="flex items-center gap-2.5 rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2.5">
-      <div className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-[#d4af37]/10 text-[#d4af37]">
-        <Icon className="h-3.5 w-3.5" />
+    <Link href={href} className="mc-card mc-hover-gold group flex flex-col rounded-xl p-4 transition-colors">
+      <div className="mc-text-muted flex items-center justify-between gap-2 font-body text-xs">
+        <span className="inline-flex items-center gap-1.5">
+          <Icon className="mc-gold h-4 w-4" />
+          {label}
+        </span>
+        <ChevronRight className="mc-text-faint h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
       </div>
-      <span className="text-sm text-white/70">{label}</span>
-    </div>
+      <p className={`mt-2 break-words font-display text-lg font-bold leading-snug ${valueCls}`}>{value}</p>
+      <p className="mc-text-muted mt-1 font-body text-[11px] leading-relaxed">{hint}</p>
+    </Link>
   );
 }
 
-function Stat({ label, value, dim }: { label: string; value: string; dim?: boolean }) {
+function RequirementItem({ icon: Icon, label }: { icon: React.ElementType; label: React.ReactNode }) {
   return (
-    <div className="rounded-xl border border-white/[0.06] bg-[#141414]/80 p-4">
-      <p className="font-body text-xs text-white/30">{label}</p>
-      <p className={`mt-1 break-words font-display text-lg font-bold sm:text-xl ${dim ? 'text-white/30' : 'text-white'}`}>{value}</p>
+    <div className="mc-border mc-surface-2 flex items-center gap-2.5 rounded-lg border px-3 py-2.5">
+      <div className="mc-gold flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-[#d4af37]/10">
+        <Icon className="h-3.5 w-3.5" />
+      </div>
+      <span className="mc-text-2 text-sm">{label}</span>
     </div>
   );
 }

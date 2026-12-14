@@ -175,9 +175,12 @@ function IconTrash() {
 
 interface IProps {
   currentUserId: string;
+  /** Тема кабинетов модели/клиента (.mc-*); по умолчанию — исходная тёмная (дашборд). */
+  mc?: boolean;
 }
 
-export default function ChatPanel({ currentUserId }: IProps) {
+export default function ChatPanel({ currentUserId, mc = false }: IProps) {
+  const th = (dark: string, mcCls: string) => (mc ? mcCls : dark);
   const { user: authUser, logout } = useAuth();
   const [conversations, setConversations] = useState<MessagesConversation[]>([]);
   const [activeConvId, setActiveConvId] = useState<string | null>(null);
@@ -481,15 +484,15 @@ export default function ChatPanel({ currentUserId }: IProps) {
 
   return (
     <>
-      <div className="flex h-[calc(100dvh-120px)] sm:h-[calc(100dvh-96px)] overflow-hidden rounded-2xl border border-white/[0.06] bg-[#111111]">
+      <div className="flex h-[calc(100dvh-120px)] sm:h-[calc(100dvh-96px)] overflow-hidden rounded-2xl th('border border-white/[0.06] bg-[#111111]', 'mc-card')">
 
         {/* ── Sidebar (always visible on sm+; list-only on mobile) ── */}
-        <div className={`flex-col border-r border-white/[0.06] ${mobileView === 'chat' ? 'hidden sm:flex' : 'flex'} w-full sm:w-64 flex-shrink-0`}>
-          <div className="flex items-center justify-between border-b border-white/[0.06] px-4 py-3">
-            <span className="font-display text-sm font-semibold text-white">Диалоги</span>
+        <div className={`flex-col th('border-r border-white/[0.06]', 'mc-border border-r') ${mobileView === 'chat' ? 'hidden sm:flex' : 'flex'} w-full sm:w-64 flex-shrink-0`}>
+          <div className="flex items-center justify-between th('border-b border-white/[0.06]', 'mc-border border-b') px-4 py-3">
+            <span className="th('font-display text-sm font-semibold text-white', 'mc-text font-display text-sm font-semibold')">Диалоги</span>
             <button
               onClick={openNewDialog}
-              className="rounded-lg p-1.5 text-white/40 transition-colors hover:bg-white/[0.06] hover:text-[#D4AF37]"
+              className="rounded-lg p-1.5 th('th('text-white/40', 'mc-text-muted') transition-colors hover:bg-white/[0.06] hover:text-[#D4AF37]', 'mc-text-muted mc-hover-row mc-hover-gold-text transition-colors')"
               title="Новый диалог"
             >
               <IconPlus />
@@ -497,11 +500,11 @@ export default function ChatPanel({ currentUserId }: IProps) {
           </div>
 
           {authUser && authUser.role !== 'admin' && authUser.role !== 'moderator' && authUser.role !== 'employee' && (
-            <div className="flex flex-col gap-0.5 border-b border-white/[0.06] px-2 py-2">
+            <div className="flex flex-col gap-0.5 th('border-b border-white/[0.06]', 'mc-border border-b') px-2 py-2">
               <button
                 type="button"
                 onClick={() => router.push('/contacts')}
-                className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-left font-body text-xs text-white/50 transition-colors hover:bg-white/[0.06] hover:text-[#D4AF37]"
+                className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-left font-body text-xs th('text-white/50 transition-colors hover:bg-white/[0.06] hover:text-[#D4AF37]', 'mc-text-muted mc-hover-row mc-hover-gold-text transition-colors')"
               >
                 <LifeBuoy className="h-3.5 w-3.5 shrink-0" />
                 Помощь
@@ -510,7 +513,7 @@ export default function ChatPanel({ currentUserId }: IProps) {
                 <button
                   type="button"
                   onClick={() => startConversation(supportContacts.adminUserId!)}
-                  className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-left font-body text-xs text-white/50 transition-colors hover:bg-white/[0.06] hover:text-[#D4AF37]"
+                  className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-left font-body text-xs th('text-white/50 transition-colors hover:bg-white/[0.06] hover:text-[#D4AF37]', 'mc-text-muted mc-hover-row mc-hover-gold-text transition-colors')"
                 >
                   <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
                   Чат с администратором
@@ -520,7 +523,7 @@ export default function ChatPanel({ currentUserId }: IProps) {
                 <button
                   type="button"
                   onClick={() => startConversation(supportContacts.managerUserId!)}
-                  className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-left font-body text-xs text-white/50 transition-colors hover:bg-white/[0.06] hover:text-[#D4AF37]"
+                  className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-left font-body text-xs th('text-white/50 transition-colors hover:bg-white/[0.06] hover:text-[#D4AF37]', 'mc-text-muted mc-hover-row mc-hover-gold-text transition-colors')"
                 >
                   <UserRound className="h-3.5 w-3.5 shrink-0" />
                   Чат с менеджером
@@ -531,7 +534,7 @@ export default function ChatPanel({ currentUserId }: IProps) {
 
           <div className="flex-1 overflow-y-auto">
             {conversations.length === 0 && (
-              <div className="px-4 py-8 text-center font-body text-xs text-white/30">
+              <div className="px-4 py-8 text-center font-body text-xs th('text-white/30', 'mc-text-faint')">
                 Нет активных диалогов.
                 <br />
                 Нажмите + чтобы начать.
@@ -544,24 +547,24 @@ export default function ChatPanel({ currentUserId }: IProps) {
                 <button
                   key={c.conversationId}
                   onClick={() => openConversation(c.conversationId)}
-                  className={`flex w-full items-center gap-3 px-4 py-3 text-left transition-colors ${isActive ? 'bg-[#D4AF37]/[0.08]' : 'hover:bg-white/[0.04]'}`}
+                  className={`flex w-full items-center gap-3 px-4 py-3 text-left transition-colors ${isActive ? 'bg-[#D4AF37]/[0.08]' : th('hover:bg-white/[0.04]', 'mc-hover-row')}`}
                 >
                   <Avatar name={name} photoUrl={c.interlocutor?.avatarUrl} size={36} />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-1">
-                      <span className={`truncate font-body text-sm font-medium ${isActive ? 'text-[#D4AF37]' : 'text-white'}`}>
+                      <span className={`truncate font-body text-sm font-medium ${isActive ? (mc ? 'mc-gold' : 'text-[#D4AF37]') : th('text-white', 'mc-text')}`}>
                         {name}
                       </span>
-                      <span className="flex-shrink-0 rounded bg-white/[0.06] px-1.5 py-0.5 font-body text-[10px] text-white/35">
+                      <span className="flex-shrink-0 th('rounded bg-white/[0.06]', 'mc-pill rounded') px-1.5 py-0.5 font-body text-[10px] th('text-white/35', 'mc-text-muted')">
                         {roleLabel(c.interlocutor?.role ?? '')}
                       </span>
                     </div>
                     <div className="flex items-center justify-between gap-1">
-                      <span className="truncate font-body text-xs text-white/30">
+                      <span className="truncate font-body text-xs th('text-white/30', 'mc-text-faint')">
                         {c.lastMessage?.content ?? 'Нет сообщений'}
                       </span>
                       {c.lastMessage && (
-                        <span className="flex-shrink-0 font-body text-[10px] text-white/25">
+                        <span className="flex-shrink-0 font-body text-[10px] th('text-white/25', 'mc-text-faint')">
                           {formatDate(c.lastMessage.createdAt)}
                         </span>
                       )}
@@ -578,16 +581,16 @@ export default function ChatPanel({ currentUserId }: IProps) {
         <div className={`flex-col flex-1 ${mobileView === 'list' ? 'hidden sm:flex' : 'flex'}`}>
           {!activeConvId ? (
             <div className="flex flex-1 items-center justify-center">
-              <p className="font-body text-sm text-white/20">Выберите диалог или начните новый</p>
+              <p className="font-body text-sm th('text-white/20', 'mc-text-faint')">Выберите диалог или начните новый</p>
             </div>
           ) : (
             <>
               {/* Chat header */}
-              <div className="flex items-center gap-3 border-b border-white/[0.06] px-4 py-3">
+              <div className="flex items-center gap-3 th('border-b border-white/[0.06]', 'mc-border border-b') px-4 py-3">
                 {/* Back button — mobile only */}
                 <button
                   onClick={() => setMobileView('list')}
-                  className="mr-1 rounded-lg p-1 text-white/40 transition-colors hover:text-white sm:hidden"
+                  className="mr-1 rounded-lg p-1 th('th('text-white/40', 'mc-text-muted') transition-colors hover:text-white', 'mc-text-muted hover:mc-text transition-colors') sm:hidden"
                   aria-label="Назад"
                 >
                   <IconBack />
@@ -601,7 +604,7 @@ export default function ChatPanel({ currentUserId }: IProps) {
                 />
                 <div>
                   <div
-                    className={`font-body text-sm font-semibold text-white ${goToModelProfile ? 'cursor-pointer transition-colors hover:text-[#D4AF37]' : ''}`}
+                    className={`th('font-body text-sm font-semibold text-white', 'mc-text font-body text-sm font-semibold') ${goToModelProfile ? 'cursor-pointer transition-colors hover:text-[#D4AF37]' : ''}`}
                     title={goToModelProfile ? 'Открыть анкету' : undefined}
                     role={goToModelProfile ? 'button' : undefined}
                     tabIndex={goToModelProfile ? 0 : undefined}
@@ -610,14 +613,14 @@ export default function ChatPanel({ currentUserId }: IProps) {
                   >
                     {headerName}
                   </div>
-                  <div className="font-body text-xs text-white/30">
+                  <div className="font-body text-xs th('text-white/30', 'mc-text-faint')">
                     {headerRoleLabel}
                   </div>
                 </div>
                 {activeConv && (
                   <button
                     onClick={() => activeConvId && deleteConversation(activeConvId)}
-                    className="ml-auto rounded-lg p-1.5 text-white/30 transition-colors hover:bg-red-500/10 hover:text-red-400"
+                    className="ml-auto rounded-lg p-1.5 th('th('text-white/30', 'mc-text-faint') transition-colors hover:bg-red-500/10 hover:text-red-400', 'mc-text-faint transition-colors hover:bg-red-500/10 hover:text-red-400')"
                     title="Удалить диалог"
                     aria-label="Удалить диалог"
                   >
@@ -629,10 +632,10 @@ export default function ChatPanel({ currentUserId }: IProps) {
               {/* Messages */}
               <div className="flex-1 overflow-y-auto space-y-3 px-4 py-4">
                 {loadingMsgs && (
-                  <div className="py-8 text-center font-body text-xs text-white/20">Загрузка…</div>
+                  <div className="py-8 text-center font-body text-xs th('text-white/20', 'mc-text-faint')">Загрузка…</div>
                 )}
                 {!loadingMsgs && messages.length === 0 && (
-                  <div className="py-8 text-center font-body text-xs text-white/20">Начните переписку</div>
+                  <div className="py-8 text-center font-body text-xs th('text-white/20', 'mc-text-faint')">Начните переписку</div>
                 )}
                 {messages.map((msg, i) => {
                   const isMine = msg.senderId === currentUserId;
@@ -644,17 +647,17 @@ export default function ChatPanel({ currentUserId }: IProps) {
                     <div key={msg.id}>
                       {showDaySeparator && (
                         <div className="my-3 flex items-center justify-center">
-                          <span className="rounded-full bg-white/[0.06] px-3 py-1 font-body text-[10px] font-medium text-white/40">
+                          <span className="th('rounded-full bg-white/[0.06]', 'mc-pill rounded-full') px-3 py-1 font-body text-[10px] font-medium th('text-white/40', 'mc-text-muted')">
                             {formatDaySeparator(msg.createdAt)}
                           </span>
                         </div>
                       )}
                     <div className={`flex ${isMine ? 'justify-end' : 'justify-start'}`}>
-                      <div className={`w-fit max-w-[300px] sm:max-w-[400px] rounded-2xl px-4 py-2.5 ${isMine ? 'rounded-br-sm bg-[#D4AF37]/[0.12] text-white' : 'rounded-bl-sm bg-white/[0.06] text-white'}`}>
+                      <div className={`w-fit max-w-[300px] sm:max-w-[400px] rounded-2xl px-4 py-2.5 ${isMine ? 'rounded-br-sm bg-[#D4AF37]/[0.12] ' + th('text-white', 'mc-text') : 'rounded-bl-sm ' + th('bg-white/[0.06] text-white', 'mc-pill mc-text')}`}>
                         {!isMine && (
                           <div className="mb-0.5 font-body text-[10px] font-medium text-[#D4AF37]/70">
                             {msg.senderName?.trim() || msg.senderLogin?.trim() || roleLabel(msg.senderRole)}
-                            <span className="ml-1 text-white/30">· {roleLabel(msg.senderRole)}</span>
+                            <span className="ml-1 th('text-white/30', 'mc-text-faint')">· {roleLabel(msg.senderRole)}</span>
                           </div>
                         )}
                         {msg.attachmentUrl && (
@@ -676,7 +679,7 @@ export default function ChatPanel({ currentUserId }: IProps) {
                         {msg.content && (
                           <p className="font-body text-sm leading-relaxed break-words whitespace-pre-wrap">{msg.content}</p>
                         )}
-                        <div className={`mt-0.5 font-body text-[10px] ${isMine ? 'text-right text-white/30' : 'text-white/25'}`}>
+                        <div className={`mt-0.5 font-body text-[10px] ${isMine ? 'text-right ' + th('text-white/30', 'mc-text-faint') : th('text-white/25', 'mc-text-faint')}`}>
                           {formatTime(msg.createdAt)}
                         </div>
                       </div>
@@ -688,9 +691,9 @@ export default function ChatPanel({ currentUserId }: IProps) {
               </div>
 
               {/* Input */}
-              <div className="border-t border-white/[0.06] px-4 py-3">
+              <div className="th('border-t border-white/[0.06]', 'mc-border border-t') px-4 py-3">
                 {sendWarning && (
-                  <div className="mb-2 rounded-lg border border-rose-400/20 bg-rose-400/10 px-3 py-2 font-body text-xs text-rose-300">
+                  <div className="mb-2 rounded-lg border border-rose-400/20 bg-rose-400/10 px-3 py-2 font-body text-xs th('text-rose-300', 'mc-err')">
                     {sendWarning}
                   </div>
                 )}
@@ -713,7 +716,7 @@ export default function ChatPanel({ currentUserId }: IProps) {
                         onClick={() => photoInputRef.current?.click()}
                         disabled={uploadingPhoto}
                         title="Отправить фото"
-                        className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl border border-white/[0.08] text-white/50 transition-colors hover:bg-white/[0.04] hover:text-white disabled:opacity-40"
+                        className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl th('border border-white/[0.08]', 'mc-border border') th('text-white/50 transition-colors hover:bg-white/[0.04] hover:text-white', 'mc-text-muted mc-hover-row hover:mc-text transition-colors') disabled:opacity-40"
                       >
                         {uploadingPhoto ? <Loader2 className="h-4 w-4 animate-spin" /> : <Paperclip className="h-4 w-4" />}
                       </button>
@@ -731,10 +734,10 @@ export default function ChatPanel({ currentUserId }: IProps) {
                         if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); sendMessage(); }
                       }}
                       placeholder="Написать сообщение…"
-                      className="block max-h-40 min-h-10 w-full resize-y rounded-xl border border-white/[0.08] bg-white/[0.04] px-4 py-2.5 font-body text-sm text-white placeholder:text-white/20 outline-none transition-colors focus:border-[#D4AF37]/30"
+                      className={`block max-h-40 min-h-10 w-full resize-y rounded-xl px-4 py-2.5 font-body text-sm outline-none transition-colors focus:border-[#D4AF37]/30 ${th('border border-white/[0.08] bg-white/[0.04] text-white placeholder:text-white/20', 'mc-input')}`}
                     />
                     {input.length > 400 && (
-                      <span className={`absolute right-3 top-1/2 -translate-y-1/2 font-body text-[10px] ${input.length >= 500 ? 'text-rose-400' : 'text-white/30'}`}>
+                      <span className={`absolute right-3 top-1/2 -translate-y-1/2 font-body text-[10px] ${input.length >= 500 ? 'text-rose-400' : th('text-white/30', 'mc-text-faint')}`}>
                         {500 - input.length}
                       </span>
                     )}
@@ -747,7 +750,7 @@ export default function ChatPanel({ currentUserId }: IProps) {
                     <IconSend />
                   </button>
                 </div>
-                <p className="mt-1.5 font-body text-[10px] text-white/30">
+                <p className="mt-1.5 font-body text-[10px] th('text-white/30', 'mc-text-faint')">
                   Enter — отправить · Shift+Enter — новая строка
                 </p>
               </div>
@@ -774,16 +777,16 @@ export default function ChatPanel({ currentUserId }: IProps) {
             onClick={() => { setShowNewDialog(false); setUserSearch(''); }}
           >
             <div
-              className="flex w-full flex-col rounded-t-2xl border border-white/[0.08] bg-[#141414] shadow-2xl sm:w-[480px] sm:rounded-2xl"
+              className="flex w-full flex-col rounded-t-2xl th('th('border border-white/[0.08]', 'mc-border border') bg-[#141414]', 'mc-border mc-surface border') shadow-2xl sm:w-[480px] sm:rounded-2xl"
               style={{ maxHeight: 'min(560px, 85dvh)' }}
               onClick={(e) => e.stopPropagation()}
             >
               {/* Header */}
-              <div className="flex items-center justify-between border-b border-white/[0.06] px-5 py-4">
-                <h3 className="font-display text-base font-semibold text-white">Новый диалог</h3>
+              <div className="flex items-center justify-between th('border-b border-white/[0.06]', 'mc-border border-b') px-5 py-4">
+                <h3 className="th('font-display text-base font-semibold text-white', 'mc-text font-display text-base font-semibold')">Новый диалог</h3>
                 <button
                   onClick={() => { setShowNewDialog(false); setUserSearch(''); }}
-                  className="rounded-lg p-1.5 text-white/40 transition-colors hover:bg-white/[0.06] hover:text-white"
+                  className="rounded-lg p-1.5 th('th('text-white/40', 'mc-text-muted') transition-colors hover:bg-white/[0.06] hover:text-white', 'mc-text-muted mc-hover-row hover:mc-text transition-colors')"
                 >
                   <IconClose />
                 </button>
@@ -792,7 +795,7 @@ export default function ChatPanel({ currentUserId }: IProps) {
               {/* Search */}
               <div className="px-5 py-3">
                 <div className="relative">
-                  <svg className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-white/25" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <svg className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 th('text-white/25', 'mc-text-faint')" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
                   </svg>
                   <input
@@ -801,7 +804,7 @@ export default function ChatPanel({ currentUserId }: IProps) {
                     value={userSearch}
                     onChange={(e) => setUserSearch(e.target.value)}
                     placeholder="Поиск по имени или email…"
-                    className="w-full rounded-xl border border-white/[0.08] bg-white/[0.04] py-2.5 pl-9 pr-4 font-body text-sm text-white placeholder:text-white/25 outline-none transition-colors focus:border-[#D4AF37]/30"
+                    className="w-full rounded-xl th('border border-white/[0.08]', 'mc-border border') th('bg-white/[0.04] py-2.5 pl-9 pr-4 font-body text-sm text-white placeholder:th('text-white/25', 'mc-text-faint')', 'mc-input py-2.5 pl-9 pr-4 font-body text-sm') outline-none transition-colors focus:border-[#D4AF37]/30"
                   />
                 </div>
               </div>
@@ -809,10 +812,10 @@ export default function ChatPanel({ currentUserId }: IProps) {
               {/* User list */}
               <div className="flex-1 space-y-0.5 overflow-y-auto px-3 pb-4">
                 {allUsers.length === 0 && (
-                  <div className="py-8 text-center font-body text-xs text-white/30">Нет других пользователей</div>
+                  <div className="py-8 text-center font-body text-xs th('text-white/30', 'mc-text-faint')">Нет других пользователей</div>
                 )}
                 {allUsers.length > 0 && filtered.length === 0 && (
-                  <div className="py-8 text-center font-body text-xs text-white/30">Ничего не найдено</div>
+                  <div className="py-8 text-center font-body text-xs th('text-white/30', 'mc-text-faint')">Ничего не найдено</div>
                 )}
                 {filtered.map((u) => {
                   const name = userDisplayName(u.modelDisplayName, u.fullName, u.login, u.email, u.telegramUsername, u.role, u.id);
@@ -825,13 +828,13 @@ export default function ChatPanel({ currentUserId }: IProps) {
                       <Avatar name={name} photoUrl={u.avatarUrl} size={38} />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="truncate font-body text-sm font-medium text-white">{name}</span>
-                          <span className="flex-shrink-0 rounded-md bg-white/[0.06] px-1.5 py-0.5 font-body text-[10px] text-white/40">
+                          <span className="th('truncate font-body text-sm font-medium text-white', 'mc-text truncate font-body text-sm font-medium')">{name}</span>
+                          <span className="flex-shrink-0 th('rounded-md bg-white/[0.06]', 'mc-pill rounded-md') px-1.5 py-0.5 font-body text-[10px] th('text-white/40', 'mc-text-muted')">
                             {roleLabel(u.role)}
                           </span>
                         </div>
                         {u.email && (
-                          <div className="truncate font-body text-xs text-white/30">{u.email}</div>
+                          <div className="truncate font-body text-xs th('text-white/30', 'mc-text-faint')">{u.email}</div>
                         )}
                       </div>
                     </button>

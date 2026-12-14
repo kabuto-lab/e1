@@ -161,8 +161,8 @@ export function VideoGestureRecorder({
   return (
     <div className="space-y-3">
       <div className="rounded-lg border border-amber-400/25 bg-amber-400/[0.04] px-3 py-2.5">
-        <p className="text-xs font-medium text-amber-300/60">Повторите на видео:</p>
-        <p className="mt-0.5 text-sm font-semibold text-amber-200">{gesture}</p>
+        <p className="text-xs font-medium mc-warn/60">Повторите на видео:</p>
+        <p className="mt-0.5 text-sm font-semibold mc-warn">{gesture}</p>
       </div>
 
       {(stage === 'ready' || stage === 'recording') && (
@@ -171,7 +171,7 @@ export function VideoGestureRecorder({
               модель должна видеть кадр целиком, чтобы лицо и жест попали в запись. */}
           <video ref={liveVideoRef} autoPlay muted playsInline className="max-h-[65vh] w-full rounded-lg bg-black object-contain" />
           {stage === 'recording' && (
-            <span className="absolute right-2 top-2 flex items-center gap-1.5 rounded-full bg-rose-500/90 px-2 py-0.5 text-xs font-semibold text-white">
+            <span className="absolute right-2 top-2 flex items-center gap-1.5 rounded-full bg-rose-500/90 px-2 py-0.5 text-xs font-semibold mc-text">
               <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" />
               {secondsLeft}с
             </span>
@@ -183,14 +183,14 @@ export function VideoGestureRecorder({
         <video ref={previewVideoRef} controls playsInline className="max-h-[65vh] w-full rounded-lg border border-amber-400/25 bg-black object-contain" />
       )}
 
-      {error && <span className="block text-xs text-rose-300">{error}</span>}
+      {error && <span className="block text-xs mc-err">{error}</span>}
 
       <div className="flex flex-wrap items-center gap-3">
         {stage === 'idle' && (
           <button
             type="button"
             onClick={startCamera}
-            className="inline-flex items-center gap-2 rounded-lg border border-amber-400/30 bg-amber-400/10 px-3 py-1.5 text-xs font-semibold text-amber-200 transition-colors hover:bg-amber-400/20"
+            className="inline-flex items-center gap-2 rounded-lg border border-amber-400/30 bg-amber-400/10 px-3 py-1.5 text-xs font-semibold mc-warn transition-colors hover:bg-amber-400/20"
           >
             <Video className="h-3.5 w-3.5" />
             Включить камеру
@@ -198,7 +198,7 @@ export function VideoGestureRecorder({
         )}
 
         {stage === 'requesting' && (
-          <span className="inline-flex items-center gap-2 text-xs text-amber-300/60">
+          <span className="inline-flex items-center gap-2 text-xs mc-warn/60">
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
             Запрашиваем доступ к камере…
           </span>
@@ -208,7 +208,7 @@ export function VideoGestureRecorder({
           <button
             type="button"
             onClick={startRecording}
-            className="inline-flex items-center gap-2 rounded-lg border border-amber-400/30 bg-amber-400/10 px-3 py-1.5 text-xs font-semibold text-amber-200 transition-colors hover:bg-amber-400/20"
+            className="inline-flex items-center gap-2 rounded-lg border border-amber-400/30 bg-amber-400/10 px-3 py-1.5 text-xs font-semibold mc-warn transition-colors hover:bg-amber-400/20"
           >
             <Video className="h-3.5 w-3.5" />
             Записать ({MAX_SECONDS} сек)
@@ -230,7 +230,7 @@ export function VideoGestureRecorder({
             <button
               type="button"
               onClick={retake}
-              className="inline-flex items-center gap-2 rounded-lg border border-amber-400/30 bg-transparent px-3 py-1.5 text-xs font-semibold text-amber-200 transition-colors hover:bg-amber-400/10"
+              className="inline-flex items-center gap-2 rounded-lg border border-amber-400/30 bg-transparent px-3 py-1.5 text-xs font-semibold mc-warn transition-colors hover:bg-amber-400/10"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               Записать заново
@@ -238,7 +238,7 @@ export function VideoGestureRecorder({
             <button
               type="button"
               onClick={submit}
-              className="inline-flex items-center gap-2 rounded-lg border border-amber-400/30 bg-amber-400/10 px-3 py-1.5 text-xs font-semibold text-amber-200 transition-colors hover:bg-amber-400/20"
+              className="inline-flex items-center gap-2 rounded-lg border border-amber-400/30 bg-amber-400/10 px-3 py-1.5 text-xs font-semibold mc-warn transition-colors hover:bg-amber-400/20"
             >
               <CheckCircle2 className="h-3.5 w-3.5" />
               Отправить видео
@@ -247,7 +247,7 @@ export function VideoGestureRecorder({
         )}
 
         {stage === 'uploading' && (
-          <span className="inline-flex items-center gap-2 text-xs text-amber-300/60">
+          <span className="inline-flex items-center gap-2 text-xs mc-warn/60">
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
             Загружаем видео…
           </span>
@@ -257,7 +257,7 @@ export function VideoGestureRecorder({
           <button
             type="button"
             onClick={startCamera}
-            className="inline-flex items-center gap-2 rounded-lg border border-amber-400/30 bg-amber-400/10 px-3 py-1.5 text-xs font-semibold text-amber-200 transition-colors hover:bg-amber-400/20"
+            className="inline-flex items-center gap-2 rounded-lg border border-amber-400/30 bg-amber-400/10 px-3 py-1.5 text-xs font-semibold mc-warn transition-colors hover:bg-amber-400/20"
           >
             Попробовать снова
           </button>

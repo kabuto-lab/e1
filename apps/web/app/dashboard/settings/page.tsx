@@ -45,7 +45,6 @@ interface Settings {
   // Features
   enableRegistration: boolean;
   requireEmailVerification: boolean;
-  enableReviews: boolean;
   enableMessaging: boolean;
   
   // Payments
@@ -96,7 +95,6 @@ const defaultSettings: Settings = {
   // Features
   enableRegistration: true,
   requireEmailVerification: false,
-  enableReviews: true,
   enableMessaging: true,
   
   // Payments
@@ -1172,19 +1170,6 @@ export default function SettingsPage() {
                   type="checkbox"
                   checked={settings.requireEmailVerification}
                   onChange={(e) => updateSetting('requireEmailVerification', e.target.checked)}
-                  className="w-5 h-5 rounded border-white/[0.06] bg-[#0a0a0a] text-[#d4af37] focus:ring-[#d4af37] focus:ring-offset-0"
-                />
-              </label>
-
-              <label className="flex items-center justify-between p-4 bg-[#0a0a0a] rounded-lg border border-white/[0.06] cursor-pointer hover:border-[#d4af37]/30 transition-colors">
-                <div>
-                  <div className="text-white font-medium text-sm">Отзывы</div>
-                  <div className="text-gray-500 text-xs mt-1">Разрешить пользователям оставлять отзывы</div>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={settings.enableReviews}
-                  onChange={(e) => updateSetting('enableReviews', e.target.checked)}
                   className="w-5 h-5 rounded border-white/[0.06] bg-[#0a0a0a] text-[#d4af37] focus:ring-[#d4af37] focus:ring-offset-0"
                 />
               </label>

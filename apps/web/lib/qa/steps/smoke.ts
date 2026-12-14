@@ -81,7 +81,7 @@ export const smokeSteps: QaStep[] = [
       ctx.expectStatus(res, [200, 201]);
       // Анкета в Сочи — открываем главную с явным городом, чтобы блок promoted запросил нужный город.
       const doc = await ctx.navigate('/?city=' + encodeURIComponent('Сочи'));
-      await waitFor(() => doc.querySelector('section[aria-label="Продвигаемые анкеты"]'), {
+      await waitFor(() => doc.querySelector('section[aria-label="Топ анкеты"]'), {
         label: 'блок Продвигаемые на главной',
         diag: () => doc.body.textContent?.slice(0, 160) ?? '',
       });

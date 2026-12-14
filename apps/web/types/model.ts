@@ -6,7 +6,7 @@ interface PhysicalAttributes {
   weight?: number;
   bustSize?: number;
   bustType?: 'natural' | 'silicone';
-  bodyType?: 'slim' | 'curvy' | 'bbw' | 'pear' | 'fit';
+  bodyType?: 'slim' | 'normal' | 'curvy' | 'bbw' | 'pear' | 'fit';
   temperament?: 'gentle' | 'active' | 'adaptable';
   sexuality?: 'active' | 'passive' | 'universal';
   hairColor?: string;
@@ -110,7 +110,7 @@ interface ModelProfile {
     weight?: number;
     bustSize?: number;
     bustType?: 'natural' | 'silicone';
-    bodyType?: 'slim' | 'curvy' | 'bbw' | 'pear' | 'fit';
+    bodyType?: 'slim' | 'normal' | 'curvy' | 'bbw' | 'pear' | 'fit';
     temperament?: 'gentle' | 'active' | 'adaptable';
     sexuality?: 'active' | 'passive' | 'universal';
     hairColor?: string;

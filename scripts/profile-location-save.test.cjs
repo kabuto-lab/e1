@@ -81,10 +81,16 @@ function updateScreen(screen, initial = {}) {
   const errors = [];
   let stored = { id: 'local-model-id', displayName: 'Local QA profile', isPublished: false, ...plain(initial) };
   const scope = {
-    profile: stored, modelId: stored.id, languages: [], psychotypeTags: [],
+    profile: stored, modelId: stored.id, languages: [],
+    contacts: {
+      contactPhone: stored.contactPhone ?? '', contactEmail: stored.contactEmail ?? '',
+      contactTelegram: stored.contactTelegram ?? '', contactWhatsapp: stored.contactWhatsapp ?? '',
+      contactMax: stored.contactMax ?? '',
+    },
     selectedProgramIds: [], programCatalog: [],
     setSaving() {}, setIsSaving() {}, setError(value) { if (value) errors.push(value); }, setSuccess() {},
     setProfile(value) { scope.profile = value; }, setModel() {}, setGallery() {}, setTagsDirty() {}, setProgramsDirty() {},
+    setLanguagesDirty() {}, setContacts() {}, setContactsDirty() {},
     reset() {}, setTimeout() {}, localStorage: { getItem() { return 'local-fixture-token'; } },
     apiUrl(value) { return value; },
     api: { async updateMyModelProfile(id, body) {
@@ -142,7 +148,9 @@ for (const screen of ['create', 'edit', 'self']) {
     const initial = { id: 'local-model-id', physicalAttributes: { city: 'Казань', age: 25, country: 'Россия' } };
     const page = screen === 'create' ? createScreen(initial) : updateScreen(screen, initial);
     await page.submit(baseForm({ physicalAttributes: { city: '', age: 25, country: 'Россия' } }));
-    assert.deepEqual(page.stored().physicalAttributes, { age: 25, country: 'Россия' });
+    // В мастере кабинета модели поле «Страна» убрано, в админском create/edit — остаётся.
+    const expected = screen === 'self' ? { age: 25 } : { age: 25, country: 'Россия' };
+    assert.deepEqual(page.stored().physicalAttributes, expected);
     assert.deepEqual(page.errors, []);
   });
 
@@ -187,11 +195,27 @@ test('creation-page resave omits contact fields owned by another screen and reta
   assert.deepEqual(page.errors, []);
 });
 
-test('self-profile full form does not overwrite separately saved contacts', async () => {
-  const page = updateScreen('self', { contactTelegram: '@local_fixture' });
+test('self-profile wizard retains loaded contacts when saving other fields', async () => {
+  const page = updateScreen('self', { contactTelegram: '@local_fixture', contactMax: '@max_fixture' });
   await page.submit(baseForm());
-  assert.equal(Object.hasOwn(page.requests[0], 'contactTelegram'), false);
+  assert.equal(page.requests[0].contactTelegram, '@local_fixture');
+  assert.equal(page.requests[0].contactMax, '@max_fixture');
   assert.equal(page.stored().contactTelegram, '@local_fixture');
+  assert.deepEqual(page.errors, []);
+});
+
+test('self-profile wizard sends only supported physical attributes and 3-value bodyType', async () => {
+  const page = updateScreen('self', { physicalAttributes: { city: 'Сочи', hairColor: 'Брюнетка', temperament: 'gentle' } });
+  await page.submit(baseForm({
+    physicalAttributes: {
+      city: 'Сочи', age: 24, height: 172, weight: 55, bustSize: 3, bodyType: 'normal', district: 'Центральный', metro: 'Адлер',
+      hairColor: 'Брюнетка', eyeColor: 'Карие', bustType: 'natural', temperament: 'gentle', sexuality: 'active', country: 'Россия',
+    },
+  }));
+  assert.deepEqual(page.requests[0].physicalAttributes, {
+    city: 'Сочи', age: 24, height: 172, weight: 55, bustSize: 3, bodyType: 'normal', district: 'Центральный', metro: 'Адлер',
+  });
+  assert.equal(Object.hasOwn(page.requests[0], 'psychotypeTags'), false);
   assert.deepEqual(page.errors, []);
 });
 

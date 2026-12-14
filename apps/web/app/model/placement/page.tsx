@@ -158,7 +158,7 @@ export default function ModelPlacementPage() {
 
   if (loading) {
     return (
-      <div className="flex min-h-[50vh] items-center justify-center text-white/40">
+      <div className="flex min-h-[50vh] items-center justify-center mc-text-muted">
         <Loader2 className="h-6 w-6 animate-spin" />
       </div>
     );
@@ -168,13 +168,13 @@ export default function ModelPlacementPage() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="font-display text-2xl font-bold text-white">Размещение анкеты</h1>
-          <p className="mt-1 font-body text-sm text-white/35">
+          <h1 className="font-display text-2xl font-bold mc-text">Размещение анкеты</h1>
+          <p className="mt-1 font-body text-sm mc-text-faint">
             Анкета видна в каталоге только в оплаченные дни или часы (время московское).
           </p>
         </div>
         {overview?.isPremium ? (
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#d4af37]/30 bg-[#d4af37]/10 px-3 py-1 font-body text-xs font-semibold text-[#d4af37]">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#d4af37]/30 bg-[#d4af37]/10 px-3 py-1 font-body text-xs font-semibold mc-gold">
             <Crown className="h-3.5 w-3.5" />
             Премиум ×2
           </span>
@@ -184,14 +184,14 @@ export default function ModelPlacementPage() {
       {error ? (
         <div className="flex items-start gap-2 rounded-xl border border-red-500/20 bg-red-500/5 px-4 py-3">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
-          <p className="flex-1 font-body text-sm text-red-300">{error}</p>
+          <p className="flex-1 font-body text-sm mc-err">{error}</p>
         </div>
       ) : null}
 
       {notice ? (
-        <div className="flex items-start gap-2 rounded-xl border border-emerald-400/20 bg-emerald-400/5 px-4 py-3">
-          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" />
-          <p className="flex-1 font-body text-sm text-emerald-200">{notice}</p>
+        <div className="flex items-start gap-2 rounded-xl border mc-ok-badge px-4 py-3">
+          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 mc-ok" />
+          <p className="flex-1 font-body text-sm mc-ok">{notice}</p>
         </div>
       ) : null}
 
@@ -199,14 +199,14 @@ export default function ModelPlacementPage() {
       <section className={`rounded-2xl border p-4 sm:p-5 ${overview?.isActiveNow ? 'border-emerald-400/25 bg-emerald-400/[0.05]' : 'border-amber-300/20 bg-amber-300/[0.03]'}`}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <span className={`flex h-10 w-10 items-center justify-center rounded-xl ${overview?.isActiveNow ? 'bg-emerald-400/15 text-emerald-300' : 'bg-amber-300/10 text-amber-200'}`}>
+            <span className={`flex h-10 w-10 items-center justify-center rounded-xl ${overview?.isActiveNow ? 'bg-emerald-400/15 mc-ok' : 'bg-amber-300/10 mc-warn'}`}>
               <CalendarClock className="h-5 w-5" />
             </span>
             <div>
-              <p className="font-display text-base font-semibold text-white">
+              <p className="font-display text-base font-semibold mc-text">
                 {overview?.isActiveNow ? 'Анкета в каталоге' : 'Анкета скрыта из каталога'}
               </p>
-              <p className="mt-0.5 font-body text-xs text-white/45">
+              <p className="mt-0.5 font-body text-xs mc-text-muted">
                 {overview?.isActiveNow
                   ? `Текущий слот до ${formatDateTime(overview.activeSlotEndsAt!)} МСК`
                   : 'Оплатите дни или часы, чтобы анкета появилась в выдаче'}
@@ -215,28 +215,28 @@ export default function ModelPlacementPage() {
           </div>
           <Link
             href="/model/wallet"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-3 py-2 font-body text-xs font-medium text-white/80 transition-colors hover:border-[#d4af37]/40 hover:text-[#d4af37]"
+            className="inline-flex items-center gap-1.5 rounded-lg border mc-border px-3 py-2 font-body text-xs font-medium mc-text-2 transition-colors mc-hover-gold mc-hover-gold-text"
           >
             <Wallet className="h-3.5 w-3.5" />
             Баланс: {formatRubles(balanceKopecks)} ₽
           </Link>
         </div>
         {overview?.paidThroughAt ? (
-          <p className="mt-3 border-t border-white/[0.06] pt-3 font-body text-xs text-white/40">
-            Всего оплачено до <span className="font-medium text-white/70">{formatDateTime(overview.paidThroughAt)} МСК</span>
+          <p className="mt-3 border-t mc-border pt-3 font-body text-xs mc-text-muted">
+            Всего оплачено до <span className="font-medium mc-text-2">{formatDateTime(overview.paidThroughAt)} МСК</span>
           </p>
         ) : null}
       </section>
 
       {/* Переключатель режима */}
-      <div className="grid grid-cols-2 gap-2 rounded-xl border border-white/[0.06] bg-[#141414] p-1.5">
+      <div className="grid grid-cols-2 gap-2 rounded-xl border mc-border mc-surface p-1.5">
         {(['day', 'hour'] as const).map((mode) => (
           <button
             key={mode}
             type="button"
             onClick={() => switchKind(mode)}
             className={`rounded-lg px-3 py-2.5 font-body text-sm font-medium transition-colors ${
-              kind === mode ? 'bg-[#d4af37] text-black' : 'text-white/55 hover:text-white'
+              kind === mode ? 'bg-[#d4af37] text-black' : 'mc-text-muted hover:mc-text'
             }`}
           >
             {mode === 'day' ? `По дням · ${formatRubles(overview?.dayPriceKopecks ?? 30000)} ₽/сут.` : `По часам · ${formatRubles(overview?.hourPriceKopecks ?? 2000)} ₽/час`}
@@ -245,16 +245,16 @@ export default function ModelPlacementPage() {
       </div>
 
       {kind === 'day' ? (
-        <section className="rounded-2xl border border-white/[0.06] bg-[#141414]/80 p-4 sm:p-5">
+        <section className="rounded-2xl mc-card p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-display text-sm font-semibold uppercase tracking-wide text-white/60">Выберите дни</h2>
+            <h2 className="font-display text-sm font-semibold uppercase tracking-wide mc-text-muted">Выберите дни</h2>
             <div className="flex flex-wrap gap-1.5">
               {[{ n: 1, label: 'Сегодня' }, { n: 2, label: '+ Завтра' }, { n: 7, label: '7 дней' }, { n: 30, label: '30 дней' }].map((p) => (
                 <button
                   key={p.n}
                   type="button"
                   onClick={() => selectDayRange(p.n)}
-                  className="rounded-lg border border-white/10 px-2.5 py-1 font-body text-[11px] text-white/65 hover:border-[#d4af37]/40 hover:text-[#d4af37]"
+                  className="rounded-lg border mc-border px-2.5 py-1 font-body text-[11px] mc-text-muted mc-hover-gold mc-hover-gold-text"
                 >
                   {p.label}
                 </button>
@@ -262,7 +262,7 @@ export default function ModelPlacementPage() {
               <button
                 type="button"
                 onClick={() => setSelected(new Set())}
-                className="rounded-lg px-2 py-1 font-body text-[11px] text-white/35 hover:text-white/70"
+                className="rounded-lg px-2 py-1 font-body text-[11px] mc-text-faint hover:mc-text-2"
               >
                 Сбросить
               </button>
@@ -280,10 +280,10 @@ export default function ModelPlacementPage() {
                   onClick={() => toggle(day.value)}
                   className={`flex flex-col items-center rounded-xl border px-2 py-2.5 transition-all disabled:cursor-default disabled:opacity-45 ${
                     active
-                      ? 'border-[#d4af37] bg-[#d4af37]/10 text-[#d4af37] shadow-[0_0_0_1px_#d4af37]'
+                      ? 'border-[#d4af37] bg-[#d4af37]/10 mc-gold shadow-[0_0_0_1px_#d4af37]'
                       : alreadyPaid
-                        ? 'border-emerald-400/25 bg-emerald-400/[0.06] text-emerald-200'
-                        : 'border-white/[0.08] bg-white/[0.02] text-white/75 hover:border-white/25'
+                        ? 'border-emerald-400/25 bg-emerald-400/[0.06] mc-ok'
+                        : 'mc-border mc-pill mc-text-2 hover:mc-border-strong'
                   }`}
                 >
                   <span className="font-body text-[10px] uppercase opacity-60">{day.weekday}</span>
@@ -295,20 +295,20 @@ export default function ModelPlacementPage() {
               );
             })}
           </div>
-          <p className="mt-3 font-body text-[11px] text-white/30">
+          <p className="mt-3 font-body text-[11px] mc-text-faint">
             Сутки — с 00:00 до 00:00 по Москве. Неполные сутки (если купить днём) стоят как полные. Уже оплаченные дни отмечены зелёным.
           </p>
         </section>
       ) : (
-        <section className="rounded-2xl border border-white/[0.06] bg-[#141414]/80 p-4 sm:p-5">
+        <section className="rounded-2xl mc-card p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="font-display text-sm font-semibold uppercase tracking-wide text-white/60">Выберите часы (МСК)</h2>
+            <h2 className="font-display text-sm font-semibold uppercase tracking-wide mc-text-muted">Выберите часы (МСК)</h2>
             <input
               type="date"
               value={hourDate}
               min={mskDateStr(Date.now())}
               onChange={(e) => setHourDate(e.target.value || mskDateStr(Date.now()))}
-              className="rounded-lg border border-white/10 bg-[#0e0e0e] px-3 py-1.5 font-body text-xs text-white outline-none focus:border-[#d4af37]/50"
+              className="rounded-lg border mc-border mc-surface-2 px-3 py-1.5 font-body text-xs mc-text outline-none focus:border-[#d4af37]/50"
             />
           </div>
           <div className="mt-3 grid grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-8">
@@ -323,10 +323,10 @@ export default function ModelPlacementPage() {
                   onClick={() => toggle(hour.value)}
                   className={`rounded-lg border px-2 py-2 font-body text-xs font-medium tabular-nums transition-all disabled:cursor-default disabled:opacity-35 ${
                     active
-                      ? 'border-[#d4af37] bg-[#d4af37]/10 text-[#d4af37] shadow-[0_0_0_1px_#d4af37]'
+                      ? 'border-[#d4af37] bg-[#d4af37]/10 mc-gold shadow-[0_0_0_1px_#d4af37]'
                       : alreadyPaid
-                        ? 'border-emerald-400/25 bg-emerald-400/[0.06] text-emerald-200'
-                        : 'border-white/[0.08] bg-white/[0.02] text-white/75 hover:border-white/25'
+                        ? 'border-emerald-400/25 bg-emerald-400/[0.06] mc-ok'
+                        : 'mc-border mc-pill mc-text-2 hover:mc-border-strong'
                   }`}
                 >
                   {alreadyPaid ? '✓ ' : ''}{hour.label}
@@ -338,14 +338,14 @@ export default function ModelPlacementPage() {
       )}
 
       {/* Итог и оплата */}
-      <section className="rounded-2xl border border-[#d4af37]/20 bg-gradient-to-br from-[#1c1910] to-[#141414] p-4 sm:p-5">
+      <section className="rounded-2xl border border-[#d4af37]/20 mc-hero p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="font-body text-xs uppercase tracking-wide text-white/40">К оплате</p>
-            <p className="mt-1 font-display text-2xl font-bold tabular-nums text-white">
-              {formatRubles(totalKopecks)} <span className="text-[#d4af37]">₽</span>
+            <p className="font-body text-xs uppercase tracking-wide mc-text-muted">К оплате</p>
+            <p className="mt-1 font-display text-2xl font-bold tabular-nums mc-text">
+              {formatRubles(totalKopecks)} <span className="mc-gold">₽</span>
             </p>
-            <p className="mt-1 font-body text-xs text-white/40">
+            <p className="mt-1 font-body text-xs mc-text-muted">
               {newSelection.length} {kind === 'day' ? 'сут.' : 'час.'} × {formatRubles(unitPrice)} ₽
               {overview?.isPremium ? ' (Премиум ×2)' : ''}
             </p>
@@ -361,9 +361,9 @@ export default function ModelPlacementPage() {
           </button>
         </div>
         {!enoughBalance ? (
-          <p className="mt-3 font-body text-xs text-amber-200/80">
+          <p className="mt-3 font-body text-xs mc-warn">
             Недостаточно средств: на балансе {formatRubles(balanceKopecks)} ₽.{' '}
-            <Link href="/model/wallet" className="font-semibold text-[#d4af37] underline underline-offset-4">
+            <Link href="/model/wallet" className="font-semibold mc-gold underline underline-offset-4">
               Пополнить баланс
             </Link>
           </p>

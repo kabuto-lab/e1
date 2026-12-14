@@ -1391,3 +1391,99 @@ small {
   border-color: var(--pub-gold-border);
   opacity: 1;
 }
+
+/* ============================================
+   Кабинеты (.mc-*): светлая/тёмная тема по ОС.
+   В тёмной теме текст намеренно светлее, чем white/30–white/40,
+   чтобы подписи и вторичный текст хорошо читались.
+   ============================================ */
+:root {
+  --mc-bg: var(--pub-bg);
+  --mc-surface: var(--pub-surface);
+  --mc-surface-2: var(--pub-surface-2);
+  --mc-hero-from: #1e1a12;
+  --mc-hero-to: #161412;
+  --mc-border: var(--pub-border);
+  --mc-border-strong: var(--pub-border-strong);
+  --mc-pill-bg: var(--pub-pill-bg);
+  --mc-text: rgba(255, 255, 255, 0.96);
+  --mc-text-2: rgba(255, 255, 255, 0.84);
+  --mc-text-muted: rgba(255, 255, 255, 0.66);
+  --mc-text-faint: rgba(255, 255, 255, 0.5);
+  --mc-gold: #d4af37;
+  --mc-gold-text: #e6c35a;
+  --mc-gold-border: var(--pub-gold-border);
+  --mc-gold-soft: var(--pub-gold-soft);
+  --mc-ok: #6ee7b7;
+  --mc-ok-bg: rgba(52, 211, 153, 0.12);
+  --mc-ok-border: rgba(52, 211, 153, 0.3);
+  --mc-warn: #fcd34d;
+  --mc-warn-bg: rgba(251, 191, 36, 0.1);
+  --mc-warn-border: rgba(251, 191, 36, 0.3);
+  --mc-err: #fda4af;
+  --mc-err-bg: rgba(244, 63, 94, 0.1);
+  --mc-err-border: rgba(244, 63, 94, 0.3);
+  --mc-info: #7dd3fc;
+  --mc-info-bg: rgba(56, 189, 248, 0.1);
+  --mc-info-border: rgba(56, 189, 248, 0.3);
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --mc-hero-from: #fbf1de;
+    --mc-hero-to: #ffffff;
+    --mc-text: var(--pub-text);
+    --mc-text-2: var(--pub-text-2);
+    --mc-text-muted: var(--pub-text-muted);
+    --mc-text-faint: var(--pub-text-faint);
+    --mc-gold-text: var(--pub-gold-text);
+    --mc-ok: #047857;
+    --mc-ok-bg: rgba(4, 120, 87, 0.08);
+    --mc-ok-border: rgba(4, 120, 87, 0.26);
+    --mc-warn: #b45309;
+    --mc-warn-bg: rgba(217, 119, 6, 0.09);
+    --mc-warn-border: rgba(217, 119, 6, 0.28);
+    --mc-err: #be123c;
+    --mc-err-bg: rgba(225, 29, 72, 0.07);
+    --mc-err-border: rgba(225, 29, 72, 0.26);
+    --mc-info: #0369a1;
+    --mc-info-bg: rgba(2, 132, 199, 0.08);
+    --mc-info-border: rgba(2, 132, 199, 0.26);
+  }
+}
+
+.mc-page { background-color: var(--mc-bg); color: var(--mc-text); }
+.mc-card { background-color: var(--mc-surface); border: 1px solid var(--mc-border); }
+.mc-hero { background: linear-gradient(135deg, var(--mc-hero-from), var(--mc-hero-to)); border: 1px solid var(--mc-gold-border); }
+.mc-surface { background-color: var(--mc-surface); }
+.mc-surface-2 { background-color: var(--mc-surface-2); }
+.mc-pill { background-color: var(--mc-pill-bg); }
+.mc-border { border-color: var(--mc-border); }
+.mc-border-strong { border-color: var(--mc-border-strong); }
+.mc-divide > * + * { border-color: var(--mc-border); }
+.mc-text { color: var(--mc-text); }
+.mc-text-2 { color: var(--mc-text-2); }
+.mc-text-muted { color: var(--mc-text-muted); }
+.mc-text-faint { color: var(--mc-text-faint); }
+.mc-gold { color: var(--mc-gold-text); }
+.mc-input {
+  background-color: var(--mc-surface-2);
+  border: 1px solid var(--mc-border);
+  color: var(--mc-text);
+}
+.mc-input::placeholder { color: var(--mc-text-faint); }
+.mc-input:focus { border-color: var(--mc-gold-border); outline: none; }
+.mc-label { color: var(--mc-text-muted); }
+.mc-hover-row:hover { background-color: var(--mc-pill-bg); }
+.mc-hover-border:hover { border-color: var(--mc-border-strong); }
+.mc-hover-gold:hover { border-color: var(--mc-gold-border); }
+.mc-hover-gold-text:hover { color: var(--mc-gold-text); }
+.mc-ok { color: var(--mc-ok); }
+.mc-ok-badge { color: var(--mc-ok); background-color: var(--mc-ok-bg); border-color: var(--mc-ok-border); }
+.mc-warn { color: var(--mc-warn); }
+.mc-warn-badge { color: var(--mc-warn); background-color: var(--mc-warn-bg); border-color: var(--mc-warn-border); }
+.mc-err { color: var(--mc-err); }
+.mc-err-badge { color: var(--mc-err); background-color: var(--mc-err-bg); border-color: var(--mc-err-border); }
+.mc-info { color: var(--mc-info); }
+.mc-info-badge { color: var(--mc-info); background-color: var(--mc-info-bg); border-color: var(--mc-info-border); }
+
