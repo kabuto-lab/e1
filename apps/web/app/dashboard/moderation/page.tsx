@@ -10,6 +10,7 @@ import { useDashboardTheme } from '@/components/DashboardThemeContext';
 import { dashboardTone } from '@/lib/dashboard-tone';
 import { useAuth } from '@/components/AuthProvider';
 import { api } from '@/lib/api-client';
+import { formatDateRu, formatDateTimeRu } from '@/lib/format-date';
 
 interface ManagerApplication {
   id: string;
@@ -156,7 +157,7 @@ function ManagerApplicationsSection({ L, t }: { L: boolean; t: ReturnType<typeof
 
                   {/* Date */}
                   <p className={`text-[10px] ${t.muted}`}>
-                    {new Date(m.profile?.profileCreatedAt ?? m.createdAt).toLocaleString('ru-RU', {
+                    {formatDateTimeRu(m.profile?.profileCreatedAt ?? m.createdAt, {
                       day: '2-digit', month: '2-digit', year: '2-digit',
                       hour: '2-digit', minute: '2-digit',
                     })}
@@ -367,7 +368,7 @@ function ModeratorsSection({ L, t }: { L: boolean; t: ReturnType<typeof dashboar
                         <td className={`py-2.5 pr-4 font-medium ${L ? 'text-[#1d2327]' : 'text-white'}`}>{m.login ?? '—'}</td>
                         <td className={`py-2.5 pr-4 ${t.muted}`}>{m.status}</td>
                         <td className={`py-2.5 pr-4 ${t.muted}`}>
-                          {new Date(m.createdAt).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: '2-digit' })}
+                          {formatDateRu(m.createdAt, { day: '2-digit', month: '2-digit', year: '2-digit' })}
                         </td>
                         <td className="py-2.5 pr-0 text-right">
                           <button

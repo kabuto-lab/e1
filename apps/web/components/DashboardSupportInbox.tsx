@@ -5,6 +5,7 @@ import { Loader2, MessageSquare, RefreshCw, Search, Send } from 'lucide-react';
 import { supportAttempt } from '@/lib/support-chat-api';
 import { supportStaffApi, type StaffSupportThread } from '@/lib/support-staff-api';
 import type { SupportMessage } from '@/lib/support-chat-api';
+import { formatDateTimeRu } from '@/lib/format-date';
 
 export function DashboardSupportInbox() {
   const [threads, setThreads] = useState<StaffSupportThread[]>([]);
@@ -201,7 +202,7 @@ export function DashboardSupportInbox() {
                     }`}>
                       <p className="whitespace-pre-wrap break-words font-body text-sm leading-relaxed">{m.text}</p>
                       <p className="mt-1 text-right font-body text-[10px] text-white/30">
-                        {new Date(m.createdAt).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
+                        {formatDateTimeRu(m.createdAt, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
                       </p>
                     </div>
                   </div>

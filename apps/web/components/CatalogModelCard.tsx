@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { Crown, Image as ImageIcon, Pencil, Play } from 'lucide-react';
 import { ModelFavoriteButton } from '@/components/ModelFavoriteButton';
 import { formatPrice } from '@/lib/format-price';
+import { formatDateRu, formatTimeRu, mskDateInputValue } from '@/lib/format-date';
 import { publicMediaUrl } from '@/lib/public-media-url';
 import { AVAILABILITY_CLIENT_LABEL, AVAILABILITY_DOT_COLOR } from '@/lib/availability';
 
@@ -52,10 +53,9 @@ function isProxyUrl(url?: string): boolean {
 }
 
 function formatNextAvailable(iso: string): string {
-  const d = new Date(iso);
-  const isToday = d.toDateString() === new Date().toDateString();
-  const time = d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
-  return isToday ? `с ${time}` : `с ${d.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' })} ${time}`;
+  const isToday = mskDateInputValue(iso) === mskDateInputValue();
+  const time = formatTimeRu(iso);
+  return isToday ? `с ${time}` : `с ${formatDateRu(iso, { day: '2-digit', month: '2-digit' })} ${time}`;
 }
 
 function availabilityLabel(model: CatalogCardModel): string {

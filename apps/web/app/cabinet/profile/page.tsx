@@ -10,6 +10,7 @@ import {
   Globe, Heart, Pencil, Check, X,
   User as UserIcon, Phone, Mail, MessageCircle, Building2, Clock, XCircle,
 } from 'lucide-react';
+import { formatDateRu } from '@/lib/format-date';
 
 type Me = Awaited<ReturnType<typeof api.getMe>>;
 type ClientProfile = Exclude<Awaited<ReturnType<typeof api.getMyClientProfile>>, null>;
@@ -215,7 +216,7 @@ export default function CabinetProfilePage() {
             <p className="relative mt-4 flex items-center gap-1.5 font-body text-xs mc-text-faint">
               <Calendar className="h-3.5 w-3.5" />
               Заявка подана{' '}
-              {new Date(managerProfile.createdAt).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' })}
+              {formatDateRu(managerProfile.createdAt, { day: 'numeric', month: 'long', year: 'numeric' })}
             </p>
           )}
         </div>
@@ -286,7 +287,7 @@ export default function CabinetProfilePage() {
               <InfoRow
                 icon={CheckCircle2}
                 label="Одобрен"
-                value={new Date(managerProfile.approvedAt).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' })}
+                value={formatDateRu(managerProfile.approvedAt, { day: 'numeric', month: 'long', year: 'numeric' })}
               />
             </div>
           </Section>
@@ -410,7 +411,7 @@ export default function CabinetProfilePage() {
           <p className="relative mt-4 flex items-center gap-1.5 font-body text-xs mc-text-faint">
             <Calendar className="h-3.5 w-3.5" />
             Участник с{' '}
-            {new Date(clientProfile.createdAt).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' })}
+            {formatDateRu(clientProfile.createdAt, { day: 'numeric', month: 'long', year: 'numeric' })}
           </p>
         )}
       </div>

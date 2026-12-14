@@ -7,13 +7,14 @@ import { ymGoal } from '@/lib/metrika';
 import { createSupportChatClient, isPublicSupportRoute, serializeSupportSession, SupportChatError, supportAttempt,
   SUPPORT_OPEN_EVENT, type SupportConversation, type SupportMessage, type SupportSendAttempt } from '@/lib/support-chat-api';
 import styles from './support-chat.module.css';
+import { formatTimeRu } from '@/lib/format-date';
 
 const api = createSupportChatClient();
 // Let one bounded bootstrap finish even if the panel closes, so its HttpOnly
 // cookie cannot race another bootstrap on an immediate reopen or StrictMode pass.
 const openSession = serializeSupportSession(() => api.session());
 type Phase = 'loading' | 'ready' | 'fallback' | 'error';
-const dateLabel = (value: string) => new Date(value).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+const dateLabel = (value: string) => formatTimeRu(value, { hour: '2-digit', minute: '2-digit' });
 const errorText = (error: unknown) => error instanceof SupportChatError ? error.message : 'Не удалось подключить чат. Попробуйте ещё раз чуть позже.';
 
 export default function SupportChatWidget() {

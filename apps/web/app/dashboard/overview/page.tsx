@@ -10,6 +10,7 @@ import {
   Users, Clock, CheckCircle2, XCircle,
   Plus, ArrowRight,
 } from 'lucide-react';
+import { formatDateRu } from '@/lib/format-date';
 
 interface ManagerProfile {
   id: string;
@@ -113,7 +114,7 @@ function ManagerMainPageContent() {
             <div className="ml-auto shrink-0 text-right">
               <p className="font-body text-[10px] uppercase tracking-widest text-white/20">Заявка подана</p>
               <p className="mt-0.5 font-body text-xs text-white/40">
-                {new Date(profile.createdAt).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric' })}
+                {formatDateRu(profile.createdAt, { day: 'numeric', month: 'short', year: 'numeric' })}
               </p>
             </div>
           )}

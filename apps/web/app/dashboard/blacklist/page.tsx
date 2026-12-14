@@ -8,6 +8,7 @@ import { useDashboardTheme } from '@/components/DashboardThemeContext';
 import { dashboardTone } from '@/lib/dashboard-tone';
 import { SelectDropdown } from '@/components/SelectDropdown';
 import api, { type BlacklistReason, type BlacklistHistoryEntry } from '@/lib/api-client';
+import { formatDateRu } from '@/lib/format-date';
 
 const REASON_OPTIONS: { value: BlacklistReason; label: string }[] = [
   { value: 'fake_photos', label: 'Фейковые фото' },
@@ -276,7 +277,7 @@ export default function DashboardBlacklistPage() {
                       <span className={t.muted}>{entry.blockedByLogin ?? '—'}</span>
                     </td>
                     <td className={t.td}>
-                      <span className={t.muted}>{new Date(entry.blockedAt).toLocaleDateString('ru-RU')}</span>
+                      <span className={t.muted}>{formatDateRu(entry.blockedAt, { day: '2-digit', month: '2-digit', year: 'numeric' })}</span>
                     </td>
                     <td className={t.td}>
                       {entry.status === 'blocked' ? (

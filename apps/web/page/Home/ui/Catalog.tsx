@@ -6,6 +6,7 @@ import { publicMediaUrl } from '@/lib/public-media-url';
 import { useMassageMode } from "@/hooks/useMassageMode";
 import { CatalogPreviewRow, Profile } from "@/types/model";
 import { formatPrice } from '@/lib/format-price';
+import { formatMoneyRu } from '@/lib/format-date';
 
 import Image from "next/image";
 import Link from "next/link";
@@ -174,7 +175,7 @@ export const Catalog = ({ initialCatalog }: IProps) => {
                                                 {master.displayName}
                                             </h3>
                                             <p className="font-body text-xs text-white/35 mt-1">
-                                                {master.priceFrom ? `от ${Math.round(Number(master.priceFrom)).toLocaleString('ru-RU')} ₽` : '—'}
+                                                {master.priceFrom ? `от ${formatMoneyRu(master.priceFrom)} ₽` : '—'}
                                             </p>
                                         </div>
                                     </Link>

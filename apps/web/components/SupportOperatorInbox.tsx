@@ -7,6 +7,7 @@ import { supportAttempt, type SupportSendAttempt } from '@/lib/support-chat-api'
 import { createSupportOperatorClient, mergeOperatorMessages, mergeOperatorThreads, OperatorError, reconcileOperatorAttempt,
   type OperatorSession, type SupportThread, type TranscriptPage } from '@/lib/support-operator-api';
 import styles from './support-operator.module.css';
+import { formatDateRu, formatTimeRu } from '@/lib/format-date';
 
 interface TelegramWebApp {
   initData: string;
@@ -20,9 +21,9 @@ const telegramApp = (): TelegramWebApp | undefined => (window as Window & { Tele
 const api = createSupportOperatorClient();
 type AuthPhase = 'loading' | 'ready' | 'outside' | 'denied' | 'expired' | 'error';
 type CachedThread = TranscriptPage & { loaded: boolean };
-const time = (value: string) => new Date(value).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
-const activityTime = (value: string) => new Date(value).toLocaleDateString('ru-RU') === new Date().toLocaleDateString('ru-RU') ? time(value) : new Date(value).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
-const day = (value: string) => new Date(value).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
+const time = (value: string) => formatTimeRu(value, { hour: '2-digit', minute: '2-digit' });
+const activityTime = (value: string) => formatDateRu(value, { day: '2-digit', month: '2-digit', year: 'numeric' }) === formatDateRu(new Date(), { day: '2-digit', month: '2-digit', year: 'numeric' }) ? time(value) : formatDateRu(value, { day: 'numeric', month: 'short' });
+const day = (value: string) => formatDateRu(value, { day: 'numeric', month: 'long', year: 'numeric' });
 const initials = (name: string) => name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toLocaleUpperCase('ru-RU');
 const failureText = (error: unknown) => error instanceof Error ? error.message : 'Не удалось загрузить диалоги. Попробуйте ещё раз.';
 

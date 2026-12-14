@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Plus, Trash2, ListOrdered, Pencil } from 'lucide-react';
 import { api, type MassageMaster } from '@/lib/api-client';
+import { formatMoneyRu } from '@/lib/format-date';
 
 export default function MastersPage() {
   const [masters, setMasters] = useState<MassageMaster[]>([]);
@@ -74,7 +75,7 @@ export default function MastersPage() {
                 <tr key={m.id} className="text-white/85 hover:bg-white/[0.02]">
                   <td className="px-4 py-2.5 font-medium">{m.displayName}</td>
                   <td className="px-4 py-2.5 text-white/40">{m.slug}</td>
-                  <td className="px-4 py-2.5">{m.priceFrom ? `${Math.round(Number(m.priceFrom)).toLocaleString('ru-RU')} ₽` : '—'}</td>
+                  <td className="px-4 py-2.5">{m.priceFrom ? `${formatMoneyRu(m.priceFrom)} ₽` : '—'}</td>
                   <td className="px-4 py-2.5 text-white/50">{m.availabilityStatus}</td>
                   <td className="px-4 py-2.5 flex justify-center">{m.isPublished ? '✓' : '—'}</td>
                   <td className="px-4 py-2.5">

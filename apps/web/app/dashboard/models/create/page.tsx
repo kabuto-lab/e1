@@ -38,6 +38,7 @@ import { SelectDropdown } from '@/components/SelectDropdown';
 import { buildCityOptions } from '@/lib/cities';
 import { NumberStepperInput } from '@/components/NumberStepperInput';
 import { Profile } from '@/types/model';
+import { formatDateTimeRu } from '@/lib/format-date';
 
 import Image from 'next/image';
 interface ModelProfile {
@@ -649,7 +650,7 @@ export default function CreateModelPage() {
 
   const slugVal = formData.slug || model?.slug || '';
   const updatedLabel = model?.updatedAt
-    ? new Date(model.updatedAt).toLocaleString('ru-RU', { dateStyle: 'short', timeStyle: 'short' })
+    ? formatDateTimeRu(model.updatedAt)
     : '—';
   const mediaDirty =
     mediaBaselineRef.current !== null &&

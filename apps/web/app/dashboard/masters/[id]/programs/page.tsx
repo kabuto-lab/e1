@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { ArrowLeft, Plus, Trash2, X } from 'lucide-react';
 import { api, type MassageServiceProgram } from '@/lib/api-client';
 import { NumberStepperInput } from '@/components/NumberStepperInput';
+import { formatMoneyRu } from '@/lib/format-date';
 
 const emptyForm = { name: '', description: '', price: '', durationMinutes: '' };
 
@@ -98,7 +99,7 @@ export default function MasterProgramsPage() {
               </div>
               <div className="flex shrink-0 items-center gap-3">
                 <span className="font-display text-sm font-bold text-[#d4af37]">
-                  {Math.round(Number(p.price)).toLocaleString('ru-RU')} ₽
+                  {formatMoneyRu(p.price)} ₽
                 </span>
                 <button type="button" onClick={() => remove(p.id)} className="rounded-md border border-white/[0.08] p-1.5 text-red-400/70 hover:border-red-500/40 hover:text-red-400">
                   <Trash2 className="h-4 w-4" />

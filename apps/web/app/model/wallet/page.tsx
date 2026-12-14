@@ -14,13 +14,14 @@ import {
   Wallet,
 } from 'lucide-react';
 import { api, type ModelWallet, type WalletTransactionItem } from '@/lib/api-client';
+import { formatDateTimeRu, formatMoneyRu } from '@/lib/format-date';
 
 function formatRubles(kopecks: number): string {
-  return Math.round(kopecks / 100).toLocaleString('ru-RU');
+  return formatMoneyRu(kopecks / 100);
 }
 
 function formatDate(value: string): string {
-  return new Date(value).toLocaleString('ru-RU', {
+  return formatDateTimeRu(value, {
     day: 'numeric',
     month: 'short',
     hour: '2-digit',

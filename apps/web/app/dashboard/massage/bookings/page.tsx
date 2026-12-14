@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { api, type MassageBooking } from '@/lib/api-client';
+import { formatDateTimeRu } from '@/lib/format-date';
 
 const STATUS_LABEL: Record<MassageBooking['status'], string> = {
   new: 'Новая',
@@ -61,7 +62,7 @@ export default function MassageBookingsPage() {
                   <td className="px-4 py-2.5 text-white/50">{b.desiredDate ?? '—'}</td>
                   <td className="max-w-[20rem] truncate px-4 py-2.5 text-white/40">{b.comment ?? '—'}</td>
                   <td className="px-4 py-2.5 text-white/60">{STATUS_LABEL[b.status]}</td>
-                  <td className="px-4 py-2.5 text-white/35">{new Date(b.createdAt).toLocaleString('ru-RU')}</td>
+                  <td className="px-4 py-2.5 text-white/35">{formatDateTimeRu(b.createdAt)}</td>
                 </tr>
               ))}
             </tbody>

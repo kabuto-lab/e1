@@ -11,6 +11,7 @@ import { Loader2, Eye, Heart, MessageCircle } from 'lucide-react';
 import { api } from '@/lib/api-client';
 import { StatCard } from '@/components/StatCard';
 import { ModelStats } from '@/types/model';
+import { formatDateRu } from '@/lib/format-date';
 
 const CHANNEL_LABEL: Record<'click' | 'telegram' | 'platform', string> = {
   click: 'Открыли форму связи',
@@ -33,7 +34,7 @@ function SectionCard({ title, icon, children }: { title: string; icon: React.Rea
 function ViewsChart({ daily }: { daily: { date: string; count: number }[] }) {
   const data = daily.map((d) => ({
     date: d.date,
-    label: new Date(d.date).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }),
+    label: formatDateRu(d.date, { day: 'numeric', month: 'short' }),
     count: d.count,
   }));
   const hasData = data.some((d) => d.count > 0);

@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { CircleHelp } from 'lucide-react';
 import type { ModelProgram } from '@/types/model';
+import { formatMoneyRu } from '@/lib/format-date';
 
 /**
  * Карточка выбора программы/услуги из общего справочника: чекбокс + «?» с раскрытием
@@ -24,7 +25,7 @@ export function ModelProgramSelectorCard({
 }) {
   const [expanded, setExpanded] = useState(false);
   const price = program.priceLabel ?? (program.price
-    ? `${program.priceFrom ? 'от ' : ''}${Number(program.price).toLocaleString('ru-RU')} ₽`
+    ? `${program.priceFrom ? 'от ' : ''}${formatMoneyRu(program.price)} ₽`
     : '');
   const meta = [
     program.durationMinutes ? `${program.durationMinutes} минут` : null,

@@ -16,6 +16,7 @@ import { dashboardTone } from '@/lib/dashboard-tone';
 import { AVAILABILITY_CLIENT_LABEL, AVAILABILITY_DOT_COLOR, type AvailabilityStatus } from '@/lib/availability';
 
 import Image from 'next/image';
+import { formatDateRu, formatMoneyRu } from '@/lib/format-date';
 interface ModelProfile {
   id: string;
   displayName: string;
@@ -314,13 +315,13 @@ export default function AdminModelViewPage() {
                   {model.rateHourly && (
                     <div className={`flex items-center justify-between border-b py-2 ${L ? 'border-[#dcdcde]' : 'border-white/[0.06]'}`}>
                       <span className={`text-sm ${t.muted}`} style={L ? undefined : { fontFamily: 'Inter, sans-serif' }}>1 час</span>
-                      <span className={`text-lg font-bold ${accent}`} style={L ? undefined : { fontFamily: 'Inter, sans-serif' }}>{model.rateHourly.toLocaleString()} ₽</span>
+                      <span className={`text-lg font-bold ${accent}`} style={L ? undefined : { fontFamily: 'Inter, sans-serif' }}>{formatMoneyRu(model.rateHourly)} ₽</span>
                     </div>
                   )}
                   {model.rateOvernight && (
                     <div className="flex items-center justify-between py-2">
                       <span className={`text-sm ${t.muted}`} style={L ? undefined : { fontFamily: 'Inter, sans-serif' }}>Вся ночь</span>
-                      <span className={`text-lg font-bold ${accent}`} style={L ? undefined : { fontFamily: 'Inter, sans-serif' }}>{model.rateOvernight.toLocaleString()} ₽</span>
+                      <span className={`text-lg font-bold ${accent}`} style={L ? undefined : { fontFamily: 'Inter, sans-serif' }}>{formatMoneyRu(model.rateOvernight)} ₽</span>
                     </div>
                   )}
                 </div>
@@ -340,11 +341,11 @@ export default function AdminModelViewPage() {
                 </div>
                 <div className={`flex justify-between border-b py-2 ${L ? 'border-[#dcdcde]' : 'border-white/[0.06]'}`}>
                   <span className={t.muted} style={L ? undefined : { fontFamily: 'Inter, sans-serif' }}>Создана</span>
-                  <span className={L ? 'text-[#2c3338]' : 'text-gray-300'} style={L ? undefined : { fontFamily: 'Inter, sans-serif' }}>{new Date(model.createdAt).toLocaleDateString('ru-RU')}</span>
+                  <span className={L ? 'text-[#2c3338]' : 'text-gray-300'} style={L ? undefined : { fontFamily: 'Inter, sans-serif' }}>{formatDateRu(model.createdAt, { day: '2-digit', month: '2-digit', year: 'numeric' })}</span>
                 </div>
                 <div className="flex justify-between py-2">
                   <span className={t.muted} style={L ? undefined : { fontFamily: 'Inter, sans-serif' }}>Обновлена</span>
-                  <span className={L ? 'text-[#2c3338]' : 'text-gray-300'} style={L ? undefined : { fontFamily: 'Inter, sans-serif' }}>{new Date(model.updatedAt).toLocaleDateString('ru-RU')}</span>
+                  <span className={L ? 'text-[#2c3338]' : 'text-gray-300'} style={L ? undefined : { fontFamily: 'Inter, sans-serif' }}>{formatDateRu(model.updatedAt, { day: '2-digit', month: '2-digit', year: 'numeric' })}</span>
                 </div>
                 <div className="flex justify-between py-2">
                   <span className={t.muted} style={L ? undefined : { fontFamily: 'Inter, sans-serif' }}>URL</span>

@@ -12,6 +12,7 @@ import { ymGoal } from '@/lib/metrika';
 import { ChatMessage, MessagesConversation, TeamInboxItem } from '@/types/chat';
 
 import Image from 'next/image';
+import { formatDateRu, formatTimeRu, mskDateInputValue } from '@/lib/format-date';
 function roleLabel(role: string) {
   const map: Record<string, string> = {
     client: 'Клиент',
@@ -52,29 +53,29 @@ function initials(name: string | null | undefined) {
 }
 
 function formatTime(iso: string) {
-  return new Date(iso).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+  return formatTimeRu(iso, { hour: '2-digit', minute: '2-digit' });
 }
 
 function formatDate(iso: string) {
-  const d = new Date(iso);
-  if (d.toDateString() === new Date().toDateString()) return formatTime(iso);
-  return d.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' });
+  if (mskDateInputValue(iso) === mskDateInputValue()) return formatTime(iso);
+  return formatDateRu(iso, { day: '2-digit', month: '2-digit' });
 }
 
 /** Подпись бейджа-разделителя дня в чате: «Сегодня» / «Вчера» / «9 октября» (+год, если не текущий). */
 function formatDaySeparator(iso: string) {
-  const d = new Date(iso);
-  const today = new Date();
-  const yesterday = new Date(today);
-  yesterday.setDate(yesterday.getDate() - 1);
+  const dateKey = mskDateInputValue(iso);
+  const todayKey = mskDateInputValue();
+  const yesterday = new Date(`${todayKey}T12:00:00+03:00`);
+  yesterday.setUTCDate(yesterday.getUTCDate() - 1);
+  const yesterdayKey = mskDateInputValue(yesterday);
 
-  if (d.toDateString() === today.toDateString()) return 'Сегодня';
-  if (d.toDateString() === yesterday.toDateString()) return 'Вчера';
+  if (dateKey === todayKey) return 'Сегодня';
+  if (dateKey === yesterdayKey) return 'Вчера';
 
-  return d.toLocaleDateString('ru-RU', {
+  return formatDateRu(iso, {
     day: '2-digit',
     month: 'long',
-    year: d.getFullYear() === today.getFullYear() ? undefined : 'numeric',
+    year: dateKey.slice(0, 4) === todayKey.slice(0, 4) ? undefined : 'numeric',
   });
 }
 

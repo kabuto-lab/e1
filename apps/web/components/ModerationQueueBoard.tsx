@@ -14,6 +14,7 @@ import { api } from '@/lib/api-client';
 import { cascadeProfileDecision, pendingMediaIdsForProfile, type ProfileDecision } from '@/lib/profile-moderation-cascade';
 
 import Image from 'next/image';
+import { formatDateTimeRu } from '@/lib/format-date';
 export interface ModProfile {
   id: string;
   displayName: string;
@@ -221,7 +222,7 @@ export function ModerationQueueBoard({
                       </span>
                     </div>
                     <div className={`mb-2 text-[10px] ${t.muted}`}>
-                      {new Date(p.createdAt).toLocaleString('ru-RU', { dateStyle: 'short', timeStyle: 'short' })}
+                      {formatDateTimeRu(p.createdAt)}
                       {(() => {
                         const n = pendingMediaIdsForProfile(p.id, media).length;
                         return n > 0 ? (

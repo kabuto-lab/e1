@@ -5,6 +5,7 @@ import Logo from '@/components/Logo';
 import { useAuthOrGuest } from '@/components/AuthProvider';
 import { useMassageMode } from '@/hooks/useMassageMode';
 import { openSupportChat } from '@/lib/support-chat-api';
+import { mskCurrentYear } from '@/lib/format-date';
 
 interface FooterProps {
   variant?: 'default' | 'home';
@@ -48,7 +49,7 @@ export function Footer({ variant = 'default' }: FooterProps) {
           </div>
 
           <div className="pub-border pub-text-faint mt-10 border-t pt-5 font-body text-xs">
-            © {new Date().getFullYear()} My Muse
+            © {mskCurrentYear()} My Muse
           </div>
         </div>
       </footer>
@@ -75,7 +76,7 @@ export function Footer({ variant = 'default' }: FooterProps) {
             </Link>
           </nav>
           <p className="pub-text-faint font-body text-xs md:text-right">
-            &copy; {new Date().getFullYear()} My Muse
+            &copy; {mskCurrentYear()} My Muse
           </p>
         </div>
         <div className="pub-border pub-text-faint mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 border-t pt-6 font-body text-[11px]">

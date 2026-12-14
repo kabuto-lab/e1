@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import type { ModelProgram } from '@/types/model';
+import { formatMoneyRu } from '@/lib/format-date';
 
 export const MODEL_PROGRAM_CATEGORY_LABEL: Record<ModelProgram['category'], string> = {
   hourly: '1 час',
@@ -20,7 +21,7 @@ const CATEGORY_LABEL = MODEL_PROGRAM_CATEGORY_LABEL;
 function priceLabel(program: ModelProgram): string {
   if (program.priceLabel) return program.priceLabel;
   if (!program.price) return '';
-  return `${program.priceFrom ? 'от ' : ''}${Number(program.price).toLocaleString('ru-RU')} ₽`;
+  return `${program.priceFrom ? 'от ' : ''}${formatMoneyRu(program.price)} ₽`;
 }
 
 export function formatProgramDuration(minutes: number): string {

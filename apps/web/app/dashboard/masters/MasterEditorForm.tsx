@@ -21,6 +21,7 @@ import { Switch } from '@/components/Switch';
 import { SelectDropdown } from '@/components/SelectDropdown';
 
 import Image from 'next/image';
+import { formatMoneyRu } from '@/lib/format-date';
 const AVAILABILITY_OPTIONS = [
   { value: 'available', label: 'Свободен' },
   { value: 'busy', label: 'Занят' },
@@ -315,7 +316,7 @@ export function MasterEditorForm({ initialMaster }: { initialMaster?: MassageMas
                       </button>
                     )}
                     {priceFrom ? (
-                      <span className="mt-1 block text-xs text-white/70">от {Number(priceFrom).toLocaleString('ru-RU')} ₽</span>
+                      <span className="mt-1 block text-xs text-white/70">от {formatMoneyRu(priceFrom)} ₽</span>
                     ) : null}
                   </div>
                 </div>

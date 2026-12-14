@@ -38,6 +38,7 @@ import {
   LifeBuoy,
 } from 'lucide-react';
 import { supportStaffApi } from '@/lib/support-staff-api';
+import { formatTimeRu } from '@/lib/format-date';
 
 interface DashboardLayoutProps {
   children: React.ReactNode;
@@ -215,7 +216,7 @@ function DashboardShell({ children }: { children: ReactNode }) {
   const addLog = (type: 'info' | 'success' | 'error', message: string) => {
     setLogs((prev) => [
       ...prev.slice(-49),
-      { id: Date.now(), timestamp: new Date().toLocaleTimeString(), type, message },
+      { id: Date.now(), timestamp: formatTimeRu(new Date()), type, message },
     ]);
   };
 

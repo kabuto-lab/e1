@@ -10,6 +10,7 @@ import { dashboardTone } from '@/lib/dashboard-tone';
 import { SelectDropdown } from '@/components/SelectDropdown';
 import api, { type BlacklistReason } from '@/lib/api-client';
 import { Profile } from '@/types/model';
+import { formatDateRu } from '@/lib/format-date';
 
 const BLOCKABLE_ROLES = new Set(['client', 'model', 'manager']);
 
@@ -381,11 +382,11 @@ export default function DashboardUsersPage() {
                       </td>
                       <td className={t.td}>
                         <span className={t.muted}>
-                          {u.telegramLinkedAt ? new Date(u.telegramLinkedAt).toLocaleDateString('ru-RU') : '—'}
+                          {u.telegramLinkedAt ? formatDateRu(u.telegramLinkedAt, { day: '2-digit', month: '2-digit', year: 'numeric' }) : '—'}
                         </span>
                       </td>
                       <td className={t.td}>
-                        <span className={t.muted}>{new Date(u.createdAt).toLocaleDateString('ru-RU')}</span>
+                        <span className={t.muted}>{formatDateRu(u.createdAt, { day: '2-digit', month: '2-digit', year: 'numeric' })}</span>
                       </td>
                       <td className={t.td}>
                         <div className="flex items-center gap-1">
@@ -528,7 +529,7 @@ export default function DashboardUsersPage() {
                           )}
                         </td>
                         <td className={t.td}>
-                          <span className={t.muted}>{new Date(model.createdAt).toLocaleDateString('ru-RU')}</span>
+                          <span className={t.muted}>{formatDateRu(model.createdAt, { day: '2-digit', month: '2-digit', year: 'numeric' })}</span>
                         </td>
                         <td className={t.td}>
                           {user && canManageUsers ? (

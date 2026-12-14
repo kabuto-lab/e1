@@ -13,6 +13,7 @@ import { useDashboardTheme } from '@/components/DashboardThemeContext';
 import { dashboardTone } from '@/lib/dashboard-tone';
 import { Switch } from '@/components/Switch';
 import { api, type EmployeeRow } from '@/lib/api-client';
+import { formatDateRu } from '@/lib/format-date';
 
 const PERMISSIONS: { key: 'canManagePayouts' | 'canEditModels'; label: string; description: string }[] = [
   { key: 'canManagePayouts', label: 'Выплаты', description: 'Видеть и обрабатывать заявки на вывод по моделям — так же, как может сам менеджер.' },
@@ -230,7 +231,7 @@ function EmployeesPageInner() {
                   <td className={`${t.td} min-w-[150px] font-mono text-xs`}>{emp.login ?? '—'}</td>
                   <td className={`${t.td} min-w-[150px] font-mono text-xs`}>{emp.initialPassword ?? '—'}</td>
                   <td className={`${t.td} min-w-[160px]`}>{emp.fullName ?? '—'}</td>
-                  <td className={`${t.td} min-w-[150px]`}>{new Date(emp.createdAt).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' })}</td>
+                  <td className={`${t.td} min-w-[150px]`}>{formatDateRu(emp.createdAt, { day: 'numeric', month: 'long', year: 'numeric' })}</td>
                   <td className={`${t.td} min-w-[160px]`}>
                     <div className="flex flex-wrap items-center gap-1.5">
                       {PERMISSIONS.filter((p) => emp[p.key]).length === 0 ? (

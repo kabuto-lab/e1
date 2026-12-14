@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { X, Phone, User, Calendar, MessageSquare, Check, Loader2 } from 'lucide-react';
 import { api } from '@/lib/api-client';
 import { ymGoal } from '@/lib/metrika';
+import { mskDateInputValue } from '@/lib/format-date';
 
 interface IProps {
   modelId: string;
@@ -125,7 +126,7 @@ export function GuestBookingModal({ modelId, modelName, onClose }: IProps) {
                   type="date"
                   value={date}
                   onChange={(e) => setDate(e.target.value)}
-                  min={new Date().toISOString().slice(0, 10)}
+                  min={mskDateInputValue()}
                   required
                   className="w-full rounded-lg border border-white/[0.08] bg-white/[0.04] px-3 py-2.5 font-body text-sm text-white focus:border-[#d4af37]/40 focus:outline-none [color-scheme:dark]"
                 />

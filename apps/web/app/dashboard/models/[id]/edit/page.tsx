@@ -38,6 +38,7 @@ import { apiUrl } from '@/lib/api-url';
 import { useDashboardTheme } from '@/components/DashboardThemeContext';
 import { dashboardTone } from '@/lib/dashboard-tone';
 import { useAuth } from '@/components/AuthProvider';
+import { formatDateRu, formatDateTimeRu } from '@/lib/format-date';
 import { ModelProfileMediaModal } from '@/components/ModelProfileMediaModal';
 import { SelectDropdown } from '@/components/SelectDropdown';
 import { buildCityOptions } from '@/lib/cities';
@@ -737,7 +738,7 @@ export default function EditModelPage() {
 
   const slugVal = formData.slug || model.slug || '';
   const updatedLabel = model.updatedAt
-    ? new Date(model.updatedAt).toLocaleString('ru-RU', { dateStyle: 'short', timeStyle: 'short' })
+    ? formatDateTimeRu(model.updatedAt)
     : '—';
   const mediaDirty =
     mediaBaselineRef.current !== null &&
@@ -1554,7 +1555,7 @@ function PhotoCell({
 
   const [cursor, setCursor] = useState<{ x: number; y: number } | null>(null);
   const uploadedLabel = photo?.createdAt
-    ? new Date(photo.createdAt).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' })
+    ? formatDateRu(photo.createdAt, { day: 'numeric', month: 'long', year: 'numeric' })
     : null;
 
   return (

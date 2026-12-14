@@ -14,6 +14,7 @@ import { AVAILABILITY_LABEL } from '@/lib/availability';
 import { VideoGestureRecorder } from '@/components/VideoGestureRecorder';
 
 import Image from 'next/image';
+import { formatMoneyRu } from '@/lib/format-date';
 
 const SECTIONS = [
   { href: '/model/profile', icon: User, title: 'Профиль', desc: 'Контакты, параметры, языки, ставки и программы' },
@@ -39,7 +40,7 @@ const VERIFICATION_LABEL: Record<ModelProfile['verificationStatus'], string> = {
 };
 
 function formatRubles(kopecks: number): string {
-  return Math.round(kopecks / 100).toLocaleString('ru-RU');
+  return formatMoneyRu(kopecks / 100);
 }
 
 function formatShortDate(iso: string): string {

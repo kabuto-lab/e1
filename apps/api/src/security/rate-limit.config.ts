@@ -9,10 +9,31 @@
  * @see https://docs.nestjs.com/techniques/security#rate-limiting
  */
 
-import { Module, Global } from '@nestjs/common';
+import { Module, Global, Injectable } from '@nestjs/common';
+import type { ExecutionContext } from '@nestjs/common';
 import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
 import { APP_GUARD } from '@nestjs/core';
 import { ConfigModule, ConfigService } from '@nestjs/config';
+
+export function isRateLimitDisabled(nodeEnv: string | undefined, flag: string | undefined): boolean {
+  return nodeEnv !== 'production' && flag === 'true';
+}
+
+/**
+ * ThrottlerGuard с уважением RATE_LIMIT_DISABLED=true вне production.
+ * Ванильный ThrottlerGuard учитывает лимит только из ThrottlerModule.forRoot,
+ * но декораторы @Throttle({ default: { limit: 10 } }) перебивают его обратно.
+ * Поэтому в dev/CI пропускаем guard целиком; в production флаг игнорируется.
+ */
+@Injectable()
+export class DevFriendlyThrottlerGuard extends ThrottlerGuard {
+  override async shouldSkip(context: ExecutionContext): Promise<boolean> {
+    if (isRateLimitDisabled(process.env.NODE_ENV, process.env.RATE_LIMIT_DISABLED)) {
+      return true;
+    }
+    return super.shouldSkip(context);
+  }
+}
 
 /**
  * Rate limit presets for different use cases
@@ -90,10 +111,10 @@ export const RateLimitPresets = {
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => {
         const ttl = configService.get<number>('RATE_LIMIT_TTL', 60) * 1000;
-        // RATE_LIMIT_DISABLED=true отключает троттлинг только вне production (dev/CI E2E).
-        // В production флаг полностью игнорируется — лимиты защиты всегда активны.
-        const disabled = configService.get<string>('NODE_ENV') !== 'production'
-          && configService.get<string>('RATE_LIMIT_DISABLED') === 'true';
+        const disabled = isRateLimitDisabled(
+          configService.get<string>('NODE_ENV'),
+          configService.get<string>('RATE_LIMIT_DISABLED'),
+        );
         const limit = disabled ? 1_000_000 : configService.get<number>('RATE_LIMIT_MAX', 100);
 
         return {
@@ -113,7 +134,7 @@ export const RateLimitPresets = {
   providers: [
     {
       provide: APP_GUARD,
-      useClass: ThrottlerGuard,
+      useClass: DevFriendlyThrottlerGuard,
     },
   ],
   exports: [ThrottlerModule],

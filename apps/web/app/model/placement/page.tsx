@@ -11,6 +11,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { api, type PlacementKind, type PlacementOverview } from '@/lib/api-client';
+import { formatMoneyRu } from '@/lib/format-date';
 
 const HOUR_MS = 3_600_000;
 const DAY_MS = 24 * HOUR_MS;
@@ -46,7 +47,7 @@ function dayCreditKopecks(paidSlots: PaidSlot[], start: number, end: number, day
 }
 
 function formatRubles(kopecks: number): string {
-  return Math.round(kopecks / 100).toLocaleString('ru-RU');
+  return formatMoneyRu(kopecks / 100);
 }
 
 function formatDateTime(value: string): string {

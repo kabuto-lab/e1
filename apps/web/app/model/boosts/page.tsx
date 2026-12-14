@@ -18,6 +18,7 @@ import {
   type BoostOverview,
   type BoostTier,
 } from '@/lib/api-client';
+import { formatMoneyRu } from '@/lib/format-date';
 
 const DURATIONS: BoostDurationHours[] = [3, 6, 12];
 
@@ -37,7 +38,7 @@ const TIER_META: Record<BoostTier, { title: string; subtitle: string; points: st
 };
 
 function formatRubles(kopecks: number): string {
-  return Math.round(kopecks / 100).toLocaleString('ru-RU');
+  return formatMoneyRu(kopecks / 100);
 }
 
 function formatMsk(value: string): string {

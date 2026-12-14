@@ -19,6 +19,7 @@ import { type MassageMaster, type MassageServiceProgram } from '@/lib/api-client
 import { GuestBookingModal } from '@/components/GuestBookingModal';
 import { ymGoal } from '@/lib/metrika';
 import { formatPrice } from '@/lib/format-price';
+import { formatDateRu, formatMoneyRu, formatTimeRu, mskDateInputValue } from '@/lib/format-date';
 import { AVAILABILITY_CLIENT_LABEL, AVAILABILITY_DOT_COLOR } from '@/lib/availability';
 import { ModelProgramsList } from '@/components/ModelProgramsList';
 import type { ModelProgram } from '@/types/model';
@@ -78,10 +79,9 @@ const AVAILABILITY_BADGE: Record<string, { label: string; dot: string; cls: stri
 };
 
 function formatNextAvailable(iso: string): string {
-  const d = new Date(iso);
-  const isToday = d.toDateString() === new Date().toDateString();
-  const time = d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
-  return isToday ? time : `${d.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' })}, ${time}`;
+  const isToday = mskDateInputValue(iso) === mskDateInputValue();
+  const time = formatTimeRu(iso);
+  return isToday ? time : `${formatDateRu(iso, { day: '2-digit', month: '2-digit' })}, ${time}`;
 }
 
 function isProxyUrl(url?: string) {
@@ -432,7 +432,7 @@ export function ModelProfilePageClient({
               </span>
               {master.priceFrom ? (
                 <p className="mt-4 font-display text-xl font-bold text-gradient-gold">
-                  от {Math.round(Number(master.priceFrom)).toLocaleString('ru-RU')} ₽
+                  от {formatMoneyRu(master.priceFrom)} ₽
                 </p>
               ) : null}
               {master.description ? (
@@ -459,7 +459,7 @@ export function ModelProfilePageClient({
                           ) : null}
                         </div>
                         <span className="shrink-0 font-display text-sm font-bold text-[#d4af37]">
-                          {Math.round(Number(p.price)).toLocaleString('ru-RU')} ₽
+                          {formatMoneyRu(p.price)} ₽
                         </span>
                       </li>
                     ))}

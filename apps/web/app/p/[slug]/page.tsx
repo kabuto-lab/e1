@@ -5,6 +5,7 @@ import { Footer } from '@/components/Footer';
 import { tiptapJsonToHtml, type TipTapNode } from '@/lib/tiptap-to-html';
 import { SandboxRenderer } from '@/components/cms/SandboxRenderer';
 import { apiUrl } from '@/lib/api-url';
+import { formatDateRu } from '@/lib/format-date';
 
 interface CmsPageData {
   id: string;
@@ -73,7 +74,7 @@ export default async function PublicCmsPage({
                 dateTime={page.publishedAt}
                 className="mb-8 block font-body text-sm text-white/30"
               >
-                {new Date(page.publishedAt).toLocaleDateString('ru-RU', {
+                {formatDateRu(page.publishedAt, {
                   day: 'numeric',
                   month: 'long',
                   year: 'numeric',

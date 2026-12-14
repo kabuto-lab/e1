@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { api, type MassageAccessRequest } from '@/lib/api-client';
+import { formatDateTimeRu } from '@/lib/format-date';
 
 const STATUS_LABEL: Record<MassageAccessRequest['status'], string> = {
   new: 'Новая',
@@ -59,7 +60,7 @@ export default function MassageAccessRequestsPage() {
                   <td className="px-4 py-2.5">{r.contact}</td>
                   <td className="max-w-[24rem] truncate px-4 py-2.5 text-white/40">{r.comment ?? '—'}</td>
                   <td className="px-4 py-2.5 text-white/60">{STATUS_LABEL[r.status]}</td>
-                  <td className="px-4 py-2.5 text-white/35">{new Date(r.createdAt).toLocaleString('ru-RU')}</td>
+                  <td className="px-4 py-2.5 text-white/35">{formatDateTimeRu(r.createdAt)}</td>
                 </tr>
               ))}
             </tbody>
