@@ -56,7 +56,7 @@ export const MainPayout = () => (
                         </div>
                         <div className="flex flex-col gap-2">
                             <h3 className="font-display text-lg font-bold text-white md:text-xl">{title}</h3>
-                            <p className="max-w-[320px] font-body text-base leading-relaxed text-white/60">{text}</p>
+                            <p className="max-w-[320px] font-body text-base leading-relaxed text-white/60 md:mx-auto">{text}</p>
                         </div>
                     </div>
                 );
