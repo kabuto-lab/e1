@@ -78,7 +78,7 @@ export function CitySwitcher({
         <div
           role="listbox"
           aria-label="Город"
-          className="pub-drawer pub-border absolute right-0 top-full z-[150] mt-2 w-60 overflow-hidden rounded-xl border p-1.5 shadow-2xl md:left-0 md:right-auto"
+          className="pub-drawer pub-border absolute left-0 top-full z-[150] mt-2 w-60 overflow-hidden rounded-xl border p-1.5 shadow-2xl"
         >
           <div className="pub-text-faint px-3 pb-1.5 pt-1 font-body text-[10px] uppercase tracking-wider">Выберите город</div>
           {options.map((opt) => {

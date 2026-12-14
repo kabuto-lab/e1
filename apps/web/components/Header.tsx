@@ -250,9 +250,6 @@ export function Header({
             {/* Слева: бургер + логотип + выбор города (на десктопе — компактные кнопки городов) */}
             <div className="flex min-w-0 flex-1 items-center gap-2 md:flex-none md:justify-start md:gap-3">
               <MobileMenuTrigger open={menuOpen} onClick={() => setMenuOpen((o) => !o)} className="md:hidden" />
-              <div className="md:hidden">
-                <BrandLogo />
-              </div>
               {!massage.enabled ? (
                 <>
                   <div className="lg:hidden">
@@ -261,6 +258,9 @@ export function Header({
                   <CatalogCityButtons className="hidden lg:flex" />
                 </>
               ) : null}
+              <div className="md:hidden">
+                <BrandLogo />
+              </div>
               {navItems.length > 0 ? (
                 <div className="hidden shrink-0 lg:block">
                   <DesktopNav items={navItems} onAnchor={handleAnchor} pathname={pathname} />
