@@ -12,6 +12,7 @@
 import { ChatMessage, MessagesConversation, TeamInboxItem } from '@/types/chat';
 import { CreateProfilePayload, ManagerStats, ModelContactChannel, ModelProfile, ModelProgram, ModelProgramSection, ModelStats, Profile } from '@/types/model';
 import { apiUrl } from './api-url';
+import { publicMediaUrl } from './public-media-url';
 
 // Types
 export interface ApiError {
@@ -640,7 +641,7 @@ export const api = {
   async uploadToMinIO(uploadUrl: string, file: File, contentType?: string): Promise<void> {
     const ct =
       (contentType?.trim() || file.type?.trim() || 'application/octet-stream');
-    const response = await fetch(uploadUrl, {
+    const response = await fetch(publicMediaUrl(uploadUrl), {
       method: 'PUT',
       body: file,
       headers: {
@@ -692,7 +693,7 @@ export const api = {
         '';
       return {
         ...row,
-        cdnUrl: cdn,
+        cdnUrl: publicMediaUrl(cdn),
         sortOrder: row.sortOrder ?? row.sort_order ?? 0,
       };
     });

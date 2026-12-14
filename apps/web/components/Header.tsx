@@ -85,12 +85,7 @@ function BrandLogo() {
       <span className="pub-gold-soft pub-border-gold hidden h-9 w-9 shrink-0 items-center justify-center rounded-xl border min-[400px]:flex md:h-10 md:w-10">
         <Sparkles className="pub-gold h-4.5 w-4.5 md:h-5 md:w-5" strokeWidth={1.8} aria-hidden />
       </span>
-      <span className="flex flex-col justify-center">
-        <Logo className="text-base uppercase leading-none tracking-[0.05em] min-[400px]:text-lg md:text-[20px]" />
-        <span className="pub-text-muted mt-1 hidden font-body text-[7.5px] font-medium uppercase leading-none tracking-[0.13em] min-[400px]:block md:text-[8.5px]">
-          Все красивые модели
-        </span>
-      </span>
+      <Logo className="text-base uppercase leading-none tracking-[0.05em] min-[400px]:text-lg md:text-[20px]" />
     </Link>
   );
 }

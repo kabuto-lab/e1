@@ -42,6 +42,31 @@ function resolveDevApiUpstream() {
   return 'http://127.0.0.1:3000';
 }
 
+/**
+ * Same-origin прокси `/media/*` → MinIO бакет. В БД cdn_url хранится как
+ * http://127.0.0.1:19004/<bucket>/... — через ngrok/с телефона 127.0.0.1 указывает
+ * на устройство клиента, а HTTPS-страница блокирует http-картинки. Фронт переписывает
+ * такие ссылки на `/media/...`, а Next проксирует их на локальный MinIO.
+ */
+function resolveMediaProxy() {
+  const bucket = (process.env.MINIO_BUCKET || 'escort-media').replace(/^\/+|\/+$/g, '');
+  if (process.env.MINIO_PROXY_UPSTREAM?.trim()) {
+    return `${process.env.MINIO_PROXY_UPSTREAM.trim().replace(/\/$/, '')}/${bucket}`;
+  }
+  try {
+    const fs = require('fs');
+    const rootEnv = fs.readFileSync(path.join(__dirname, '../../.env'), 'utf8');
+    const envBucket = rootEnv.match(/^MINIO_BUCKET\s*=\s*["']?([^"'\r\n]+)["']?\s*(?:#.*)?$/m)?.[1]?.trim();
+    const endpoint =
+      rootEnv.match(/^MINIO_ENDPOINT\s*=\s*["']?([^"'\r\n]+)["']?\s*(?:#.*)?$/m)?.[1]?.trim() ||
+      '127.0.0.1:19004';
+    const base = /^https?:\/\//i.test(endpoint) ? endpoint : `http://${endpoint}`;
+    return `${base.replace(/\/$/, '')}/${(envBucket || bucket).replace(/^\/+|\/+$/g, '')}`;
+  } catch {
+    return `http://127.0.0.1:19004/${bucket}`;
+  }
+}
+
 const nextConfig = {
   reactStrictMode: true,
   // Линт запускается отдельно (npm run lint); сборку/деплой он не блокирует, как и до появления eslint.config.mjs.
@@ -62,6 +87,10 @@ const nextConfig = {
       },
       {
         source: '/img-proxy/:path*',
+        headers: [{ key: 'Access-Control-Allow-Origin', value: '*' }],
+      },
+      {
+        source: '/media/:path*',
         headers: [{ key: 'Access-Control-Allow-Origin', value: '*' }],
       },
       /* Юридические документы — читать в браузере, а не скачивать: без download в ссылке
@@ -103,7 +132,8 @@ const nextConfig = {
     /** Same-origin прокси для внешних картинок (WebGL + crossOrigin, старые URL в localStorage). */
     const picProxy = { source: '/pic-proxy/:path*', destination: 'https://picsum.photos/:path*' };
     const unsplashProxy = { source: '/img-proxy/:path*', destination: 'https://images.unsplash.com/:path*' };
-    const imageProxies = [picProxy, unsplashProxy];
+    const mediaProxy = { source: '/media/:path*', destination: `${resolveMediaProxy()}/:path*` };
+    const imageProxies = [picProxy, unsplashProxy, mediaProxy];
 
     // Браузер ходит на API напрямую — прокси не нужен (нужен CORS на Nest).
     if (process.env.NEXT_PUBLIC_API_URL?.trim()) {
