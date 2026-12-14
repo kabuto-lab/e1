@@ -156,7 +156,7 @@ test('retired /models route redirects to /#catalog and header keeps city select 
     assert.match(headerSource, /CitySwitcher/);
     assert.doesNotMatch(headerSource, /MAIN_NAV|SiteHeaderCrumbs|segment\?:/);
     assert.match(headerSource, /интим-услуги запрещены/);
-    assert.match(headerSource, /только эротический массаж/);
+    assert.match(headerSource, /только массаж/);
     assert.doesNotMatch(headerSource, /Проверенные анкеты/);
   });
 });

@@ -24,7 +24,7 @@ const MASSAGE_NAV = [
 function HeaderWarningStrip() {
   const items = [
     { icon: Info, text: <>18+ только для совершеннолетних<span className="max-md:hidden"> пользователей</span></>, key: '18+' },
-    { icon: Info, text: 'только эротический массаж', key: 'массаж' },
+    { icon: Info, text: 'только массаж', key: 'массаж' },
     { icon: Ban, text: 'интим-услуги запрещены', key: 'запрет' },
   ];
   return (
