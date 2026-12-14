@@ -344,8 +344,22 @@ export function TopModelCard({ model }: { model: CatalogCardModel }) {
         <div className="my-2 h-px w-full bg-white/10 sm:my-2.5 lg:my-2" />
 
         {paramsLine ? (
-          <div className="whitespace-nowrap font-body text-[11.5px] font-medium tabular-nums text-white/90 sm:text-[13px] lg:text-[11.5px]">
-            {paramsLine}
+          <div
+            className="truncate whitespace-nowrap font-body text-[11.5px] font-medium tabular-nums text-white/90 sm:text-[13px] lg:text-[11.5px]"
+            title={paramsLine}
+          >
+            {pa?.bustSize ? (
+              <>
+                {[pa?.age ? `${pa.age} ${ageWord}` : null, pa?.height ? `${pa.height} см` : null, pa?.weight ? `${pa.weight} кг` : null]
+                  .filter(Boolean)
+                  .join(' · ')}
+                {' · '}
+                <span className="sm:hidden">{pa.bustSize}р</span>
+                <span className="hidden sm:inline">{pa.bustSize} размер</span>
+              </>
+            ) : (
+              paramsLine
+            )}
           </div>
         ) : null}
         <div className="mt-0.5 whitespace-nowrap font-body text-[11.5px] font-bold uppercase tracking-[0.04em] text-[#f0dfae] sm:text-[13px] lg:text-[11px]">
