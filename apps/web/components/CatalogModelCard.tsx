@@ -92,7 +92,7 @@ function resolveMedia(model: CatalogCardModel): CatalogCardMedia[] {
  * плашка статуса → подвал «частная · город». Поддерживает светлую и тёмную тему ОС.
  *
  * Кроп фото: aspect-[3/4] + object-cover — держать в паритете с сеткой фото
- * в кабинете модели (app/model/photos/page.tsx) и hero анкеты на мобиле.
+ * в кабинете модели (components/model/ModelMediaManager.tsx) и hero анкеты на мобиле.
  */
 export function CatalogModelCard({
   model,

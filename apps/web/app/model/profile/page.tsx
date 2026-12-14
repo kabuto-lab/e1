@@ -12,6 +12,7 @@ import Link from 'next/link';
 import { Check, AlertCircle, ChevronLeft, ChevronRight, Loader2, X, Plus, Mail, Phone, Send, MessageCircle, AtSign } from 'lucide-react';
 import { ModelProfile, ModelProgram } from '@/types/model';
 import { ModelProgramSelectorCard } from '@/components/ModelProgramSelectorCard';
+import { ModelMediaManager } from '@/components/model/ModelMediaManager';
 
 const LABEL = 'mc-label mb-1.5 block font-body text-[11px] font-medium uppercase tracking-wide';
 const INPUT = 'mc-input w-full rounded-lg px-3 py-2.5 font-body text-sm transition-colors';
@@ -40,6 +41,7 @@ const VERIFICATION_COLOR: Record<string, string> = {
 
 const STEPS = [
   { id: 'contacts', label: 'Контакты', title: 'Контакты для связи' },
+  { id: 'photos', label: 'Фото', title: 'Фото и видео' },
   { id: 'main', label: 'Основное', title: 'Основная информация и языки' },
   { id: 'params', label: 'Параметры', title: 'Параметры и город' },
   { id: 'rates', label: 'Расценки', title: 'Расценки' },
@@ -532,6 +534,21 @@ export default function ModelProfilePage() {
         ) : null}
 
         {step === 1 ? (
+          <Section title="Фото и видео">
+            <p className="mc-text-muted -mt-2 font-body text-xs leading-relaxed">
+              Загрузите фото и видео для анкеты — первое фото станет главным на карточке в каталоге (соотношение 3:4, как в каталоге). Можно загрузить сразу: в публичном каталоге материалы появятся после проверки модератором и верификации анкеты.
+            </p>
+            <ModelMediaManager compactHeader />
+            <Link
+              href="/model#verification"
+              className="mc-gold mc-hover-gold-text inline-flex items-center gap-1.5 font-body text-sm font-medium transition-colors"
+            >
+              Перейти к верификации личности (на главной кабинета) →
+            </Link>
+          </Section>
+        ) : null}
+
+        {step === 2 ? (
           <>
             <Section title="Основная информация">
               <div>
@@ -559,7 +576,7 @@ export default function ModelProfilePage() {
           </>
         ) : null}
 
-        {step === 2 ? (
+        {step === 3 ? (
           <Section title="Параметры и город">
             <div className="grid grid-cols-1 gap-4">
               <div>
@@ -646,7 +663,7 @@ export default function ModelProfilePage() {
           </Section>
         ) : null}
 
-        {step === 3 ? (
+        {step === 4 ? (
           <Section title="Расценки">
             <p className="mc-text-muted -mt-2 font-body text-xs leading-relaxed">
               Укажите стоимость часа и ночи в рублях — посетители увидят её в вашей анкете.
@@ -680,7 +697,7 @@ export default function ModelProfilePage() {
           </Section>
         ) : null}
 
-        {step === 4 ? (
+        {step === 5 ? (
           <>
             <Section title="Программы и услуги">
               <p className="mc-text-muted -mt-2 font-body text-xs leading-relaxed">
