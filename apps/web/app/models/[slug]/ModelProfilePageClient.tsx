@@ -707,7 +707,7 @@ export function ModelProfilePageClient({
       'pub-border-gold pub-tile pub-hover-gold flex h-[96px] flex-col items-center justify-center gap-2 rounded-2xl border-2 transition-colors';
 
     return (
-      <div className="grid max-w-[420px] grid-cols-2 gap-3">
+      <div className="grid w-full max-w-[420px] grid-cols-2 gap-3">
         <button
           type="button"
           onClick={handleMessageModel}
@@ -972,7 +972,7 @@ export function ModelProfilePageClient({
 
               <div className="pub-divider my-5 h-px" />
               {!isOwnProfile ? (
-                <div className="flex flex-col gap-3">
+                <div className="flex flex-col items-center gap-3">
                   {renderPhoneBlock()}
                   {renderMessengerTiles()}
                 </div>
@@ -1157,7 +1157,7 @@ export function ModelProfilePageClient({
           {/* Блок .bov2: мессенджеры, цена, режим работы */}
           <div className="flex flex-col gap-5 px-4 pt-6">
             {!isOwnProfile ? (
-              <div className="flex flex-col gap-3">
+              <div className="flex flex-col items-center gap-3">
                 {renderPhoneBlock()}
                 {renderMessengerTiles()}
               </div>

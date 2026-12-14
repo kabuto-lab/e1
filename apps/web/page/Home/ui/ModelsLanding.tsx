@@ -171,27 +171,9 @@ export function ModelsLanding({ initialModels, initialTotal, initialCity }: Mode
 
   return (
     <div className="pub-page">
-      <section className="relative pub-border border-b pb-6 pt-[calc(var(--site-header-height)+20px)] md:pb-7 md:pt-[calc(var(--site-header-height)+28px)]">
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,var(--pub-gold-soft),transparent_60%)]" />
-        <div className="relative mx-auto max-w-[1000px] px-4 md:px-8">
-          <div className="flex flex-col gap-4">
-            <div className="min-w-0">
-              <h1 className="pub-text font-display text-3xl font-bold leading-tight md:text-[36px]">
-                Модели{city ? <span className="pub-gold"> — {city}</span> : ''}
-              </h1>
-              <p className="pub-text-muted mt-2 font-body text-sm leading-relaxed">
-                {loading && models.length === 0
-                  ? 'Загружаем анкеты…'
-                  : total > 0
-                    ? `${total} ${pluralModels(total)}`
-                    : 'Выберите город в шапке или настройте фильтры, чтобы найти анкету.'}
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
+      <h1 className="sr-only">Модели{city ? ` — ${city}` : ''}</h1>
 
-      <section ref={gridRef} id="catalog" className="mx-auto max-w-[1000px] scroll-mt-28 px-4 py-6 md:px-8 md:py-8" aria-label="Анкеты моделей">
+      <section ref={gridRef} id="catalog" className="mx-auto max-w-[1000px] scroll-mt-28 px-4 pb-6 pt-[calc(var(--site-header-height)+20px)] md:px-8 md:pb-8 md:pt-[calc(var(--site-header-height)+28px)]" aria-label="Анкеты моделей">
         {activeFilterCount > 0 ? (
           <div className="mb-4 flex items-center">
             <button
@@ -303,6 +285,9 @@ export function ModelsLanding({ initialModels, initialTotal, initialCity }: Mode
   );
 }
 
+function pluralModelsRemoved() {}
+void pluralModelsRemoved;
+
 function CatalogPagination({
   page,
   totalPages,
@@ -369,12 +354,4 @@ function CatalogPagination({
       </button>
     </nav>
   );
-}
-
-function pluralModels(n: number): string {
-  const mod10 = n % 10;
-  const mod100 = n % 100;
-  if (mod10 === 1 && mod100 !== 11) return 'анкета';
-  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return 'анкеты';
-  return 'анкет';
 }
