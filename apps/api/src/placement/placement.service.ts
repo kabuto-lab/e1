@@ -42,6 +42,8 @@ export interface PlacementQuote {
 
 export interface PlacementOverview extends PlacementQuote {
   profileId: string;
+  verificationStatus: string;
+  isPublished: boolean;
   dayPriceKopecks: number;
   hourPriceKopecks: number;
   maxDaysPerPurchase: number;
@@ -111,6 +113,8 @@ export class PlacementService {
 
     return {
       profileId: profile.id,
+      verificationStatus: profile.verificationStatus ?? 'pending',
+      isPublished: profile.isPublished ?? false,
       kind: 'day',
       isPremium,
       unitPriceKopecks: this.unitPrice('day', isPremium),
@@ -168,6 +172,12 @@ export class PlacementService {
     return this.db.transaction(async (tx: any) => {
       const [profile] = await tx.select().from(modelProfiles).where(eq(modelProfiles.userId, userId)).for('update').limit(1);
       if (!profile) throw new NotFoundException('Анкета модели не найдена');
+      if (profile.verificationStatus !== 'verified') {
+        throw new BadRequestException('Сначала пройдите верификацию анкеты — платное размещение доступно только верифицированным моделям');
+      }
+      if (!profile.isPublished) {
+        throw new BadRequestException('Опубликуйте анкету перед покупкой размещения — иначе она не будет видна в каталоге');
+      }
 
       const requested = this.resolveRequestedSlots(selection, now);
       if (!requested.length) throw new BadRequestException('Все выбранные даты или часы уже прошли');

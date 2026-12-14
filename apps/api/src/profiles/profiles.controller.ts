@@ -17,9 +17,12 @@ import {
   HttpCode,
   HttpStatus,
   ParseUUIDPipe,
+  NotFoundException,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiResponse } from '@nestjs/swagger';
 import { ProfilesService } from './profiles.service';
+import { ModelsService } from '../models/models.service';
+import { toPublicModelProfile } from '../models/public-model.serializer';
 import { CreateProfileDto, UpdateProfileDto, PublishProfileDto } from './dto/create-profile.dto';
 import {
   GeneratePresignedUrlDto,
@@ -34,7 +37,10 @@ import { RolesGuard, Roles, Role } from '../auth/guards/roles.guard';
 @ApiBearerAuth()
 @Controller('profiles')
 export class ProfilesController {
-  constructor(private readonly profilesService: ProfilesService) {}
+  constructor(
+    private readonly profilesService: ProfilesService,
+    private readonly modelsService: ModelsService,
+  ) {}
 
   // ============================================
   // PROFILE CRUD
@@ -68,34 +74,40 @@ export class ProfilesController {
     return profile;
   }
 
-  /** До @Get(':id'), иначе часть стеков матчит «models» как :id и ломает медиа-лист. */
+  /** До @Get(':id'), иначе часть стеков матчит «models» как :id и ломает медиа-лист. Только владелец или staff (включая верификационные файлы). */
   @Get('models/:modelId/media')
-  @ApiOperation({ summary: 'Get profile media files' })
-  async getProfileMedia(@Param('modelId', ParseUUIDPipe) modelId: string) {
+  @UseGuards(JwtAuthGuard)
+  @ApiOperation({ summary: 'Get profile media files (owner or staff)' })
+  async getProfileMedia(@Param('modelId', ParseUUIDPipe) modelId: string, @Request() req: any) {
+    const role = req.user?.role;
+    if (role !== Role.ADMIN && role !== Role.MODERATOR) {
+      await this.profilesService.verifyOwnership(modelId, req.user?.userId, role);
+    }
     return this.profilesService.getProfileMedia(modelId);
   }
 
-  @Get(':id')
-  @ApiOperation({ summary: 'Get profile by ID' })
-  async getProfile(@Param('id', ParseUUIDPipe) id: string) {
-    const profile = await this.profilesService.findById(id);
-
+  @Get('slug/:slug')
+  @ApiOperation({ summary: 'Get public profile by slug (verified, published, active placement)' })
+  async getProfileBySlug(@Param('slug') slug: string) {
+    const profile = await this.modelsService.findBySlugPublic(slug);
     if (!profile) {
-      return { message: 'Profile not found', profile: null };
+      throw new NotFoundException('Model profile not found');
     }
-
-    return profile;
+    return toPublicModelProfile(profile);
   }
 
-  @Get('slug/:slug')
-  @ApiOperation({ summary: 'Get profile by slug (public)' })
-  async getProfileBySlug(@Param('slug') slug: string) {
-    const profile = await this.profilesService.findBySlug(slug);
-
-    if (!profile) {
-      return { message: 'Profile not found', profile: null };
+  @Get(':id')
+  @UseGuards(JwtAuthGuard)
+  @ApiOperation({ summary: 'Get profile by ID (owner or staff)' })
+  async getProfile(@Param('id', ParseUUIDPipe) id: string, @Request() req: any) {
+    const role = req.user?.role;
+    if (role !== Role.ADMIN && role !== Role.MODERATOR) {
+      await this.profilesService.verifyOwnership(id, req.user?.userId, role);
     }
-
+    const profile = await this.profilesService.findById(id);
+    if (!profile) {
+      throw new NotFoundException('Profile not found');
+    }
     return profile;
   }
 

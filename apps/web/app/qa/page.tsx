@@ -369,6 +369,8 @@ function QaRunnerClient() {
     const group = params.get('group') as QaGroupId | null;
     if (group && QA_GROUPS.some((g) => g.id === group)) setSelectedGroup(group);
     const timer = window.setTimeout(async () => {
+      // Прогрев same-origin прокси /api в dev-режиме Next.js перед первым шагом.
+      await fetch('/api/health', { cache: 'no-store' }).catch(() => {});
       const failed = (await runAllRef.current()) ?? 0;
       const all = Object.values(resultsRef.current);
       const summary: QaRunSummary = {

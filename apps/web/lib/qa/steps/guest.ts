@@ -116,11 +116,13 @@ export const guestSteps: QaStep[] = [
       ctx.assert(filtered.data.some((m: any) => m.id === profileId), 'Комбинированный фильтр не нашёл подготовленную анкету');
 
       const asc = await ctx.request('GET', '/models?orderBy=price&order=asc&limit=100');
+      ctx.expectStatus(asc, 200);
       const prices = asc.data.map((m: any) => (m.rateHourly == null ? null : Number(m.rateHourly)));
       const firstNull = prices.indexOf(null);
       const nonNull = prices.filter((p: number | null) => p !== null) as number[];
-      ctx.assert(firstNull === -1 || nonNull.every((p, i) => i === firstNull || p <= nonNull[i + 1]), 'Сортировка цена ↑: не по возрастанию или NULL не в конце');
+      ctx.assert(firstNull === -1 || nonNull.every((p, i) => i === nonNull.length - 1 || p <= nonNull[i + 1]), 'Сортировка цена ↑: не по возрастанию или NULL не в конце');
       const desc = await ctx.request('GET', '/models?orderBy=price&order=desc&limit=100');
+      ctx.expectStatus(desc, 200);
       const descPrices = desc.data.map((m: any) => (m.rateHourly == null ? null : Number(m.rateHourly))).filter((p: number | null) => p !== null) as number[];
       ctx.assert(descPrices.every((p, i) => i === 0 || descPrices[i - 1] >= p), 'Сортировка цена ↓: не по убыванию');
 

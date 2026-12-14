@@ -6,12 +6,20 @@ function makeDb(options: {
   balanceKopecks?: number;
   programPrices?: string[];
   existingStarts?: Date[];
+  verified?: boolean;
+  published?: boolean;
   onDebit?: (amount: number) => void;
   onInsertSlots?: (rows: unknown[]) => void;
 }) {
   const existing = options.existingStarts ?? [];
   let currentBalance = options.balanceKopecks ?? 0;
-  const profile = { id: 'profile-1', userId: 'user-1', slug: 'anna' };
+  const profile = {
+    id: 'profile-1',
+    userId: 'user-1',
+    slug: 'anna',
+    verificationStatus: options.verified === false ? 'pending' : 'verified',
+    isPublished: options.published !== false,
+  };
   const select = jest.fn((projection?: unknown) => {
     const chain: any = {
       from: (table: any) => {
@@ -116,5 +124,22 @@ describe('PlacementService', () => {
     const { service } = makeDb({ balanceKopecks: 100_000 });
     await expect(service.quote('user-1', { kind: 'day', dates: [] })).rejects.toBeInstanceOf(BadRequestException);
     await expect(service.quote('user-1', { kind: 'hour', hours: ['2020-01-01T10:00:00Z'] })).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('rejects purchase for unverified or unpublished profile (400, no debit)', async () => {
+    const debits: number[] = [];
+    const tomorrow = new Date(Date.now() + 48 * 3600_000).toISOString().slice(0, 10);
+    const unverified = makeDb({ balanceKopecks: 100_000, verified: false, onDebit: (a) => debits.push(a) });
+    await expect(unverified.service.purchase('user-1', { kind: 'day', dates: [tomorrow] })).rejects.toMatchObject({ status: 400 });
+    const unpublished = makeDb({ balanceKopecks: 100_000, published: false, onDebit: (a) => debits.push(a) });
+    await expect(unpublished.service.purchase('user-1', { kind: 'day', dates: [tomorrow] })).rejects.toMatchObject({ status: 400 });
+    expect(debits).toEqual([]);
+  });
+
+  it('exposes verificationStatus and isPublished in overview', async () => {
+    const { service } = makeDb({ balanceKopecks: 100_000 });
+    const overview = await service.getOverview('user-1');
+    expect(overview.verificationStatus).toBe('verified');
+    expect(overview.isPublished).toBe(true);
   });
 });

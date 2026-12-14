@@ -1,5 +1,5 @@
 import { Home } from '@/page/Home';
-import { serverFetchModelsWithTotal, serverFetchPreviewModels } from '@/lib/api-server';
+import { serverFetchMassageMode, serverFetchModelsWithTotal, serverFetchPreviewModels } from '@/lib/api-server';
 import { DEFAULT_CATALOG_CITY, normalizeCatalogCity } from '@/lib/cities';
 
 export default async function HomePage({
@@ -11,10 +11,11 @@ export default async function HomePage({
   const city = normalizeCatalogCity(params?.city) || DEFAULT_CATALOG_CITY;
   const query = `orderBy=rating&order=desc&limit=20&city=${encodeURIComponent(city)}`;
 
+  const massageMode = await serverFetchMassageMode();
   const [catalog, fallbackPreview] = await Promise.all([
     serverFetchModelsWithTotal(query),
-    // Для массажного режима сохраняем прежний источник превью мастеров/моделей.
-    serverFetchPreviewModels(),
+    // Превью мастеров нужно только в массажном режиме — в основном режиме не делаем лишний запрос.
+    massageMode.enabled ? serverFetchPreviewModels() : Promise.resolve([]),
   ]);
 
   return (

@@ -63,10 +63,29 @@ export default function ModelWalletPage() {
     const payment = params.get('payment');
     if (payment === 'success') {
       setNotice('Оплата прошла. Баланс обновится автоматически после подтверждения банка (обычно до минуты).');
-      window.setTimeout(() => void load(), 2000);
+      const startedBalance = wallet?.balanceKopecks;
+      let stopped = false;
+      const timer = window.setInterval(async () => {
+        try {
+          const data = await api.getMyWallet();
+          if (stopped) return;
+          setWallet(data);
+          if (startedBalance === undefined || data.balanceKopecks !== startedBalance) {
+            window.clearInterval(timer);
+            setNotice('Баланс пополнен — зачисление подтверждено банком.');
+          }
+        } catch { /* повторим на следующем тике */ }
+      }, 4000);
+      const stopTimer = window.setTimeout(() => window.clearInterval(timer), 60_000);
+      return () => {
+        stopped = true;
+        window.clearInterval(timer);
+        window.clearTimeout(stopTimer);
+      };
     } else if (payment === 'fail') {
       setNotice('Оплата не завершена — деньги не списаны. Можно попробовать ещё раз.');
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [load]);
 
   const handleTopup = async () => {

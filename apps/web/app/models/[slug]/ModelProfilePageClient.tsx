@@ -156,6 +156,7 @@ export function ModelProfilePageClient({
   const [revealedPhone, setRevealedPhone] = useState<string | null>(null);
   const [phoneRequested, setPhoneRequested] = useState(false);
   const [phoneLoading, setPhoneLoading] = useState(false);
+  const [phoneError, setPhoneError] = useState<string | null>(null);
   const [phoneCopied, setPhoneCopied] = useState(false);
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState(0);
@@ -251,13 +252,22 @@ export function ModelProfilePageClient({
     router.push(`${base}?with=${profile.userId}`);
   }, [authUser, profile, router]);
 
-  /** Показать телефон по клику (как на референсе) — без привязки к брони. */
+  /** Показать телефон по клику (отдельный rate-limited эндпоинт /phone). При ошибке/429 даём повторить. */
   const handleRevealPhone = useCallback(async () => {
     if (!profile?.id || phoneLoading || phoneRequested) return;
     setPhoneLoading(true);
+    setPhoneError(null);
     try {
       const res = await fetch(apiUrl(`/models/${encodeURIComponent(slug)}/phone`));
-      const data = res.ok ? ((await res.json()) as { phone?: string | null }) : null;
+      if (res.status === 429) {
+        setPhoneError('Слишком много запросов — подождите минуту и попробуйте ещё раз.');
+        return;
+      }
+      if (!res.ok) {
+        setPhoneError('Не удалось загрузить телефон — попробуйте ещё раз.');
+        return;
+      }
+      const data = (await res.json()) as { phone?: string | null };
       const phone = typeof data?.phone === 'string' && data.phone.trim() ? data.phone.trim() : null;
       setRevealedPhone(phone);
       setPhoneRequested(true);
@@ -266,7 +276,7 @@ export function ModelProfilePageClient({
         ymGoal('phone_reveal', { modelId: profile.id });
       }
     } catch {
-      setPhoneRequested(true);
+      setPhoneError('Нет соединения — попробуйте ещё раз.');
     } finally {
       setPhoneLoading(false);
     }
@@ -642,15 +652,18 @@ export function ModelProfilePageClient({
     if (isOwnProfile) return null;
     if (!phoneRequested) {
       return (
-        <button
-          type="button"
-          onClick={handleRevealPhone}
-          disabled={phoneLoading}
-          className="pub-btn-secondary h-[50px] w-full max-w-[420px] !rounded-2xl !text-[16px]"
-        >
-          <Phone className="h-5 w-5" strokeWidth={2} aria-hidden />
-          {phoneLoading ? 'Загрузка…' : 'Показать телефон'}
-        </button>
+        <div className="w-full max-w-[420px]">
+          <button
+            type="button"
+            onClick={handleRevealPhone}
+            disabled={phoneLoading}
+            className="pub-btn-secondary h-[50px] w-full !rounded-2xl !text-[16px]"
+          >
+            <Phone className="h-5 w-5" strokeWidth={2} aria-hidden />
+            {phoneLoading ? 'Загрузка…' : 'Показать телефон'}
+          </button>
+          {phoneError ? <p className="mt-1.5 font-body text-xs text-amber-500">{phoneError}</p> : null}
+        </div>
       );
     }
     if (!revealedPhone) {

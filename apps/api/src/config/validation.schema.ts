@@ -134,6 +134,11 @@ export const envSchema = z.object({
     .string()
     .default('100'),
 
+  /** true = отключить rate-limit в dev/CI (в production всегда игнорируется). */
+  RATE_LIMIT_DISABLED: z
+    .enum(['true', 'false'])
+    .default('false'),
+
   // ============================================
   // 152-ФЗ COMPLIANCE (Russian data protection)
   // ============================================

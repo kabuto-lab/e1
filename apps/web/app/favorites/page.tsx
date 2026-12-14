@@ -13,7 +13,9 @@ import {
   FAVORITES_CHANGED_EVENT,
   clearFavoriteModels,
   getFavoriteModels,
+  notifyFavoritesChanged,
   removeFavoriteModel,
+  removeSyncedFavoriteModels,
 } from '@/lib/client-favorites';
 import { formatPrice } from '@/lib/format-price';
 import { publicMediaUrl } from '@/lib/public-media-url';
@@ -52,17 +54,17 @@ export default function FavoritesPage() {
         // Переносим лайки, поставленные гостем до входа, в серверное избранное клиента.
         const local = getFavoriteModels();
         if (local.length > 0) {
-          let syncedAny = false;
+          const syncedSlugs: string[] = [];
           for (const fav of local) {
             try {
               const modelId = fav.modelId ?? (await fetchPublicModelBrief(fav.slug))?.id;
-              if (modelId) {
-                await api.addServerFavorite(modelId);
-                syncedAny = true;
-              }
-            } catch { /* пропускаем недоступные анкеты */ }
+              if (!modelId) continue;
+              await api.addServerFavorite(modelId);
+              syncedSlugs.push(fav.slug);
+            } catch { /* при сбое сети оставляем анкету в localStorage для повторной синхронизации */ }
           }
-          if (syncedAny || local.length > 0) clearFavoriteModels();
+          if (syncedSlugs.length === local.length) clearFavoriteModels();
+          else if (syncedSlugs.length > 0) removeSyncedFavoriteModels(syncedSlugs);
         }
         const server = await api.getServerFavorites();
         setItems(server.map((m) => ({
@@ -113,6 +115,7 @@ export default function FavoritesPage() {
       setItems((cur) => cur.filter((x) => x.key !== item.key));
       try {
         await api.removeServerFavorite(item.modelId);
+        notifyFavoritesChanged();
       } catch {
         setItems(prev);
       }

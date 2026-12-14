@@ -78,8 +78,12 @@ export default function ModelBoostsPage() {
   const priceKopecks = overview?.priceGrid[tier]?.[hours] ?? 0;
   const balanceKopecks = overview?.balanceKopecks ?? 0;
   const placementActive = Boolean(overview?.placementActive);
+  const remainingPlacementHours = overview?.placementEndsAt
+    ? Math.max(0, Math.floor((new Date(overview.placementEndsAt).getTime() - Date.now()) / 3_600_000))
+    : 0;
+  const exceedsPlacement = placementActive && hours > remainingPlacementHours;
   const enoughBalance = balanceKopecks >= priceKopecks;
-  const canBuy = placementActive && enoughBalance && priceKopecks > 0 && !buying;
+  const canBuy = placementActive && !exceedsPlacement && enoughBalance && priceKopecks > 0 && !buying;
 
   const handleBuy = async () => {
     if (!canBuy) return;
@@ -216,13 +220,16 @@ export default function ModelBoostsPage() {
           {DURATIONS.map((h) => {
             const active = hours === h;
             const p = overview?.priceGrid[tier]?.[h] ?? 0;
+            const tooLong = placementActive && h > remainingPlacementHours;
             return (
               <button
                 key={h}
                 type="button"
                 onClick={() => setHours(h)}
+                disabled={tooLong}
                 aria-pressed={active}
-                className={`flex flex-col items-center rounded-xl border px-3 py-3 transition-all ${
+                title={tooLong ? 'Сначала продлите размещение на весь срок пакета' : undefined}
+                className={`flex flex-col items-center rounded-xl border px-3 py-3 transition-all disabled:cursor-not-allowed disabled:opacity-40 ${
                   active
                     ? 'border-[#d4af37] bg-[#d4af37]/10 mc-gold shadow-[0_0_0_1px_#d4af37]'
                     : 'mc-border mc-pill mc-text-2 hover:mc-border-strong'
@@ -255,6 +262,15 @@ export default function ModelBoostsPage() {
             Оплатить с баланса
           </button>
         </div>
+        {exceedsPlacement ? (
+          <p className="mt-3 font-body text-xs mc-warn">
+            Пакет на {hours} ч длиннее оплаченного показа (осталось ~{remainingPlacementHours} ч).{' '}
+            <Link href="/model/placement" className="font-semibold mc-gold underline underline-offset-4">
+              Продлите размещение
+            </Link>{' '}
+            или выберите пакет покороче.
+          </p>
+        ) : null}
         {placementActive && !enoughBalance ? (
           <p className="mt-3 font-body text-xs mc-warn">
             Недостаточно средств: на балансе {formatRubles(balanceKopecks)} ₽.{' '}

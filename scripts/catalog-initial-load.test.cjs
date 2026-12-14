@@ -57,7 +57,11 @@ test('successful SSR keeps the API pagination total', async () => {
 test('SSR failure passes no initialModels so the existing mount effect fetches automatically', async () => {
   const { default: page } = load('app/page.tsx', {
     '@/page/Home': { Home: () => null },
-    '@/lib/api-server': { serverFetchModelsWithTotal: async () => null, serverFetchPreviewModels: async () => [] },
+    '@/lib/api-server': {
+      serverFetchModelsWithTotal: async () => null,
+      serverFetchPreviewModels: async () => [],
+      serverFetchMassageMode: async () => ({ enabled: false, catalogMode: 'open', siteName: 'My Muse', landingMode: 'main' }),
+    },
   });
   const element = await page({ searchParams: Promise.resolve({}) });
   assert.equal(element.props.initialModels, undefined);
@@ -67,7 +71,11 @@ test('SSR failure passes no initialModels so the existing mount effect fetches a
 test('successful empty SSR is not converted into an unavailable request', async () => {
   const { default: page } = load('app/page.tsx', {
     '@/page/Home': { Home: () => null },
-    '@/lib/api-server': { serverFetchModelsWithTotal: async () => ({ items: [], total: 0 }), serverFetchPreviewModels: async () => [] },
+    '@/lib/api-server': {
+      serverFetchModelsWithTotal: async () => ({ items: [], total: 0 }),
+      serverFetchPreviewModels: async () => [],
+      serverFetchMassageMode: async () => ({ enabled: false, catalogMode: 'open', siteName: 'My Muse', landingMode: 'main' }),
+    },
   });
   const element = await page({ searchParams: Promise.resolve({ city: 'Сочи' }) });
   assert.equal(element.props.initialModels.length, 0);

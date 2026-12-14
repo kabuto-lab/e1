@@ -30,7 +30,10 @@ export function useFavoriteCount(): number | null {
 
   useEffect(() => {
     void refresh();
-    const onLocal = () => setCount(getFavoriteModels().length);
+    const onLocal = () => {
+      if (isClient) void refresh();
+      else setCount(getFavoriteModels().length);
+    };
     const onStorage = (e: StorageEvent) => {
       if (!e.key || e.key.startsWith('lovnge_') || e.key.startsWith('sb-')) void refresh();
     };
@@ -42,7 +45,7 @@ export function useFavoriteCount(): number | null {
       window.removeEventListener('storage', onStorage);
       window.removeEventListener('focus', refresh);
     };
-  }, [refresh]);
+  }, [refresh, isClient]);
 
   return count;
 }

@@ -37,8 +37,8 @@ export async function qaRequest<T = any>(
     if (res.status !== 429 || attempt === maxAttempts) break;
     const retryAfterSec = Number(res.headers.get('retry-after'));
     const waitMs = Number.isFinite(retryAfterSec) && retryAfterSec > 0
-      ? Math.min(retryAfterSec * 1000, 5000)
-      : attempt * 800;
+      ? Math.min(retryAfterSec * 1000 + 200, 65_000)
+      : attempt * 2000;
     opts.onRetry?.(`HTTP 429 на ${method} ${path} — повтор через ${waitMs} мс (${attempt}/${maxAttempts - 1})`);
     await new Promise((r) => setTimeout(r, waitMs));
   }

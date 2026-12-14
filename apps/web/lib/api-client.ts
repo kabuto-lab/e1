@@ -673,12 +673,9 @@ export const api = {
     return handleResponse<Profile>(response);
   },
 
-  /**
-   * Список медиа модели. Эндпоинт без JWT — используем fetch, чтобы превью в админке
-   * не пропадало из‑за истёкшего токена (раньше authFetch на 401 уводил на /login).
-   */
+  /** Список медиа модели (владелец или staff, JWT). */
   async getProfileMedia(modelId: string): Promise<any[]> {
-    const response = await fetch(apiUrl(`/profiles/models/${modelId}/media`));
+    const response = await authFetch(apiUrl(`/profiles/models/${modelId}/media`));
     if (!response.ok) {
       const err = await response.json().catch(() => ({}));
       const msg = (err as ApiError)?.message || `HTTP ${response.status}`;
@@ -1557,6 +1554,8 @@ export interface PlacementQuote {
 
 export interface PlacementOverview extends PlacementQuote {
   profileId: string;
+  verificationStatus: string;
+  isPublished: boolean;
   dayPriceKopecks: number;
   hourPriceKopecks: number;
   maxDaysPerPurchase: number;

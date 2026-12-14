@@ -24,11 +24,18 @@ describe('computePlacementCoverageEnd', () => {
 function makeDb(options: {
   balanceKopecks?: number;
   slots?: Array<{ startsAt: Date; endsAt: Date }>;
+  verified?: boolean;
+  published?: boolean;
   onDebit?: (amount: number) => void;
   onInsertBoost?: (row: any) => void;
 }) {
   let balance = options.balanceKopecks ?? 0;
-  const profile = { id: 'profile-1', userId: 'user-1' };
+  const profile = {
+    id: 'profile-1',
+    userId: 'user-1',
+    verificationStatus: options.verified === false ? 'pending' : 'verified',
+    isPublished: options.published !== false,
+  };
   const select = jest.fn(() => {
     const chain: any = {
       from: (table: any) => {
@@ -103,15 +110,28 @@ describe('BoostsService', () => {
     expect(Object.keys(BOOST_PRICES_KOPECKS)).toEqual(['catalog', 'home']);
   });
 
-  it('clamps boost end to the end of paid placement window', async () => {
+  it('rejects boost longer than remaining paid placement (400, no debit); allows shorter package', async () => {
     const now = Date.now();
-    const slots = [{ startsAt: new Date(now - HOUR_MS), endsAt: new Date(now + 2 * HOUR_MS) }];
-    const { service } = makeDb({ balanceKopecks: 100_000, slots });
+    const slots = [{ startsAt: new Date(now - HOUR_MS), endsAt: new Date(now + 4 * HOUR_MS) }];
+    const debits: number[] = [];
+    const { service } = makeDb({ balanceKopecks: 100_000, slots, onDebit: (a) => debits.push(a) });
 
-    const result = await service.purchase('user-1', { tier: 'home', hours: 6 });
-    expect(result.boost.priceKopecks).toBe(88_000);
-    expect(result.clampedToPlacement).toBe(true);
-    expect(new Date(result.boost.endsAt).getTime()).toBeLessThanOrEqual(now + 2 * HOUR_MS + 1000);
+    await expect(service.purchase('user-1', { tier: 'home', hours: 6 })).rejects.toMatchObject({ status: 400 });
+    expect(debits).toEqual([]);
+
+    const ok = await service.purchase('user-1', { tier: 'catalog', hours: 3 });
+    expect(ok.boost.priceKopecks).toBe(30_000);
+    expect(ok.clampedToPlacement).toBe(false);
+    expect(debits).toEqual([30_000]);
+  });
+
+  it('rejects unverified or unpublished profile (400, no debit)', async () => {
+    const debits: number[] = [];
+    const unverified = makeDb({ balanceKopecks: 100_000, slots: activeSlot(), verified: false, onDebit: (a) => debits.push(a) });
+    await expect(unverified.service.purchase('user-1', { tier: 'catalog', hours: 3 })).rejects.toMatchObject({ status: 400 });
+    const unpublished = makeDb({ balanceKopecks: 100_000, slots: activeSlot(), published: false, onDebit: (a) => debits.push(a) });
+    await expect(unpublished.service.purchase('user-1', { tier: 'catalog', hours: 3 })).rejects.toMatchObject({ status: 400 });
+    expect(debits).toEqual([]);
   });
 
   it('propagates 402 on insufficient balance and rejects invalid tier/hours with 400', async () => {

@@ -195,6 +195,22 @@ export default function ModelPlacementPage() {
         </div>
       ) : null}
 
+      {overview && (overview.verificationStatus !== 'verified' || !overview.isPublished) ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border mc-warn-badge px-4 py-3 font-body text-sm mc-warn">
+          <span>
+            {overview.verificationStatus !== 'verified'
+              ? 'Платное размещение доступно после верификации анкеты. Пополнить баланс можно уже сейчас.'
+              : 'Перед покупкой размещения опубликуйте анкету в разделе «Профиль», чтобы она появилась в каталоге.'}
+          </span>
+          <Link
+            href={overview.verificationStatus !== 'verified' ? '/model#verification' : '/model/profile'}
+            className="font-semibold underline underline-offset-4"
+          >
+            {overview.verificationStatus !== 'verified' ? 'Пройти верификацию →' : 'Открыть профиль →'}
+          </Link>
+        </div>
+      ) : null}
+
       {/* Текущий статус показа */}
       <section className={`rounded-2xl border p-4 sm:p-5 ${overview?.isActiveNow ? 'border-emerald-400/25 bg-emerald-400/[0.05]' : 'border-amber-300/20 bg-amber-300/[0.03]'}`}>
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -353,7 +369,7 @@ export default function ModelPlacementPage() {
           <button
             type="button"
             onClick={() => void handleBuy()}
-            disabled={!newSelection.length || !enoughBalance || buying}
+            disabled={!overview || overview.verificationStatus !== 'verified' || !overview.isPublished || !newSelection.length || !enoughBalance || buying}
             className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#d4af37] to-[#b8941f] px-6 py-3 font-body text-sm font-semibold text-black transition-all hover:shadow-lg disabled:opacity-50"
           >
             {buying ? <Loader2 className="h-4 w-4 animate-spin" /> : null}

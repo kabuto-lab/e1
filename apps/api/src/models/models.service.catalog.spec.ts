@@ -67,7 +67,36 @@ describe('Catalog filters — controller parsing and service SQL', () => {
     expect(modelsService.getCatalog).toHaveBeenCalledWith(expected);
     expect(modelsService.countCatalog).toHaveBeenCalledWith(expected);
     expect(res.setHeader).toHaveBeenCalledWith('X-Total-Count', '1');
-    expect(result).toEqual([{ id: 'm1', media: [], activeBoostTier: null }]);
+    expect(result).toEqual([expect.objectContaining({ id: 'm1', media: [], activeBoostTier: null })]);
+  });
+
+  it('catalog serializer never leaks phone, email, verification video or internal commission fields', async () => {
+    const modelsService = {
+      getCatalog: jest.fn().mockResolvedValue([{
+        id: 'm1',
+        userId: 'u1',
+        displayName: 'Анна',
+        slug: 'anna',
+        contactPhone: '+79001234567',
+        contactEmail: 'secret@example.com',
+        videoVerificationUrl: 'https://cdn/verif.mp4',
+        managerCommissionRate: '0.100',
+        platformCommissionRate: '0.050',
+        operatorUserId: 'op-1',
+        contactTelegram: '@anna',
+      }]),
+      countCatalog: jest.fn().mockResolvedValue(1),
+    };
+    const mediaService = { getPublicMediaForModels: jest.fn().mockResolvedValue({}) };
+    const boostsService = { getActiveTiers: jest.fn().mockResolvedValue({}) };
+    const controller = new ModelsController(modelsService as any, mediaService as any, {} as any, {} as any, boostsService as any);
+    const res = { setHeader: jest.fn() };
+
+    const [item] = await controller.getCatalog({}, res as any);
+    expect(item).toMatchObject({ id: 'm1', displayName: 'Анна', contactTelegram: '@anna' });
+    for (const forbidden of ['contactPhone', 'contactEmail', 'videoVerificationUrl', 'managerCommissionRate', 'platformCommissionRate', 'operatorUserId']) {
+      expect(item).not.toHaveProperty(forbidden);
+    }
   });
 
   it('controller ignores negative/non-numeric filter bounds and caps limit', async () => {

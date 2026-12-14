@@ -34,7 +34,8 @@ export interface TbankNotification {
   [key: string]: unknown;
 }
 
-const FAILED_TBANK_STATUSES = new Set(['REJECTED', 'CANCELED', 'DEADLINE_EXPIRED', 'REFUNDED', 'PARTIAL_REFUNDED']);
+const FAILED_TBANK_STATUSES = new Set(['REJECTED', 'CANCELED', 'DEADLINE_EXPIRED']);
+const REFUND_TBANK_STATUSES = new Set(['REFUNDED', 'PARTIAL_REFUNDED']);
 
 export function formatRubles(kopecks: number): string {
   return Math.round(kopecks / 100).toLocaleString('ru-RU');
@@ -189,6 +190,15 @@ export class WalletService {
     const paymentId = body.PaymentId != null ? String(body.PaymentId) : '';
     if (body.Success === true && body.Status === 'CONFIRMED') {
       await this.confirmTopup(topup.id, paymentId);
+    } else if (body.Status && REFUND_TBANK_STATUSES.has(body.Status)) {
+      if (topup.status === 'pending') {
+        await this.db
+          .update(walletTopups)
+          .set({ status: 'failed', tbankPaymentId: paymentId || topup.tbankPaymentId, updatedAt: new Date() })
+          .where(eq(walletTopups.id, topup.id));
+      } else if (topup.status === 'succeeded') {
+        await this.reverseConfirmedTopup(topup.id, paymentId);
+      }
     } else if (body.Status && FAILED_TBANK_STATUSES.has(body.Status) && topup.status === 'pending') {
       await this.db
         .update(walletTopups)
@@ -296,6 +306,47 @@ export class WalletService {
           updatedAt: new Date(),
         })
         .where(eq(walletTopups.id, topup.id));
+    });
+  }
+
+  /**
+   * Идемпотентный возврат уже зачисленного пополнения (REFUNDED в T-Bank):
+   * списывает сумму + бонус (не ниже нуля, если часть уже потрачена) и закрывает заявку.
+   */
+  private async reverseConfirmedTopup(topupId: string, paymentId: string): Promise<void> {
+    await this.db.transaction(async (tx: any) => {
+      const [topup] = await tx.select().from(walletTopups).where(eq(walletTopups.id, topupId)).for('update');
+      if (!topup || topup.status !== 'succeeded') return;
+
+      const [account] = await tx.select().from(walletAccounts).where(eq(walletAccounts.userId, topup.userId)).for('update');
+      const total = topup.amountKopecks + topup.bonusKopecks;
+      const current = account?.balanceKopecks ?? 0;
+      const reversal = Math.min(current, total);
+      const balanceAfter = current - reversal;
+
+      if (account) {
+        await tx
+          .update(walletAccounts)
+          .set({ balanceKopecks: balanceAfter, updatedAt: new Date() })
+          .where(eq(walletAccounts.userId, topup.userId));
+      }
+      await tx.insert(walletTransactions).values({
+        userId: topup.userId,
+        type: 'adjustment',
+        amountKopecks: -reversal,
+        balanceAfterKopecks: balanceAfter,
+        topupId: topup.id,
+        idempotencyKey: `refund:${topup.id}`,
+        description:
+          `Возврат пополнения ${formatRubles(topup.amountKopecks)} ₽` +
+          (topup.bonusKopecks > 0 ? ` и бонуса ${formatRubles(topup.bonusKopecks)} ₽` : '') +
+          (reversal < total ? ` (списано ${formatRubles(reversal)} ₽ — часть уже использована)` : ''),
+      });
+      await tx
+        .update(walletTopups)
+        .set({ status: 'refunded', tbankPaymentId: paymentId || topup.tbankPaymentId, updatedAt: new Date() })
+        .where(eq(walletTopups.id, topup.id));
+      this.logger.warn(`Reversed succeeded topup ${topup.orderId}: -${reversal} kopecks (expected ${total})`);
     });
   }
 }

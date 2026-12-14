@@ -12,12 +12,12 @@ export const negativeSteps: QaStep[] = [
     title: 'Двойной клик / параллельные запросы: размещение и пополнение не дублируются',
     expected: 'Два параллельных purchase одного дня списывают деньги один раз; повторный simulate-topup не зачисляет дважды.',
     async run(ctx) {
-      const session = await ensureModelA(ctx);
+      const { session } = await ensurePublishedModelA(ctx);
       const bal = await topupWallet(ctx, session.accessToken, 100_000);
       const overview = await ctx.request('GET', '/model/placement', { token: session.accessToken });
       ctx.expectStatus(overview, 200);
       const dayPrice = overview.data.dayPriceKopecks as number;
-      const tomorrow = mskDateString(1);
+      const tomorrow = mskDateString(5); // дата, которую не покупали предыдущие шаги (M-07 берёт +1 день)
       const [r1, r2] = await Promise.all([
         ctx.request('POST', '/model/placement/purchase', { token: session.accessToken, body: { kind: 'day', dates: [tomorrow] } }),
         ctx.request('POST', '/model/placement/purchase', { token: session.accessToken, body: { kind: 'day', dates: [tomorrow] } }),

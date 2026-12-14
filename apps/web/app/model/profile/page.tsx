@@ -225,6 +225,7 @@ export default function ModelProfilePage() {
     setError(null);
     try {
       const a = data.physicalAttributes ?? {};
+      // Мастер владеет набором поддерживаемых параметров и нормализует physicalAttributes целиком.
       const attrs: Record<string, any> = {};
       if (a.age && Number(a.age) > 0) attrs.age = Number(a.age);
       if (a.height && Number(a.height) > 0) attrs.height = Number(a.height);
@@ -446,7 +447,22 @@ export default function ModelProfilePage() {
         </div>
       )}
 
-      <form id="model-profile-wizard" onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+      <form
+        id="model-profile-wizard"
+        onSubmit={handleSubmit(onSubmit, (errors) => {
+          const first = Object.keys(errors)[0];
+          const targetStep =
+            first === 'displayName' || first === 'biography' ? 2
+            : first === 'physicalAttributes' ? 3
+            : first === 'rateHourly' || first === 'rateOvernight' ? 4
+            : 0;
+          setStep(targetStep);
+          const msg = (errors as Record<string, { message?: string } | undefined>)[first]?.message;
+          setError(msg ? `Проверьте поля на шаге «${STEPS[targetStep].label}»: ${msg}` : 'Проверьте заполнение полей мастера — есть ошибки валидации');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        })}
+        className="space-y-5"
+      >
         {step === 0 ? (
           <Section title="Контакты для связи">
             <p className="mc-text-muted -mt-2 font-body text-xs leading-relaxed">

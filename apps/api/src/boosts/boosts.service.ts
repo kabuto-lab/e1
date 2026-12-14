@@ -129,7 +129,8 @@ export class BoostsService {
   }
 
   /**
-   * Покупка пакета продвижения: только при активном размещении, обрезка по концу оплаченного окна.
+   * Покупка пакета продвижения: только для верифицированной опубликованной анкеты
+   * и только если пакет целиком помещается в оплаченное непрерывное окно показа.
    * Блокировка строки анкеты сериализует параллельные покупки размещения и бустов одной модели.
    */
   async purchase(userId: string, selection: BoostPurchaseSelection): Promise<BoostPurchaseResult> {
@@ -142,6 +143,9 @@ export class BoostsService {
 
     return this.db.transaction(async (tx: any) => {
       const profile = await this.requireProfile(userId, tx, true);
+      if (profile.verificationStatus !== 'verified' || !profile.isPublished) {
+        throw new BadRequestException('Продвижение доступно только для верифицированной и опубликованной анкеты');
+      }
       const slots = await this.getFuturePlacementSlots(profile.id, now, tx);
       const coverageEnd = computePlacementCoverageEnd(slots, now);
       if (!coverageEnd) {
@@ -149,15 +153,14 @@ export class BoostsService {
       }
 
       const desiredEndMs = now.getTime() + selection.hours * HOUR_MS;
-      const endsAt = new Date(Math.min(desiredEndMs, coverageEnd.getTime()));
-      if (endsAt.getTime() <= now.getTime()) {
-        throw new BadRequestException('Оплаченное размещение уже завершено — продлите показ перед покупкой продвижения');
+      if (desiredEndMs > coverageEnd.getTime()) {
+        throw new BadRequestException(
+          'Выбранный пакет длиннее оплаченного периода показа — сначала продлите размещение на весь срок буста',
+        );
       }
-
-      const clampedToPlacement = endsAt.getTime() < desiredEndMs;
-      const description =
-        `Продвижение «${BOOST_TIER_LABELS[selection.tier]}» на ${selection.hours} ч — ${priceKopecks / 100} ₽` +
-        (clampedToPlacement ? ' (обрезано по концу размещения)' : '');
+      const endsAt = new Date(desiredEndMs);
+      const clampedToPlacement = false;
+      const description = `Продвижение «${BOOST_TIER_LABELS[selection.tier]}» на ${selection.hours} ч — ${priceKopecks / 100} ₽`;
 
       await this.walletService.debit({
         tx,

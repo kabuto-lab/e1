@@ -369,10 +369,17 @@ export default function ChatPanel({ currentUserId, mc = false }: IProps) {
     };
 
     if (socketRef.current?.connected) {
+      // Таймаут ack: если соединение оборвётся до ответа сервера, вернём текст и разблокируем кнопку.
+      const ackTimeout = window.setTimeout(() => {
+        setSending(false);
+        setInput((cur) => (cur ? cur : text));
+        setSendWarning('Нет ответа сервера — сообщение не подтверждено, попробуйте ещё раз');
+      }, 10_000);
       socketRef.current.emit(
         'send_message',
         { conversationId: activeConvId, content: text },
         async (response: { ok?: boolean; error?: string }) => {
+          window.clearTimeout(ackTimeout);
           if (response?.error) {
             setSendWarning(response.error);
             setInput((cur) => (cur ? cur : text));

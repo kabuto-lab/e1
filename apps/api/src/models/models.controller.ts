@@ -16,11 +16,12 @@ import { BotSecretGuard } from '../auth/guards/bot-secret.guard';
 import { TelegramRelayService } from '../telegram-relay/telegram-relay.service';
 import { EmployeesService } from '../employees/employees.service';
 import { BoostsService } from '../boosts/boosts.service';
+import { toPublicMediaFile, toPublicModelProfile, type PublicModelProfile } from './public-model.serializer';
 import type { BoostTier, ModelProfile, ModelProgram } from '@escort/db';
 
 type CatalogMedia = { id: string; url: string; fileType: 'photo' | 'video' };
-type CatalogModelProfile = ModelProfile & { media: CatalogMedia[]; activeBoostTier?: BoostTier | null };
-type ModelProfileWithPrograms = ModelProfile & { programs: ModelProgram[] };
+type CatalogModelProfile = PublicModelProfile & { media: CatalogMedia[]; activeBoostTier?: BoostTier | null };
+type ModelProfileWithPrograms = PublicModelProfile & { programs: ModelProgram[] };
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -139,18 +140,14 @@ export class ModelsController {
       withBoosts ? this.boostsService.getActiveTiers(ids) : Promise.resolve({} as Record<string, BoostTier>),
     ]);
     return profiles.map((p) => ({
-      ...p,
-      media: (mediaByModel[p.id] ?? []).map((f) => ({
-        id: f.id,
-        url: f.cdnUrl ?? '',
-        fileType: f.fileType as 'photo' | 'video',
-      })),
+      ...toPublicModelProfile(p),
+      media: (mediaByModel[p.id] ?? []).map(toPublicMediaFile),
       ...(withBoosts ? { activeBoostTier: boostTiers[p.id] ?? null } : {}),
     }));
   }
 
   private async withPrograms(profile: ModelProfile): Promise<ModelProfileWithPrograms> {
-    return { ...profile, programs: await this.modelsService.getProgramsForModel(profile.id) };
+    return { ...toPublicModelProfile(profile), programs: await this.modelsService.getProgramsForModel(profile.id) };
   }
 
   @Get('program-catalog')
@@ -312,16 +309,23 @@ export class ModelsController {
     return this.modelsService.getStats();
   }
 
-  /** Строго до @Get(':slug') — иначе Nest может неверно сопоставить сегмент `id`. */
+  /** Строго до @Get(':slug') — иначе Nest может неверно сопоставить сегмент `id`. Только владелец или staff (включает черновики). */
   @Get('id/:id')
-  @ApiOperation({ summary: 'Профиль модели по ID' })
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Профиль модели по ID (владелец или staff)' })
   @ApiResponse({ status: 404, description: 'Профиль не найден' })
-  async getById(@Param('id') id: string): Promise<ModelProfileWithPrograms> {
+  async getById(@Param('id') id: string, @Request() req: RequestWithUser) {
     const profile = await this.modelsService.findById(id);
     if (!profile) {
       throw new NotFoundException('Model profile not found');
     }
-    return this.withPrograms(profile);
+    const role = req.user!.role;
+    const isStaff = role === Role.ADMIN || role === Role.MODERATOR || (role === Role.MANAGER && profile.managerId === req.user!.userId);
+    if (!isStaff && profile.userId !== req.user!.userId) {
+      throw new ForbiddenException('Not your profile');
+    }
+    return { ...profile, programs: await this.modelsService.getProgramsForModel(profile.id) };
   }
 
   /** Строго до @Get(':slug') */
@@ -380,9 +384,7 @@ export class ModelsController {
       throw new NotFoundException('Model profile not found');
     }
     // Телефон и email не отдаём в открытом JSON анкеты — телефон запрашивается по клику (/phone).
-    const withPrograms = await this.withPrograms(profile);
-    const { contactPhone: _phone, contactEmail: _email, ...publicProfile } = withPrograms;
-    return publicProfile;
+    return this.withPrograms(profile);
   }
 
   @Post()

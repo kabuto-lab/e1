@@ -51,8 +51,8 @@ async function req(method, path, { token, body } = {}) {
   return { status: res.status, data, headers: res.headers };
 }
 
-function mskToday() {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Moscow', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+function mskToday(offsetDays = 0) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Moscow', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(Date.now() + offsetDays * 86_400_000));
 }
 
 async function main() {
@@ -94,7 +94,7 @@ async function main() {
     token: model,
     body: { kind: 'hour', hours: [new Date(Date.now() + 3600_000).toISOString()] },
   });
-  ok(placeNoMoney.status === 402, 'размещение без баланса → 402', `got ${placeNoMoney.status}`);
+  ok(placeNoMoney.status === 400, 'размещение без верификации → 400 (даже при нулевом балансе)', `got ${placeNoMoney.status}`);
 
   // 3. Wallet E1
   console.log('\n3. Кошелёк (E1)');
@@ -187,7 +187,7 @@ async function main() {
 
   const approveVideo = await req('PUT', `/profiles/media/${pubVideo.id}/approve`, { token: admin, body: {} });
   ok(approveVideo.status === 200, 'админ одобрил публичное видео', `got ${approveVideo.status}`);
-  await req('PUT', `/models/${profileId}/set-main-photo`, { token: model, body: { mainPhotoUrl: verPhoto.cdnUrl } });
+  await req('PUT', `/models/${profileId}/set-main-photo`, { token: model, body: { photoUrl: verPhoto.cdnUrl } });
 
   const verify = await req('PATCH', `/models/moderation/profiles/${profileId}/verification`, {
     token: admin,
@@ -202,17 +202,21 @@ async function main() {
   const hidden = await req('GET', `/models?city=${encodeURIComponent('Сочи')}&search=${encodeURIComponent(displayName)}`);
   ok(hidden.status === 200 && hidden.data.length === 0, 'без оплаченного размещения анкета скрыта из каталога');
 
-  // 5. Placement E2
+  // 5. Placement E2 (берём сегодня + завтра, чтобы 12-часовой буст гарантированно помещался в окно)
   console.log('\n5. Платное размещение (E2)');
   const today = mskToday();
+  const tomorrow = mskToday(1);
+  const tenDays = Array.from({ length: 10 }, (_, i) => mskToday(i));
+  const tooExpensive = await req('POST', '/model/placement/purchase', { token: model, body: { kind: 'day', dates: tenDays } });
+  ok(tooExpensive.status === 402, 'размещение на 10 суток (6 000 ₽) при балансе 5 500 ₽ → 402', `got ${tooExpensive.status}`);
   const quote = await req('POST', '/model/placement/quote', { token: model, body: { kind: 'day', dates: [today] } });
   ok(quote.data?.totalKopecks === 60_000 && quote.data?.newSlotsCount === 1, 'расчёт суток = 600 ₽', JSON.stringify(quote.data));
 
-  const buy = await req('POST', '/model/placement/purchase', { token: model, body: { kind: 'day', dates: [today] } });
-  ok(buy.data?.isActiveNow === true && buy.data?.balanceKopecks === 490_000, 'сутки куплены, списано 600 ₽ (остаток 4 900 ₽)', JSON.stringify({ bal: buy.data?.balanceKopecks }));
+  const buy = await req('POST', '/model/placement/purchase', { token: model, body: { kind: 'day', dates: [today, tomorrow] } });
+  ok(buy.data?.isActiveNow === true && buy.data?.balanceKopecks === 430_000, '2 суток куплены, списано 1 200 ₽ (остаток 4 300 ₽)', JSON.stringify({ bal: buy.data?.balanceKopecks }));
 
   const rebuy = await req('POST', '/model/placement/purchase', { token: model, body: { kind: 'day', dates: [today] } });
-  ok(rebuy.data?.balanceKopecks === 490_000, 'повторная покупка того же дня бесплатна (идемпотентность)');
+  ok(rebuy.data?.balanceKopecks === 430_000, 'повторная покупка того же дня бесплатна (идемпотентность)');
 
   const visible = await req('GET', `/models?city=${encodeURIComponent('Сочи')}&search=${encodeURIComponent(displayName)}`);
   ok(visible.data?.length === 1 && visible.data[0].activeBoostTier === null, 'после оплаты анкета видна в каталоге, activeBoostTier = null');
@@ -237,8 +241,8 @@ async function main() {
   ok(badTier.status === 400, 'неверный tier → 400', `got ${badTier.status}`);
 
   const b1 = await req('POST', '/model/boosts/purchase', { token: model, body: { tier: 'catalog', hours: 3 } });
-  ok((b1.status === 200 || b1.status === 201) && b1.data?.boost?.priceKopecks === 30_000 && b1.data?.overview?.balanceKopecks === 460_000,
-    'буст «Частные» 3 ч = 300 ₽ (остаток 4 600 ₽)', `got ${b1.status}: ${JSON.stringify(b1.data)}`);
+  ok((b1.status === 200 || b1.status === 201) && b1.data?.boost?.priceKopecks === 30_000 && b1.data?.overview?.balanceKopecks === 400_000,
+    'буст «Частные» 3 ч = 300 ₽ (остаток 4 000 ₽)', `got ${b1.status}: ${JSON.stringify(b1.data)}`);
 
   const afterCatalogBoost = await q('');
   ok(afterCatalogBoost.data?.[0]?.activeBoostTier === 'catalog', 'в каталоге activeBoostTier = catalog');
@@ -250,8 +254,8 @@ async function main() {
     'продвигаемая анкета стоит выше непродвигаемых в дефолтной выдаче', `idx=${boostedIdx}, firstPlain=${firstUnboostedIdx}`);
 
   const b2 = await req('POST', '/model/boosts/purchase', { token: model, body: { tier: 'home', hours: 12 } });
-  ok(b2.data?.boost?.priceKopecks === 130_000 && b2.data?.overview?.balanceKopecks === 330_000,
-    'буст «Главная + частные» 12 ч = 1 300 ₽ (остаток 3 300 ₽)', `got ${b2.status}`);
+  ok(b2.data?.boost?.priceKopecks === 130_000 && b2.data?.overview?.balanceKopecks === 270_000,
+    'буст «Главная + частные» 12 ч = 1 300 ₽ (остаток 2 700 ₽)', `got ${b2.status}`);
 
   const promoted = await req('GET', `/models/promoted?city=${encodeURIComponent('Сочи')}`);
   ok(promoted.status === 200 && promoted.data.some((m) => m.id === profileId && m.activeBoostTier === 'home'),
@@ -259,7 +263,7 @@ async function main() {
 
   const wallet = await req('GET', '/model/wallet', { token: model });
   const types = (wallet.data?.transactions ?? []).map((t) => `${t.type}:${t.amountKopecks}`);
-  ok(types.includes('topup:500000') && types.includes('bonus:50000') && types.includes('placement_charge:-60000')
+  ok(types.includes('topup:500000') && types.includes('bonus:50000') && types.includes('placement_charge:-120000')
     && types.includes('boost_charge:-30000') && types.includes('boost_charge:-130000'),
     'журнал баланса содержит все 5 операций', types.join(', '));
 

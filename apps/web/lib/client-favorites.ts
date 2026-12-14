@@ -87,3 +87,15 @@ export function toggleFavoriteModel(slug: string, displayName: string, modelId?:
 export function clearFavoriteModels() {
   writeAll([]);
 }
+
+/** Удаляет только успешно перенесённые на сервер анкеты (при сбое сети остальные остаются локально). */
+export function removeSyncedFavoriteModels(slugs: string[]) {
+  const synced = new Set(slugs.map((s) => s.trim().toLowerCase()));
+  writeAll(readAll().filter((x) => !synced.has(x.slug.toLowerCase())));
+}
+
+/** Уведомляет шапку и карточки об изменении серверного избранного (без перезагрузки страницы). */
+export function notifyFavoritesChanged() {
+  if (typeof window === 'undefined') return;
+  window.dispatchEvent(new CustomEvent(FAVORITES_CHANGED_EVENT));
+}

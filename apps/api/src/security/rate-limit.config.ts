@@ -90,7 +90,11 @@ export const RateLimitPresets = {
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => {
         const ttl = configService.get<number>('RATE_LIMIT_TTL', 60) * 1000;
-        const limit = configService.get<number>('RATE_LIMIT_MAX', 100);
+        // RATE_LIMIT_DISABLED=true отключает троттлинг только вне production (dev/CI E2E).
+        // В production флаг полностью игнорируется — лимиты защиты всегда активны.
+        const disabled = configService.get<string>('NODE_ENV') !== 'production'
+          && configService.get<string>('RATE_LIMIT_DISABLED') === 'true';
+        const limit = disabled ? 1_000_000 : configService.get<number>('RATE_LIMIT_MAX', 100);
 
         return {
           throttlers: [

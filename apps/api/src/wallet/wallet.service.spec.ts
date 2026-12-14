@@ -221,6 +221,29 @@ describe('WalletService', () => {
     expect(state.wallet_transactions).toHaveLength(2);
   });
 
+  it('reverses a CONFIRMED topup on REFUNDED notification idempotently without going negative', async () => {
+    jest.spyOn(global, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => ({ Success: true, PaymentURL: 'https://pay.tbank.ru/pay/555', PaymentId: 555 }),
+    } as Response);
+    const { service, state } = makeService({ TBANK_PASSWORD: PASSWORD, TBANK_TERMINAL_KEY: 'term1', WALLET_SIMULATION_ENABLED: 'true' });
+    const created = await service.createTopup(USER_ID, 100000); // +50 ₽ бонус = 105 000
+    const topup = state.wallet_topups.find((t) => t.id === created.topupId);
+    await service.handleTbankNotification(signedNotification(topup.orderId, { Amount: 100000 }));
+    expect(state.wallet_accounts[0].balanceKopecks).toBe(105000);
+
+    // Модель успела потратить 20 000 — возврат спишет остаток до нуля, не уводя баланс в минус.
+    state.wallet_accounts[0].balanceKopecks = 60000;
+    await expect(service.handleTbankNotification(signedNotification(topup.orderId, { Status: 'REFUNDED', Amount: 100000 }))).resolves.toBe('OK');
+    expect(topup.status).toBe('refunded');
+    expect(state.wallet_accounts[0].balanceKopecks).toBe(0);
+    expect(state.wallet_transactions.at(-1)).toMatchObject({ type: 'adjustment', amountKopecks: -60000 });
+
+    // Повторный REFUNDED не создаёт вторую корректировку
+    await service.handleTbankNotification(signedNotification(topup.orderId, { Status: 'REFUNDED', Amount: 100000 }));
+    expect(state.wallet_transactions.filter((t) => t.type === 'adjustment')).toHaveLength(1);
+  });
+
   it('marks REJECTED notifications as failed without crediting balance', async () => {
     jest.spyOn(global, 'fetch').mockResolvedValue({
       ok: true,

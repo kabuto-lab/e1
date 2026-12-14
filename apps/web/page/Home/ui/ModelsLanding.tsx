@@ -147,7 +147,7 @@ export function ModelsLanding({ initialModels, initialTotal, initialCity }: Mode
       return;
     }
     let cancelled = false;
-    api.getPromotedModels(city || undefined, 4)
+    api.getPromotedModels(city || undefined, 3)
       .then((items) => { if (!cancelled) setPromoted(items as unknown as CatalogCardModel[]); })
       .catch(() => { if (!cancelled) setPromoted([]); });
     return () => { cancelled = true; };

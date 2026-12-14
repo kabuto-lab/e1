@@ -3,9 +3,23 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Heart } from 'lucide-react';
 import { useAuth } from '@/components/AuthProvider';
-import { isFavoriteSlug, toggleFavoriteModel } from '@/lib/client-favorites';
+import { isFavoriteSlug, notifyFavoritesChanged, toggleFavoriteModel } from '@/lib/client-favorites';
 import { api } from '@/lib/api-client';
 import { ymGoal } from '@/lib/metrika';
+
+type ServerFav = { modelId: string };
+let sharedServerFavorites: Promise<ServerFav[]> | null = null;
+
+/** Один запрос избранного на каталог вместо N+1 на каждой карточке. */
+function fetchSharedServerFavorites(): Promise<ServerFav[]> {
+  if (!sharedServerFavorites) {
+    sharedServerFavorites = api.getServerFavorites().catch((err) => {
+      sharedServerFavorites = null;
+      throw err;
+    });
+  }
+  return sharedServerFavorites;
+}
 
 interface IProps {
   slug: string;
@@ -35,7 +49,7 @@ export function ModelFavoriteButton({
       return;
     }
     let cancelled = false;
-    api.getServerFavorites()
+    fetchSharedServerFavorites()
       .then((list) => {
         if (!cancelled) setOn(list.some((f) => f.modelId === modelId));
       })
@@ -59,6 +73,8 @@ export function ModelFavoriteButton({
         } else {
           await api.removeServerFavorite(modelId);
         }
+        sharedServerFavorites = null;
+        notifyFavoritesChanged();
       } catch {
         setOn(!next);
       } finally {

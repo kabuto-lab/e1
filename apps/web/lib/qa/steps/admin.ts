@@ -93,7 +93,10 @@ export const adminSteps: QaStep[] = [
       });
       ctx.expectStatus(setMain, 200);
 
-      const media = await ctx.request('GET', `/profiles/models/${profileId}/media`);
+      const anonMedia = await ctx.request('GET', `/profiles/models/${profileId}/media`);
+      ctx.expectStatus(anonMedia, 401);
+      const media = await ctx.request('GET', `/profiles/models/${profileId}/media`, { token: session.accessToken });
+      ctx.expectStatus(media, 200);
       const rejected = (media.data as any[]).find((m) => m.id === bad.id);
       ctx.assert(rejected && (rejected.isApproved === false || rejected.moderationStatus === 'rejected' || rejected.status === 'rejected'), 'Отклонённое фото не помечено отклонённым');
       const videoFilter = await ctx.request('GET', '/models?hasVideoOnly=true&search=' + encodeURIComponent('QA Модель А ' + ctx.state.runId));

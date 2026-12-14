@@ -4,8 +4,8 @@
 
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { Inject } from '@nestjs/common';
-import { eq, desc, inArray } from 'drizzle-orm';
-import { mediaFiles, type MediaFile, type NewMediaFile } from '@escort/db';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { mediaFiles, modelPlacementSlots, modelProfiles, type MediaFile, type NewMediaFile } from '@escort/db';
 
 @Injectable()
 export class MediaService {
@@ -62,15 +62,29 @@ export class MediaService {
    * Получить публичные фото и видео модели (одобренные и видимые)
    */
   async getModelPhotos(modelId: string): Promise<MediaFile[]> {
+    // Не раскрываем медиа черновиков, неверифицированных и неоплаченных анкет.
+    const [visible] = await this.db
+      .select({ id: modelProfiles.id })
+      .from(modelProfiles)
+      .where(and(
+        eq(modelProfiles.id, modelId),
+        eq(modelProfiles.isPublished, true),
+        eq(modelProfiles.verificationStatus, 'verified'),
+        sql`EXISTS (SELECT 1 FROM ${modelPlacementSlots} WHERE ${modelPlacementSlots.modelProfileId} = ${modelProfiles.id} AND ${modelPlacementSlots.startsAt} <= now() AND ${modelPlacementSlots.endsAt} > now())`,
+      ))
+      .limit(1);
+    if (!visible) return [];
+
     const files = await this.db.select().from(mediaFiles)
-      .where(eq(mediaFiles.modelId, modelId))
+      .where(and(
+        eq(mediaFiles.modelId, modelId),
+        eq(mediaFiles.moderationStatus, 'approved'),
+        sql`${mediaFiles.isPublicVisible} IS NOT FALSE`,
+        sql`(${mediaFiles.albumCategory} IS NULL OR ${mediaFiles.albumCategory} NOT IN ('verified', 'verification_video'))`,
+      ))
       .orderBy(mediaFiles.sortOrder, desc(mediaFiles.createdAt));
 
-    return files.filter((f: MediaFile) =>
-      (f.fileType === 'photo' || f.fileType === 'video') &&
-      f.moderationStatus === 'approved' &&
-      f.isPublicVisible !== false,
-    );
+    return (files as MediaFile[]).filter((f) => f.fileType === 'photo' || f.fileType === 'video');
   }
 
   /**
@@ -81,7 +95,10 @@ export class MediaService {
     if (modelIds.length === 0) return {};
 
     const files = await this.db.select().from(mediaFiles)
-      .where(inArray(mediaFiles.modelId, modelIds))
+      .where(and(
+        inArray(mediaFiles.modelId, modelIds),
+        sql`(${mediaFiles.albumCategory} IS NULL OR ${mediaFiles.albumCategory} NOT IN ('verified', 'verification_video'))`,
+      ))
       .orderBy(mediaFiles.sortOrder, desc(mediaFiles.createdAt));
 
     const byModel: Record<string, MediaFile[]> = {};

@@ -47,7 +47,11 @@ export function useCatalogCity(options?: {
     const initial = fromUrl || readStoredCatalogCity() || defaultCity;
     setCityState(initial);
     if (initial) storeCatalogCity(initial);
-    if (syncUrl) writeCityToUrl(initial, 'replace');
+    if (syncUrl) {
+      writeCityToUrl(initial, 'replace');
+      // Синхронизируем селектор города в шапке с начальным городом каталога (SSR/localStorage).
+      broadcastCatalogCity(initial);
+    }
 
     const onCustom = (e: Event) => {
       setCityState(normalizeCatalogCity((e as CustomEvent<string>).detail));

@@ -53,7 +53,10 @@ export class MediaController {
   constructor(private readonly mediaService: MediaService) {}
 
   @Get('stats')
-  @ApiOperation({ summary: 'Статистика медиа' })
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN, Role.MANAGER, Role.MODERATOR)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Статистика медиа (staff)' })
   async getStats() {
     return this.mediaService.getStats();
   }

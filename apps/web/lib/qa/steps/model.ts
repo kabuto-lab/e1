@@ -27,6 +27,7 @@ export const modelSteps: QaStep[] = [
 
       const profileId = ctx.state.modelAProfileId!;
       const incomplete = await ctx.request('GET', `/models?search=${encodeURIComponent(`qa_mod_a_${ctx.state.runId}`)}`);
+      ctx.expectStatus(incomplete, 200);
       ctx.assert(incomplete.data.length === 0, 'Незаполненная анкета видна в каталоге');
 
       // Публикация без параметров/программ — проверяем серверную валидацию или отсутствие в выдаче
@@ -122,6 +123,19 @@ export const modelSteps: QaStep[] = [
       });
       ctx.expectStatus(updB, 200);
 
+      // Гейт: без верификации размещение не продаётся (400)
+      const unverifiedBuy = await ctx.request('POST', '/model/placement/purchase', {
+        token: session.accessToken, body: { kind: 'hour', hours: [nextHourIso(2)] },
+      });
+      ctx.expectStatus(unverifiedBuy, 400);
+
+      await uploadFixtureMedia(ctx, session.accessToken, profileId, 'verified');
+      await uploadFixtureMedia(ctx, session.accessToken, profileId, 'verification_video');
+      const verB = await ctx.request('PATCH', `/models/moderation/profiles/${profileId}/verification`, {
+        token: admin.accessToken, body: { verificationStatus: 'verified' },
+      });
+      ctx.expectStatus(verB, 200);
+
       const noMoney = await ctx.request('POST', '/model/placement/purchase', {
         token: session.accessToken, body: { kind: 'hour', hours: [nextHourIso(2)] },
       });
@@ -162,7 +176,8 @@ export const modelSteps: QaStep[] = [
       ctx.assert(ov.data.isPremium === true, 'Анкета не определена как Премиум');
       ctx.assert(ov.data.hourPriceKopecks === 4_000 && ov.data.dayPriceKopecks === 60_000, 'Тарифы Премиум не ×2');
       const pub = await ctx.request('GET', `/models/${slug}`);
-      const prem = await ctx.request('GET', `/models?premiumOnly=true&search=${encodeURIComponent('QA Модель А')}`);
+      const prem = await ctx.request('GET', `/models?premiumOnly=true&search=${encodeURIComponent('QA Модель А ' + ctx.state.runId)}`);
+      ctx.expectStatus(prem, 200);
       ctx.assert(prem.data.some((m: any) => m.id === pub.data.id), 'Премиум-анкета не найдена фильтром premiumOnly');
     },
   },
@@ -203,19 +218,28 @@ export const modelSteps: QaStep[] = [
   {
     id: 'M-07',
     group: 'model',
-    title: 'Продвижение: все 6 тарифов, обрезка по окну, 400 без размещения, 402 при нехватке',
-    expected: 'Тарифы 300/440/770 и 600/880/1300 ₽; буст длиннее окна обрезается (clampedToPlacement=true); приоритет в выдаче.',
+    title: 'Продвижение: все 6 тарифов, запрет пакета длиннее окна, 400 без размещения, 402 при нехватке',
+    expected: 'Тарифы 300/440/770 и 600/880/1300 ₽; буст длиннее окна отклоняется (400), помещающийся — активируется; приоритет в выдаче.',
     async run(ctx) {
       const { session, profileId } = await ensurePublishedModelA(ctx);
       const grid = await ctx.request('GET', '/model/boosts', { token: session.accessToken });
       ctx.assert(grid.data.priceGrid.catalog['3'] === 30_000 && grid.data.priceGrid.catalog['12'] === 77_000, 'Сетка catalog неверна');
       ctx.assert(grid.data.priceGrid.home['3'] === 60_000 && grid.data.priceGrid.home['12'] === 130_000, 'Сетка home неверна');
 
+      // Если до конца оплаченного окна < 12 ч — докупаем завтрашние сутки, чтобы 12-часовой пакет помещался
+      if (grid.data.placementEndsAt && new Date(grid.data.placementEndsAt).getTime() - Date.now() < 12 * 3600_000) {
+        const extend = await ctx.request('POST', '/model/placement/purchase', {
+          token: session.accessToken, body: { kind: 'day', dates: [mskDateString(1)] },
+        });
+        ctx.expectStatus(extend, [200, 201]);
+      }
+
+      // Буст длиннее оставшегося окна → 400 без списания (проверяем на отдельной анкете ниже через fresh)
       const b1 = await ctx.request('POST', '/model/boosts/purchase', { token: session.accessToken, body: { tier: 'catalog', hours: 3 } });
       ctx.expectStatus(b1, [200, 201]);
       const b2 = await ctx.request('POST', '/model/boosts/purchase', { token: session.accessToken, body: { tier: 'home', hours: 12 } });
       ctx.expectStatus(b2, [200, 201]);
-      ctx.assert(b2.data.clampedToPlacement === true || b2.data.boost.endsAt, 'Нет признака обрезки/окончания буста');
+      ctx.assert(b2.data.boost.endsAt, 'Нет времени окончания буста');
 
       const promoted = await ctx.request('GET', `/models/promoted?city=${encodeURIComponent('Сочи')}`);
       ctx.assert(promoted.data.some((m: any) => m.id === profileId), 'Анкета не попала в promoted');
@@ -232,6 +256,14 @@ export const modelSteps: QaStep[] = [
         body: { login: `qa_poor_${ctx.state.runId}`.slice(0, 30), password: 'QaPass1234', role: 'model', contactMethod: 'max', contactValue: '@poor' },
       });
       const poorToken = poorReg.data.accessToken;
+      const poorMe = await ctx.request('GET', '/models/me', { token: poorToken });
+      await ctx.request('PUT', `/models/${poorMe.data.id}`, { token: poorToken, body: { displayName: `QA Poor ${ctx.state.runId}`, isPublished: true } });
+      await uploadFixtureMedia(ctx, poorToken, poorMe.data.id, 'verified');
+      await uploadFixtureMedia(ctx, poorToken, poorMe.data.id, 'verification_video');
+      const admin = await ensureAdmin(ctx);
+      await ctx.request('PATCH', `/models/moderation/profiles/${poorMe.data.id}/verification`, {
+        token: admin.accessToken, body: { verificationStatus: 'verified' },
+      });
       const bal = await topupWallet(ctx, poorToken, 100_000); // 1050 ₽
       const threeDays = [mskDateString(1), mskDateString(2), mskDateString(3)];
       const buy3 = await ctx.request('POST', '/model/placement/purchase', { token: poorToken, body: { kind: 'day', dates: threeDays } });
@@ -263,7 +295,8 @@ export const modelSteps: QaStep[] = [
       ctx.expectStatus(upd, 200);
       const pub = await ctx.request('GET', `/models/${slug}`);
       ctx.assert(String(pub.data.rateHourly) === '9500.00' || Number(pub.data.rateHourly) === 9500, 'Ставка не обновилась');
-      const byMetro = await ctx.request('GET', `/models?districtOrMetro=${encodeURIComponent('Мацеста')}&search=${encodeURIComponent('QA Модель А')}`);
+      const byMetro = await ctx.request('GET', `/models?districtOrMetro=${encodeURIComponent('Мацеста')}&search=${encodeURIComponent('QA Модель А ' + ctx.state.runId)}`);
+      ctx.expectStatus(byMetro, 200);
       ctx.assert(byMetro.data.length === 1, 'Новое метро не работает в фильтре');
       // Возвращаем Адлер для остальных шагов
       await ctx.request('PUT', `/models/${profileId}`, {

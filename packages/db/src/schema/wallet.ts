@@ -7,7 +7,7 @@ import { sql } from 'drizzle-orm';
 import { check, index, integer, pgTable, text, timestamp, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
 import { users } from './users';
 
-export type WalletTopupStatus = 'pending' | 'succeeded' | 'failed';
+export type WalletTopupStatus = 'pending' | 'succeeded' | 'failed' | 'refunded';
 export type WalletTransactionType = 'topup' | 'bonus' | 'placement_charge' | 'boost_charge' | 'adjustment';
 
 /** Текущий баланс пользователя (модели). Списания не уходят в минус (CHECK >= 0). */
