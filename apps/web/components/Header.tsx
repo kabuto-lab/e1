@@ -82,10 +82,12 @@ function DesktopNav({
 function BrandLogo() {
   return (
     <Link href="/" className="flex shrink-0 cursor-pointer items-center gap-2 md:gap-2.5" aria-label="My Muse — на главную">
-      <span className="pub-gold-soft pub-border-gold hidden h-9 w-9 shrink-0 items-center justify-center rounded-xl border min-[400px]:flex md:h-10 md:w-10">
+      <span className="pub-gold-soft pub-border-gold flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border md:h-10 md:w-10">
         <Sparkles className="pub-gold h-4.5 w-4.5 md:h-5 md:w-5" strokeWidth={1.8} aria-hidden />
       </span>
-      <Logo className="text-base uppercase leading-none tracking-[0.05em] min-[400px]:text-lg md:text-[20px]" />
+      <span className="hidden min-[420px]:inline md:inline">
+        <Logo className="text-base uppercase leading-none tracking-[0.05em] min-[420px]:text-lg md:text-[20px]" />
+      </span>
     </Link>
   );
 }
