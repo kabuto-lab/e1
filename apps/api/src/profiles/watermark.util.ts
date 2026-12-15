@@ -3,9 +3,9 @@
  * загружен в MinIO напрямую по presigned-ссылке (см. ProfilesService.confirmUpload,
  * единственная точка, где API вообще узнаёт о готовом файле).
  *
- * Позиция/размер подобраны на макете (согласовано с пользователем): полупрозрачный белый текст
- * в правом нижнем углу (слева внизу в каталоге расположены счётчики фото/видео и бейдж Premium),
- * лёгкая тёмная радиальная подложка для читаемости на любом по яркости фото.
+ * Позиция/размер (согласовано с пользователем): крупный полупрозрачный белый текст «My Muse»
+ * на правой вертикальной линии 2/3 ближе к центру кадра — не срезается кропом 3:4 в каталоге
+ * и не перекрывает лицо в центре, оставаясь хорошо заметным.
  * Все размеры — в долях от ширины/высоты самого фото, чтобы одинаково смотрелось
  * на разных разрешениях и пропорциях кадра.
  */
@@ -17,33 +17,28 @@ const WATERMARK_TEXT = 'My Muse';
 const MIN_FONT_SIZE = 16;
 
 export function buildWatermarkSvg(width: number, height: number): string {
-  // Крупнее и заметнее (~5.6% ширины), но без плашки на весь кадр.
-  const fontSize = Math.max(MIN_FONT_SIZE, Math.round(width * 0.056));
-  const scrimWidth = Math.round(width * 0.52);
-  const scrimHeight = Math.round(height * 0.26);
-  // Смещено от правого нижнего угла, чтобы не срезалось кропом 3:4 в каталоге.
-  const rightPad = Math.round(width * 0.07);
-  const bottomPad = Math.round(height * 0.1);
-
-  const textX = width - rightPad;
-  const textY = height - bottomPad;
-  const scrimX = width - scrimWidth;
-  const scrimY = height - scrimHeight;
+  const fontSize = Math.max(MIN_FONT_SIZE, Math.round(width * 0.09));
+  const textX = Math.round(width * 0.66);
+  const textY = Math.round(height * 0.5);
+  const scrimWidth = Math.round(width * 0.6);
+  const scrimHeight = Math.round(height * 0.4);
+  const scrimX = textX - Math.round(scrimWidth / 2);
+  const scrimY = textY - Math.round(scrimHeight / 2);
 
   return `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">
     <defs>
-      <radialGradient id="scrim" cx="88%" cy="88%" r="55%">
-        <stop offset="0%" stop-color="#000000" stop-opacity="0.38"/>
-        <stop offset="60%" stop-color="#000000" stop-opacity="0.14"/>
+      <radialGradient id="scrim" cx="66%" cy="50%" r="45%">
+        <stop offset="0%" stop-color="#000000" stop-opacity="0.22"/>
+        <stop offset="65%" stop-color="#000000" stop-opacity="0.08"/>
         <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
       </radialGradient>
     </defs>
     <rect x="${scrimX}" y="${scrimY}" width="${scrimWidth}" height="${scrimHeight}" fill="url(#scrim)"/>
-    <text x="${textX}" y="${textY}" text-anchor="end"
+    <text x="${textX}" y="${textY}" text-anchor="middle" dominant-baseline="middle"
           font-family="Arial, 'Segoe UI', sans-serif" font-weight="700"
-          font-size="${fontSize}" letter-spacing="0.8"
-          fill="#ffffff" fill-opacity="0.72"
-          stroke="#000000" stroke-opacity="0.32" stroke-width="1.2" paint-order="stroke">${WATERMARK_TEXT}</text>
+          font-size="${fontSize}" letter-spacing="1.2"
+          fill="#ffffff" fill-opacity="0.35"
+          stroke="#000000" stroke-opacity="0.18" stroke-width="1.2" paint-order="stroke">${WATERMARK_TEXT}</text>
   </svg>`;
 }
 

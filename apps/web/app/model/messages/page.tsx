@@ -10,8 +10,8 @@ export default function ModelMessagesPage() {
 
   return (
     <div className="space-y-4">
-      <h1 className="font-display text-2xl font-bold mc-text">Сообщения</h1>
-      <ChatPanel currentUserId={user.id} mc />
+      <h1 className="font-display text-2xl font-bold mc-text">Поддержка</h1>
+      <ChatPanel currentUserId={user.id} mc adminOnly />
     </div>
   );
 }

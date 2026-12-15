@@ -41,7 +41,7 @@ export const Hero: FC<IProps> = ({ mode }) => {
                     сам начинается от верха окна. До 610px он занимает ровно один экран: кнопки
                     остаются выше сгиба, а следующая секция начинается за ним. Текст прижат
                     к нижнему краю: верх кадра остаётся фотографии. */}
-                <div className="relative flex min-h-[min(830px,100svh)] items-center overflow-hidden max-[610px]:min-h-[100svh] max-[610px]:items-end">
+                <div className="relative flex min-h-[min(830px,100svh)] items-center overflow-hidden md:aspect-[16/8.5] md:min-h-[480px] md:max-h-[780px] max-[610px]:min-h-[100svh] max-[610px]:items-end">
                     <Image
                         src={MAIN_HERO_IMAGE}
                         alt="Модель My Muse"

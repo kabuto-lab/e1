@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect, useRef, useMemo } from 'react';
+import { useState, useEffect, useRef, useMemo, Suspense } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { createProfileSchema, type CreateProfileInput } from '@/lib/validations';
@@ -13,6 +14,7 @@ import { Check, AlertCircle, ChevronLeft, ChevronRight, Loader2, X, Plus, Mail, 
 import { ModelProfile } from '@/types/model';
 import { ModelMediaManager } from '@/components/model/ModelMediaManager';
 import { ModelProgramsEditor, type ModelProgramsEditorController } from '@/components/model/ModelProgramsEditor';
+import { ModelVerificationCard } from '@/components/model/ModelVerificationCard';
 import { buildEditorPrograms, buildSyncPayload, createCustomProgram, type EditorProgram } from '@/lib/model-programs-editor';
 
 const LABEL = 'mc-label mb-1.5 block font-body text-[11px] font-medium uppercase tracking-wide';
@@ -47,6 +49,7 @@ const STEPS = [
   { id: 'params', label: 'Параметры', title: 'Параметры и город' },
   { id: 'rates', label: 'Расценки', title: 'Расценки' },
   { id: 'programs', label: 'Программы', title: 'Программы и услуги' },
+  { id: 'verification', label: 'Верификация', title: 'Верификация личности' },
 ] as const;
 
 type ContactField = 'contactPhone' | 'contactEmail' | 'contactTelegram' | 'contactWhatsapp' | 'contactMax';
@@ -146,11 +149,25 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 export default function ModelProfilePage() {
+  return (
+    <Suspense fallback={<div className="mc-text-muted font-body text-sm">Загрузка…</div>}>
+      <ModelProfileWizard />
+    </Suspense>
+  );
+}
+
+function ModelProfileWizard() {
+  const searchParams = useSearchParams();
   const [profile, setProfile] = useState<ModelProfile | null>(null);
   const [login, setLogin] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [step, setStep] = useState(0);
+  useEffect(() => {
+    if (searchParams.get('step') === 'verification') {
+      setStep(STEPS.length - 1);
+    }
+  }, [searchParams]);
   const [error, setError] = useState<string | null>(null);
   const [languages, setLanguages] = useState<string[]>([]);
   const [languagesDirty, setLanguagesDirty] = useState(false);
@@ -411,13 +428,14 @@ export default function ModelProfilePage() {
           <p className="mc-text-muted mt-1 font-body text-sm">Заполняйте профиль по шагам — кнопка «Сохранить» всегда сверху справа.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Link
-            href="/model#verification"
+          <button
+            type="button"
+            onClick={() => setStep(STEPS.length - 1)}
             title="Перейти к верификации анкеты"
             className={`rounded-full border px-3 py-1 font-body text-xs font-medium transition-opacity hover:opacity-80 ${VERIFICATION_COLOR[profile.verificationStatus] ?? VERIFICATION_COLOR.pending}`}
           >
             {VERIFICATION_LABEL[profile.verificationStatus] ?? profile.verificationStatus} →
-          </Link>
+          </button>
           <span className={`rounded-full border px-3 py-1 font-body text-xs font-medium ${profile.isPublished ? 'mc-ok-badge' : 'mc-border mc-pill mc-text-muted'}`}>
             {profile.isPublished ? 'Опубликована' : 'Черновик'}
           </span>
@@ -584,12 +602,22 @@ export default function ModelProfilePage() {
               Загрузите фото и видео для анкеты — первое фото станет главным на карточке в каталоге (соотношение 3:4, как в каталоге). Можно загрузить сразу: в публичном каталоге материалы появятся после проверки модератором и верификации анкеты.
             </p>
             <ModelMediaManager compactHeader />
-            <Link
-              href="/model#verification"
+            <button
+              type="button"
+              onClick={() => setStep(STEPS.length - 1)}
               className="mc-gold mc-hover-gold-text inline-flex items-center gap-1.5 font-body text-sm font-medium transition-colors"
             >
-              Перейти к верификации личности (на главной кабинета) →
-            </Link>
+              Перейти к верификации личности (последний шаг анкеты) →
+            </button>
+          </Section>
+        ) : null}
+
+        {step === STEPS.length - 1 ? (
+          <Section title="Верификация личности">
+            <p className="mc-text-muted -mt-2 font-body text-xs leading-relaxed">
+              Последний шаг заполнения анкеты: подтвердите личность фото с листом «My Muse» и коротким видео с жестом. Без верификации размещение и продвижение недоступны.
+            </p>
+            <ModelVerificationCard profile={profile} />
           </Section>
         ) : null}
 

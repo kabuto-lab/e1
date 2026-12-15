@@ -231,13 +231,22 @@ export const smokeSteps: QaStep[] = [
       await ctx.click(buyBtn);
       await waitFor(() => doc.body.textContent?.includes('Продвижение «Главная + частные» на 3 ч активно') ?? false, { timeoutMs: 15_000, label: 'подтверждение активации буста' });
 
-      ctx.action('Проверяем анкету в блоке «Топ анкеты» на главной и отсутствие дубля в «Все анкеты»');
+      ctx.action('Проверяем блок «Топ анкеты» на главной, FIFO-порядок и отсутствие дубля в «Все анкеты»');
+      const boostsState = await ctx.request('GET', '/model/boosts', { token: session.accessToken });
+      ctx.assert((boostsState.data?.activeBoosts ?? []).some((b: { tier: string }) => b.tier === 'home'),
+        'Активный home-буст не найден в /model/boosts после покупки');
+      const promotedApi = await ctx.request('GET', `/models/promoted?city=${encodeURIComponent('Сочи')}`);
+
       const homeDoc = await ctx.navigate('/?city=' + encodeURIComponent('Сочи'));
       const promotedSection = await waitFor(() => homeDoc.querySelector('section[aria-label="Топ анкеты"]'), { timeoutMs: 15_000, label: 'блок «Топ анкеты»' });
-      await waitFor(() => promotedSection.querySelector(`a[href="/models/${slug}"]`), { label: 'продвигаемая анкета в блоке' });
-      await ctx.sleep(600);
+      const expectedVisible = (promotedApi.data ?? []).slice(0, 24);
+      for (const m of expectedVisible) {
+        await waitFor(() => promotedSection.querySelector(`a[href="/models/${m.slug}"]`), { label: `анкета ${m.slug} в блоке «Топ анкеты» (FIFO)` });
+      }
+      await ctx.sleep(400);
       const allLinks = Array.from(homeDoc.querySelectorAll<HTMLAnchorElement>('[data-qa-catalog-grid] a[href^="/models/"]'));
-      const gridDup = allLinks.some((a) => a.getAttribute('href') === `/models/${slug}` && !promotedSection.contains(a));
+      const promotedSlugs = new Set((promotedApi.data ?? []).map((m: { slug: string }) => m.slug));
+      const gridDup = allLinks.some((a) => promotedSlugs.has((a.getAttribute('href') ?? '').replace('/models/', '')) && !promotedSection.contains(a));
       ctx.assert(!gridDup, 'Продвигаемая анкета дублируется в блоке «Все анкеты»');
     },
   },

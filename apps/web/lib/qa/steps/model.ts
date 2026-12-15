@@ -453,10 +453,10 @@ export const modelSteps: QaStep[] = [
       const vp = await uploadFixtureMedia(ctx, freshToken, me.data.id, 'verified');
       await uploadFixtureMedia(ctx, freshToken, me.data.id, 'verification_video');
 
-      ctx.action('Проверяем превью видео без кропа');
+      ctx.action('Проверяем превью видео без кропа (последний шаг анкеты)');
       ctx.setSession(fresh.data);
-      const freshDoc = await ctx.navigate('/model');
-      const video = await waitFor(() => freshDoc.querySelector<HTMLVideoElement>('#verification video, video'), { label: 'плеер верификационного видео' });
+      const freshDoc = await ctx.navigate('/model/profile?step=verification');
+      const video = await waitFor(() => freshDoc.querySelector<HTMLVideoElement>('[data-qa="model-verification-step"] video'), { label: 'плеер верификационного видео' });
       ctx.assert(ctx.frameWin().getComputedStyle(video).objectFit === 'contain', 'Вертикальное верификационное видео обрезается');
 
       ctx.action('Открываем фото в лайтбоксе');
@@ -502,17 +502,13 @@ export const modelSteps: QaStep[] = [
       ctx.assert(!/привязать telegram|привязка telegram-бота/i.test(doc.body.textContent ?? ''), 'В настройках осталась привязка ТГ-бота');
       ctx.assert(!doc.querySelector('[aria-label="Открыть «Поддержка»"]'), 'В кабинете модели осталась плавающая кнопка поддержки');
 
-      ctx.action('Открываем справку справа в «Сообщениях» без перехода на /contacts');
+      ctx.action('Открываем «Поддержку»: справка в начале диалога и только чат с администрацией');
       const msgDoc = await ctx.navigate('/model/messages');
-      const helpBtn = await waitFor(() => msgDoc.querySelector<HTMLButtonElement>('[data-qa-chat-help-open]'), { label: 'кнопка Помощь в сообщениях' });
-      await ctx.click(helpBtn);
-      const panel = await waitFor(() => msgDoc.querySelector<HTMLElement>('[data-qa-chat-help-panel]'), { label: 'панель справки справа' });
-      ctx.assert(!msgDoc.querySelector('input[type="email"]'), 'В панели справки не должно быть email-формы');
-      ctx.assert(msgDoc.location.pathname === '/model/messages', 'Кнопка «Помощь» не должна уводить со страницы сообщений');
-      const adminBtn = panel.querySelector<HTMLButtonElement>('[data-qa-chat-help-admin]');
-      if (!adminBtn) throw new QaAssertionError('Нет кнопки «Написать администрации» в справке');
-      await ctx.click(adminBtn);
-      await waitFor(() => !msgDoc.querySelector('[data-qa-chat-help-panel]'), { label: 'закрытие справки после перехода в диалог с администрацией' });
+      await waitFor(() => msgDoc.querySelector<HTMLElement>('[data-qa-chat-help-panel]'), { label: 'блок справки в начале диалога' });
+      await waitFor(() => msgDoc.querySelector('[data-qa-chat-header]')?.textContent?.includes('Админ') ?? false, { label: 'автооткрытие диалога с администрацией' });
+      ctx.assert(!msgDoc.querySelector('input[type="email"]'), 'В справке не должно быть email-формы');
+      ctx.assert(msgDoc.location.pathname === '/model/messages', 'Страница поддержки не должна уводить на /contacts');
+      ctx.assert(!Array.from(msgDoc.querySelectorAll('button')).some((b) => b.title === 'Новый диалог'), 'В режиме поддержки не должно быть создания произвольных диалогов');
     },
   },
   {
@@ -559,9 +555,9 @@ export const modelSteps: QaStep[] = [
     id: 'M-12',
     group: 'model',
     title: 'Мастер анкеты: шаг «Фото» вторым шагом и загрузка фото до верификации',
-    expected: 'В мастере 6 шагов (Контакты → Фото → …); на шаге 2 и в /model/photos непроверенная модель может загрузить фото через UI, но в каталоге анкета скрыта до верификации.',
+    expected: 'В мастере 7 шагов (Контакты → Фото → … → Верификация); на шаге 2 и в /model/photos непроверенная модель может загрузить фото через UI, но в каталоге анкета скрыта до верификации.',
     actions: [
-      'Открыть мастер анкеты и проверить порядок 6 вкладок',
+      'Открыть мастер анкеты и проверить порядок 7 вкладок (верификация — последняя)',
       'Перейти на шаг 2 «Фото» и проверить активную кнопку загрузки',
       'Загрузить фото через input[type=file] до верификации',
       'Проверить разблокировку /model/photos и скрытость из каталога',
@@ -580,16 +576,16 @@ export const modelSteps: QaStep[] = [
       await waitFor(() => doc.querySelector('button[aria-current="step"]'), { label: 'вкладки мастера анкеты' });
       const tabLabels = Array.from(doc.querySelectorAll('button[aria-current], .mc-card button'))
         .map((b) => (b.textContent ?? '').replace(/^\d+\s*/, '').trim())
-        .filter((t) => ['Контакты', 'Фото', 'Основное', 'Параметры', 'Расценки', 'Программы'].includes(t));
+        .filter((t) => ['Контакты', 'Фото', 'Основное', 'Параметры', 'Расценки', 'Программы', 'Верификация'].includes(t));
       ctx.assert(
-        JSON.stringify(tabLabels.slice(0, 6)) === JSON.stringify(['Контакты', 'Фото', 'Основное', 'Параметры', 'Расценки', 'Программы']),
+        JSON.stringify(tabLabels.slice(0, 7)) === JSON.stringify(['Контакты', 'Фото', 'Основное', 'Параметры', 'Расценки', 'Программы', 'Верификация']),
         `Неверный порядок шагов мастера: ${tabLabels.join(' → ')}`,
       );
 
       ctx.action('Переходим на шаг 2 «Фото»');
       const nextBtn = await waitFor(() => findButtonByText(doc, 'Далее'), { label: 'кнопка «Далее» на шаге 1' });
       await ctx.click(nextBtn);
-      await waitFor(() => doc.body.textContent?.includes('Шаг 2 из 6 · Фото и видео') ?? false, { label: 'шаг 2 «Фото и видео»' });
+      await waitFor(() => doc.body.textContent?.includes('Шаг 2 из 7 · Фото и видео') ?? false, { label: 'шаг 2 «Фото и видео»' });
       ctx.assert(!!doc.body.textContent?.includes('Фото и видео можно загрузить уже сейчас'), 'Нет информационного баннера о загрузке до верификации');
 
       const addPhotoBtn = await waitFor(

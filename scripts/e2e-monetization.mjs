@@ -310,9 +310,15 @@ async function main() {
   const catalogOverHome = await req('POST', '/model/boosts/purchase', { token: model, body: { tier: 'catalog', hours: 3 } });
   ok(catalogOverHome.status === 400, 'покупка catalog поверх активного home → 400', `got ${catalogOverHome.status}`);
 
+  const myBoosts = await req('GET', '/model/boosts', { token: model });
+  ok(myBoosts.data?.activeBoosts?.some((b) => b.tier === 'home'),
+    'в /model/boosts активен тариф home после покупки');
+
   const promoted = await req('GET', `/models/promoted?city=${encodeURIComponent('Сочи')}`);
-  ok(promoted.status === 200 && promoted.data.some((m) => m.id === profileId && m.activeBoostTier === 'home'),
-    'анкета появилась в GET /models/promoted с tier=home');
+  ok(promoted.status === 200 && (promoted.data.length < 24
+    ? promoted.data.some((m) => m.id === profileId && m.activeBoostTier === 'home')
+    : promoted.data.every((m) => m.activeBoostTier === 'home')),
+  'GET /models/promoted отдаёт FIFO-очередь home-бустов (в чистой базе новая анкета в списке)');
 
   const wallet = await req('GET', '/model/wallet', { token: model });
   const types = (wallet.data?.transactions ?? []).map((t) => `${t.type}:${t.amountKopecks}`);

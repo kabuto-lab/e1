@@ -10,9 +10,9 @@ test('profile wizard has Photos as step 2 right after Contacts and renders Model
   const stepsMatch = src.match(/const STEPS = \[([\s\S]*?)\] as const;/);
   assert.ok(stepsMatch, 'STEPS array not found in model profile wizard');
   const ids = [...stepsMatch[1].matchAll(/id:\s*'([^']+)'/g)].map((m) => m[1]);
-  assert.deepEqual(ids, ['contacts', 'photos', 'main', 'params', 'rates', 'programs']);
+  assert.deepEqual(ids, ['contacts', 'photos', 'main', 'params', 'rates', 'programs', 'verification']);
   assert.match(src, /\{step === 1 \?\s*\(\s*<Section title="Фото и видео">[\s\S]*?<ModelMediaManager compactHeader \/>/);
-  assert.match(src, /href="\/model#verification"/);
+  assert.match(src, /<ModelVerificationCard profile=\{profile\} \/>/);
 });
 
 test('ModelMediaManager allows photo and video upload before verification (informational banner only)', () => {

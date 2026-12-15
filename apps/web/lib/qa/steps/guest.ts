@@ -440,15 +440,13 @@ export const guestSteps: QaStep[] = [
   {
     id: 'G-11',
     group: 'guest',
-    title: 'Сообщения с сайта через UI: клиент → модель → ответ клиенту; модель → админ',
-    expected: 'Клиент пишет из анкеты («Чат на сайте»), модель видит и отвечает в /model/messages, клиент видит ответ; админ видит сообщение модели в /dashboard/messages.',
+    title: 'Поддержка модели через UI: справка в начале диалога и переписка только с администрацией',
+    expected: 'В /model/messages модель видит только диалог с администрацией и справку сверху; сообщения модель ↔ админ доходят в обе стороны.',
     actions: [
-      'Создать клиента через админку и открыть анкету модели',
-      'Клиент пишет модели через плитку «Чат на сайте»',
-      'Модель читает сообщение в /model/messages и отвечает',
-      'Клиент видит ответ модели в /cabinet/messages',
-      'Модель пишет через «Чат с администратором»',
-      'Админ отвечает модели через /dashboard/messages, модель видит ответ',
+      'Открыть /model/messages под моделью и проверить справку в начале диалога',
+      'Убедиться, что клиентские диалоги в «Поддержке» не отображаются',
+      'Написать администрации через UI и проверить сохранение',
+      'Ответить модели через /dashboard/messages и проверить ответ в /model/messages',
     ],
     async run(ctx) {
       ctx.action('Создаём клиента и открываем анкету');
@@ -475,26 +473,7 @@ export const guestSteps: QaStep[] = [
         await waitFor(() => doc.body.textContent?.includes(text) ?? false, { label: 'сообщение появилось в ленте' });
       };
 
-      const openConversationWith = async (namePart: string) => {
-        const doc = ctx.frameDoc();
-        for (let attempt = 0; attempt < 3; attempt++) {
-          const already = doc.querySelector('[data-qa-chat-header]');
-          if (already?.textContent?.includes(namePart)) return;
-          const item = await waitFor(
-            () => Array.from(doc.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.includes(namePart) && b.querySelector('.truncate')),
-            { timeoutMs: 12_000, label: `диалог с «${namePart}» в списке` },
-          );
-          await ctx.click(item);
-          try {
-            await waitFor(() => doc.querySelector('[data-qa-chat-header]')?.textContent?.includes(namePart) ?? false, { timeoutMs: 3_000, label: `шапка диалога «${namePart}»` });
-            await ctx.sleep(250);
-            return;
-          } catch { /* список перерисовался — повторим клик */ }
-        }
-        throw new Error(`Не удалось открыть диалог «${namePart}»`);
-      };
-
-      // 2. Клиент: анкета → «Чат на сайте» → отправка сообщения
+      // 2. Клиент: анкета → «Чат на сайте» → отправка сообщения (создаёт диалог, который не должен попасть в «Поддержку» модели)
       ctx.action('Клиент пишет модели через «Чат на сайте»');
       ctx.setSession(clientSession);
       const profileDoc = await ctx.navigate(`/models/${slug}`);
@@ -507,43 +486,19 @@ export const guestSteps: QaStep[] = [
       const fromClient = `QA G-11 вопрос модели ${Date.now()}`;
       await sendUiMessage(fromClient);
 
-      // 3. Модель: видит сообщение клиента в /model/messages и отвечает
-      ctx.action('Модель читает и отвечает клиенту');
+      // 3. Модель: в «Поддержке» (/model/messages) видит ТОЛЬКО администрацию и справку в начале диалога
+      ctx.action('Проверяем, что в «Поддержке» модели только чат с администрацией');
       ctx.setSession(modelSession);
-      await ctx.navigate('/model/messages');
-      await openConversationWith(clientLogin);
-      const modelDoc = ctx.frameDoc();
-      await waitFor(() => modelDoc.body.textContent?.includes(fromClient) ?? false, { label: 'модель видит сообщение клиента' });
-      const fromModel = `QA G-11 ответ клиенту ${Date.now()}`;
-      await sendUiMessage(fromModel);
+      const supportDoc = await ctx.navigate('/model/messages');
+      await waitFor(() => supportDoc.querySelector<HTMLElement>('[data-qa-chat-help-panel]'), { label: 'блок справки в начале диалога' });
+      await waitFor(() => supportDoc.querySelector('[data-qa-chat-header]')?.textContent?.includes('Админ') ?? false, { label: 'диалог с администрацией' });
+      ctx.assert(!supportDoc.body.textContent?.includes(clientLogin), 'Диалог с клиентом не должен отображаться в разделе «Поддержка»');
 
-      // 4. Клиент: видит ответ модели в /cabinet/messages
-      ctx.action('Клиент видит ответ модели');
-      ctx.setSession(clientSession);
-      await ctx.navigate('/cabinet/messages');
-      await openConversationWith('QA Модель А');
-      await waitFor(() => ctx.frameDoc().body.textContent?.includes(fromModel) ?? false, { label: 'клиент видит ответ модели' });
-
-      // 5. Модель → Админ: кнопка «Чат с администратором» → сообщение админу
-      ctx.action('Модель пишет через «Чат с администратором»');
-      ctx.setSession(modelSession);
-      await ctx.navigate('/model/messages');
-      const adminChatBtn = await waitFor(
-        () => Array.from(ctx.frameDoc().querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.includes('Чат с администратором')),
-        { label: 'кнопка «Чат с администратором»' },
-      );
-      await ctx.click(adminChatBtn);
-      // Ждём, пока startConversation переключит активный диалог с клиента на админа (шапка чата).
-      await waitFor(() => {
-        const header = ctx.frameDoc().querySelector('[data-qa-chat-header]');
-        return header?.textContent?.includes('Админ') ? header : null;
-      }, { label: 'активный диалог с администратором' });
-      await ctx.sleep(350);
+      // 4. Модель → Админ: отправка сообщения через UI в «Поддержке»
+      ctx.action('Модель пишет администрации через «Поддержку»');
       const toAdmin = `QA G-11 сообщение админу ${Date.now()}`;
       await sendUiMessage(toAdmin);
 
-      // Кнопка «Чат с администратором» пишет основному админу платформы (первому активному в БД) —
-      // проверяем сохранение через API, затем проверяем обратный путь: админ → модель через UI.
       const contacts = await ctx.request('GET', '/messages/support-contacts', { token: modelSession.accessToken });
       const primaryAdminId = contacts.data?.adminUserId;
       ctx.assert(!!primaryAdminId, 'support-contacts не вернул adminUserId');
@@ -552,9 +507,9 @@ export const guestSteps: QaStep[] = [
       });
       ctx.expectStatus(convToPrimary, [200, 201]);
       const primaryHistory = await ctx.request('GET', `/messages/conversations/${convToPrimary.data.conversationId}`, { token: modelSession.accessToken });
-      ctx.assert((primaryHistory.data as any[]).some((m) => m.content === toAdmin), 'Сообщение модели основному админу не сохранилось');
+      ctx.assert((primaryHistory.data as any[]).some((m) => m.content === toAdmin), 'Сообщение модели администрации не сохранилось');
 
-      // 6. Админ → Модель через UI (/dashboard/messages?with=...), модель видит ответ в /model/messages
+      // 5. Админ → Модель через UI (/dashboard/messages?with=...), модель видит ответ в /model/messages
       ctx.action('Админ отвечает модели, модель проверяет ответ');
       ctx.setSession(admin);
       await ctx.navigate(`/dashboard/messages?with=${modelSession.user.id}`);
@@ -564,10 +519,10 @@ export const guestSteps: QaStep[] = [
       await sendUiMessage(fromAdmin);
 
       ctx.setSession(modelSession);
-      await ctx.navigate(`/model/messages?with=${admin.user.id}`);
-      await waitFor(() => ctx.frameDoc().querySelector('[data-qa-chat-header]')?.textContent?.includes('Админ') ?? false, { label: 'модель открыла диалог с admin' });
+      await ctx.navigate('/model/messages');
+      await waitFor(() => ctx.frameDoc().querySelector('[data-qa-chat-header]')?.textContent?.includes('Админ') ?? false, { label: 'модель открыла диалог с администрацией' });
       await waitFor(() => ctx.frameDoc().body.textContent?.includes(fromAdmin) ?? false, { label: 'модель видит ответ админа' });
-      ctx.log('Сквозная переписка клиент ↔ модель и модель ↔ админ через UI работает', 'ok');
+      ctx.log('Раздел «Поддержка» модели: только чат с администрацией + справка в начале диалога, переписка работает', 'ok');
     },
   },
   {

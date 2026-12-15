@@ -9,13 +9,13 @@ import { MAIN_SECTION_CLASS } from './mainSectionClasses';
 export const MainAccounts = () => (
     <section className={MAIN_SECTION_CLASS}>
         <article className="pub-card pub-hover-gold grid overflow-hidden rounded-[24px] transition-colors duration-300 md:grid-cols-2">
-            <div className="pub-surface-2 relative aspect-[4/3] overflow-hidden sm:aspect-[3/2] md:aspect-auto md:min-h-[320px]">
+            <div className="pub-surface-2 relative aspect-[4/5] overflow-hidden sm:aspect-[4/3] md:aspect-auto md:min-h-[340px]">
                 <Image
                     src="/images/models/magnific_generate-a-verification-s_rgJ2WL5xtc.jpg"
                     alt="Анкета модели в My Muse"
                     fill
                     sizes="(max-width: 767px) 100vw, 50vw"
-                    className="object-cover"
+                    className="object-cover object-top"
                 />
                 <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
             </div>
