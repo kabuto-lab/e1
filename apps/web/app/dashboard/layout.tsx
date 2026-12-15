@@ -265,12 +265,12 @@ function DashboardShell({ children }: { children: ReactNode }) {
     );
   }
 
-  const sidebarW = isManager ? 'w-64' : (collapsed ? 'w-14' : isWpAdmin ? 'w-40' : 'w-64');
+  const sidebarW = isManager ? 'w-64' : (collapsed ? 'w-14' : isWpAdmin ? 'w-56' : 'w-64');
 
   const asideBase =
     `fixed z-50 flex flex-col transition-all duration-200 lg:translate-x-0 ${sidebarW} ` +
     (isWpAdmin
-      ? 'top-8 left-0 h-[calc(100dvh-2rem)] border-r border-[#00000040] bg-[#23282d] lg:top-8'
+      ? 'top-8 left-0 h-[calc(100dvh-2rem)] border-r border-[#00000040] bg-[#1c1917] lg:top-8'
       : 'top-0 left-0 h-screen border-r border-white/[0.06] bg-[#141414]');
 
   const navLinkClass = (active: boolean) => {
@@ -278,8 +278,8 @@ function DashboardShell({ children }: { children: ReactNode }) {
       return `group relative flex items-center justify-center rounded py-2.5 transition-colors ${
         isWpAdmin
           ? active
-            ? 'bg-[#32373c] text-white'
-            : 'text-[#b4b9be] hover:bg-[#32373c] hover:text-[#00b9eb]'
+            ? 'bg-[#292524] text-white'
+            : 'text-[#c9c4bc] hover:bg-[#292524] hover:text-[#e0c25a]'
           : active
             ? 'text-[#d4af37]'
             : 'text-gray-400 hover:text-white'
@@ -288,8 +288,8 @@ function DashboardShell({ children }: { children: ReactNode }) {
     if (isWpAdmin) {
       return `flex items-center gap-2 px-3 py-2 text-[13px] transition-colors ${
         active
-          ? 'border-l-4 border-l-[#00b9eb] bg-[#32373c] font-semibold text-white'
-          : 'border-l-4 border-l-transparent text-[#b4b9be] hover:border-l-transparent hover:bg-[#32373c] hover:text-[#00b9eb]'
+          ? 'border-l-4 border-l-[#e0c25a] bg-[#292524] font-semibold text-white'
+          : 'border-l-4 border-l-transparent text-[#c9c4bc] hover:border-l-transparent hover:bg-[#292524] hover:text-[#e0c25a]'
       }`;
     }
     return `flex items-center gap-3 px-4 py-3 rounded-lg transition-all ${
@@ -302,11 +302,11 @@ function DashboardShell({ children }: { children: ReactNode }) {
   const dbgRowBtn =
     'group flex flex-1 min-w-0 flex-col items-center justify-end gap-0 px-1 pb-2 pt-1 text-xs font-medium transition-colors ' +
     (isWpAdmin
-      ? 'border-[#32373c] text-[#b4b9be] hover:bg-[#32373c] hover:text-[#00b9eb]'
+      ? 'border-[#292524] text-[#c9c4bc] hover:bg-[#292524] hover:text-[#e0c25a]'
       : 'text-gray-400 hover:bg-[#262626] hover:text-white');
 
   const dbgIconBtn =
-    dbgRowBtn + (isWpAdmin ? ' border-l border-[#32373c]' : ' border-l border-white/[0.08]');
+    dbgRowBtn + (isWpAdmin ? ' border-l border-[#292524]' : ' border-l border-white/[0.08]');
 
   const dbgLabelAbove =
     'pointer-events-none mb-0.5 min-h-[13px] w-full max-w-full px-0.5 text-center text-[10px] font-medium leading-tight opacity-0 transition-opacity duration-200 ' +
@@ -315,14 +315,14 @@ function DashboardShell({ children }: { children: ReactNode }) {
 
   return (
     <div
-      className={isWpAdmin ? 'min-h-screen bg-[#f0f0f1]' : 'min-h-screen bg-[#0a0a0a]'}
+      className={isWpAdmin ? 'min-h-screen bg-[#faf8f4]' : 'min-h-screen bg-[#0a0a0a]'}
       data-dashboard-theme={isWpAdmin ? 'wp-admin' : 'default'}
     >
       {isWpAdmin && (
-        <div className="fixed left-0 right-0 top-0 z-[60] flex h-8 items-center gap-4 border-b border-black/50 bg-[#23282d] px-3 text-[12px] text-[#c3c4c7]">
-          <span className="font-semibold text-white">My Muse</span>
-          <span className="hidden text-[#a0a5aa] sm:inline">Панель управления</span>
-          <span className="ml-auto text-[#a0a5aa]">Светлая тема</span>
+        <div className="fixed left-0 right-0 top-0 z-[60] flex h-8 items-center gap-4 border-b border-black/40 bg-[#1c1917] px-4 text-[12px] text-[#c9c4bc]">
+          <span className="font-display font-semibold text-[#d4af37]">My Muse</span>
+          <span className="hidden text-[#a8a29e] sm:inline">Панель управления</span>
+          <Link href="/" className="ml-auto text-[#c9c4bc] transition-colors hover:text-[#e0c25a]">Открыть сайт →</Link>
         </div>
       )}
 
@@ -338,7 +338,7 @@ function DashboardShell({ children }: { children: ReactNode }) {
         <div
           className={`flex h-14 flex-shrink-0 items-center px-3 ${
             collapsed ? 'justify-center' : 'justify-between'
-          } ${isWpAdmin ? 'border-b border-[#32373c]' : 'border-b border-white/[0.06]'}`}
+          } ${isWpAdmin ? 'border-b border-[#292524]' : 'border-b border-white/[0.06]'}`}
         >
           {!collapsed && (
             isWpAdmin ? (
@@ -356,7 +356,7 @@ function DashboardShell({ children }: { children: ReactNode }) {
               href="/"
               className={`flex h-8 w-8 items-center justify-center rounded font-bold transition-colors ${
                 isWpAdmin
-                  ? 'bg-[#32373c] text-sm text-white hover:bg-[#3c4248]'
+                  ? 'bg-[#292524] text-sm text-white hover:bg-[#3c4248]'
                   : 'bg-white/[0.06] text-base text-[#d4af37] hover:bg-white/[0.1]'
               }`}
             >
@@ -367,7 +367,7 @@ function DashboardShell({ children }: { children: ReactNode }) {
             <button
               type="button"
               onClick={() => setSidebarOpen(false)}
-              className={isWpAdmin ? 'text-[#b4b9be] hover:text-white lg:hidden' : 'text-gray-400 hover:text-white lg:hidden'}
+              className={isWpAdmin ? 'text-[#c9c4bc] hover:text-white lg:hidden' : 'text-gray-400 hover:text-white lg:hidden'}
             >
               <X className="h-5 w-5" />
             </button>
@@ -433,18 +433,18 @@ function DashboardShell({ children }: { children: ReactNode }) {
                   )}
                   {!collapsed && badgeCount > 0 && (
                     <span className={`ml-auto flex h-5 min-w-[1.25rem] items-center justify-center rounded-full px-1 text-[10px] font-bold ${
-                      isWpAdmin ? 'bg-[#d63638] text-white' : 'bg-[#d4af37] text-black'
+                      isWpAdmin ? 'bg-[#dc2626] text-white' : 'bg-[#d4af37] text-black'
                     }`}>
                       {badgeCount}
                     </span>
                   )}
                   {collapsed && badgeCount > 0 && (
-                    <span className={`absolute right-1 top-1 h-2 w-2 rounded-full ${isWpAdmin ? 'bg-[#d63638]' : 'bg-[#d4af37]'}`} />
+                    <span className={`absolute right-1 top-1 h-2 w-2 rounded-full ${isWpAdmin ? 'bg-[#dc2626]' : 'bg-[#d4af37]'}`} />
                   )}
                   {collapsed && (
                     <span className={`pointer-events-none absolute left-[calc(100%+0.5rem)] top-1/2 z-[60] -translate-y-1/2 whitespace-nowrap rounded px-2.5 py-1.5 text-xs font-medium shadow-lg opacity-0 transition-opacity group-hover:opacity-100 ${
                       isWpAdmin
-                        ? 'bg-[#23282d] text-white border border-[#32373c]'
+                        ? 'bg-[#1c1917] text-white border border-[#292524]'
                         : 'bg-[#1a1a1a] text-white border border-white/10'
                     }`}>
                       {item.name}
@@ -458,7 +458,7 @@ function DashboardShell({ children }: { children: ReactNode }) {
 
         {isManager ? (
           <div className="border-t border-white/[0.06] p-4">
-            <p className="mb-3 truncate font-body text-xs text-white/35">{user?.email}</p>
+            <p className="mb-3 truncate font-body text-xs text-white/65">{user?.email}</p>
             <button
               type="button"
               onClick={handleLogout}
@@ -476,7 +476,7 @@ function DashboardShell({ children }: { children: ReactNode }) {
             </Link>
           </div>
         ) : (
-          <div className={isWpAdmin ? 'border-t border-[#32373c]' : 'border-t border-white/[0.06]'}>
+          <div className={isWpAdmin ? 'border-t border-[#292524]' : 'border-t border-white/[0.06]'}>
           <div className="flex">
             {!collapsed && (
               <>
@@ -492,7 +492,7 @@ function DashboardShell({ children }: { children: ReactNode }) {
                     {logs.length > 0 && (
                       <span
                         className={`rounded-full px-1.5 py-px text-[10px] ${
-                          isWpAdmin ? 'bg-[#0073aa] text-white' : 'bg-[#d4af37]/20 text-[#d4af37]'
+                          isWpAdmin ? 'bg-[#94700f] text-white' : 'bg-[#d4af37]/20 text-[#d4af37]'
                         }`}
                       >
                         {logs.length}
@@ -524,12 +524,12 @@ function DashboardShell({ children }: { children: ReactNode }) {
             <div className={`space-y-2 px-2 pb-3 pt-1 ${isWpAdmin ? '' : 'px-4 pb-4'}`}>
               <div
                 className={`rounded p-2 text-xs ${
-                  isWpAdmin ? 'border border-[#c3c4c7] bg-white text-[#2c3338]' : 'rounded-lg bg-[#0a0a0a] p-3'
+                  isWpAdmin ? 'border border-[#d6d3d1] bg-white text-[#292524]' : 'rounded-lg bg-[#0a0a0a] p-3'
                 }`}
               >
                 <div className="mb-2 flex items-center justify-between">
-                  <span className={isWpAdmin ? 'text-[#646970]' : 'text-gray-400'}>Profiles:</span>
-                  <span className={`font-mono ${isWpAdmin ? 'text-[#1d2327]' : 'text-white'}`}>{profileCount}</span>
+                  <span className={isWpAdmin ? 'text-[#57534e]' : 'text-gray-400'}>Profiles:</span>
+                  <span className={`font-mono ${isWpAdmin ? 'text-[#1b1712]' : 'text-white'}`}>{profileCount}</span>
                 </div>
                 <div className="flex gap-2">
                   <button
@@ -537,7 +537,7 @@ function DashboardShell({ children }: { children: ReactNode }) {
                     onClick={refreshData}
                     className={
                       isWpAdmin
-                        ? 'flex flex-1 items-center justify-center gap-1 rounded border border-[#c3c4c7] bg-[#f6f7f7] px-2 py-1.5 text-[#2c3338] hover:bg-[#f0f0f1]'
+                        ? 'flex flex-1 items-center justify-center gap-1 rounded border border-[#d6d3d1] bg-[#f6f2eb] px-2 py-1.5 text-[#292524] hover:bg-[#faf8f4]'
                         : 'flex flex-1 items-center justify-center gap-1 rounded bg-[#262626] px-2 py-1.5 text-gray-300 hover:bg-[#333]'
                     }
                   >
@@ -548,7 +548,7 @@ function DashboardShell({ children }: { children: ReactNode }) {
                     onClick={clearProfiles}
                     className={
                       isWpAdmin
-                        ? 'flex flex-1 items-center justify-center gap-1 rounded border border-[#d63638] bg-[#fcf0f1] px-2 py-1.5 text-[#d63638] hover:bg-[#f6dada]'
+                        ? 'flex flex-1 items-center justify-center gap-1 rounded border border-[#dc2626] bg-[#fef2f2] px-2 py-1.5 text-[#dc2626] hover:bg-[#fee2e2]'
                         : 'flex flex-1 items-center justify-center gap-1 rounded bg-red-500/20 px-2 py-1.5 text-red-400 hover:bg-red-500/30'
                     }
                   >
@@ -558,11 +558,11 @@ function DashboardShell({ children }: { children: ReactNode }) {
               </div>
               <div
                 className={`max-h-48 space-y-1 overflow-y-auto p-2 font-mono text-xs ${
-                  isWpAdmin ? 'border border-[#c3c4c7] bg-white' : 'rounded-lg bg-[#0a0a0a] p-2'
+                  isWpAdmin ? 'border border-[#d6d3d1] bg-white' : 'rounded-lg bg-[#0a0a0a] p-2'
                 }`}
               >
                 {logs.length === 0 ? (
-                  <div className={`py-4 text-center ${isWpAdmin ? 'text-[#646970]' : 'text-gray-500'}`}>No logs</div>
+                  <div className={`py-4 text-center ${isWpAdmin ? 'text-[#57534e]' : 'text-[#a8a29e]'}`}>No logs</div>
                 ) : (
                   logs
                     .slice()
@@ -573,18 +573,18 @@ function DashboardShell({ children }: { children: ReactNode }) {
                         className={`flex gap-2 ${
                           log.type === 'error'
                             ? isWpAdmin
-                              ? 'text-[#d63638]'
+                              ? 'text-[#dc2626]'
                               : 'text-red-400'
                             : log.type === 'success'
                               ? isWpAdmin
-                                ? 'text-[#00a32a]'
+                                ? 'text-[#059669]'
                                 : 'text-green-400'
                               : isWpAdmin
-                                ? 'text-[#646970]'
+                                ? 'text-[#57534e]'
                                 : 'text-gray-400'
                         }`}
                       >
-                        <span className={isWpAdmin ? 'text-[#a7aaad]' : 'text-gray-600'}>{log.timestamp}</span>
+                        <span className={isWpAdmin ? 'text-[#c9c4bc]' : 'text-gray-600'}>{log.timestamp}</span>
                         <span className="truncate">{log.message}</span>
                       </div>
                     ))
@@ -596,13 +596,13 @@ function DashboardShell({ children }: { children: ReactNode }) {
         )}
 
         {!isManager && (
-          <div className={`mt-auto border-t p-3 ${isWpAdmin ? 'border-[#32373c]' : 'border-white/[0.06]'}`}>
+          <div className={`mt-auto border-t p-3 ${isWpAdmin ? 'border-[#292524]' : 'border-white/[0.06]'}`}>
             <Link
               href="/"
               title="На сайт"
               className={
                 isWpAdmin
-                  ? `flex items-center justify-center gap-2 rounded border border-[#c3c4c7] bg-[#f6f7f7] px-3 py-2 text-[12px] font-medium text-[#2271b1] hover:border-[#2271b1] hover:bg-white ${collapsed ? 'px-0' : ''}`
+                  ? `flex items-center justify-center gap-2 rounded border border-[#d6d3d1] bg-[#f6f2eb] px-3 py-2 text-[12px] font-medium text-[#94700f] hover:border-[#94700f] hover:bg-white ${collapsed ? 'px-0' : ''}`
                   : `flex items-center justify-center gap-2 rounded-lg bg-[#d4af37]/10 px-4 py-2.5 text-sm font-medium text-[#d4af37] hover:bg-[#d4af37]/20 ${collapsed ? 'px-0' : ''}`
               }
             >
@@ -616,7 +616,7 @@ function DashboardShell({ children }: { children: ReactNode }) {
       <button
         type="button"
         className={`fixed z-[45] rounded-md p-2 shadow-md lg:hidden ${
-          isWpAdmin ? 'left-2 top-10 bg-[#23282d] text-[#b4b9be] hover:text-white' : 'left-2 top-2 bg-[#141414] text-gray-300 hover:text-white'
+          isWpAdmin ? 'left-2 top-10 bg-[#1c1917] text-[#c9c4bc] hover:text-white' : 'left-2 top-2 bg-[#141414] text-gray-300 hover:text-white'
         }`}
         onClick={() => setSidebarOpen(true)}
         aria-label="Открыть меню"
@@ -629,19 +629,19 @@ function DashboardShell({ children }: { children: ReactNode }) {
           ? 'lg:ml-64'
           : collapsed
             ? 'lg:ml-14'
-            : isWpAdmin ? 'lg:ml-40' : 'lg:ml-64'
+            : isWpAdmin ? 'lg:ml-56' : 'lg:ml-64'
       }`}>
         <main
           className={
             isWpAdmin
-              ? 'flex min-h-0 flex-1 flex-col bg-[#f0f0f1] p-4 pt-10 lg:pt-12'
+              ? 'flex min-h-0 flex-1 flex-col bg-[#faf8f4] p-4 pt-10 lg:pt-12'
               : 'flex min-h-0 flex-1 flex-col bg-[#0a0a0a] p-4 pt-14 lg:p-6 lg:pr-8'
           }
         >
           <div
             className={
               isWpAdmin
-                ? 'mx-auto flex min-h-0 w-full max-w-[1800px] flex-1 flex-col border border-[#c3c4c7] bg-white p-5 shadow-[0_1px_1px_rgba(0,0,0,0.04)]'
+                ? 'mx-auto flex min-h-0 w-full max-w-[1800px] flex-1 flex-col border border-[#d6d3d1] bg-white p-5 shadow-[0_1px_1px_rgba(0,0,0,0.04)]'
                 : 'mx-auto flex min-h-0 w-full max-w-[1800px] flex-1 flex-col'
             }
           >

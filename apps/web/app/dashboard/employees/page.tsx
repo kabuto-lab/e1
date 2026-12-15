@@ -130,7 +130,7 @@ function EmployeesPageInner() {
     <div className={`flex-1 font-body ${t.page}`}>
       <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
-          <h1 className={`font-display text-2xl font-bold ${L ? 'font-normal text-[#1d2327]' : 'text-white'}`}>
+          <h1 className={`font-display text-2xl font-bold ${L ? 'font-normal text-[#1b1712]' : 'text-white'}`}>
             Сотрудники
           </h1>
           <p className={`mt-1 text-sm ${t.muted}`}>
@@ -241,7 +241,7 @@ function EmployeesPageInner() {
                           <span
                             key={p.key}
                             className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                              L ? 'bg-[#edfaef] text-[#00a32a]' : 'bg-emerald-500/15 text-emerald-400'
+                              L ? 'bg-[#edfaef] text-[#059669]' : 'bg-emerald-500/15 text-emerald-400'
                             }`}
                           >
                             {p.label}
@@ -288,7 +288,7 @@ function EmployeesPageInner() {
           <div className="fixed inset-0 z-[200] flex items-end justify-center sm:items-center sm:p-4" onClick={closePermissions}>
             <div
               className={`w-full max-w-md overflow-y-auto overscroll-contain rounded-t-[1.5rem] border-t ${
-                L ? 'border-[#c3c4c7] bg-white' : 'border-white/[0.08] bg-[#141414]'
+                L ? 'border-[#d6d3d1] bg-white' : 'border-white/[0.08] bg-[#141414]'
               } pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-2xl transition-transform duration-300 ease-out sm:max-h-[85vh] sm:rounded-2xl sm:border sm:pb-6 sm:transition-none max-h-[88dvh] max-[640px]:max-w-full ${
                 sheetVisible ? 'translate-y-0' : 'translate-y-full'
               } sm:translate-y-0`}
@@ -305,7 +305,7 @@ function EmployeesPageInner() {
                   {PERMISSIONS.map((p) => (
                     <div key={p.key} className="flex items-start justify-between gap-4">
                       <div className="min-w-0">
-                        <p className={`text-sm font-medium ${L ? 'text-[#1d2327]' : 'text-white'}`}>{p.label}</p>
+                        <p className={`text-sm font-medium ${L ? 'text-[#1b1712]' : 'text-white'}`}>{p.label}</p>
                         <p className={`mt-0.5 text-xs ${t.muted}`}>{p.description}</p>
                       </div>
                       <Switch

@@ -152,7 +152,7 @@ export default function MediaLibraryPage() {
       <div className={`space-y-6 font-body ${t.page}`}>
         <div className="flex items-center justify-between">
           <div>
-            <h1 className={`font-display text-2xl font-bold ${L ? 'font-normal text-[#1d2327]' : 'text-white'}`}>Медиатека</h1>
+            <h1 className={`font-display text-2xl font-bold ${L ? 'font-normal text-[#1b1712]' : 'text-white'}`}>Медиатека</h1>
             <p className={`mt-1 text-sm ${t.muted}`}>
               {media.length} файлов · {formatSize(totalSize)}
             </p>
@@ -163,7 +163,7 @@ export default function MediaLibraryPage() {
                 type="button"
                 onClick={handleBulkDelete}
                 className={`flex items-center gap-1.5 rounded px-3 py-1.5 text-xs font-medium transition-all ${
-                  L ? 'border border-[#d63638] bg-[#fcf0f1] text-[#d63638] hover:bg-[#f5dcdc]' : 'rounded-lg bg-red-500/10 text-red-400 hover:bg-red-500/20'
+                  L ? 'border border-[#dc2626] bg-[#fef2f2] text-[#dc2626] hover:bg-[#f5dcdc]' : 'rounded-lg bg-red-500/10 text-red-400 hover:bg-red-500/20'
                 }`}
               >
                 <Trash2 className="h-3.5 w-3.5" />
@@ -179,13 +179,13 @@ export default function MediaLibraryPage() {
 
         <div className="flex flex-col gap-3 sm:flex-row">
           <div className="relative flex-1">
-            <Search className={`absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 ${L ? 'text-[#646970]' : 'text-gray-400'}`} />
+            <Search className={`absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 ${L ? 'text-[#57534e]' : 'text-gray-400'}`} />
             <input
               type="text"
               placeholder="Поиск..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className={`${t.input} py-2 pl-9 ${L ? 'placeholder:text-[#646970]' : 'placeholder-gray-500'}`}
+              className={`${t.input} py-2 pl-9 ${L ? 'placeholder:text-[#57534e]' : 'placeholder-gray-500'}`}
             />
           </div>
           <div className="sm:w-64">
@@ -206,14 +206,14 @@ export default function MediaLibraryPage() {
           <div className="flex items-center justify-center py-20">
             <div
               className={`h-10 w-10 animate-spin rounded-full border-4 border-t-transparent ${
-                L ? 'border-[#2271b1]/25 border-t-[#2271b1]' : 'border-[#d4af37]/20 border-t-[#d4af37]'
+                L ? 'border-[#94700f]/25 border-t-[#94700f]' : 'border-[#d4af37]/20 border-t-[#d4af37]'
               }`}
             />
           </div>
         ) : media.length === 0 ? (
           <div className="py-20 text-center">
-            <ImageIcon className={`mx-auto mb-4 h-16 w-16 ${L ? 'text-[#a7aaad]' : 'text-gray-600'}`} />
-            <h3 className={`mb-2 text-lg font-bold ${L ? 'text-[#1d2327]' : 'text-white'}`}>Медиатека пуста</h3>
+            <ImageIcon className={`mx-auto mb-4 h-16 w-16 ${L ? 'text-[#c9c4bc]' : 'text-gray-600'}`} />
+            <h3 className={`mb-2 text-lg font-bold ${L ? 'text-[#1b1712]' : 'text-white'}`}>Медиатека пуста</h3>
             <p className={`mb-4 text-sm ${t.muted}`}>Загрузите фотографии через редактирование моделей</p>
             <Link href="/dashboard/models/list" className={`${t.btnPrimary} inline-flex gap-2 px-4 py-2 text-sm`}>
               К моделям
@@ -231,7 +231,7 @@ export default function MediaLibraryPage() {
                     type="button"
                     onClick={() => toggleCollapse(modelId)}
                     className={`flex w-full flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 transition-colors sm:flex-nowrap sm:px-5 ${
-                      L ? 'hover:bg-[#f6f7f7]' : 'hover:bg-white/[0.02]'
+                      L ? 'hover:bg-[#f6f2eb]' : 'hover:bg-white/[0.02]'
                     }`}
                   >
                     {collapsed ? (
@@ -239,7 +239,7 @@ export default function MediaLibraryPage() {
                     ) : (
                       <ChevronDown className={`h-4 w-4 shrink-0 ${t.muted}`} />
                     )}
-                    <div className={`h-8 w-8 flex-shrink-0 overflow-hidden rounded-full ${L ? 'bg-[#f6f7f7]' : 'bg-[#0a0a0a]'}`}>
+                    <div className={`h-8 w-8 flex-shrink-0 overflow-hidden rounded-full ${L ? 'bg-[#f6f2eb]' : 'bg-[#0a0a0a]'}`}>
                       {model?.mainPhotoUrl ? (
                         <Image unoptimized width={0} height={0} src={model.mainPhotoUrl} alt="" className="w-full h-full object-cover" />
                       ) : (
@@ -247,7 +247,7 @@ export default function MediaLibraryPage() {
                       )}
                     </div>
                     <div className="min-w-0 flex-1 truncate text-left">
-                      <span className={`text-sm font-bold ${L ? 'text-[#1d2327]' : 'text-white'}`}>
+                      <span className={`text-sm font-bold ${L ? 'text-[#1b1712]' : 'text-white'}`}>
                         {model?.displayName || 'Неизвестная модель'}
                       </span>
                       {model?.slug && <span className={`ml-2 text-xs ${t.muted}`}>@{model.slug}</span>}
@@ -259,7 +259,7 @@ export default function MediaLibraryPage() {
                       <Link
                         href={`/dashboard/models/${modelId}/edit`}
                         onClick={(e) => e.stopPropagation()}
-                        className={`shrink-0 rounded-lg p-1.5 transition-colors ${L ? 'hover:bg-[#f0f0f1]' : 'hover:bg-white/[0.06]'}`}
+                        className={`shrink-0 rounded-lg p-1.5 transition-colors ${L ? 'hover:bg-[#faf8f4]' : 'hover:bg-white/[0.06]'}`}
                         title="Редактировать модель"
                       >
                         <ExternalLink className={`h-3.5 w-3.5 ${t.muted}`} />
@@ -293,8 +293,8 @@ export default function MediaLibraryPage() {
             {/* Unlinked files */}
             {grouped.unlinked.length > 0 && (
               <div className={`${t.card} overflow-hidden`}>
-                <div className={`border-b px-5 py-3 ${L ? 'border-[#c3c4c7] bg-[#f6f7f7]' : 'border-white/[0.06]'}`}>
-                  <span className={`text-xs font-bold uppercase tracking-wide ${L ? 'text-[#1d2327]' : 'text-gray-400'}`}>
+                <div className={`border-b px-5 py-3 ${L ? 'border-[#d6d3d1] bg-[#f6f2eb]' : 'border-white/[0.06]'}`}>
+                  <span className={`text-xs font-bold uppercase tracking-wide ${L ? 'text-[#1b1712]' : 'text-gray-400'}`}>
                     Без привязки к модели
                   </span>
                   <span className={`ml-2 text-xs ${t.muted}`}>{grouped.unlinked.length} файлов</span>
@@ -361,8 +361,8 @@ function MediaTile({
   onDelete: () => void;
   onPreview: () => void;
 }) {
-  const selBorder = lightWp ? 'border-[#2271b1]' : 'border-[#d4af37]';
-  const idleHover = lightWp ? 'hover:border-[#8c8f94]' : 'hover:border-white/10';
+  const selBorder = lightWp ? 'border-[#94700f]' : 'border-[#d4af37]';
+  const idleHover = lightWp ? 'hover:border-[#a8a29e]' : 'hover:border-white/10';
   return (
     <div
       className={`group relative aspect-square overflow-hidden rounded-lg border-2 transition-all ${
@@ -391,10 +391,10 @@ function MediaTile({
         className={`absolute left-1 top-1 flex h-5 w-5 items-center justify-center rounded border-2 transition-all ${
           selected
             ? lightWp
-              ? 'border-[#2271b1] bg-[#2271b1]'
+              ? 'border-[#94700f] bg-[#94700f]'
               : 'border-[#d4af37] bg-[#d4af37]'
             : lightWp
-              ? 'border-[#c3c4c7] bg-white/90 opacity-0 group-hover:opacity-100'
+              ? 'border-[#d6d3d1] bg-white/90 opacity-0 group-hover:opacity-100'
               : 'border-white/30 bg-black/40 opacity-0 group-hover:opacity-100'
         }`}
       >

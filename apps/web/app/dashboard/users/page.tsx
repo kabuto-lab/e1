@@ -398,7 +398,7 @@ export default function DashboardUsersPage() {
                                 onClick={() => handleUnblock(u)}
                                 title="Разблокировать"
                                 className={`inline-flex items-center justify-center rounded p-1.5 transition-colors disabled:opacity-50 ${
-                                  L ? 'text-[#00a32a] hover:bg-[#edfaef]' : 'text-green-400 hover:bg-green-500/10'
+                                  L ? 'text-[#059669] hover:bg-[#edfaef]' : 'text-green-400 hover:bg-green-500/10'
                                 }`}
                               >
                                 {unblockingId === u.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ShieldCheck className="h-3.5 w-3.5" />}
@@ -409,7 +409,7 @@ export default function DashboardUsersPage() {
                                 onClick={() => openBlockModal(u)}
                                 title="Заблокировать"
                                 className={`inline-flex items-center justify-center rounded p-1.5 transition-colors ${
-                                  L ? 'text-[#d63638] hover:bg-[#fcf0f1]' : 'text-red-400 hover:bg-red-500/10'
+                                  L ? 'text-[#dc2626] hover:bg-[#fef2f2]' : 'text-red-400 hover:bg-red-500/10'
                                 }`}
                               >
                                 <Ban className="h-3.5 w-3.5" />
@@ -422,7 +422,7 @@ export default function DashboardUsersPage() {
                               disabled
                               title="Удаление admin-аккаунта недоступно"
                               className={`inline-flex items-center justify-center rounded p-1.5 opacity-30 ${
-                                L ? 'text-[#d63638]' : 'text-red-400'
+                                L ? 'text-[#dc2626]' : 'text-red-400'
                               } cursor-not-allowed`}
                             >
                               <Trash2 className="h-3.5 w-3.5" />
@@ -434,7 +434,7 @@ export default function DashboardUsersPage() {
                               onClick={() => handleDelete(u)}
                               title="Удалить"
                               className={`inline-flex items-center justify-center rounded p-1.5 transition-colors disabled:opacity-50 ${
-                                L ? 'text-[#d63638] hover:bg-[#fcf0f1]' : 'text-red-400 hover:bg-red-500/10'
+                                L ? 'text-[#dc2626] hover:bg-[#fef2f2]' : 'text-red-400 hover:bg-red-500/10'
                               }`}
                             >
                               {deletingId === u.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
@@ -496,7 +496,7 @@ export default function DashboardUsersPage() {
                     if (row.kind === 'group') {
                       return (
                         <tr key={`group-${idx}`}>
-                          <td colSpan={7} className={`${t.td} font-semibold ${L ? 'bg-[#f6f7f7]' : 'bg-white/[0.03]'}`}>
+                          <td colSpan={7} className={`${t.td} font-semibold ${L ? 'bg-[#f6f2eb]' : 'bg-white/[0.03]'}`}>
                             {row.label}
                           </td>
                         </tr>
@@ -541,7 +541,7 @@ export default function DashboardUsersPage() {
                                   onClick={() => handleUnblock(user)}
                                   title="Разблокировать"
                                   className={`inline-flex items-center justify-center rounded p-1.5 transition-colors disabled:opacity-50 ${
-                                    L ? 'text-[#00a32a] hover:bg-[#edfaef]' : 'text-green-400 hover:bg-green-500/10'
+                                    L ? 'text-[#059669] hover:bg-[#edfaef]' : 'text-green-400 hover:bg-green-500/10'
                                   }`}
                                 >
                                   {unblockingId === user.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ShieldCheck className="h-3.5 w-3.5" />}
@@ -552,7 +552,7 @@ export default function DashboardUsersPage() {
                                   onClick={() => openBlockModal(user)}
                                   title="Заблокировать"
                                   className={`inline-flex items-center justify-center rounded p-1.5 transition-colors ${
-                                    L ? 'text-[#d63638] hover:bg-[#fcf0f1]' : 'text-red-400 hover:bg-red-500/10'
+                                    L ? 'text-[#dc2626] hover:bg-[#fef2f2]' : 'text-red-400 hover:bg-red-500/10'
                                   }`}
                                 >
                                   <Ban className="h-3.5 w-3.5" />
@@ -564,7 +564,7 @@ export default function DashboardUsersPage() {
                                 onClick={() => handleDelete(user)}
                                 title="Удалить"
                                 className={`inline-flex items-center justify-center rounded p-1.5 transition-colors disabled:opacity-50 ${
-                                  L ? 'text-[#d63638] hover:bg-[#fcf0f1]' : 'text-red-400 hover:bg-red-500/10'
+                                  L ? 'text-[#dc2626] hover:bg-[#fef2f2]' : 'text-red-400 hover:bg-red-500/10'
                                 }`}
                               >
                                 {deletingId === user.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
@@ -711,11 +711,11 @@ function RoleBadge({ role, L }: { role: string; L: boolean }) {
     client: 'bg-white/[0.06] text-gray-300 border-white/[0.1]',
   };
   const paletteLight: Record<string, string> = {
-    admin: 'bg-[#fcf0f1] text-[#d63638] border-[#d63638]/30',
+    admin: 'bg-[#fef2f2] text-[#dc2626] border-[#dc2626]/30',
     manager: 'bg-[#fef8ee] text-[#b26200] border-[#b26200]/30',
-    moderator: 'bg-[#e8f0fc] text-[#2271b1] border-[#2271b1]/30',
-    model: 'bg-[#f0f6fc] text-[#135e96] border-[#135e96]/30',
-    client: 'bg-[#f0f0f1] text-[#50575e] border-[#8c8f94]/30',
+    moderator: 'bg-[#f7efd8] text-[#94700f] border-[#94700f]/30',
+    model: 'bg-[#fdfaf2] text-[#6b4f05] border-[#6b4f05]/30',
+    client: 'bg-[#faf8f4] text-[#44403c] border-[#a8a29e]/30',
   };
   const palette = L ? paletteLight : paletteDark;
   const cls = palette[role] ?? palette.client;
@@ -734,12 +734,12 @@ function StatusBadge({ status, L }: { status: string; L: boolean }) {
     blacklisted: 'bg-red-950 text-red-200 border-red-800',
   };
   const paletteLight: Record<string, string> = {
-    active: 'bg-[#edfaef] text-[#00a32a] border-[#00a32a]/30',
+    active: 'bg-[#edfaef] text-[#059669] border-[#059669]/30',
     pending_verification: 'bg-[#fef8ee] text-[#b26200] border-[#b26200]/30',
-    suspended: 'bg-[#fcf0f1] text-[#d63638] border-[#d63638]/30',
-    blacklisted: 'bg-[#d63638] text-white border-transparent',
+    suspended: 'bg-[#fef2f2] text-[#dc2626] border-[#dc2626]/30',
+    blacklisted: 'bg-[#dc2626] text-white border-transparent',
   };
   const palette = L ? paletteLight : paletteDark;
-  const cls = palette[status] ?? (L ? 'bg-[#f0f0f1] text-[#50575e] border-[#8c8f94]/30' : 'bg-white/[0.06] text-gray-300 border-white/[0.1]');
+  const cls = palette[status] ?? (L ? 'bg-[#faf8f4] text-[#44403c] border-[#a8a29e]/30' : 'bg-white/[0.06] text-gray-300 border-white/[0.1]');
   return <span className={`inline-block rounded border px-2 py-0.5 text-[11px] ${cls}`}>{STATUS_LABELS[status] ?? status}</span>;
 }

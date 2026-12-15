@@ -1,10 +1,12 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
 import { MessageSquare } from 'lucide-react';
 import { RecoveryCodeCard, SessionCard } from '@/components/settings/AccountSecurityCards';
-import { openSupportChat } from '@/lib/support-chat-api';
 
 export default function ModelSettingsPage() {
+  const router = useRouter();
+
   return (
     <div className="space-y-8">
       <div>
@@ -20,17 +22,17 @@ export default function ModelSettingsPage() {
           <div>
             <h2 className="font-display text-lg font-semibold mc-text">Поддержка My Muse</h2>
             <p className="font-body text-xs mc-text-muted">
-              Вопросы по анкете, верификации или работе каталога — оператор ответит прямо в чате на сайте.
+              Вопросы по анкете, верификации или работе каталога — откроется диалог с администрацией в разделе «Сообщения».
             </p>
           </div>
         </header>
         <button
           type="button"
-          onClick={openSupportChat}
+          onClick={() => router.push('/model/messages?support=admin')}
           className="inline-flex items-center gap-2 rounded-lg bg-[#d4af37] px-5 py-2.5 font-body text-sm font-medium text-black transition-colors hover:bg-[#c49a2b]"
         >
           <MessageSquare className="h-4 w-4" />
-          Написать в поддержку
+          Написать администрации
         </button>
       </section>
 

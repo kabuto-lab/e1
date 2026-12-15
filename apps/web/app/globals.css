@@ -1115,23 +1115,17 @@ small {
     sans-serif;
 }
 
-/* Глобально для сайта все h1–h6 = Unbounded; в админке светлой темы — как в wp-admin */
+/* В светлой админке крупные заголовки — фирменный Unbounded, как на главной; мелкие — Inter */
 [data-dashboard-theme="wp-admin"] h1,
-[data-dashboard-theme="wp-admin"] h2,
+[data-dashboard-theme="wp-admin"] h2 {
+  font-family: var(--font-display, 'Unbounded'), sans-serif;
+  letter-spacing: -0.02em;
+}
 [data-dashboard-theme="wp-admin"] h3,
 [data-dashboard-theme="wp-admin"] h4,
 [data-dashboard-theme="wp-admin"] h5,
 [data-dashboard-theme="wp-admin"] h6 {
-  font-family:
-    -apple-system,
-    BlinkMacSystemFont,
-    "Segoe UI",
-    Roboto,
-    Oxygen-Sans,
-    Ubuntu,
-    Cantarell,
-    "Helvetica Neue",
-    sans-serif;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   letter-spacing: normal;
 }
 
@@ -1194,17 +1188,17 @@ small {
   height: 0;
 }
 
-/* WP light theme overrides */
-[data-dashboard-theme="wp-admin"] .cms-editor .ProseMirror { caret-color: #2271b1; }
+/* Light dashboard theme overrides */
+[data-dashboard-theme="wp-admin"] .cms-editor .ProseMirror { caret-color: #94700f; }
 [data-dashboard-theme="wp-admin"] .cms-editor .ProseMirror blockquote {
-  border-left-color: #2271b1;
-  color: #646970;
+  border-left-color: #b8941f;
+  color: #57534e;
 }
-[data-dashboard-theme="wp-admin"] .cms-editor .ProseMirror code { background: #f0f0f1; color: #2c3338; }
-[data-dashboard-theme="wp-admin"] .cms-editor .ProseMirror pre { background: #f6f7f7; border-color: #c3c4c7; }
-[data-dashboard-theme="wp-admin"] .cms-editor .ProseMirror hr { border-top-color: #c3c4c7; }
-[data-dashboard-theme="wp-admin"] .cms-editor .ProseMirror a { color: #2271b1; }
-[data-dashboard-theme="wp-admin"] .cms-editor .ProseMirror p.is-editor-empty:first-child::before { color: #a7aaad; }
+[data-dashboard-theme="wp-admin"] .cms-editor .ProseMirror code { background: #f6f2eb; color: #292524; }
+[data-dashboard-theme="wp-admin"] .cms-editor .ProseMirror pre { background: #faf8f4; border-color: #d6d3d1; }
+[data-dashboard-theme="wp-admin"] .cms-editor .ProseMirror hr { border-top-color: #d6d3d1; }
+[data-dashboard-theme="wp-admin"] .cms-editor .ProseMirror a { color: #94700f; }
+[data-dashboard-theme="wp-admin"] .cms-editor .ProseMirror p.is-editor-empty:first-child::before { color: #a8a29e; }
 
 /* Публичный рендер CMS страниц (/p/[slug]) */
 .cms-public-content { color: rgba(255,255,255,0.82); line-height: 1.8; font-size: 1rem; }

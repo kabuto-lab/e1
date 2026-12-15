@@ -500,6 +500,19 @@ export const modelSteps: QaStep[] = [
       const doc = await ctx.navigate('/model/settings');
       await waitFor(() => doc.body.textContent?.includes('Сессии') || doc.body.textContent?.includes('Безопасность') || doc.body.textContent?.includes('Настройки'), { label: 'настройки модели' });
       ctx.assert(!/привязать telegram|привязка telegram-бота/i.test(doc.body.textContent ?? ''), 'В настройках осталась привязка ТГ-бота');
+      ctx.assert(!doc.querySelector('[aria-label="Открыть «Поддержка»"]'), 'В кабинете модели осталась плавающая кнопка поддержки');
+
+      ctx.action('Открываем справку справа в «Сообщениях» без перехода на /contacts');
+      const msgDoc = await ctx.navigate('/model/messages');
+      const helpBtn = await waitFor(() => msgDoc.querySelector<HTMLButtonElement>('[data-qa-chat-help-open]'), { label: 'кнопка Помощь в сообщениях' });
+      await ctx.click(helpBtn);
+      const panel = await waitFor(() => msgDoc.querySelector<HTMLElement>('[data-qa-chat-help-panel]'), { label: 'панель справки справа' });
+      ctx.assert(!msgDoc.querySelector('input[type="email"]'), 'В панели справки не должно быть email-формы');
+      ctx.assert(msgDoc.location.pathname === '/model/messages', 'Кнопка «Помощь» не должна уводить со страницы сообщений');
+      const adminBtn = panel.querySelector<HTMLButtonElement>('[data-qa-chat-help-admin]');
+      if (!adminBtn) throw new QaAssertionError('Нет кнопки «Написать администрации» в справке');
+      await ctx.click(adminBtn);
+      await waitFor(() => !msgDoc.querySelector('[data-qa-chat-help-panel]'), { label: 'закрытие справки после перехода в диалог с администрацией' });
     },
   },
   {

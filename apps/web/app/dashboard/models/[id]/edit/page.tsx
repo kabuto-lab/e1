@@ -162,7 +162,7 @@ export default function EditModelPage() {
   const slugInputRef = useRef<HTMLInputElement | null>(null);
   const { isWpAdmin: L } = useDashboardTheme();
   const t = dashboardTone(L);
-  const accent = L ? 'text-[#2271b1]' : 'text-[#d4af37]';
+  const accent = L ? 'text-[#94700f]' : 'text-[#d4af37]';
 
   useUnsavedWarning(isDirty);
   const formData = watch();
@@ -672,7 +672,7 @@ export default function EditModelPage() {
   if (authUser?.role === 'employee' && !authUser?.employeeAccess?.canEditModels) {
     return (
       <div className="mx-auto w-full max-w-md p-6 font-body">
-        <Link href="/dashboard/models" className="mb-4 inline-flex items-center gap-1.5 text-xs text-gray-500 hover:text-white">
+        <Link href="/dashboard/models" className="mb-4 inline-flex items-center gap-1.5 text-xs text-[#a8a29e] hover:text-white">
           <ArrowLeft className="h-3.5 w-3.5" /> К списку
         </Link>
         <div className="mb-6 flex items-center gap-3">
@@ -764,26 +764,26 @@ export default function EditModelPage() {
         <div className="flex min-w-0 flex-1 items-center gap-2">
           <Link
             href="/dashboard/models/list"
-            className={`shrink-0 rounded-lg p-2 transition-colors ${L ? 'text-[#646970] hover:bg-[#f0f0f1] hover:text-[#1d2327]' : 'text-gray-400 hover:bg-white/[0.06] hover:text-white'}`}
+            className={`shrink-0 rounded-lg p-2 transition-colors ${L ? 'text-[#57534e] hover:bg-[#faf8f4] hover:text-[#1b1712]' : 'text-gray-400 hover:bg-white/[0.06] hover:text-white'}`}
             aria-label="Назад к списку"
           >
             <ArrowLeft className="h-5 w-5" />
           </Link>
           <nav className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1 gap-y-0.5 text-xs sm:text-sm" aria-label="Хлебные крошки">
-            <Link href="/dashboard" className={`shrink-0 font-display transition-colors ${L ? 'text-[#646970] hover:text-[#2271b1]' : 'text-zinc-500 hover:text-[#d4af37]'}`}>
+            <Link href="/dashboard" className={`shrink-0 font-display transition-colors ${L ? 'text-[#57534e] hover:text-[#94700f]' : 'text-zinc-500 hover:text-[#d4af37]'}`}>
               Дэшборд
             </Link>
-            <span className={`shrink-0 px-1 font-display font-bold ${L ? 'text-[#a7aaad]' : 'text-zinc-700'}`} aria-hidden>/</span>
-            <Link href="/dashboard/models/list" className={`shrink-0 font-display transition-colors ${L ? 'text-[#646970] hover:text-[#2271b1]' : 'text-zinc-500 hover:text-[#d4af37]'}`}>
+            <span className={`shrink-0 px-1 font-display font-bold ${L ? 'text-[#c9c4bc]' : 'text-zinc-700'}`} aria-hidden>/</span>
+            <Link href="/dashboard/models/list" className={`shrink-0 font-display transition-colors ${L ? 'text-[#57534e] hover:text-[#94700f]' : 'text-zinc-500 hover:text-[#d4af37]'}`}>
               Модели
             </Link>
-            <span className={`shrink-0 px-1 font-display font-bold ${L ? 'text-[#a7aaad]' : 'text-zinc-700'}`} aria-hidden>/</span>
-            <span className={`min-w-0 truncate font-display ${L ? 'text-[#1d2327]' : 'text-zinc-300'}`} title={crumbName}>{crumbName}</span>
+            <span className={`shrink-0 px-1 font-display font-bold ${L ? 'text-[#c9c4bc]' : 'text-zinc-700'}`} aria-hidden>/</span>
+            <span className={`min-w-0 truncate font-display ${L ? 'text-[#1b1712]' : 'text-zinc-300'}`} title={crumbName}>{crumbName}</span>
           </nav>
         </div>
         <div className="flex items-center gap-2">
           {success && (
-            <span className={`flex items-center gap-1 text-xs ${L ? 'text-[#00a32a]' : 'text-green-400'}`}>
+            <span className={`flex items-center gap-1 text-xs ${L ? 'text-[#059669]' : 'text-green-400'}`}>
               <Check className="h-3.5 w-3.5" />{success}
             </span>
           )}
@@ -805,11 +805,11 @@ export default function EditModelPage() {
             type="submit"
             form="edit-model-form"
             disabled={saveDisabled}
-            className={`flex items-center gap-1.5 rounded px-4 py-1.5 text-xs font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-50 ${L ? 'border border-[#2271b1] bg-[#2271b1] text-white hover:bg-[#135e96]' : isDirty || mediaDirty || programsDirty ? 'bg-gradient-to-r from-[#d4af37] to-[#b8941f] text-black hover:shadow-lg' : 'border border-white/[0.08] bg-transparent text-gray-400 hover:border-white/20 hover:text-white'}`}
+            className={`flex items-center gap-1.5 rounded px-4 py-1.5 text-xs font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-50 ${L ? 'border border-[#94700f] bg-[#94700f] text-white hover:bg-[#6b4f05]' : isDirty || mediaDirty || programsDirty ? 'bg-gradient-to-r from-[#d4af37] to-[#b8941f] text-black hover:shadow-lg' : 'border border-white/[0.08] bg-transparent text-gray-400 hover:border-white/20 hover:text-white'}`}
           >
             {isSaving ? (
               <>
-                <div className={`h-3 w-3 animate-spin rounded-full border-2 border-t-transparent ${L ? 'border-[#2271b1]/30 border-t-[#2271b1]' : 'border-black/30 border-t-black'}`} /> Сохранение
+                <div className={`h-3 w-3 animate-spin rounded-full border-2 border-t-transparent ${L ? 'border-[#94700f]/30 border-t-[#94700f]' : 'border-black/30 border-t-black'}`} /> Сохранение
               </>
             ) : isDirty || mediaDirty || programsDirty ? (
               <>
@@ -826,10 +826,10 @@ export default function EditModelPage() {
       </div>
 
       {error && (
-        <div className={L ? 'mx-6 mt-2 flex flex-shrink-0 items-center gap-2 rounded-sm border border-[#d63638] bg-[#fcf0f1] p-2.5' : 'mx-6 mt-2 flex flex-shrink-0 items-center gap-2 rounded-lg border border-red-500/30 bg-red-500/10 p-2.5'}>
-          <AlertCircle className={`h-4 w-4 flex-shrink-0 ${L ? 'text-[#d63638]' : 'text-red-500'}`} />
-          <span className={`text-xs ${L ? 'text-[#d63638]' : 'text-red-400'}`}>{error}</span>
-          <button type="button" onClick={() => setError(null)} className={`ml-auto ${L ? 'text-[#d63638]/70 hover:text-[#d63638]' : 'text-red-500/50 hover:text-red-400'}`}><X className="h-3 w-3" /></button>
+        <div className={L ? 'mx-6 mt-2 flex flex-shrink-0 items-center gap-2 rounded-sm border border-[#dc2626] bg-[#fef2f2] p-2.5' : 'mx-6 mt-2 flex flex-shrink-0 items-center gap-2 rounded-lg border border-red-500/30 bg-red-500/10 p-2.5'}>
+          <AlertCircle className={`h-4 w-4 flex-shrink-0 ${L ? 'text-[#dc2626]' : 'text-red-500'}`} />
+          <span className={`text-xs ${L ? 'text-[#dc2626]' : 'text-red-400'}`}>{error}</span>
+          <button type="button" onClick={() => setError(null)} className={`ml-auto ${L ? 'text-[#dc2626]/70 hover:text-[#dc2626]' : 'text-red-500/50 hover:text-red-400'}`}><X className="h-3 w-3" /></button>
         </div>
       )}
 
@@ -837,7 +837,7 @@ export default function EditModelPage() {
       <div className="mx-auto flex min-h-0 w-full max-w-[min(1920px,100%)] flex-1 flex-col gap-2 overflow-y-auto overflow-x-hidden px-4 pb-3 pt-2 sm:px-6 xl:grid xl:grid-cols-4 xl:items-stretch xl:gap-4 xl:overflow-hidden xl:pb-4 xl:pt-1">
         <div className="order-1 flex min-h-0 w-full flex-col gap-1.5 xl:order-1 xl:self-start xl:min-w-0 xl:overflow-y-auto xl:overflow-x-hidden">
           {galleryLoadError ? (
-            <p className={`rounded-md px-2 py-1.5 text-[10px] ${L ? 'bg-[#fcf0f1] text-[#d63638]' : 'bg-red-500/10 text-red-300'}`}>
+            <p className={`rounded-md px-2 py-1.5 text-[10px] ${L ? 'bg-[#fef2f2] text-[#dc2626]' : 'bg-red-500/10 text-red-300'}`}>
               {galleryLoadError}
             </p>
           ) : null}
@@ -851,7 +851,7 @@ export default function EditModelPage() {
                   className="phone-mockup-status-bar flex flex-shrink-0 flex-col items-center gap-y-1 bg-[#0a0a0a]/90 px-3 py-2.5 backdrop-blur-lg sm:grid sm:flex-none sm:grid-cols-[1fr_minmax(0,auto)_1fr] sm:flex-row sm:gap-x-2 sm:gap-y-0"
                   aria-label="Статус-бар мокапа"
                 >
-                  <span className="min-w-0 truncate text-center text-xs font-medium text-white/30 leading-tight sm:text-right" aria-hidden>
+                  <span className="min-w-0 truncate text-center text-xs font-medium text-white/60 leading-tight sm:text-right" aria-hidden>
                     ссылка на анкету:
                   </span>
                   <div className="flex min-w-0 justify-center justify-self-center">
@@ -872,7 +872,7 @@ export default function EditModelPage() {
                             slugReg.onBlur(e);
                             setSlugEditing(false);
                           }}
-                          className="min-w-0 max-w-[min(180px,50vw)] flex-1 border-0 bg-transparent py-0.5 font-mono text-[12px] text-white outline-none ring-0 placeholder:text-white/30 focus:ring-0"
+                          className="min-w-0 max-w-[min(180px,50vw)] flex-1 border-0 bg-transparent py-0.5 font-mono text-[12px] text-white outline-none ring-0 placeholder:text-white/60 focus:ring-0"
                           placeholder="anna-moscow"
                           title="Публичный адрес"
                         />
@@ -888,7 +888,7 @@ export default function EditModelPage() {
                     </div>
                   </div>
                   <div className="min-w-0 justify-self-end flex flex-col items-end gap-px">
-                    <span className="font-body text-[10px] tabular-nums text-white/30">
+                    <span className="font-body text-[10px] tabular-nums text-white/60">
                       {previewSlideCount > 0 ? `${previewPhotoIndex + 1}/${previewSlideCount}` : '—'}
                     </span>
                     {slugVal && (
@@ -950,7 +950,7 @@ export default function EditModelPage() {
                         }}
                         className={`absolute right-2 top-2 z-[11] flex items-center gap-1 rounded border px-2 py-1 text-[10px] font-medium shadow-md backdrop-blur-md transition-colors disabled:opacity-50 ${
                           L
-                            ? 'border-[#2271b1]/55 bg-white/95 text-[#1d2327] hover:bg-white'
+                            ? 'border-[#94700f]/55 bg-white/95 text-[#1b1712] hover:bg-white'
                             : 'border-white/15 bg-black/70 text-white hover:bg-black/85'
                         }`}
                         title="Вставить медиафайл (загрузка или медиатека)"
@@ -968,7 +968,7 @@ export default function EditModelPage() {
                     >
                       <Upload className="mb-2 h-8 w-8 text-[#d4af37]/50" />
                       <span className="text-[11px] font-medium text-[#d4af37]/70">Главная фотография</span>
-                      <span className={`mt-1 text-[9px] ${L ? 'text-[#646970]' : 'text-gray-600'}`}>Нажмите или перетащите</span>
+                      <span className={`mt-1 text-[9px] ${L ? 'text-[#57534e]' : 'text-gray-600'}`}>Нажмите или перетащите</span>
                     </button>
                   )}
                   <div
@@ -1080,7 +1080,7 @@ export default function EditModelPage() {
                   <div className="flex flex-shrink-0 items-center gap-4 border-t border-white/[0.06] bg-[#0a0a0a] px-3 py-2">
                     {formData.rateHourly ? (
                       <div>
-                        <div className="font-body text-[10px] uppercase text-white/30">Час</div>
+                        <div className="font-body text-[10px] uppercase text-white/60">Час</div>
                         <div className="font-display text-base font-bold text-[#d4af37]">
                           {formData.rateHourly} ₽
                         </div>
@@ -1088,7 +1088,7 @@ export default function EditModelPage() {
                     ) : null}
                     {formData.rateOvernight ? (
                       <div>
-                        <div className="font-body text-[10px] uppercase text-white/30">Ночь</div>
+                        <div className="font-body text-[10px] uppercase text-white/60">Ночь</div>
                         <div className="font-display text-base font-bold text-[#d4af37]">
                           {formData.rateOvernight} ₽
                         </div>
@@ -1100,11 +1100,11 @@ export default function EditModelPage() {
 
               <DndContext sensors={dndSensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
                 <SortableContext items={gallery.map((g) => g.id)} strategy={rectSortingStrategy}>
-                  <div className={`shrink-0 border-t px-2 pb-2 pt-1.5 space-y-1.5 ${L ? 'border-[#dcdcde] bg-[#f6f7f7]' : 'border-white/[0.08] bg-[#0a0a0a]'}`}>
+                  <div className={`shrink-0 border-t px-2 pb-2 pt-1.5 space-y-1.5 ${L ? 'border-[#e7e5e4] bg-[#f6f2eb]' : 'border-white/[0.08] bg-[#0a0a0a]'}`}>
                     {/* Gallery */}
                     <div>
-                      <div className={`mb-0.5 text-[10px] font-semibold uppercase tracking-wider ${L ? 'text-[#50575e]' : 'text-white/30'}`}>Галерея</div>
-                      <div className={`grid grid-cols-5 ${L ? 'gap-px bg-[#dcdcde]' : 'gap-px bg-white/[0.04]'}`}>
+                      <div className={`mb-0.5 text-[10px] font-semibold uppercase tracking-wider ${L ? 'text-[#44403c]' : 'text-white/60'}`}>Галерея</div>
+                      <div className={`grid grid-cols-5 ${L ? 'gap-px bg-[#e7e5e4]' : 'gap-px bg-white/[0.04]'}`}>
                         {gridCells.slice(0, 10).map((photo, i) => (
                           <PhotoCell key={photo?.id ?? `slot-${i}`} photo={photo} idx={i} isMain={photo ? photo.url === mainPhoto : false} isActive={previewPhotoIndex === i} uploadingCell={uploadingCell} L={L} t={t} openMediaModal={openMediaModal} deletePhoto={deletePhoto} onToggleVisibility={handleToggleVisibility} onSetMain={handleSetMainPhoto} />
                         ))}
@@ -1115,13 +1115,13 @@ export default function EditModelPage() {
                       <button
                         type="button"
                         onClick={() => setGallery2Open((v) => !v)}
-                        className={`mb-0.5 flex w-full items-center gap-1 text-[10px] font-semibold uppercase tracking-wider ${L ? 'text-[#50575e] hover:text-[#1d2327]' : 'text-white/30 hover:text-white/60'}`}
+                        className={`mb-0.5 flex w-full items-center gap-1 text-[10px] font-semibold uppercase tracking-wider ${L ? 'text-[#44403c] hover:text-[#1b1712]' : 'text-white/60 hover:text-white/60'}`}
                       >
                         <ChevronDown className={`h-3 w-3 shrink-0 transition-transform ${gallery2Open ? '' : '-rotate-90'}`} />
                         Галерея 2 (дополнительная)
                       </button>
                       {gallery2Open && (
-                        <div className={`grid grid-cols-5 ${L ? 'gap-px bg-[#dcdcde]' : 'gap-px bg-white/[0.04]'}`}>
+                        <div className={`grid grid-cols-5 ${L ? 'gap-px bg-[#e7e5e4]' : 'gap-px bg-white/[0.04]'}`}>
                           {gridCells.slice(10, 20).map((photo, i) => {
                             const idx = i + 10;
                             return <PhotoCell key={photo?.id ?? `slot-${idx}`} photo={photo} idx={idx} isMain={photo ? photo.url === mainPhoto : false} isActive={previewPhotoIndex === idx} uploadingCell={uploadingCell} L={L} t={t} openMediaModal={openMediaModal} deletePhoto={deletePhoto} onToggleVisibility={handleToggleVisibility} onSetMain={handleSetMainPhoto} />;
@@ -1134,13 +1134,13 @@ export default function EditModelPage() {
                       <button
                         type="button"
                         onClick={() => setGallery3Open((v) => !v)}
-                        className={`mb-0.5 flex w-full items-center gap-1 text-[10px] font-semibold uppercase tracking-wider ${L ? 'text-[#50575e] hover:text-[#1d2327]' : 'text-white/30 hover:text-white/60'}`}
+                        className={`mb-0.5 flex w-full items-center gap-1 text-[10px] font-semibold uppercase tracking-wider ${L ? 'text-[#44403c] hover:text-[#1b1712]' : 'text-white/60 hover:text-white/60'}`}
                       >
                         <ChevronDown className={`h-3 w-3 shrink-0 transition-transform ${gallery3Open ? '' : '-rotate-90'}`} />
                         Галерея 3
                       </button>
                       {gallery3Open && (
-                        <div className={`grid grid-cols-5 ${L ? 'gap-px bg-[#dcdcde]' : 'gap-px bg-white/[0.04]'}`}>
+                        <div className={`grid grid-cols-5 ${L ? 'gap-px bg-[#e7e5e4]' : 'gap-px bg-white/[0.04]'}`}>
                           {gridCells.slice(20, 30).map((photo, i) => {
                             const idx = i + 20;
                             return <PhotoCell key={photo?.id ?? `slot-${idx}`} photo={photo} idx={idx} isMain={photo ? photo.url === mainPhoto : false} isActive={previewPhotoIndex === idx} uploadingCell={uploadingCell} L={L} t={t} openMediaModal={openMediaModal} deletePhoto={deletePhoto} onToggleVisibility={handleToggleVisibility} onSetMain={handleSetMainPhoto} />;
@@ -1161,7 +1161,7 @@ export default function EditModelPage() {
               <div className="min-w-0 space-y-4">
                 <section className={t.formSection}>
                   <h2
-                    className={`mb-4 text-xs font-bold uppercase tracking-wide ${L ? 'text-[#1d2327]' : 'text-gray-400'}`}
+                    className={`mb-4 text-xs font-bold uppercase tracking-wide ${L ? 'text-[#1b1712]' : 'text-gray-400'}`}
                     style={L ? undefined : { fontFamily: 'Unbounded, sans-serif' }}
                   >
                     Биография
@@ -1171,18 +1171,18 @@ export default function EditModelPage() {
 
                 <section className={t.formSection}>
                   <h2
-                    className={`mb-4 text-xs font-bold uppercase tracking-wide ${L ? 'text-[#1d2327]' : 'text-gray-400'}`}
+                    className={`mb-4 text-xs font-bold uppercase tracking-wide ${L ? 'text-[#1b1712]' : 'text-gray-400'}`}
                     style={L ? undefined : { fontFamily: 'Unbounded, sans-serif' }}
                   >
                     Информация
                   </h2>
-                  <p className={`mb-3 text-[10px] leading-relaxed ${L ? 'text-[#646970]' : 'text-gray-600'}`}>
+                  <p className={`mb-3 text-[10px] leading-relaxed ${L ? 'text-[#57534e]' : 'text-gray-600'}`}>
                     Имя, возраст, рост и вес — в мокапе телефона выше (на широком экране — слева).
                   </p>
                   <div className="space-y-2.5">
                     <div className="grid grid-cols-2 gap-2">
                       <div>
-                        <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#50575e]' : 'text-gray-400'}`}>Грудь</label>
+                        <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#44403c]' : 'text-gray-400'}`}>Грудь</label>
                         <NumberStepperInput
                           value={formData.physicalAttributes?.bustSize}
                           onChange={(v) => setValue('physicalAttributes.bustSize', v, { shouldDirty: true })}
@@ -1193,7 +1193,7 @@ export default function EditModelPage() {
                         />
                       </div>
                       <div>
-                        <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#50575e]' : 'text-gray-400'}`}>Тип</label>
+                        <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#44403c]' : 'text-gray-400'}`}>Тип</label>
                         <SelectDropdown
                           value={formData.physicalAttributes?.bustType ?? ''}
                           onChange={(v) => setValue('physicalAttributes.bustType', v as any, { shouldDirty: true })}
@@ -1208,7 +1208,7 @@ export default function EditModelPage() {
                     </div>
                     <div className="grid grid-cols-2 gap-2">
                       <div>
-                        <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#50575e]' : 'text-gray-400'}`}>Фигура</label>
+                        <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#44403c]' : 'text-gray-400'}`}>Фигура</label>
                         <SelectDropdown
                           value={formData.physicalAttributes?.bodyType ?? ''}
                           onChange={(v) => setValue('physicalAttributes.bodyType', v as any, { shouldDirty: true })}
@@ -1222,7 +1222,7 @@ export default function EditModelPage() {
                         />
                       </div>
                       <div>
-                        <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#50575e]' : 'text-gray-400'}`}>Темперамент</label>
+                        <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#44403c]' : 'text-gray-400'}`}>Темперамент</label>
                         <SelectDropdown
                           value={formData.physicalAttributes?.temperament ?? ''}
                           onChange={(v) => setValue('physicalAttributes.temperament', v as any, { shouldDirty: true })}
@@ -1237,21 +1237,21 @@ export default function EditModelPage() {
                     </div>
                     <div className="grid grid-cols-2 gap-2">
                       <div>
-                        <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#50575e]' : 'text-gray-400'}`}>Волосы</label>
+                        <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#44403c]' : 'text-gray-400'}`}>Волосы</label>
                         <input {...register('physicalAttributes.hairColor')} className={t.inputXs} placeholder="Брюнет" />
                       </div>
                       <div>
-                        <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#50575e]' : 'text-gray-400'}`}>Глаза</label>
+                        <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#44403c]' : 'text-gray-400'}`}>Глаза</label>
                         <input {...register('physicalAttributes.eyeColor')} className={t.inputXs} placeholder="Карие" />
                       </div>
                     </div>
                     <div className="grid grid-cols-2 gap-2">
                       <div>
-                        <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#50575e]' : 'text-gray-400'}`}>Страна</label>
+                        <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#44403c]' : 'text-gray-400'}`}>Страна</label>
                         <input {...register('physicalAttributes.country')} className={t.inputXs} placeholder="Россия" />
                       </div>
                       <div>
-                        <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#50575e]' : 'text-gray-400'}`}>Город</label>
+                        <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#44403c]' : 'text-gray-400'}`}>Город</label>
                         {/* Город — селект из lib/cities.ts (2026-11-24); свободный ввод только в TG-боте
                         <input {...register('physicalAttributes.city')} className={t.inputXs} placeholder="Москва" />
                         */}
@@ -1263,11 +1263,11 @@ export default function EditModelPage() {
                         />
                       </div>
                       <div>
-                        <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#50575e]' : 'text-gray-400'}`}>Район</label>
+                        <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#44403c]' : 'text-gray-400'}`}>Район</label>
                         <input {...register('physicalAttributes.district')} className={t.inputXs} placeholder="Арбат" maxLength={100} />
                       </div>
                       <div>
-                        <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#50575e]' : 'text-gray-400'}`}>Метро</label>
+                        <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#44403c]' : 'text-gray-400'}`}>Метро</label>
                         <input {...register('physicalAttributes.metro')} className={t.inputXs} placeholder="Смоленская" maxLength={100} />
                       </div>
                     </div>
@@ -1277,7 +1277,7 @@ export default function EditModelPage() {
                 <section className={t.formSection}>
                   <div className="mb-4 flex items-center justify-between">
                     <h2
-                      className={`text-xs font-bold uppercase tracking-wide ${L ? 'text-[#1d2327]' : 'text-gray-400'}`}
+                      className={`text-xs font-bold uppercase tracking-wide ${L ? 'text-[#1b1712]' : 'text-gray-400'}`}
                       style={L ? undefined : { fontFamily: 'Unbounded, sans-serif' }}
                     >
                       Видео
@@ -1288,7 +1288,7 @@ export default function EditModelPage() {
                       disabled={uploadingVideo}
                       className={`flex items-center gap-1.5 rounded px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-wide transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
                         L
-                          ? 'border border-[#2271b1] bg-[#2271b1] text-white hover:bg-[#135e96]'
+                          ? 'border border-[#94700f] bg-[#94700f] text-white hover:bg-[#6b4f05]'
                           : 'border border-[#d4af37]/30 bg-[#d4af37]/10 text-[#d4af37] hover:bg-[#d4af37]/15'
                       }`}
                     >
@@ -1304,7 +1304,7 @@ export default function EditModelPage() {
                     />
                   </div>
                   {videos.length === 0 ? (
-                    <p className={`text-[10px] ${L ? 'text-[#646970]' : 'text-gray-600'}`}>Видео пока не загружены.</p>
+                    <p className={`text-[10px] ${L ? 'text-[#57534e]' : 'text-gray-600'}`}>Видео пока не загружены.</p>
                   ) : (
                     <div className="grid grid-cols-2 gap-2">
                       {videos.map((v) => (
@@ -1330,12 +1330,12 @@ export default function EditModelPage() {
 
           {/* Блок программ — в широкой колонке, под отзывами; чекбоксы не часть формы (form="edit-model-form" на кнопке) */}
           <section className={t.formSection} aria-label="Программы и услуги модели">
-            <h2 className={`mb-4 text-xs font-bold uppercase tracking-wide ${L ? 'text-[#1d2327]' : 'text-gray-400'}`} style={L ? undefined : { fontFamily: 'Unbounded, sans-serif' }}>Программы и услуги</h2>
-            <p className={`mb-3 text-[9px] ${L ? 'text-[#646970]' : 'text-gray-500'}`}>
+            <h2 className={`mb-4 text-xs font-bold uppercase tracking-wide ${L ? 'text-[#1b1712]' : 'text-gray-400'}`} style={L ? undefined : { fontFamily: 'Unbounded, sans-serif' }}>Программы и услуги</h2>
+            <p className={`mb-3 text-[9px] ${L ? 'text-[#57534e]' : 'text-[#a8a29e]'}`}>
               Отметьте всё, с чем работает модель. Любые программы и дополнения исключают интим. Нажмите на знак вопроса, чтобы посмотреть состав и условия.
             </p>
             {programCatalog.length === 0 ? (
-              <p className={`text-xs ${L ? 'text-[#646970]' : 'text-gray-500'}`}>Загрузка списка…</p>
+              <p className={`text-xs ${L ? 'text-[#57534e]' : 'text-[#a8a29e]'}`}>Загрузка списка…</p>
             ) : (
               (['program', 'addon'] as const).map((kind) => (
                 <div key={kind} className="mb-4 last:mb-0">
@@ -1370,12 +1370,12 @@ export default function EditModelPage() {
           <section className={t.publishBox}>
             <h2 className={t.sectionTitleBar} style={L ? undefined : { fontFamily: 'Unbounded, sans-serif' }}>Публикация</h2>
             <div className="mb-3 flex items-center justify-between gap-2">
-              <span className={`text-[10px] uppercase tracking-wide ${L ? 'text-[#646970]' : 'text-gray-500'}`}>Статус</span>
+              <span className={`text-[10px] uppercase tracking-wide ${L ? 'text-[#57534e]' : 'text-[#a8a29e]'}`}>Статус</span>
               <span
                 className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                   model.isPublished
                     ? L
-                      ? 'bg-[#edfaef] text-[#00a32a]'
+                      ? 'bg-[#edfaef] text-[#059669]'
                       : 'bg-emerald-500/15 text-emerald-400'
                     : L
                       ? 'bg-[#fcf9e8] text-[#996800]'
@@ -1385,8 +1385,8 @@ export default function EditModelPage() {
                 {model.isPublished ? 'Опубликовано' : 'Черновик'}
               </span>
             </div>
-            <p className={`mb-4 text-[10px] leading-relaxed ${L ? 'text-[#646970]' : 'text-gray-500'}`}>
-              <span className={L ? 'text-[#50575e]' : 'text-gray-600'}>Изменено:</span> {updatedLabel}
+            <p className={`mb-4 text-[10px] leading-relaxed ${L ? 'text-[#57534e]' : 'text-[#a8a29e]'}`}>
+              <span className={L ? 'text-[#44403c]' : 'text-gray-600'}>Изменено:</span> {updatedLabel}
             </p>
             <div className="flex flex-col gap-2">
               <button
@@ -1395,7 +1395,7 @@ export default function EditModelPage() {
                 title={!canTogglePublish ? 'Доступно только владельцу модели или admin/moderator' : model.isPublished ? 'Уже опубликовано' : undefined}
                 onClick={() => onSavePublish()}
                 className={`flex w-full items-center justify-center gap-2 rounded px-3 py-2.5 text-[12px] font-bold shadow-sm transition-[filter] disabled:opacity-50 ${
-                  L ? 'border border-[#2271b1] bg-[#2271b1] text-white hover:bg-[#135e96]' : 'bg-gradient-to-b from-[#e8c547] via-[#d4af37] to-[#b8941f] text-black hover:brightness-105'
+                  L ? 'border border-[#94700f] bg-[#94700f] text-white hover:bg-[#6b4f05]' : 'bg-gradient-to-b from-[#e8c547] via-[#d4af37] to-[#b8941f] text-black hover:brightness-105'
                 }`}
               >
                 {isSaving ? (
@@ -1411,11 +1411,11 @@ export default function EditModelPage() {
                 title={!canTogglePublish ? 'Доступно только владельцу модели или admin/moderator' : !model.isPublished ? 'Уже скрыто' : undefined}
                 onClick={() => onSaveDraft()}
                 className={`flex w-full items-center justify-center gap-2 rounded px-3 py-2.5 text-[12px] font-bold shadow-sm transition-colors disabled:opacity-50 ${
-                  L ? 'border border-[#c3c4c7] bg-white text-[#50575e] hover:bg-[#f6f7f7]' : 'border border-white/[0.08] bg-white/[0.04] text-gray-300 hover:bg-white/[0.08]'
+                  L ? 'border border-[#d6d3d1] bg-white text-[#44403c] hover:bg-[#f6f2eb]' : 'border border-white/[0.08] bg-white/[0.04] text-gray-300 hover:bg-white/[0.08]'
                 }`}
               >
                 {isSaving ? (
-                  <div className={`h-3.5 w-3.5 animate-spin rounded-full border-2 border-t-transparent ${L ? 'border-[#c3c4c7] border-t-[#50575e]' : 'border-white/20 border-t-white'}`} />
+                  <div className={`h-3.5 w-3.5 animate-spin rounded-full border-2 border-t-transparent ${L ? 'border-[#d6d3d1] border-t-[#44403c]' : 'border-white/20 border-t-white'}`} />
                 ) : (
                   <EyeOff className="h-3.5 w-3.5" />
                 )}
@@ -1425,7 +1425,7 @@ export default function EditModelPage() {
           </section>
 
           <section className={t.formSection}>
-            <h2 className={`mb-4 text-xs font-bold uppercase tracking-wide ${L ? 'text-[#1d2327]' : 'text-gray-400'}`} style={L ? undefined : { fontFamily: 'Unbounded, sans-serif' }}>Статус доступности</h2>
+            <h2 className={`mb-4 text-xs font-bold uppercase tracking-wide ${L ? 'text-[#1b1712]' : 'text-gray-400'}`} style={L ? undefined : { fontFamily: 'Unbounded, sans-serif' }}>Статус доступности</h2>
             <div className="grid grid-cols-2 gap-1.5">
               {(Object.keys(AVAILABILITY_LABEL) as AvailabilityStatus[]).map((status) => {
                 const isActive = model.availabilityStatus === status;
@@ -1440,15 +1440,15 @@ export default function EditModelPage() {
                     className={`flex items-center gap-1.5 rounded px-2.5 py-2 text-[11px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
                       isActive
                         ? L
-                          ? 'border border-[#2271b1] bg-[#2271b1]/10 text-[#2271b1]'
+                          ? 'border border-[#94700f] bg-[#94700f]/10 text-[#94700f]'
                           : 'border border-[#d4af37]/40 bg-[#d4af37]/10 text-[#d4af37]'
                         : L
-                          ? 'border border-[#c3c4c7] bg-white text-[#50575e] hover:bg-[#f6f7f7]'
+                          ? 'border border-[#d6d3d1] bg-white text-[#44403c] hover:bg-[#f6f2eb]'
                           : 'border border-white/[0.08] bg-white/[0.04] text-gray-300 hover:bg-white/[0.08]'
                     }`}
                   >
                     {isLoading ? (
-                      <div className={`h-2.5 w-2.5 shrink-0 animate-spin rounded-full border-2 border-t-transparent ${L ? 'border-[#2271b1]/30 border-t-[#2271b1]' : 'border-[#d4af37]/30 border-t-[#d4af37]'}`} />
+                      <div className={`h-2.5 w-2.5 shrink-0 animate-spin rounded-full border-2 border-t-transparent ${L ? 'border-[#94700f]/30 border-t-[#94700f]' : 'border-[#d4af37]/30 border-t-[#d4af37]'}`} />
                     ) : (
                       <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${AVAILABILITY_DOT_COLOR[status]}`} />
                     )}
@@ -1460,10 +1460,10 @@ export default function EditModelPage() {
           </section>
 
           <section className={t.formSection}>
-            <h2 className={`mb-4 text-xs font-bold uppercase tracking-wide ${L ? 'text-[#1d2327]' : 'text-gray-400'}`} style={L ? undefined : { fontFamily: 'Unbounded, sans-serif' }}>Расценки</h2>
+            <h2 className={`mb-4 text-xs font-bold uppercase tracking-wide ${L ? 'text-[#1b1712]' : 'text-gray-400'}`} style={L ? undefined : { fontFamily: 'Unbounded, sans-serif' }}>Расценки</h2>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#50575e]' : 'text-gray-400'}`}>Час (₽)</label>
+                <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#44403c]' : 'text-gray-400'}`}>Час (₽)</label>
                 <NumberStepperInput
                   value={formData.rateHourly ? Number(formData.rateHourly) : undefined}
                   onChange={(v) => setValue('rateHourly', v as any, { shouldDirty: true })}
@@ -1475,7 +1475,7 @@ export default function EditModelPage() {
                 />
               </div>
               <div>
-                <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#50575e]' : 'text-gray-400'}`}>Ночь (₽)</label>
+                <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#44403c]' : 'text-gray-400'}`}>Ночь (₽)</label>
                 <NumberStepperInput
                   value={formData.rateOvernight ? Number(formData.rateOvernight) : undefined}
                   onChange={(v) => setValue('rateOvernight', v as any, { shouldDirty: true })}
@@ -1487,30 +1487,30 @@ export default function EditModelPage() {
                 />
               </div>
             </div>
-            <div className={`mt-3 flex items-center justify-between border-t pt-3 ${L ? 'border-[#dcdcde]' : 'border-white/[0.06]'}`}>
-              <span className={`text-[9px] ${L ? 'text-[#646970]' : 'text-gray-500'}`}>Итого:</span>
+            <div className={`mt-3 flex items-center justify-between border-t pt-3 ${L ? 'border-[#e7e5e4]' : 'border-white/[0.06]'}`}>
+              <span className={`text-[9px] ${L ? 'text-[#57534e]' : 'text-[#a8a29e]'}`}>Итого:</span>
               <span className={`text-sm font-bold ${accent}`}>{(Number(formData.rateHourly) || 0) + (Number(formData.rateOvernight) || 0)} ₽</span>
             </div>
           </section>
 
           <section className={t.formSection}>
-            <h2 className={`mb-4 text-xs font-bold uppercase tracking-wide ${L ? 'text-[#1d2327]' : 'text-gray-400'}`} style={L ? undefined : { fontFamily: 'Unbounded, sans-serif' }}>Контакты</h2>
-            <p className={`mb-3 text-[9px] ${L ? 'text-[#646970]' : 'text-gray-500'}`}>Телефон показывается посетителю анкеты по кнопке «Показать телефон»</p>
+            <h2 className={`mb-4 text-xs font-bold uppercase tracking-wide ${L ? 'text-[#1b1712]' : 'text-gray-400'}`} style={L ? undefined : { fontFamily: 'Unbounded, sans-serif' }}>Контакты</h2>
+            <p className={`mb-3 text-[9px] ${L ? 'text-[#57534e]' : 'text-[#a8a29e]'}`}>Телефон показывается посетителю анкеты по кнопке «Показать телефон»</p>
             <div className="grid grid-cols-1 gap-3">
               <div>
-                <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#50575e]' : 'text-gray-400'}`}>Telegram (@username или ссылка)</label>
+                <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#44403c]' : 'text-gray-400'}`}>Telegram (@username или ссылка)</label>
                 <input {...register('contactTelegram')} form="edit-model-form" className={t.inputXs} placeholder="@username" />
               </div>
               <div>
-                <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#50575e]' : 'text-gray-400'}`}>Телефон / WhatsApp</label>
+                <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#44403c]' : 'text-gray-400'}`}>Телефон / WhatsApp</label>
                 <input {...register('contactPhone')} form="edit-model-form" className={t.inputXs} placeholder="+7 900 000-00-00" />
               </div>
               <div>
-                <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#50575e]' : 'text-gray-400'}`}>WhatsApp (отдельный, если другой)</label>
+                <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#44403c]' : 'text-gray-400'}`}>WhatsApp (отдельный, если другой)</label>
                 <input {...register('contactWhatsapp')} form="edit-model-form" className={t.inputXs} placeholder="+7 900 000-00-00" />
               </div>
               <div>
-                <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#50575e]' : 'text-gray-400'}`}>MAX (username или ссылка max.ru)</label>
+                <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#44403c]' : 'text-gray-400'}`}>MAX (username или ссылка max.ru)</label>
                 <input {...register('contactMax')} form="edit-model-form" className={t.inputXs} placeholder="https://max.ru/… или @username" />
               </div>
             </div>
@@ -1581,7 +1581,7 @@ function PhotoCell({
             <div className="pointer-events-none absolute inset-0 z-[1] border-2 border-[#d4af37]" aria-hidden />
           )}
           {isMain && (
-            <div className={`absolute left-0.5 top-0.5 z-[2] rounded px-1 py-px text-[6px] font-bold uppercase ${L ? 'bg-[#2271b1] text-white' : 'bg-[#d4af37] text-black'}`}>
+            <div className={`absolute left-0.5 top-0.5 z-[2] rounded px-1 py-px text-[6px] font-bold uppercase ${L ? 'bg-[#94700f] text-white' : 'bg-[#d4af37] text-black'}`}>
               Главн.
             </div>
           )}
@@ -1635,16 +1635,16 @@ function PhotoCell({
           disabled={uploadingCell !== null}
           onClick={() => openMediaModal(idx)}
           className={`flex h-full w-full cursor-pointer flex-col items-center justify-center gap-0.5 transition-colors disabled:cursor-wait disabled:opacity-60 ${
-            L ? 'text-[#646970] hover:bg-[#f0f6fc] hover:text-[#2271b1]' : 'text-gray-500 hover:bg-white/[0.04] hover:text-[#d4af37]'
+            L ? 'text-[#57534e] hover:bg-[#fdfaf2] hover:text-[#94700f]' : 'text-[#a8a29e] hover:bg-white/[0.04] hover:text-[#d4af37]'
           }`}
           aria-label={idx === 0 ? 'Добавить главную фотографию' : `Слот ${idx}: добавить фото`}
         >
           {uploadingCell === idx ? (
-            <div className={`h-4 w-4 animate-spin rounded-full border-2 border-t-transparent ${L ? 'border-[#2271b1]/30 border-t-[#2271b1]' : 'border-[#d4af37]/30 border-t-[#d4af37]'}`} />
+            <div className={`h-4 w-4 animate-spin rounded-full border-2 border-t-transparent ${L ? 'border-[#94700f]/30 border-t-[#94700f]' : 'border-[#d4af37]/30 border-t-[#d4af37]'}`} />
           ) : (
             <>
               <Upload className="h-3 w-3 opacity-70" />
-              {tall && <span className={`text-[7px] font-medium text-center leading-tight px-1 ${L ? 'text-[#50575e]' : 'text-gray-500'}`}>Главное фото</span>}
+              {tall && <span className={`text-[7px] font-medium text-center leading-tight px-1 ${L ? 'text-[#44403c]' : 'text-[#a8a29e]'}`}>Главное фото</span>}
             </>
           )}
         </button>

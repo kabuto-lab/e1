@@ -64,8 +64,9 @@ export function supportAttempt(text: string, previous: SupportSendAttempt | null
 }
 
 export function isPublicSupportRoute(pathname: string): boolean {
-  // Гостям, моделям и клиентам чат доступен везде; в дашборде сотрудники отвечают сами (/dashboard/support).
-  return !/^\/(?:dashboard|admin|support\/operator|qa)(?:\/|$)/.test(pathname) && pathname !== '/admin-login';
+  // В кабинете модели плавающего виджета нет — поддержка ведёт в диалог с администрацией («Сообщения»).
+  // В дашборде сотрудники отвечают сами (/dashboard/support).
+  return !/^\/(?:dashboard|admin|model|support\/operator|qa)(?:\/|$)/.test(pathname) && pathname !== '/admin-login';
 }
 
 export function supportVisitorName(value: string): string {

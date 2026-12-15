@@ -9,6 +9,7 @@ import { bindSocketSession } from '@/lib/socket-session';
 import { publicMediaUrl } from '@/lib/public-media-url';
 import { useAuth } from '@/components/AuthProvider';
 import { ymGoal } from '@/lib/metrika';
+import { ChatHelpPanel } from '@/components/chat/ChatHelpPanel';
 import { ChatMessage, MessagesConversation, TeamInboxItem } from '@/types/chat';
 
 import Image from 'next/image';
@@ -195,6 +196,7 @@ export default function ChatPanel({ currentUserId, mc = false }: IProps) {
   const [userSearch, setUserSearch] = useState('');
   const [mobileView, setMobileView] = useState<'list' | 'chat'>('list');
   const [supportContacts, setSupportContacts] = useState<{ adminUserId: string | null; managerUserId: string | null } | null>(null);
+  const [helpOpen, setHelpOpen] = useState(false);
   const [teamInbox, setTeamInbox] = useState<TeamInboxItem[]>([]);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [photoAllowed, setPhotoAllowed] = useState(false);
@@ -468,6 +470,7 @@ export default function ChatPanel({ currentUserId, mc = false }: IProps) {
 
   const startConversation = async (targetUserId: string, modelId?: string) => {
     setShowNewDialog(false);
+    setHelpOpen(false);
     try {
       const { conversationId } = await api.startConversation(targetUserId, modelId);
       const updated = await api.getConversations();
@@ -484,12 +487,22 @@ export default function ChatPanel({ currentUserId, mc = false }: IProps) {
 
   useEffect(() => {
     const targetUserId = searchParams.get('with');
-    if (!targetUserId || autoStartedRef.current) return;
-    autoStartedRef.current = true;
-    startConversation(targetUserId, searchParams.get('modelId') ?? undefined);
-    router.replace(window.location.pathname);
+    if (targetUserId && !autoStartedRef.current) {
+      autoStartedRef.current = true;
+      startConversation(targetUserId, searchParams.get('modelId') ?? undefined);
+      router.replace(window.location.pathname);
+      return;
+    }
+    // Переход из настроек кабинета «Написать в поддержку» → сразу открываем диалог с администрацией.
+    if (searchParams.get('support') === 'admin' && !autoStartedRef.current) {
+      autoStartedRef.current = true;
+      const adminId = supportContacts?.adminUserId;
+      if (adminId) startConversation(adminId);
+      else setHelpOpen(true);
+      router.replace(window.location.pathname);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchParams]);
+  }, [searchParams, supportContacts?.adminUserId]);
 
   const autoOpenedConvRef = useRef(false);
 
@@ -518,10 +531,10 @@ export default function ChatPanel({ currentUserId, mc = false }: IProps) {
 
   return (
     <>
-      <div className={`flex h-[calc(100dvh-120px)] sm:h-[calc(100dvh-96px)] overflow-hidden rounded-2xl ${th('border border-white/[0.06] bg-[#111111]', 'mc-card')}`}>
+      <div className={`relative flex overflow-hidden rounded-2xl ${mc ? 'h-[calc(100dvh-180px)] min-h-[440px]' : 'h-[calc(100dvh-120px)] sm:h-[calc(100dvh-96px)]'} ${th('border border-white/[0.06] bg-[#111111]', 'mc-card')}`}>
 
         {/* ── Sidebar (always visible on sm+; list-only on mobile) ── */}
-        <div className={`flex-col th('border-r border-white/[0.06]', 'mc-border border-r') ${mobileView === 'chat' ? 'hidden sm:flex' : 'flex'} w-full sm:w-64 flex-shrink-0`}>
+        <div className={`flex-col ${th('border-r border-white/[0.06]', 'mc-border border-r')} ${mobileView === 'chat' ? 'hidden sm:flex' : 'flex'} w-full sm:w-64 flex-shrink-0`}>
           <div className={`flex items-center justify-between ${th('border-b border-white/[0.06]', 'mc-border border-b')} px-4 py-3`}>
             <span className={`${th('font-display text-sm font-semibold text-white', 'mc-text font-display text-sm font-semibold')}`}>Диалоги</span>
             <button
@@ -537,8 +550,10 @@ export default function ChatPanel({ currentUserId, mc = false }: IProps) {
             <div className={`flex flex-col gap-0.5 ${th('border-b border-white/[0.06]', 'mc-border border-b')} px-2 py-2`}>
               <button
                 type="button"
-                onClick={() => router.push('/contacts')}
-                className={`flex items-center gap-2 rounded-lg px-2 py-1.5 text-left font-body text-xs ${th('text-white/50 transition-colors hover:bg-white/[0.06] hover:text-[#D4AF37]', 'mc-text-muted mc-hover-row mc-hover-gold-text transition-colors')}`}
+                data-qa-chat-help-open
+                onClick={() => setHelpOpen((v) => !v)}
+                aria-expanded={helpOpen}
+                className={`flex items-center gap-2 rounded-lg px-2 py-1.5 text-left font-body text-xs ${helpOpen ? th('bg-white/[0.06] text-[#D4AF37]', 'mc-pill mc-gold') : ''} ${th('text-white/50 transition-colors hover:bg-white/[0.06] hover:text-[#D4AF37]', 'mc-text-muted mc-hover-row mc-hover-gold-text transition-colors')}`}
               >
                 <LifeBuoy className="h-3.5 w-3.5 shrink-0" />
                 Помощь
@@ -792,6 +807,15 @@ export default function ChatPanel({ currentUserId, mc = false }: IProps) {
             </>
           )}
         </div>
+
+        {/* Справка открывается справа прямо в «Сообщениях», без перехода на /contacts и без email-формы */}
+        <ChatHelpPanel
+          open={helpOpen}
+          onClose={() => setHelpOpen(false)}
+          adminUserId={supportContacts?.adminUserId ?? null}
+          onContactAdmin={(adminId) => void startConversation(adminId)}
+          th={th}
+        />
       </div>
 
       {/* ── New conversation modal ── */}

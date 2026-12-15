@@ -24,7 +24,7 @@ function SectionCard({ title, icon, children }: { title: string; icon: React.Rea
     <section className="space-y-4 rounded-2xl border border-white/[0.06] bg-[#141414] p-4 sm:p-6">
       <div className="flex items-center gap-2">
         <span className="text-[#d4af37]/80">{icon}</span>
-        <h2 className="font-display text-xs font-bold uppercase tracking-widest text-white/30">{title}</h2>
+        <h2 className="font-display text-xs font-bold uppercase tracking-widest text-white/60">{title}</h2>
       </div>
       {children}
     </section>
@@ -62,7 +62,7 @@ function ContactBars({ byChannel }: { byChannel: ManagerStats['totals']['contact
 function MiniStat({ label, value, accent }: { label: string; value: number; accent?: boolean }) {
   return (
     <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] px-3 py-2.5">
-      <p className="font-body text-[10px] uppercase tracking-wide text-white/30">{label}</p>
+      <p className="font-body text-[10px] uppercase tracking-wide text-white/60">{label}</p>
       <p className={`mt-0.5 font-display text-lg font-bold ${accent ? 'text-[#d4af37]' : 'text-white'}`}>{value}</p>
     </div>
   );
@@ -122,13 +122,13 @@ function ManagerStatisticsContent() {
     <div className="space-y-6">
       <div>
         <h1 className="font-display text-2xl font-bold text-white">Статистика</h1>
-        <p className="mt-1 font-body text-sm text-white/35">
+        <p className="mt-1 font-body text-sm text-white/65">
           Просмотры, избранное и обращения по всем вашим анкетам.
         </p>
       </div>
 
       {loading && (
-        <div className="flex items-center gap-2 font-body text-sm text-white/40">
+        <div className="flex items-center gap-2 font-body text-sm text-white/60">
           <Loader2 className="h-4 w-4 animate-spin" />
           Загрузка…
         </div>
@@ -141,7 +141,7 @@ function ManagerStatisticsContent() {
       )}
 
       {!loading && !error && stats && stats.modelsCount === 0 && (
-        <div className="rounded-xl border border-white/[0.06] bg-[#141414] px-4 py-6 text-center font-body text-sm text-white/40">
+        <div className="rounded-xl border border-white/[0.06] bg-[#141414] px-4 py-6 text-center font-body text-sm text-white/60">
           К вам ещё не привязано ни одной анкеты — статистика появится после добавления моделей.
         </div>
       )}

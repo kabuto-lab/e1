@@ -31,7 +31,7 @@ export default function EditMasterPage() {
   if (error || !master) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-4 py-16">
-        <p className="text-sm text-gray-500">{error || 'Мастер не найден'}</p>
+        <p className="text-sm text-[#a8a29e]">{error || 'Мастер не найден'}</p>
         <Link href="/dashboard/masters" className="text-sm text-[#d4af37] hover:underline">
           Вернуться к списку мастеров
         </Link>

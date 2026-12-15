@@ -182,7 +182,7 @@ export default function ModelsPage() {
 
   // Без overflow-hidden на самой карточке — иначе выпадающий список «Оператор» обрезался бы
   // границами карточки. Скругление верхних углов фото теперь на его собственной обёртке ниже.
-  const cardGrid = `${t.card} transition-all ${L ? 'hover:border-[#2271b1]/40' : 'hover:border-[#d4af37]/30'} group`;
+  const cardGrid = `${t.card} transition-all ${L ? 'hover:border-[#94700f]/40' : 'hover:border-[#d4af37]/30'} group`;
 
   return (
     <ProtectedRoute requiredRoles={['admin', 'manager', 'moderator', 'employee']}>
@@ -190,7 +190,7 @@ export default function ModelsPage() {
         <div className="mx-auto max-w-7xl">
           <div className="mb-8 flex items-center justify-between">
             <div>
-              <h1 className={`text-3xl font-bold font-display ${L ? 'font-normal text-[#1d2327]' : 'text-white'}`}>
+              <h1 className={`text-3xl font-bold font-display ${L ? 'font-normal text-[#1b1712]' : 'text-white'}`}>
                 Модели
               </h1>
               <p className={`mt-1 ${t.muted}`}>Управление анкетами моделей</p>
@@ -199,7 +199,7 @@ export default function ModelsPage() {
               <span
                 title="Доступно после одобрения заявки"
                 className={`inline-flex cursor-not-allowed items-center gap-2 rounded px-4 py-2 text-sm font-medium opacity-40 ${
-                  L ? 'bg-[#2271b1] text-white' : 'bg-gradient-to-r from-[#d4af37] to-[#b8941f] text-black'
+                  L ? 'bg-[#94700f] text-white' : 'bg-gradient-to-r from-[#d4af37] to-[#b8941f] text-black'
                 }`}
               >
                 <Plus className="h-5 w-5" />
@@ -215,13 +215,13 @@ export default function ModelsPage() {
 
           <div className="mb-6 flex flex-col gap-3 md:flex-row md:items-center">
             <div className="relative min-w-0 flex-1">
-              <Search className={`absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 ${L ? 'text-[#646970]' : 'text-gray-400'}`} />
+              <Search className={`absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 ${L ? 'text-[#57534e]' : 'text-gray-400'}`} />
               <input
                 type="text"
                 placeholder="Поиск по имени..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className={`${t.input} pl-10 ${L ? 'placeholder:text-[#646970]' : 'placeholder-gray-500'}`}
+                className={`${t.input} pl-10 ${L ? 'placeholder:text-[#57534e]' : 'placeholder-gray-500'}`}
               />
             </div>
             <div className="w-full shrink-0 md:w-48">
@@ -246,10 +246,10 @@ export default function ModelsPage() {
                 const active = filterStatus === key;
                 const colorClasses = active
                   ? L
-                    ? 'border border-[#2271b1] bg-[#2271b1] text-white'
+                    ? 'border border-[#94700f] bg-[#94700f] text-white'
                     : 'bg-[#d4af37] text-black'
                   : L
-                    ? 'border border-[#c3c4c7] bg-[#f6f7f7] text-[#50575e]'
+                    ? 'border border-[#d6d3d1] bg-[#f6f2eb] text-[#44403c]'
                     : 'border border-white/[0.06] bg-[#141414] text-gray-400';
                 return (
                   <button
@@ -291,20 +291,20 @@ export default function ModelsPage() {
                 <div key={model.id} className={cardGrid}>
                   <div
                     className={`relative h-48 overflow-hidden ${L ? 'rounded-t-sm' : 'rounded-t-xl'} ${
-                      L ? 'bg-gradient-to-br from-[#f6f7f7] to-[#dcdcde]' : 'bg-gradient-to-br from-[#2a2a2a] to-[#1a1a1a]'
+                      L ? 'bg-gradient-to-br from-[#f6f2eb] to-[#e7e5e4]' : 'bg-gradient-to-br from-[#2a2a2a] to-[#1a1a1a]'
                     }`}
                   >
                     {model.mainPhotoUrl ? (
                       <Image unoptimized width={0} height={0} src={model.mainPhotoUrl} alt={model.displayName} className="h-full w-full object-cover" />
                     ) : (
                       <div className="absolute inset-0 flex items-center justify-center">
-                        <User className={`h-16 w-16 ${L ? 'text-[#a7aaad]' : 'text-gray-600'}`} />
+                        <User className={`h-16 w-16 ${L ? 'text-[#c9c4bc]' : 'text-gray-600'}`} />
                       </div>
                     )}
                     {model.eliteStatus && (
                       <div
                         className={`absolute right-2 top-2 rounded px-2 py-1 text-xs font-bold ${
-                          L ? 'border border-[#c3c4c7] bg-[#f6f7f7] text-[#1d2327]' : 'bg-gradient-to-r from-[#d4af37] to-[#b8941f] text-black'
+                          L ? 'border border-[#d6d3d1] bg-[#f6f2eb] text-[#1b1712]' : 'bg-gradient-to-r from-[#d4af37] to-[#b8941f] text-black'
                         }`}
                       >
                         Элитная
@@ -316,7 +316,7 @@ export default function ModelsPage() {
                         target="_blank"
                         rel="noopener noreferrer"
                         className={`rounded p-1.5 transition-colors ${
-                          L ? 'bg-white/90 text-[#2271b1] hover:bg-[#f0f6fc]' : 'bg-black/50 hover:bg-[#d4af37]'
+                          L ? 'bg-white/90 text-[#94700f] hover:bg-[#fdfaf2]' : 'bg-black/50 hover:bg-[#d4af37]'
                         }`}
                         title="Открыть профиль"
                       >
@@ -326,7 +326,7 @@ export default function ModelsPage() {
                         <Link
                           href={`/dashboard/models/${model.id}/edit`}
                           className={`rounded p-1.5 transition-colors ${
-                            L ? 'bg-white/90 text-[#2271b1] hover:bg-[#f0f6fc]' : 'bg-black/50 hover:bg-[#d4af37]'
+                            L ? 'bg-white/90 text-[#94700f] hover:bg-[#fdfaf2]' : 'bg-black/50 hover:bg-[#d4af37]'
                           }`}
                           title="Редактировать"
                         >
@@ -339,7 +339,7 @@ export default function ModelsPage() {
                           disabled={togglingId === model.id}
                           onClick={() => handleTogglePublish(model)}
                           className={`rounded p-1.5 transition-colors disabled:opacity-50 ${
-                            L ? 'bg-white/90 text-[#2271b1] hover:bg-[#f0f6fc]' : 'bg-black/50 hover:bg-[#d4af37]'
+                            L ? 'bg-white/90 text-[#94700f] hover:bg-[#fdfaf2]' : 'bg-black/50 hover:bg-[#d4af37]'
                           }`}
                           title={model.isPublished ? 'Скрыть анкету' : 'Опубликовать анкету'}
                         >
@@ -358,7 +358,7 @@ export default function ModelsPage() {
                           disabled={deletingId === model.id}
                           onClick={() => handleDelete(model)}
                           className={`rounded p-1.5 transition-colors disabled:opacity-50 ${
-                            L ? 'bg-white/90 text-[#d63638] hover:bg-[#fcf0f1]' : 'bg-black/50 text-red-400 hover:bg-red-500/80 hover:text-white'
+                            L ? 'bg-white/90 text-[#dc2626] hover:bg-[#fef2f2]' : 'bg-black/50 text-red-400 hover:bg-red-500/80 hover:text-white'
                           }`}
                           title="Удалить анкету"
                         >
@@ -375,7 +375,7 @@ export default function ModelsPage() {
                   <div className="p-4">
                     <div className="mb-2 flex items-start justify-between">
                       <div>
-                        <h3 className={`text-lg font-bold ${L ? 'text-[#1d2327]' : 'text-white'}`}>{model.displayName}</h3>
+                        <h3 className={`text-lg font-bold ${L ? 'text-[#1b1712]' : 'text-white'}`}>{model.displayName}</h3>
                         <p className={`text-sm ${t.muted}`}>@{model.slug}</p>
                       </div>
                       {model.verificationStatus === 'verified' && (
@@ -390,7 +390,7 @@ export default function ModelsPage() {
                     </p>
 
                     {model.physicalAttributes && (
-                      <div className={`mb-3 flex gap-3 text-xs ${L ? 'text-[#646970]' : 'text-gray-500'}`}>
+                      <div className={`mb-3 flex gap-3 text-xs ${L ? 'text-[#57534e]' : 'text-[#a8a29e]'}`}>
                         {model.physicalAttributes.age && <span>Возраст: {model.physicalAttributes.age}</span>}
                         {model.physicalAttributes.height && <span>{model.physicalAttributes.height} см</span>}
                       </div>
@@ -411,15 +411,15 @@ export default function ModelsPage() {
                               className={`flex items-center gap-1.5 rounded px-2 py-1.5 text-[11px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
                                 isActive
                                   ? L
-                                    ? 'border border-[#2271b1] bg-[#2271b1]/10 text-[#2271b1]'
+                                    ? 'border border-[#94700f] bg-[#94700f]/10 text-[#94700f]'
                                     : 'border border-[#d4af37]/40 bg-[#d4af37]/10 text-[#d4af37]'
                                   : L
-                                    ? 'border border-[#c3c4c7] bg-white text-[#50575e] hover:bg-[#f6f7f7]'
+                                    ? 'border border-[#d6d3d1] bg-white text-[#44403c] hover:bg-[#f6f2eb]'
                                     : 'border border-white/[0.08] bg-white/[0.04] text-gray-300 hover:bg-white/[0.08]'
                               }`}
                             >
                               {isLoadingStatus ? (
-                                <div className={`h-2 w-2 shrink-0 animate-spin rounded-full border-2 border-t-transparent ${L ? 'border-[#2271b1]/30 border-t-[#2271b1]' : 'border-[#d4af37]/30 border-t-[#d4af37]'}`} />
+                                <div className={`h-2 w-2 shrink-0 animate-spin rounded-full border-2 border-t-transparent ${L ? 'border-[#94700f]/30 border-t-[#94700f]' : 'border-[#d4af37]/30 border-t-[#d4af37]'}`} />
                               ) : (
                                 <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${AVAILABILITY_DOT_COLOR[status]}`} />
                               )}
@@ -434,13 +434,13 @@ export default function ModelsPage() {
                           const badge = getStatusBadge(model);
                           const toneClasses: Record<typeof badge.tone, string> = {
                             published: L
-                              ? 'border border-[#00a32a] bg-[#edfaef] text-[#00a32a]'
+                              ? 'border border-[#059669] bg-[#edfaef] text-[#059669]'
                               : 'bg-green-500/10 text-green-500',
                             pending: L
-                              ? 'border border-[#2271b1] bg-[#f0f6fc] text-[#2271b1]'
+                              ? 'border border-[#94700f] bg-[#fdfaf2] text-[#94700f]'
                               : 'bg-blue-500/10 text-blue-400',
                             rejected: L
-                              ? 'border border-[#d63638] bg-[#fcf0f1] text-[#d63638]'
+                              ? 'border border-[#dc2626] bg-[#fef2f2] text-[#dc2626]'
                               : 'bg-red-500/10 text-red-400',
                             draft: L
                               ? 'border border-[#dba617] bg-[#fcf9e8] text-[#996800]'
@@ -492,10 +492,10 @@ export default function ModelsPage() {
             <div className="py-20 text-center">
               <div
                 className={`mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-full border ${
-                  L ? 'border-[#c3c4c7] bg-white' : 'border-white/[0.06] bg-[#141414]'
+                  L ? 'border-[#d6d3d1] bg-white' : 'border-white/[0.06] bg-[#141414]'
                 }`}
               >
-                <svg className={`h-10 w-10 ${L ? 'text-[#a7aaad]' : 'text-gray-600'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg className={`h-10 w-10 ${L ? 'text-[#c9c4bc]' : 'text-gray-600'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path
                     strokeLinecap="round"
                     strokeLinejoin="round"
@@ -504,7 +504,7 @@ export default function ModelsPage() {
                   />
                 </svg>
               </div>
-              <h3 className={`mb-2 text-xl font-bold ${L ? 'text-[#1d2327]' : 'text-white'}`}>Модели не найдены</h3>
+              <h3 className={`mb-2 text-xl font-bold ${L ? 'text-[#1b1712]' : 'text-white'}`}>Модели не найдены</h3>
               <p className={`mb-6 ${t.muted}`}>
                 {hasActiveFilters ? 'Попробуйте изменить поиск или фильтры' : 'Добавьте первую модель'}
               </p>
@@ -513,7 +513,7 @@ export default function ModelsPage() {
                   <span
                     title="Доступно после одобрения заявки"
                     className={`inline-flex cursor-not-allowed items-center gap-2 rounded px-6 py-3 text-sm font-medium opacity-40 ${
-                      L ? 'bg-[#2271b1] text-white' : 'bg-gradient-to-r from-[#d4af37] to-[#b8941f] text-black'
+                      L ? 'bg-[#94700f] text-white' : 'bg-gradient-to-r from-[#d4af37] to-[#b8941f] text-black'
                     }`}
                   >
                     <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -539,7 +539,7 @@ export default function ModelsPage() {
             // не просвечивали сквозь бар при скролле под ним.
             <div
               className={`sticky bottom-0 z-10 mt-8 flex items-center justify-center gap-3 border-t py-4 ${
-                L ? 'border-[#c3c4c7] bg-[#f0f0f1]' : 'border-white/[0.06] bg-[#0a0a0a]'
+                L ? 'border-[#d6d3d1] bg-[#faf8f4]' : 'border-white/[0.06] bg-[#0a0a0a]'
               }`}
             >
               <button

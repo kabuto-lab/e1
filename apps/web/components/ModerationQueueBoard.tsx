@@ -95,7 +95,7 @@ export function ModerationQueueBoard({
   const videos = useMemo(() => media.filter((m) => m.fileType === 'video'), [media]);
   const documents = useMemo(() => media.filter((m) => m.fileType === 'document'), [media]);
 
-  const accentLink = L ? 'text-[#2271b1] hover:underline' : 'text-[#d4af37] hover:underline';
+  const accentLink = L ? 'text-[#94700f] hover:underline' : 'text-[#d4af37] hover:underline';
 
   const sectionShell =
     `${t.formSection} flex min-h-0 flex-col overflow-hidden ` +
@@ -138,13 +138,13 @@ export function ModerationQueueBoard({
   const colTitle = (icon: ReactNode, title: string, count: number) => (
     <div className="mb-3 flex shrink-0 items-center justify-between gap-2 border-b border-current/10 pb-2">
       <div
-        className={`flex items-center gap-2 text-xs font-bold uppercase tracking-wide ${L ? 'text-[#1d2327]' : 'text-white'}`}
+        className={`flex items-center gap-2 text-xs font-bold uppercase tracking-wide ${L ? 'text-[#1b1712]' : 'text-white'}`}
       >
-        <span className={L ? 'text-[#2271b1]' : 'text-[#d4af37]'}>{icon}</span>
+        <span className={L ? 'text-[#94700f]' : 'text-[#d4af37]'}>{icon}</span>
         {title}
       </div>
       <span
-        className={`rounded-full px-2 py-0.5 font-mono text-[10px] ${L ? 'bg-[#f0f0f1] text-[#50575e]' : 'bg-white/10 text-gray-400'}`}
+        className={`rounded-full px-2 py-0.5 font-mono text-[10px] ${L ? 'bg-[#faf8f4] text-[#44403c]' : 'bg-white/10 text-gray-400'}`}
       >
         {count}
       </span>
@@ -183,7 +183,7 @@ export function ModerationQueueBoard({
       {error && (
         <div
           className={`mb-4 flex shrink-0 items-start gap-2 rounded-md border px-3 py-2 text-sm ${
-            L ? 'border-[#d63638] bg-[#fcf0f1] text-[#d63638]' : 'border-red-500/40 bg-red-500/10 text-red-300'
+            L ? 'border-[#dc2626] bg-[#fef2f2] text-[#dc2626]' : 'border-red-500/40 bg-red-500/10 text-red-300'
           }`}
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -204,7 +204,7 @@ export function ModerationQueueBoard({
                 profiles.map((p) => (
                   <div
                     key={p.id}
-                    className={`rounded-lg border p-2.5 ${L ? 'border-[#dcdcde] bg-[#fcfcfc]' : 'border-white/[0.08] bg-black/20'}`}
+                    className={`rounded-lg border p-2.5 ${L ? 'border-[#e7e5e4] bg-[#fcfcfc]' : 'border-white/[0.08] bg-black/20'}`}
                   >
                     <div className="mb-1 flex items-start justify-between gap-2">
                       <div>
@@ -237,7 +237,7 @@ export function ModerationQueueBoard({
                         onClick={() => decideProfile(p, 'verified')}
                         className={`flex flex-1 items-center justify-center gap-1 rounded border px-2 py-1.5 text-[11px] font-semibold ${
                           L
-                            ? 'border-[#00a32a] bg-[#edfaef] text-[#00a32a]'
+                            ? 'border-[#059669] bg-[#edfaef] text-[#059669]'
                             : 'border-green-500/30 bg-green-500/15 text-green-400'
                         }`}
                       >
@@ -250,7 +250,7 @@ export function ModerationQueueBoard({
                         onClick={() => decideProfile(p, 'rejected')}
                         className={`flex flex-1 items-center justify-center gap-1 rounded border px-2 py-1.5 text-[11px] font-semibold ${
                           L
-                            ? 'border-[#d63638] bg-[#fcf0f1] text-[#d63638]'
+                            ? 'border-[#dc2626] bg-[#fef2f2] text-[#dc2626]'
                             : 'border-red-500/30 bg-red-500/15 text-red-400'
                         }`}
                       >
@@ -273,7 +273,7 @@ export function ModerationQueueBoard({
                 photos.map((m) => (
                   <div
                     key={m.id}
-                    className={`rounded-lg border p-2.5 ${L ? 'border-[#dcdcde] bg-[#fcfcfc]' : 'border-white/[0.08] bg-black/20'}`}
+                    className={`rounded-lg border p-2.5 ${L ? 'border-[#e7e5e4] bg-[#fcfcfc]' : 'border-white/[0.08] bg-black/20'}`}
                   >
                     {m.albumCategory === 'verified' && (
                       <div
@@ -295,7 +295,7 @@ export function ModerationQueueBoard({
                         </a>
                       </div>
                     ) : null}
-                    <div className={`mb-2 text-[11px] ${L ? 'text-[#2c3338]' : 'text-gray-300'}`}>
+                    <div className={`mb-2 text-[11px] ${L ? 'text-[#292524]' : 'text-gray-300'}`}>
                       {m.displayName || 'Модель'}{' '}
                       {m.modelId ? (
                         <Link href={`/dashboard/models/${m.modelId}/photos`} className={accentLink}>
@@ -310,7 +310,7 @@ export function ModerationQueueBoard({
                         onClick={() => run(`m-${m.id}`, () => api.approveProfileMedia(m.id))}
                         className={`flex flex-1 items-center justify-center gap-1 rounded border px-2 py-1.5 text-[11px] font-semibold ${
                           L
-                            ? 'border-[#00a32a] bg-[#edfaef] text-[#00a32a]'
+                            ? 'border-[#059669] bg-[#edfaef] text-[#059669]'
                             : 'border-green-500/30 bg-green-500/15 text-green-400'
                         }`}
                       >
@@ -326,7 +326,7 @@ export function ModerationQueueBoard({
                         }}
                         className={`flex flex-1 items-center justify-center gap-1 rounded border px-2 py-1.5 text-[11px] font-semibold ${
                           L
-                            ? 'border-[#d63638] bg-[#fcf0f1] text-[#d63638]'
+                            ? 'border-[#dc2626] bg-[#fef2f2] text-[#dc2626]'
                             : 'border-red-500/30 bg-red-500/15 text-red-400'
                         }`}
                       >
@@ -350,11 +350,11 @@ export function ModerationQueueBoard({
                   {videos.map((m) => (
                     <div
                       key={m.id}
-                      className={`mb-2 rounded-lg border p-2.5 ${L ? 'border-[#dcdcde] bg-[#fcfcfc]' : 'border-white/[0.08] bg-black/20'}`}
+                      className={`mb-2 rounded-lg border p-2.5 ${L ? 'border-[#e7e5e4] bg-[#fcfcfc]' : 'border-white/[0.08] bg-black/20'}`}
                     >
                       <div className="mb-2 flex items-center gap-2 text-[11px]">
                         <Film className="h-4 w-4 shrink-0 opacity-70" />
-                        <span className={L ? 'text-[#2c3338]' : 'text-gray-300'}>
+                        <span className={L ? 'text-[#292524]' : 'text-gray-300'}>
                           {m.albumCategory === 'verification_video' ? 'Видео-верификация' : 'Видео'} · {m.displayName || 'Модель'}
                         </span>
                       </div>
@@ -387,7 +387,7 @@ export function ModerationQueueBoard({
                           onClick={() => run(`m-${m.id}`, () => api.approveProfileMedia(m.id))}
                           className={`flex flex-1 items-center justify-center gap-1 rounded border px-2 py-1.5 text-[11px] font-semibold ${
                             L
-                              ? 'border-[#00a32a] bg-[#edfaef] text-[#00a32a]'
+                              ? 'border-[#059669] bg-[#edfaef] text-[#059669]'
                               : 'border-green-500/30 bg-green-500/15 text-green-400'
                           }`}
                         >
@@ -403,7 +403,7 @@ export function ModerationQueueBoard({
                           }}
                           className={`flex flex-1 items-center justify-center gap-1 rounded border px-2 py-1.5 text-[11px] font-semibold ${
                             L
-                              ? 'border-[#d63638] bg-[#fcf0f1] text-[#d63638]'
+                              ? 'border-[#dc2626] bg-[#fef2f2] text-[#dc2626]'
                               : 'border-red-500/30 bg-red-500/15 text-red-400'
                           }`}
                         >
@@ -416,11 +416,11 @@ export function ModerationQueueBoard({
                   {documents.map((m) => (
                     <div
                       key={m.id}
-                      className={`mb-2 rounded-lg border p-2.5 ${L ? 'border-[#dcdcde] bg-[#fcfcfc]' : 'border-white/[0.08] bg-black/20'}`}
+                      className={`mb-2 rounded-lg border p-2.5 ${L ? 'border-[#e7e5e4] bg-[#fcfcfc]' : 'border-white/[0.08] bg-black/20'}`}
                     >
                       <div className="mb-2 flex items-center gap-2 text-[11px]">
                         <FileText className="h-4 w-4 shrink-0 opacity-70" />
-                        <span className={L ? 'text-[#2c3338]' : 'text-gray-300'}>
+                        <span className={L ? 'text-[#292524]' : 'text-gray-300'}>
                           {m.metadata?.originalName || 'Документ'} · {m.displayName || 'Модель'}
                         </span>
                       </div>
@@ -431,7 +431,7 @@ export function ModerationQueueBoard({
                           onClick={() => run(`m-${m.id}`, () => api.approveProfileMedia(m.id))}
                           className={`flex flex-1 items-center justify-center gap-1 rounded border px-2 py-1.5 text-[11px] font-semibold ${
                             L
-                              ? 'border-[#00a32a] bg-[#edfaef] text-[#00a32a]'
+                              ? 'border-[#059669] bg-[#edfaef] text-[#059669]'
                               : 'border-green-500/30 bg-green-500/15 text-green-400'
                           }`}
                         >
@@ -447,7 +447,7 @@ export function ModerationQueueBoard({
                           }}
                           className={`flex flex-1 items-center justify-center gap-1 rounded border px-2 py-1.5 text-[11px] font-semibold ${
                             L
-                              ? 'border-[#d63638] bg-[#fcf0f1] text-[#d63638]'
+                              ? 'border-[#dc2626] bg-[#fef2f2] text-[#dc2626]'
                               : 'border-red-500/30 bg-red-500/15 text-red-400'
                           }`}
                         >

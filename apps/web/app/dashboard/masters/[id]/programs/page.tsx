@@ -65,7 +65,7 @@ export default function MasterProgramsPage() {
     <div className="flex-1 font-body">
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
-          <Link href="/dashboard/masters" className="mb-1 inline-flex items-center gap-1 text-xs text-white/40 hover:text-white/70">
+          <Link href="/dashboard/masters" className="mb-1 inline-flex items-center gap-1 text-xs text-white/60 hover:text-white/70">
             <ArrowLeft className="h-3.5 w-3.5" /> К списку мастеров
           </Link>
           <h1 className="font-display text-xl font-semibold text-white">Программы</h1>
@@ -88,14 +88,14 @@ export default function MasterProgramsPage() {
           <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#d4af37]/20 border-t-[#d4af37]" />
         </div>
       ) : programs.length === 0 ? (
-        <p className="py-16 text-center text-sm text-gray-500">Программ пока нет.</p>
+        <p className="py-16 text-center text-sm text-[#a8a29e]">Программ пока нет.</p>
       ) : (
         <ul className="flex flex-col gap-2">
           {programs.map((p) => (
             <li key={p.id} className="flex items-center justify-between gap-3 rounded-lg border border-white/[0.06] bg-[#141414] px-4 py-3">
               <div className="min-w-0">
                 <p className="text-sm font-medium text-white">{p.name}</p>
-                {p.description ? <p className="mt-0.5 truncate text-xs text-white/35">{p.description}</p> : null}
+                {p.description ? <p className="mt-0.5 truncate text-xs text-white/65">{p.description}</p> : null}
               </div>
               <div className="flex shrink-0 items-center gap-3">
                 <span className="font-display text-sm font-bold text-[#d4af37]">
@@ -115,7 +115,7 @@ export default function MasterProgramsPage() {
           <div className="w-full max-w-md rounded-2xl border border-white/[0.08] bg-[#141414] p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
             <div className="mb-4 flex items-center justify-between">
               <h2 className="font-display text-base font-semibold text-white">Новая программа</h2>
-              <button type="button" onClick={() => setShowForm(false)} className="text-white/40 hover:text-white">
+              <button type="button" onClick={() => setShowForm(false)} className="text-white/60 hover:text-white">
                 <X className="h-5 w-5" />
               </button>
             </div>

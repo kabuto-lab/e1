@@ -59,7 +59,7 @@ function EmployeeHomeContent() {
           <div className="min-w-0 flex-1">
             <h1 className="font-display text-xl font-bold leading-tight text-white">{displayName}</h1>
             <div className="mt-3 flex flex-wrap items-center gap-2">
-              <span className="rounded-full border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 font-body text-xs font-medium text-white/35">
+              <span className="rounded-full border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 font-body text-xs font-medium text-white/65">
                 Сотрудник
               </span>
             </div>
@@ -74,7 +74,7 @@ function EmployeeHomeContent() {
             <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#d4af37]/10">
               <Users className="h-3.5 w-3.5 text-[#d4af37]" />
             </div>
-            <span className="font-body text-xs text-white/35">Моделей команды</span>
+            <span className="font-body text-xs text-white/65">Моделей команды</span>
           </div>
           <p className="font-display text-3xl font-bold text-white">{modelsCount}</p>
         </div>
@@ -90,7 +90,7 @@ function EmployeeHomeContent() {
           >
             <div className="flex items-center gap-3">
               <div className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/[0.06] bg-white/[0.02] transition-colors group-hover:border-[#d4af37]/20 group-hover:bg-[#d4af37]/10">
-                <Users className="h-3.5 w-3.5 text-white/40 group-hover:text-[#d4af37]" />
+                <Users className="h-3.5 w-3.5 text-white/60 group-hover:text-[#d4af37]" />
               </div>
               <span className="font-body text-sm text-white/60 group-hover:text-white/90">Модели</span>
             </div>
@@ -103,7 +103,7 @@ function EmployeeHomeContent() {
           >
             <div className="flex items-center gap-3">
               <div className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/[0.06] bg-white/[0.02] transition-colors group-hover:border-[#d4af37]/20 group-hover:bg-[#d4af37]/10">
-                <MessageSquare className="h-3.5 w-3.5 text-white/40 group-hover:text-[#d4af37]" />
+                <MessageSquare className="h-3.5 w-3.5 text-white/60 group-hover:text-[#d4af37]" />
               </div>
               <span className="font-body text-sm text-white/60 group-hover:text-white/90">Сообщения</span>
             </div>

@@ -377,9 +377,11 @@ export class ProfilesService {
 
     // Файл уже загружен напрямую в MinIO по presigned-ссылке — API байты при загрузке
     // не видел (см. docblock watermark.util.ts). Здесь единственная точка, где можно
-    // скачать оригинал, наложить водяной знак и перезаписать по тому же ключу. Только
-    // для фото — на видео sharp не применим, а формат не менялся при загрузке.
-    if (existing.fileType === 'photo') {
+    // скачать оригинал, наложить водяной знак и перезаписать по тому же ключу.
+    // Только публичные фото портфолио: верификационные селфи с листом и датой должны
+    // оставаться чистыми для модератора, видео sharp не обрабатывает.
+    const isVerificationPhoto = existing.albumCategory === 'verified' || existing.albumCategory === 'verification';
+    if (existing.fileType === 'photo' && !isVerificationPhoto) {
       try {
         const { buffer } = await this.minioService.downloadObject(existing.storageKey);
         const watermarked = await applyWatermark(buffer);

@@ -9,7 +9,7 @@ export default function DashboardSupportPage() {
       <div className="space-y-4">
         <div>
           <h1 className="font-display text-2xl font-bold text-white">Поддержка</h1>
-          <p className="mt-1 font-body text-sm text-white/40">
+          <p className="mt-1 font-body text-sm text-white/60">
             Обращения посетителей, моделей и клиентов из чата на сайте.
           </p>
         </div>

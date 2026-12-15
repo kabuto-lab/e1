@@ -115,7 +115,7 @@ export default function DashboardProgramsPage() {
   const { isWpAdmin: L } = useDashboardTheme();
   const t = dashboardTone(L);
   /** Плейсхолдеры делаем заметно тише введённого текста — иначе их путают с данными. */
-  const ph = L ? 'placeholder:text-[#a7aaad]' : 'placeholder:text-white/25';
+  const ph = L ? 'placeholder:text-[#c9c4bc]' : 'placeholder:text-white/25';
 
   const [programs, setPrograms] = useState<ModelProgram[]>([]);
   const [loading, setLoading] = useState(true);
@@ -329,7 +329,7 @@ export default function DashboardProgramsPage() {
 
         {loading ? (
           <div className="flex flex-1 items-center justify-center py-16">
-            <div className={`h-8 w-8 animate-spin rounded-full border-2 ${L ? 'border-[#2271b1]/20 border-t-[#2271b1]' : 'border-[#d4af37]/20 border-t-[#d4af37]'}`} />
+            <div className={`h-8 w-8 animate-spin rounded-full border-2 ${L ? 'border-[#94700f]/20 border-t-[#94700f]' : 'border-[#d4af37]/20 border-t-[#d4af37]'}`} />
           </div>
         ) : visible.length === 0 ? (
           <p className={`py-16 text-center text-sm ${t.muted}`}>
@@ -345,7 +345,7 @@ export default function DashboardProgramsPage() {
                   {tab === 'program' ? (
                     <h3
                       className={`mb-2.5 font-display text-[10px] font-bold uppercase tracking-[0.12em] ${
-                        L ? 'text-[#787c82]' : 'text-white/40'
+                        L ? 'text-[#78716c]' : 'text-white/60'
                       }`}
                     >
                       {MODEL_PROGRAM_CATEGORY_LABEL[g.category]}
@@ -355,7 +355,7 @@ export default function DashboardProgramsPage() {
                     {g.items.map((p) => (
                       <li
                         key={p.id}
-                        className={`rounded-xl border p-3 ${L ? 'border-[#c3c4c7] bg-white' : 'border-white/[0.08] bg-[#141414]'}`}
+                        className={`rounded-xl border p-3 ${L ? 'border-[#d6d3d1] bg-white' : 'border-white/[0.08] bg-[#141414]'}`}
                       >
                         {/* Превью ровно в том виде, как карточка показывается на сайте */}
                         <ModelProgramCard program={p} compact />
@@ -400,7 +400,7 @@ export default function DashboardProgramsPage() {
           <div className="fixed inset-0 z-[100] overflow-y-auto bg-black/70" onClick={() => setModalOpen(false)}>
             <div className="flex min-h-full items-start justify-center p-4 sm:items-center">
               <div
-                className={`my-8 w-full max-w-5xl rounded-2xl border p-6 shadow-2xl ${L ? 'border-[#c3c4c7] bg-white' : 'border-white/[0.08] bg-[#141414]'}`}
+                className={`my-8 w-full max-w-5xl rounded-2xl border p-6 shadow-2xl ${L ? 'border-[#d6d3d1] bg-white' : 'border-white/[0.08] bg-[#141414]'}`}
                 onClick={(e) => e.stopPropagation()}
               >
                 <div className="mb-4 flex items-center justify-between">
@@ -576,7 +576,7 @@ export default function DashboardProgramsPage() {
                 ) : (
                   <div className="space-y-3">
                     {form.sections.map((s, i) => (
-                      <div key={i} className={`rounded-lg border p-3 ${L ? 'border-[#c3c4c7]' : 'border-white/[0.08]'}`}>
+                      <div key={i} className={`rounded-lg border p-3 ${L ? 'border-[#d6d3d1]' : 'border-white/[0.08]'}`}>
                         <div className="mb-2 flex items-start gap-2">
                           <div className="min-w-0 flex-1">
                             <input
