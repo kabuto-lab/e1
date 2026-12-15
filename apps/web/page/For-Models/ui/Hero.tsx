@@ -84,7 +84,7 @@ export const Hero: FC<IProps> = ({ mode }) => {
 
                             <div className="mt-7 flex flex-wrap items-center gap-4 max-[610px]:w-full max-[610px]:flex-col">
                                 <Link
-                                    href="/login?tab=register"
+                                    href="#register"
                                     className="btn-primary btn-hero-frosted justify-center max-[610px]:w-full"
                                     onClick={() => ymGoal('register_cta_click', { role: 'model', section: 'hero' })}
                                 >

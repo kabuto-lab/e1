@@ -5,7 +5,7 @@ import { CONTACT_METHOD_ICONS, CONTACT_METHOD_LABELS, CONTACT_METHOD_PLACEHOLDER
 
 function RequirementItem({ met, children }: { met: boolean; children: React.ReactNode }) {
     return (
-        <div className={`flex items-center gap-1.5 font-body text-[11px] transition-colors ${met ? 'text-emerald-400' : 'text-white/35'}`}>
+        <div className={`flex items-center gap-1.5 font-body text-[11px] transition-colors ${met ? 'text-[var(--pub-success)]' : 'pub-text-faint'}`}>
             {met ? (
                 <Check className="h-3 w-3 flex-shrink-0" />
             ) : (
@@ -55,16 +55,16 @@ export const RegfistrationForm = ({ password, onChangePassword, contactMethod, o
 
     return (
         <>
-            <div className="mb-5 rounded-lg border border-[#d4af37]/25 bg-[#d4af37]/[0.06] px-3.5 py-3">
-                <p className="font-body text-sm font-semibold text-[#d4af37]">Регистрация модели</p>
-                <p className="mt-0.5 font-body text-xs leading-relaxed text-white/40">
+            <div className="pub-note mb-4 rounded-xl px-3.5 py-2.5">
+                <p className="font-body text-sm font-semibold">Регистрация модели</p>
+                <p className="pub-text-2 mt-0.5 font-body text-xs leading-relaxed">
                     Создайте аккаунт, чтобы заполнить анкету, загрузить фотографии и пройти верификацию.
                 </p>
             </div>
 
             <div className="mb-4">
-                <label className="block font-body text-xs font-medium text-white/40 uppercase tracking-[0.08em] mb-2">
-                    Логин <span className="text-[#d4af37]">*</span>
+                <label className="pub-text-muted mb-2 block font-body text-xs font-medium uppercase tracking-[0.08em]">
+                    Логин <span className="pub-gold">*</span>
                 </label>
                 <input
                     type="text"
@@ -75,9 +75,9 @@ export const RegfistrationForm = ({ password, onChangePassword, contactMethod, o
                     maxLength={32}
                     pattern="[a-zA-Z0-9_.]{3,32}"
                     placeholder="ivan_petrov"
-                    className="input"
+                    className="pub-input"
                 />
-                <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+                <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1">
                     <RequirementItem met={regLogin.length >= 3 && regLogin.length <= 32}>
                         3–32 символа
                     </RequirementItem>
@@ -88,8 +88,8 @@ export const RegfistrationForm = ({ password, onChangePassword, contactMethod, o
             </div>
 
             <div className="mb-4">
-                <label className="block font-body text-xs font-medium text-white/40 uppercase tracking-[0.08em] mb-2">
-                    Пароль <span className="text-[#d4af37]">*</span>
+                <label className="pub-text-muted mb-2 block font-body text-xs font-medium uppercase tracking-[0.08em]">
+                    Пароль <span className="pub-gold">*</span>
                 </label>
                 <input
                     type="password"
@@ -100,9 +100,9 @@ export const RegfistrationForm = ({ password, onChangePassword, contactMethod, o
                     pattern="(?=.*[a-zA-Z])(?=.*\d).{8,}"
                     title="Минимум 8 символов, хотя бы одна буква и одна цифра"
                     placeholder="••••••••"
-                    className="input"
+                    className="pub-input"
                 />
-                <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+                <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1">
                     <RequirementItem met={password.length >= 8}>
                         Минимум 8 символов
                     </RequirementItem>
@@ -115,32 +115,32 @@ export const RegfistrationForm = ({ password, onChangePassword, contactMethod, o
             {(
                 <div className="mb-4 space-y-3">
                     <div>
-                        <label className="block font-body text-xs font-medium text-white/40 uppercase tracking-[0.08em] mb-2">
-                            Способ связи <span className="text-[#d4af37]">*</span>
+                        <label className="pub-text-muted mb-2 block font-body text-xs font-medium uppercase tracking-[0.08em]">
+                            Способ связи <span className="pub-gold">*</span>
                         </label>
                         <div ref={contactMethodRef} className="relative">
                             <button
                                 type="button"
                                 onClick={() => setContactMethodOpen((v) => !v)}
                                 aria-expanded={contactMethodOpen}
-                                className={`input flex w-full cursor-pointer items-center justify-between gap-2 text-left transition-colors ${contactMethodOpen ? 'border-[#d4af37]/40' : ''
+                                className={`pub-input flex w-full cursor-pointer items-center justify-between gap-2 text-left transition-colors ${contactMethodOpen ? '!border-[var(--pub-gold-border)]' : ''
                                     }`}
                             >
                                 <span className="flex items-center gap-2.5">
                                     {(() => {
                                         const Icon = CONTACT_METHOD_ICONS[contactMethod];
-                                        return <Icon className="h-4 w-4 text-[#d4af37]/70" />;
+                                        return <Icon className="pub-gold h-4 w-4" />;
                                     })()}
                                     {CONTACT_METHOD_LABELS[contactMethod]}
                                 </span>
                                 <ChevronDown
-                                    className={`h-4 w-4 text-[#d4af37]/60 transition-transform duration-200 ${contactMethodOpen ? 'rotate-180' : ''
+                                    className={`pub-gold h-4 w-4 transition-transform duration-200 ${contactMethodOpen ? 'rotate-180' : ''
                                         }`}
                                 />
                             </button>
 
                             {contactMethodOpen && (
-                                <div className="absolute z-20 mt-2 w-full overflow-hidden rounded-lg border border-white/[0.08] bg-[#141414] shadow-[0_16px_40px_rgba(0,0,0,0.5)]">
+                                <div className="pub-surface pub-border absolute z-20 mt-2 w-full overflow-hidden rounded-xl border p-1 shadow-[0_16px_40px_rgba(0,0,0,0.35)]">
                                     {(['phone', 'telegram', 'email', 'whatsapp', 'max'] as ContactMethod[]).map((m) => {
                                         const Icon = CONTACT_METHOD_ICONS[m];
                                         const active = contactMethod === m;
@@ -152,9 +152,9 @@ export const RegfistrationForm = ({ password, onChangePassword, contactMethod, o
                                                     onChangeContactMethod(m);
                                                     setContactMethodOpen(false);
                                                 }}
-                                                className={`flex w-full items-center justify-between gap-2.5 px-3.5 py-2.5 font-body text-sm transition-colors ${active
-                                                    ? 'bg-[#d4af37]/10 text-[#d4af37]'
-                                                    : 'text-white/60 hover:bg-white/[0.04] hover:text-white'
+                                                className={`flex w-full items-center justify-between gap-2.5 rounded-lg px-3 py-2.5 font-body text-sm transition-colors ${active
+                                                    ? 'bg-[var(--pub-gold-soft)] pub-gold'
+                                                    : 'pub-text-2 mc-hover-gold-text hover:bg-[var(--pub-pill-bg)]'
                                                     }`}
                                             >
                                                 <span className="flex items-center gap-2.5">
@@ -170,8 +170,8 @@ export const RegfistrationForm = ({ password, onChangePassword, contactMethod, o
                         </div>
                     </div>
                     <div>
-                        <label className="block font-body text-xs font-medium text-white/40 uppercase tracking-[0.08em] mb-2">
-                            Контакт <span className="text-[#d4af37]">*</span>
+                        <label className="pub-text-muted mb-2 block font-body text-xs font-medium uppercase tracking-[0.08em]">
+                            Контакт <span className="pub-gold">*</span>
                         </label>
                         <input
                             type="text"
@@ -179,11 +179,18 @@ export const RegfistrationForm = ({ password, onChangePassword, contactMethod, o
                             onChange={(e) => onChangeContactValue(e.target.value)}
                             required
                             placeholder={CONTACT_METHOD_PLACEHOLDERS[contactMethod]}
-                            className="input"
+                            className="pub-input"
                         />
                     </div>
                 </div>
             )}
+
+            <div className="pub-border mt-4 border-t pt-3">
+                <p className="pub-text-muted font-body text-[11px] leading-relaxed">
+                    Нажимая «Создать аккаунт модели», вы подтверждаете, что вам исполнилось 18 лет.
+                    Размещение анкеты в каталоге оплачивается из личного баланса после модерации.
+                </p>
+            </div>
 
         </>
     )

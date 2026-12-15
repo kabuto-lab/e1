@@ -23,7 +23,7 @@ export default async function ForModelsPage() {
     const isMassageMode = landingMode === 'massage';
 
     return (
-        <div className="flex min-h-screen flex-col overflow-x-hidden">
+        <div className="pub-page flex min-h-screen flex-col overflow-x-hidden">
             {/* Та же шапка, что на главной: закреплена сверху, прозрачная над героем и с фоном при прокрутке. */}
             <Header variant="home" />
             <main className={isMassageMode ? 'mx-auto w-full max-w-[1400px] px-[20px]' : 'w-full'}>

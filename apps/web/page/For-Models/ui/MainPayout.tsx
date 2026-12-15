@@ -27,40 +27,24 @@ export const MainPayout = () => (
     <section className={MAIN_SECTION_CLASS}>
         <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between lg:gap-8">
             <h2 className={MAIN_SECTION_TITLE_CLASS}>Как начать работу</h2>
-            <p className="font-body text-sm text-white/45 lg:pb-2">Проверенные анкеты · Прямая связь · Гибкие тарифы</p>
+            <p className="pub-text-muted font-body text-sm lg:pb-2">Проверенные анкеты · Прямая связь · Гибкие тарифы</p>
         </div>
 
-        <div className={`relative grid w-full gap-10 md:grid-cols-3 md:gap-8 ${MAIN_SECTION_BODY_CLASS}`}>
-            {STEPS.map(({ step, title, text }, index) => {
-                const isLast = index === STEPS.length - 1;
-                return (
-                    <div
-                        key={step}
-                        className="relative z-[1] flex items-start gap-4 md:flex-col md:items-center md:gap-6 md:text-center"
-                    >
-                        {!isLast ? (
-                            <>
-                                <span
-                                    aria-hidden
-                                    className="absolute bottom-[-40px] left-[23px] top-[46px] w-px bg-[#d4af37]/20 md:hidden"
-                                />
-                                <span
-                                    aria-hidden
-                                    className="absolute left-[calc(50%_+_23px)] right-[calc(-50%_-_9px)] top-[23px] hidden h-px bg-[#d4af37]/20 md:block"
-                                />
-                            </>
-                        ) : null}
-
-                        <div className="flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-full border border-[#d4af37]/30 bg-[#141414] font-display text-base font-bold text-[#d4af37]">
-                            {step}
-                        </div>
-                        <div className="flex flex-col gap-2">
-                            <h3 className="font-display text-lg font-bold text-white md:text-xl">{title}</h3>
-                            <p className="max-w-[320px] font-body text-base leading-relaxed text-white/60 md:mx-auto">{text}</p>
-                        </div>
+        <div className={`grid w-full gap-4 md:grid-cols-3 md:gap-6 ${MAIN_SECTION_BODY_CLASS}`}>
+            {STEPS.map(({ step, title, text }) => (
+                <div
+                    key={step}
+                    className="pub-card pub-hover-gold flex items-start gap-4 rounded-[20px] p-5 transition-colors md:flex-col md:gap-5 md:p-7"
+                >
+                    <div className="pub-note flex h-11 w-11 shrink-0 items-center justify-center rounded-full font-display text-base font-bold">
+                        {step}
                     </div>
-                );
-            })}
+                    <div className="flex flex-col gap-2">
+                        <h3 className="pub-text font-display text-lg font-bold md:text-xl">{title}</h3>
+                        <p className="pub-text-2 font-body text-sm leading-relaxed md:text-base">{text}</p>
+                    </div>
+                </div>
+            ))}
         </div>
     </section>
 );

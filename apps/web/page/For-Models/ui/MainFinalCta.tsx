@@ -1,45 +1,54 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowRight } from 'lucide-react';
-import { ymGoal } from '@/lib/metrika';
+import { ArrowRight, Check } from 'lucide-react';
+import { AuthCard } from '@/page/Auth/ui/AuthCard';
 import { MAIN_FULL_BLEED_GUTTER_CLASS, MAIN_SECTION_CLASS } from './mainSectionClasses';
 
-/** Основной режим: финальный призыв — регистрация модели или менеджера и ссылка в каталог. */
+/** Основной режим: финальный блок с формой регистрации/входа модели прямо на странице. */
 export const MainFinalCta = () => (
     <section
-        className={`relative w-full overflow-hidden border-t border-white/[0.06] bg-[#0b0b0b] ${MAIN_SECTION_CLASS}`}
+        id="register"
+        className={`pub-status-strip relative w-full scroll-mt-24 overflow-hidden ${MAIN_SECTION_CLASS}`}
     >
-        <div
-            className="pointer-events-none absolute inset-0"
-            style={{ background: 'radial-gradient(ellipse at 50% 0%, rgba(212,175,55,0.10), transparent 65%)' }}
-        />
-
-        <div className={`relative mx-auto flex w-full max-w-[1400px] flex-col items-center gap-6 ${MAIN_FULL_BLEED_GUTTER_CLASS}`}>
-            <h2 className="text-center font-display text-3xl font-bold leading-tight text-white md:text-5xl">
-                Разместите анкету в My Muse
-            </h2>
-            <p className="text-center font-body text-base leading-relaxed text-white/55 md:text-lg">
-                Больше уверенности. Больше возможностей.
-            </p>
-
-            <div className="mt-2 flex flex-wrap items-center justify-center gap-4 max-[610px]:w-full max-[610px]:flex-col">
+        <div className={`relative mx-auto grid w-full max-w-[1080px] items-center gap-8 lg:grid-cols-[1fr_1.05fr] lg:gap-12 ${MAIN_FULL_BLEED_GUTTER_CLASS}`}>
+            <div>
+                <p className="pub-gold font-body text-[11px] font-semibold uppercase tracking-[0.18em]">
+                    Регистрация модели · 18+
+                </p>
+                <h2 className="pub-text mt-3 font-display text-3xl font-bold leading-tight md:text-4xl">
+                    Разместите анкету в <span className="pub-gold">My Muse</span>
+                </h2>
+                <p className="pub-text-2 mt-3 font-body text-base leading-relaxed">
+                    Заполните короткую форму — после регистрации откроется пошаговый мастер анкеты.
+                    Уже есть аккаунт? Переключитесь на вкладку «Вход».
+                </p>
+                <ul className="mt-6 space-y-3">
+                    {[
+                        'Регистрация и проверка анкеты бесплатны',
+                        'Оплачивается только выбранный показ: 300 ₽/сутки или 500 ₽ за 24 часа',
+                        'Дополнительно — бусты в каталоге и на главной',
+                    ].map((text) => (
+                        <li key={text} className="pub-text-2 flex items-start gap-3 font-body text-sm">
+                            <span className="pub-note mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full">
+                                <Check className="h-3 w-3" strokeWidth={2.5} aria-hidden />
+                            </span>
+                            {text}
+                        </li>
+                    ))}
+                </ul>
                 <Link
-                    href="/login?tab=register"
-                    className="btn-primary btn-hero-frosted justify-center max-[610px]:w-full"
-                    onClick={() => ymGoal('register_cta_click', { role: 'model', section: 'final_cta' })}
+                    href="/#catalog"
+                    className="pub-gold pub-hover-text-gold mt-6 inline-flex items-center gap-2 font-body text-sm font-medium underline-offset-4 transition-colors hover:underline"
                 >
-                    <span className="site-header-cta-enter__label !text-[13px]">Разместить анкету</span>
+                    Посмотреть каталог
+                    <ArrowRight className="h-4 w-4" strokeWidth={2} aria-hidden />
                 </Link>
             </div>
 
-            <Link
-                href="/#catalog"
-                className="mt-2 inline-flex items-center gap-2 font-body text-sm font-medium text-[#d4af37] underline-offset-4 hover:underline"
-            >
-                Посмотреть каталог
-                <ArrowRight className="h-4 w-4" strokeWidth={2} aria-hidden />
-            </Link>
+            <div className="order-first lg:order-last">
+                <AuthCard initialTab="register" />
+            </div>
         </div>
     </section>
 );

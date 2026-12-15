@@ -1307,6 +1307,27 @@ small {
   border: 1px solid var(--pub-border);
 }
 
+.pub-auth-bg {
+  background-color: var(--pub-bg);
+  background-image: radial-gradient(ellipse 80% 50% at 50% -5%, rgba(212, 175, 55, 0.12), transparent 70%);
+}
+
+.pub-input {
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background-color: var(--pub-surface-2);
+  border: 1px solid var(--pub-border);
+  color: var(--pub-text);
+  font-family: var(--font-body);
+  font-size: 14px;
+  outline: none;
+  transition: border-color var(--duration-short) var(--ease-move), box-shadow var(--duration-short) var(--ease-move);
+}
+.pub-input:hover { border-color: var(--pub-border-strong); }
+.pub-input:focus { border-color: var(--pub-gold-border); box-shadow: 0 0 0 3px var(--pub-gold-soft); }
+.pub-input::placeholder { color: var(--pub-text-faint); }
+
 .pub-status-strip {
   background-color: var(--pub-elevated);
   border-top: 1px solid var(--pub-gold-border);
@@ -1480,4 +1501,3 @@ small {
 .mc-err-badge { color: var(--mc-err); background-color: var(--mc-err-bg); border-color: var(--mc-err-border); }
 .mc-info { color: var(--mc-info); }
 .mc-info-badge { color: var(--mc-info); background-color: var(--mc-info-bg); border-color: var(--mc-info-border); }
-

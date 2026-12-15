@@ -1,6 +1,8 @@
-import Link from 'next/link';
+'use client';
+
 import { ArrowRight } from 'lucide-react';
 import { FaqItem } from '@/components/FaqItem';
+import { openSupportChat } from '@/lib/support-chat-api';
 import { MAIN_SECTION_BODY_CLASS, MAIN_SECTION_CLASS, MAIN_SECTION_TITLE_CLASS } from './mainSectionClasses';
 
 /** Основной режим: частые вопросы моделей о размещении и верификации. */
@@ -32,21 +34,22 @@ export const MainFaq = () => (
         <h2 className={MAIN_SECTION_TITLE_CLASS}>Частые вопросы моделей</h2>
 
         <div className={`grid gap-10 lg:grid-cols-[minmax(0,1fr)_280px] lg:gap-14 ${MAIN_SECTION_BODY_CLASS}`}>
-            <div className="divide-y divide-white/[0.08] border-y border-white/[0.08]">
+            <div className="divide-y divide-[var(--pub-border)] border-y border-[var(--pub-border)]">
                 {FAQ_ITEMS.map((item) => (
                     <FaqItem key={item.question} question={item.question} answer={item.answer} />
                 ))}
             </div>
 
-            <div className="lg:border-l lg:border-white/[0.08] lg:pl-10">
-                <p className="font-body text-base text-white/70">Остались вопросы?</p>
-                <Link
-                    href="/contacts"
-                    className="mt-3 inline-flex items-center gap-2 font-body text-sm font-medium text-[#d4af37] underline-offset-4 hover:underline"
+            <div className="lg:border-l lg:border-[var(--pub-border)] lg:pl-10">
+                <p className="pub-text-2 font-body text-base">Остались вопросы?</p>
+                <button
+                    type="button"
+                    onClick={openSupportChat}
+                    className="pub-gold pub-hover-text-gold mt-3 inline-flex items-center gap-2 font-body text-sm font-medium underline-offset-4 transition-colors hover:underline"
                 >
                     Связаться с поддержкой
                     <ArrowRight className="h-4 w-4" strokeWidth={2} aria-hidden />
-                </Link>
+                </button>
             </div>
         </div>
     </section>
