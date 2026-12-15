@@ -136,14 +136,14 @@ test('helpers remain safe during SSR without a window', () => {
   assert.doesNotThrow(() => helper.ymGoal('register', { role: 'client' }));
 });
 
-function authForm(page, responsePromise, { isLogin = false, role = 'client' } = {}) {
-  const authSource = fs.readFileSync(path.resolve(__dirname, '../apps/web/page/Auth/index.tsx'), 'utf8');
+function authForm(page, responsePromise, { isLogin = false } = {}) {
+  const authPath = '../apps/web/page/Auth/ui/AuthCard.tsx';
+  const authSource = fs.readFileSync(path.resolve(__dirname, authPath), 'utf8');
   const output = ts.transpileModule(authSource, {
-    fileName: 'Auth.tsx',
+    fileName: 'AuthCard.tsx',
     compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
   }).outputText;
   const loginCalls = [], requests = [], redirects = [];
-  const query = new URLSearchParams({ role, tab: isLogin ? 'login' : 'register' });
   const Role = { Client: 'client', Model: 'model', Manager: 'manager', Admin: 'admin', Moderator: 'moderator' };
   const mocks = {
     react: { ...React, useState: initial => [typeof initial === 'function' ? initial() : initial, () => {}] },
@@ -153,10 +153,10 @@ function authForm(page, responsePromise, { isLogin = false, role = 'client' } = 
     '@/lib/api-url': { apiUrl: path => '/api' + path },
     '@/lib/metrika': page.helper,
     'next/link': { __esModule: true, default: () => null },
-    'next/navigation': { useRouter: () => ({ push: value => redirects.push(value) }), useSearchParams: () => query },
-    './ui/LoginForm': { LoginForm: () => null },
-    './ui/RecoveryCode': { RecoveryCode: () => null },
-    './ui/RegistrationForm': { RegfistrationForm: () => null },
+    'next/navigation': { useRouter: () => ({ push: value => redirects.push(value) }) },
+    './LoginForm': { LoginForm: () => null },
+    './RecoveryCodeCard': { RecoveryCodeCard: () => null },
+    './RegistrationForm': { RegfistrationForm: () => null },
   };
   const module = { exports: {} };
   vm.runInNewContext(output, {
@@ -164,7 +164,7 @@ function authForm(page, responsePromise, { isLogin = false, role = 'client' } = 
     require: name => Object.hasOwn(mocks, name) ? mocks[name] : require(name),
     fetch: (url, init) => { requests.push({ url, init }); return responsePromise; },
     URLSearchParams, console,
-  }, { filename: 'apps/web/page/Auth/index.tsx' });
+  }, { filename: 'apps/web/page/Auth/ui/AuthCard.tsx' });
   function* elements(value) {
     if (Array.isArray(value)) {
       for (const child of value) yield* elements(child);
@@ -172,9 +172,9 @@ function authForm(page, responsePromise, { isLogin = false, role = 'client' } = 
       yield value; yield* elements(value.props.children);
     }
   }
-  const tree = module.exports.Auth();
+  const tree = module.exports.AuthCard({ initialTab: isLogin ? 'login' : 'register' });
   const form = [...elements(tree)].find(element => element.type === 'form');
-  assert.ok(form, 'the real Auth component must expose its form handler');
+  assert.ok(form, 'the real AuthCard component must expose its form handler');
   return { submit: () => form.props.onSubmit({ preventDefault() {} }), loginCalls, requests, redirects };
 }
 
