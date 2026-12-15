@@ -13,6 +13,8 @@ import {
 } from 'lucide-react';
 import { api, type PlacementKind, type PlacementOverview } from '@/lib/api-client';
 import { formatMoneyRu } from '@/lib/format-date';
+import { PlacementCalendar } from '@/components/model/PlacementCalendar';
+import { TariffSpoiler } from '@/components/model/TariffSpoiler';
 
 const HOUR_MS = 3_600_000;
 const DAY_MS = 24 * HOUR_MS;
@@ -70,14 +72,6 @@ function mskDateStr(ms: number): string {
   }).format(new Date(ms));
 }
 
-function mskDayLabel(ms: number): { weekday: string; dayMonth: string } {
-  const d = new Date(ms);
-  return {
-    weekday: d.toLocaleDateString('ru-RU', { timeZone: 'Europe/Moscow', weekday: 'short' }),
-    dayMonth: d.toLocaleDateString('ru-RU', { timeZone: 'Europe/Moscow', day: 'numeric', month: 'short' }),
-  };
-}
-
 export default function ModelPlacementPage() {
   const [overview, setOverview] = useState<PlacementOverview | null>(null);
   const [loading, setLoading] = useState(true);
@@ -106,33 +100,9 @@ export default function ModelPlacementPage() {
     void load();
   }, [load]);
 
-  const todayMs = Date.parse(`${mskDateStr(Date.now())}T00:00:00+03:00`);
-
   const nowMs = Date.now();
-  const dayOptions = useMemo(
-    () => Array.from({ length: 31 }, (_, i) => {
-      const ms = todayMs + i * DAY_MS;
-      return {
-        value: mskDateStr(ms),
-        ...mskDayLabel(ms),
-        tooLate: ms + DAY_MS > nowMs && ms + DAY_MS - nowMs < MIN_DAY_REMAINING_MS,
-      };
-    }),
-    [todayMs, nowMs],
-  );
-
-  const hourOptions = useMemo(() => {
-    const dayStart = Date.parse(`${hourDate}T00:00:00+03:00`);
-    const now = Date.now();
-    return Array.from({ length: 24 }, (_, h) => {
-      const start = dayStart + h * HOUR_MS;
-      return {
-        value: new Date(start).toISOString(),
-        label: `${String(h).padStart(2, '0')}:00`,
-        past: start + HOUR_MS <= now,
-      };
-    });
-  }, [hourDate]);
+  const todayMs = Date.parse(`${mskDateStr(nowMs)}T00:00:00+03:00`);
+  const tooLateToday = todayMs + DAY_MS > nowMs && todayMs + DAY_MS - nowMs < MIN_DAY_REMAINING_MS;
 
   const paidSlots = useMemo<PaidSlot[]>(
     () => (overview?.upcomingSlots ?? []).map((s) => ({
@@ -206,11 +176,15 @@ export default function ModelPlacementPage() {
 
   const selectDayRange = (count: number) => {
     setNotice(null);
-    const pickable = dayOptions.filter((d) => {
-      const start = Date.parse(`${d.value}T00:00:00+03:00`);
-      return !d.tooLate && !isSlotCovered(paidSlots, start, start + DAY_MS);
-    });
-    setSelected(new Set(pickable.slice(0, count).map((d) => d.value)));
+    const pickable: string[] = [];
+    for (let i = 0; i < 31 && pickable.length < count; i++) {
+      const start = todayMs + i * DAY_MS;
+      const tooLate = i === 0 && tooLateToday;
+      if (!tooLate && !isSlotCovered(paidSlots, start, start + DAY_MS)) {
+        pickable.push(mskDateStr(start));
+      }
+    }
+    setSelected(new Set(pickable));
   };
 
   const switchKind = (next: PlacementKind) => {
@@ -385,10 +359,12 @@ export default function ModelPlacementPage() {
         </section>
       ) : null}
 
-      {kind === 'day' ? (
-        <section className="rounded-2xl mc-card p-4 sm:p-5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-display text-sm font-semibold uppercase tracking-wide mc-text-muted">Выберите дни</h2>
+      <section className="rounded-2xl mc-card p-4 sm:p-5">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-display text-sm font-semibold uppercase tracking-wide mc-text-muted">
+            {kind === 'day' ? 'Выберите дни' : 'Выберите день и часы (МСК)'}
+          </h2>
+          {kind === 'day' ? (
             <div className="flex flex-wrap gap-1.5">
               {[{ n: 1, label: 'Сегодня' }, { n: 2, label: '+ Завтра' }, { n: 7, label: '7 дней' }, { n: 30, label: '30 дней' }].map((p) => (
                 <button
@@ -408,79 +384,37 @@ export default function ModelPlacementPage() {
                 Сбросить
               </button>
             </div>
-          </div>
-          <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-7">
-            {dayOptions.map((day) => {
-              const start = Date.parse(`${day.value}T00:00:00+03:00`);
-              const alreadyPaid = isSlotCovered(paidSlots, start, start + DAY_MS);
-              const unavailable = alreadyPaid || day.tooLate;
-              const active = selected.has(day.value);
-              return (
-                <button
-                  key={day.value}
-                  type="button"
-                  disabled={unavailable}
-                  title={day.tooLate && !alreadyPaid ? 'До конца суток осталось меньше 4 часов — выберите показ по часам' : undefined}
-                  onClick={() => toggle(day.value)}
-                  className={`flex flex-col items-center rounded-xl border px-2 py-2.5 transition-all disabled:cursor-default disabled:opacity-45 ${
-                    active
-                      ? 'border-[#d4af37] bg-[#d4af37]/10 mc-gold shadow-[0_0_0_1px_#d4af37]'
-                      : alreadyPaid
-                        ? 'border-emerald-400/25 bg-emerald-400/[0.06] mc-ok'
-                        : 'mc-border mc-pill mc-text-2 hover:mc-border-strong'
-                  }`}
-                >
-                  <span className="font-body text-[10px] uppercase opacity-60">{day.weekday}</span>
-                  <span className="mt-0.5 font-body text-sm font-medium">{day.dayMonth}</span>
-                  <span className="mt-0.5 font-body text-[10px] opacity-70">
-                    {alreadyPaid ? 'Оплачен' : day.tooLate ? 'По часам' : `${formatRubles(dayPrice)} ₽`}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-          <p className="mt-3 font-body text-[11px] mc-text-faint">
-            Сутки — с 00:00 до 00:00 по Москве. Если до конца суток осталось меньше 4 часов, доступен только почасовой показ. Уже оплаченные часы внутри суток засчитываются в стоимость.
-          </p>
-        </section>
-      ) : (
-        <section className="rounded-2xl mc-card p-4 sm:p-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="font-display text-sm font-semibold uppercase tracking-wide mc-text-muted">Выберите часы (МСК)</h2>
-            <input
-              type="date"
-              value={hourDate}
-              min={mskDateStr(Date.now())}
-              onChange={(e) => setHourDate(e.target.value || mskDateStr(Date.now()))}
-              className="rounded-lg border mc-border mc-surface-2 px-3 py-1.5 font-body text-xs mc-text outline-none focus:border-[#d4af37]/50"
-            />
-          </div>
-          <div className="mt-3 grid grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-8">
-            {hourOptions.map((hour) => {
-              const start = Date.parse(hour.value);
-              const alreadyPaid = isSlotCovered(paidSlots, start, start + HOUR_MS);
-              const active = selected.has(hour.value);
-              return (
-                <button
-                  key={hour.value}
-                  type="button"
-                  disabled={hour.past || alreadyPaid}
-                  onClick={() => toggle(hour.value)}
-                  className={`rounded-lg border px-2 py-2 font-body text-xs font-medium tabular-nums transition-all disabled:cursor-default disabled:opacity-35 ${
-                    active
-                      ? 'border-[#d4af37] bg-[#d4af37]/10 mc-gold shadow-[0_0_0_1px_#d4af37]'
-                      : alreadyPaid
-                        ? 'border-emerald-400/25 bg-emerald-400/[0.06] mc-ok'
-                        : 'mc-border mc-pill mc-text-2 hover:mc-border-strong'
-                  }`}
-                >
-                  {alreadyPaid ? '✓ ' : ''}{hour.label}
-                </button>
-              );
-            })}
-          </div>
-        </section>
-      )}
+          ) : null}
+        </div>
+        <PlacementCalendar
+          mode={kind}
+          selected={selected}
+          onToggle={toggle}
+          hourDate={hourDate}
+          onSelectHourDate={setHourDate}
+          paidSlots={paidSlots}
+          dayPriceKopecks={dayPrice}
+          formatPrice={formatRubles}
+        />
+      </section>
+
+      <TariffSpoiler title="Тарифы размещения и правила показа">
+        <p>
+          <span className="font-semibold mc-text-2">Сутки — {formatRubles(dayPrice)} ₽</span> (с 00:00 до 00:00 по Москве).
+          Если до конца суток осталось меньше 4 часов, полные сутки не продаются — доступен только показ по часам.
+        </p>
+        <p>
+          <span className="font-semibold mc-text-2">Пакет 24 часа — {formatRubles(packagePriceKopecks)} ₽</span>.
+          Покупаете один раз, часы не сгорают и лежат в банке. Затем в режиме «По часам» отмечаете любые часы на любых датах — они списываются из банка.
+        </p>
+        <p>
+          <span className="font-semibold mc-text-2">Премиум ×2</span> (ставка от 15 000 ₽/час): сутки стоят 600 ₽, а 1 час показа расходует 2 часа банка.
+        </p>
+        <p>
+          <span className="font-semibold mc-text-2">Повторная оплата не списывается:</span> уже оплаченные часы и сутки отмечены галочкой ✓ и недоступны для повторного списания.
+          Если купить сутки поверх уже оплаченных часов, стоимость этих часов вычитается из цены суток.
+        </p>
+      </TariffSpoiler>
 
       {/* Итог и оплата */}
       <section className="rounded-2xl border border-[#d4af37]/20 mc-hero p-4 sm:p-5">

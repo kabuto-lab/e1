@@ -19,6 +19,7 @@ import {
   type BoostTier,
 } from '@/lib/api-client';
 import { formatMoneyRu } from '@/lib/format-date';
+import { TariffSpoiler } from '@/components/model/TariffSpoiler';
 
 const DURATIONS: BoostDurationHours[] = [3, 6, 12];
 
@@ -220,6 +221,25 @@ export default function ModelBoostsPage() {
           );
         })}
       </div>
+
+      <TariffSpoiler title="Тарифы продвижения и как работают бусты">
+        <p>
+          <span className="font-semibold mc-text-2">«Частные массажистки»</span> — 3 ч за 300 ₽, 6 ч за 440 ₽, 12 ч за 770 ₽.
+          Анкета поднимается выше обычных в дефолтной выдаче каталога и получает бейдж «Топ».
+        </p>
+        <p>
+          <span className="font-semibold mc-text-2">«Главная + частные»</span> — 3 ч за 600 ₽, 6 ч за 880 ₽, 12 ч за 1 300 ₽.
+          Включает всё из тарифа «Частные» плюс показ в блоке «Топ анкеты» на главной странице вашего города.
+        </p>
+        <p>
+          <span className="font-semibold mc-text-2">Очередь в «Топ анкеты»:</span> показываются все продвигаемые анкеты города (до 24).
+          Порядок честный — кто раньше оплатил буст, тот и выше.
+        </p>
+        <p>
+          <span className="font-semibold mc-text-2">Привязка к размещению:</span> буст работает только при активном показе и не длится дольше оплаченного окна.
+          Пока один и тот же тариф активен, повторно его купить нельзя — деньги не списываются дважды.
+        </p>
+      </TariffSpoiler>
 
       {/* Длительность и оплата */}
       <section className="rounded-2xl border border-[#d4af37]/20 mc-hero p-4 sm:p-5">

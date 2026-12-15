@@ -6,7 +6,7 @@ import Link from 'next/link';
 import {
   User, Calendar, CalendarClock, Images, Radio, Settings, AlertCircle, Loader2, Clock,
   XCircle, MessageSquare, Upload, CheckCircle2, X, FileText, Video, Wallet, Megaphone,
-  BadgeCheck, ChevronRight,
+  BadgeCheck, ChevronRight, HelpCircle, ChevronDown, ChevronUp,
 } from 'lucide-react';
 import { api, resolveUploadMimeType, type BoostOverview, type ModelWallet, type PlacementOverview } from '@/lib/api-client';
 import { ModelProfile } from '@/types/model';
@@ -151,7 +151,9 @@ export default function ModelDashboardPage() {
   const activeBoost = boosts?.activeBoosts[0] ?? null;
 
   return (
-    <div className="space-y-7">
+    <div className="space-y-6">
+      <ModelHelpBlock />
+
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
         <div className="min-w-0">
           <h1 className="mc-text break-words font-display text-2xl font-bold md:text-3xl">
@@ -413,6 +415,92 @@ export default function ModelDashboardPage() {
         ))}
       </div>
     </div>
+  );
+}
+
+const HELP_STEPS: { title: string; text: string; href?: string; linkLabel?: string }[] = [
+  {
+    title: '1. Заполните анкету и добавьте фото',
+    text: 'Укажите имя, параметры, город, ставки, программы и допуслуги. Загрузите чёткие фото — в каталоге они показываются в пропорции 3:4, как в вашем кабинете.',
+    href: '/model/profile',
+    linkLabel: 'Открыть профиль',
+  },
+  {
+    title: '2. Пройдите верификацию',
+    text: 'Загрузите селфи с листом «My Muse» и сегодняшней датой и запишите короткое видео с жестом. Модератор проверит анкету — без верификации размещение не оплачивается.',
+  },
+  {
+    title: '3. Пополните баланс и оплатите размещение',
+    text: 'Сутки показа стоят 300 ₽, либо купите пакет 24 часа за 500 ₽ и распределяйте часы по любым датам. Для Премиум (ставка от 15 000 ₽/час) размещение ×2. Без активного окна анкета скрыта из каталога.',
+    href: '/model/placement',
+    linkLabel: 'Оплатить размещение',
+  },
+  {
+    title: '4. Продвигайте анкету и отвечайте на сообщения',
+    text: 'Бусты на 3, 6 или 12 часов поднимают анкету в каталоге и выводят в «Топ анкеты» на главной. Клиенты пишут в разделе «Сообщения», вопросы по работе — в чат с администратором.',
+    href: '/model/boosts',
+    linkLabel: 'Продвинуть анкету',
+  },
+];
+
+const HELP_COLLAPSED_KEY = 'mymuse_model_help_collapsed';
+
+function ModelHelpBlock() {
+  // При первом входе блок развёрнут; выбор «свернуть/развернуть» запоминается на устройстве.
+  const [collapsed, setCollapsed] = useState(false);
+
+  useEffect(() => {
+    setCollapsed(window.localStorage.getItem(HELP_COLLAPSED_KEY) === '1');
+  }, []);
+
+  const toggle = () => {
+    setCollapsed((prev) => {
+      const next = !prev;
+      window.localStorage.setItem(HELP_COLLAPSED_KEY, next ? '1' : '0');
+      return next;
+    });
+  };
+
+  return (
+    <section data-qa-model-help className="mc-hero overflow-hidden rounded-2xl">
+      <button
+        type="button"
+        onClick={toggle}
+        aria-expanded={!collapsed}
+        data-qa-help-toggle
+        className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors sm:px-5"
+      >
+        <span className="flex items-center gap-2.5">
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#d4af37]/15 mc-gold">
+            <HelpCircle className="h-4.5 w-4.5" />
+          </span>
+          <span>
+            <span className="block font-display text-base font-semibold mc-text">Помощь</span>
+            <span className="block font-body text-xs mc-text-muted">Как устроен кабинет и как появиться в каталоге</span>
+          </span>
+        </span>
+        {collapsed ? <ChevronDown className="h-4 w-4 mc-text-muted" /> : <ChevronUp className="h-4 w-4 mc-text-muted" />}
+      </button>
+
+      {!collapsed ? (
+        <div data-qa-help-body className="mc-border border-t px-4 py-4 sm:px-5">
+          <ol className="grid gap-3 sm:grid-cols-2">
+            {HELP_STEPS.map((step) => (
+              <li key={step.title} className="mc-surface mc-border rounded-xl border p-3.5">
+                <p className="font-body text-sm font-semibold mc-text">{step.title}</p>
+                <p className="mt-1 font-body text-xs leading-relaxed mc-text-muted">{step.text}</p>
+                {step.href ? (
+                  <Link href={step.href} className="mt-2 inline-flex items-center gap-1 font-body text-xs font-semibold mc-gold hover:underline">
+                    {step.linkLabel}
+                    <ChevronRight className="h-3 w-3" />
+                  </Link>
+                ) : null}
+              </li>
+            ))}
+          </ol>
+        </div>
+      ) : null}
+    </section>
   );
 }
 
