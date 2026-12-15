@@ -5,7 +5,8 @@
 import { Injectable, NotFoundException, ConflictException, ForbiddenException, BadRequestException } from '@nestjs/common';
 import { Inject } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { eq, and, ilike, desc, asc, count, exists, sql, inArray, notInArray, gte } from 'drizzle-orm';
+import { eq, and, ilike, desc, asc, count, exists, sql, inArray, notInArray, gte, isNull } from 'drizzle-orm';
+import { randomUUID } from 'crypto';
 import {
   mediaFiles,
   modelBoosts,
@@ -30,6 +31,12 @@ function escapeLikePattern(term: string): string {
 
 const LOGIN_ALPHABET = '23456789';
 const PASSWORD_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
+
+export interface ModelProgramEditorState {
+  catalog: ModelProgram[];
+  own: ModelProgram[];
+  selectedProgramIds: string[];
+}
 
 type CatalogFilters = {
   availabilityStatus?: 'offline' | 'online' | 'in_shift' | 'busy';
@@ -459,7 +466,8 @@ export class ModelsService {
             .where(and(
               eq(modelProfilePrograms.modelId, modelProfiles.id),
               eq(modelPrograms.isActive, true),
-              inArray(modelProfilePrograms.programId, filters.programIds),
+              // Анкета может быть привязана как к самому шаблону, так и к его копии, настроенной моделью/админом
+              sql`(${inArray(modelProfilePrograms.programId, filters.programIds)} OR ${inArray(modelPrograms.sourceProgramId, filters.programIds)})`,
             )),
         ),
       );
@@ -590,13 +598,212 @@ export class ModelsService {
     return Number(row?.value ?? 0);
   }
 
-  /** Активный общий справочник программ и дополнительных услуг. */
+  /** Активный общий справочник шаблонов программ и дополнительных услуг (без личных программ моделей). */
   async getProgramCatalog(): Promise<ModelProgram[]> {
     return this.db
       .select()
       .from(modelPrograms)
-      .where(eq(modelPrograms.isActive, true))
+      .where(and(eq(modelPrograms.isActive, true), isNull(modelPrograms.ownerModelId)))
       .orderBy(asc(modelPrograms.sortOrder), asc(modelPrograms.name));
+  }
+
+  /** Данные для редактора анкеты модели: общие шаблоны + её собственные позиции/настройки + выбранные id. */
+  async getModelProgramEditorState(modelId: string, db: any = this.db): Promise<ModelProgramEditorState> {
+    const [catalog, own, selected] = await Promise.all([
+      db
+        .select()
+        .from(modelPrograms)
+        .where(and(eq(modelPrograms.isActive, true), isNull(modelPrograms.ownerModelId)))
+        .orderBy(asc(modelPrograms.sortOrder), asc(modelPrograms.name)),
+      db
+        .select()
+        .from(modelPrograms)
+        .where(eq(modelPrograms.ownerModelId, modelId))
+        .orderBy(asc(modelPrograms.createdAt), asc(modelPrograms.name)),
+      db
+        .select({ programId: modelProfilePrograms.programId })
+        .from(modelProfilePrograms)
+        .where(eq(modelProfilePrograms.modelId, modelId)),
+    ]);
+    return {
+      catalog,
+      own,
+      selectedProgramIds: selected.map((row: { programId: string }) => row.programId),
+    };
+  }
+
+  /**
+   * Атомарно сохранить собственные программы/настройки модели и выбранные позиции.
+   * - upserts создаёт/обновляет личные позиции или переопределения шаблонов (тёплая встреча, выезд);
+   * - «Выезд» (well-known) нельзя удалить — его можно только включить/выключить и настроить;
+   * - selectedIds — id общих шаблонов и уже существующих личных позиций.
+   */
+  async syncModelPrograms(
+    modelId: string,
+    input: {
+      selectedIds?: string[];
+      upserts?: Array<{
+        clientKey: string;
+        id?: string;
+        sourceProgramId?: string;
+        kind: 'program' | 'addon';
+        name: string;
+        description?: string | null;
+        durationMinutes?: number | null;
+        price?: string | null;
+        priceFrom?: boolean;
+        priceLabel?: string | null;
+        selected: boolean;
+      }>;
+      deleteIds?: string[];
+    },
+  ): Promise<ModelProgramEditorState> {
+    return this.db.transaction(async (tx: any) => {
+      const profile = await tx
+        .select({ id: modelProfiles.id })
+        .from(modelProfiles)
+        .where(eq(modelProfiles.id, modelId))
+        .limit(1);
+      if (!profile[0]) throw new NotFoundException('Profile not found');
+
+      const ownRows: ModelProgram[] = await tx
+        .select()
+        .from(modelPrograms)
+        .where(eq(modelPrograms.ownerModelId, modelId));
+      const templates: ModelProgram[] = await tx
+        .select()
+        .from(modelPrograms)
+        .where(and(isNull(modelPrograms.ownerModelId), eq(modelPrograms.isActive, true)));
+      const templateById = new Map(templates.map((t) => [t.id, t]));
+
+      // 1. Удаление личных программ (кроме well-known «Выезд»)
+      const deleteIds = [...new Set(input.deleteIds ?? [])];
+      for (const deleteId of deleteIds) {
+        const row = ownRows.find((r) => r.id === deleteId);
+        if (!row) throw new BadRequestException('Можно удалить только собственную программу или допуслугу');
+        if (row.category === 'travel') {
+          throw new BadRequestException('Услугу «Выезд» можно только включить или выключить, но не удалить');
+        }
+        await tx.delete(modelPrograms).where(and(eq(modelPrograms.id, deleteId), eq(modelPrograms.ownerModelId, modelId)));
+      }
+
+      // 2. Создание/обновление личных позиций и переопределений шаблонов
+      const selectedOwnIds = new Set<string>();
+      for (const item of input.upserts ?? []) {
+        const name = (item.name ?? '').trim();
+        if (!name) throw new BadRequestException('Укажите название программы или услуги');
+        if (name.length > 150) throw new BadRequestException('Название слишком длинное (максимум 150 символов)');
+        const description = item.description?.trim() || null;
+        if (description && description.length > 2000) throw new BadRequestException('Описание слишком длинное (максимум 2000 символов)');
+
+        let price: string | null = null;
+        if (item.price !== undefined && item.price !== null && String(item.price).trim() !== '') {
+          const num = Number(item.price);
+          if (!Number.isFinite(num) || num < 0 || num > 10_000_000) {
+            throw new BadRequestException('Некорректная цена');
+          }
+          price = num.toFixed(2);
+        }
+
+        let existing: ModelProgram | undefined;
+        let source: ModelProgram | undefined;
+        if (item.id) {
+          existing = ownRows.find((r) => r.id === item.id);
+          if (!existing) throw new BadRequestException('Собственная программа не найдена');
+          if (existing.sourceProgramId) source = templateById.get(existing.sourceProgramId);
+        } else if (item.sourceProgramId) {
+          source = templateById.get(item.sourceProgramId);
+          if (!source) throw new BadRequestException('Шаблон программы не найден или неактивен');
+          existing = ownRows.find((r) => r.sourceProgramId === source!.id);
+        }
+
+        const kind = source ? source.kind : item.kind;
+        if (kind !== 'program' && kind !== 'addon') throw new BadRequestException('Некорректный тип позиции');
+        const category = source
+          ? source.category
+          : existing
+            ? existing.category
+            : kind === 'program'
+              ? 'all_inclusive'
+              : 'additional';
+
+        let durationMinutes: number | null = null;
+        if (kind === 'program' || category === 'travel') {
+          const rawDuration = item.durationMinutes ?? (existing ? existing.durationMinutes : source?.durationMinutes);
+          if (rawDuration !== null && rawDuration !== undefined) {
+            const d = Number(rawDuration);
+            if (!Number.isInteger(d) || d < 1 || d > 1440) {
+              throw new BadRequestException('Некорректная длительность (от 1 до 1440 минут)');
+            }
+            durationMinutes = d;
+          }
+        }
+
+        const values = {
+          kind,
+          category,
+          name,
+          russianName: null,
+          description,
+          price,
+          priceFrom: Boolean(item.priceFrom),
+          // Если модель задала свою цену — старый текстовый ценник шаблона («от 2 часов…») уступает ей место,
+          // иначе оставляем заданную подпись либо подпись шаблона (например, для «Выезда»).
+          priceLabel: price ? (item.priceLabel?.trim() || null) : (item.priceLabel?.trim() || source?.priceLabel || existing?.priceLabel || null),
+          durationMinutes,
+          updatedAt: new Date(),
+        };
+
+        let savedId: string;
+        if (existing) {
+          const updated = await tx
+            .update(modelPrograms)
+            .set(values)
+            .where(and(eq(modelPrograms.id, existing.id), eq(modelPrograms.ownerModelId, modelId)))
+            .returning({ id: modelPrograms.id });
+          savedId = updated[0].id;
+        } else {
+          const inserted = await tx
+            .insert(modelPrograms)
+            .values({
+              ...values,
+              slug: `custom-${modelId.slice(0, 8)}-${randomUUID().slice(0, 8)}`,
+              ownerModelId: modelId,
+              sourceProgramId: source?.id ?? null,
+              sections: source?.sections ?? null,
+            })
+            .returning({ id: modelPrograms.id });
+          savedId = inserted[0].id;
+        }
+        if (item.selected) selectedOwnIds.add(savedId);
+      }
+
+      // 3. Итоговый набор выбранных позиций: активные общие шаблоны + личные позиции (кроме удалённых)
+      const deletedSet = new Set(deleteIds);
+      const finalIds = new Set<string>();
+      for (const selectedId of input.selectedIds ?? []) {
+        if (deletedSet.has(selectedId)) continue;
+        if (templateById.has(selectedId)) {
+          // Если модель уже настроила этот шаблон под себя — подключаем её копию, а не сырой шаблон
+          const override = ownRows.find((r) => r.sourceProgramId === selectedId && !deletedSet.has(r.id));
+          finalIds.add(override ? override.id : selectedId);
+        } else if (ownRows.some((r) => r.id === selectedId)) {
+          finalIds.add(selectedId);
+        } else {
+          throw new BadRequestException('Некоторые программы не найдены или больше недоступны');
+        }
+      }
+      for (const ownId of selectedOwnIds) finalIds.add(ownId);
+
+      await tx.delete(modelProfilePrograms).where(eq(modelProfilePrograms.modelId, modelId));
+      if (finalIds.size > 0) {
+        await tx.insert(modelProfilePrograms).values(
+          [...finalIds].map((programId) => ({ modelId, programId })),
+        );
+      }
+
+      return this.getModelProgramEditorState(modelId, tx);
+    });
   }
 
   /** Категории, допустимые для каждого вида позиции (допы не бывают «почасовыми» и т.п.). */
@@ -613,11 +820,12 @@ export class ModelsService {
     }
   }
 
-  /** Весь справочник программ/допуслуг для админки, включая неактивные. */
+  /** Весь общий справочник программ/допуслуг для админки, включая неактивные (без личных программ моделей). */
   async listProgramsAdmin(): Promise<ModelProgram[]> {
     return this.db
       .select()
       .from(modelPrograms)
+      .where(isNull(modelPrograms.ownerModelId))
       .orderBy(asc(modelPrograms.kind), asc(modelPrograms.sortOrder), asc(modelPrograms.name));
   }
 
@@ -721,18 +929,43 @@ export class ModelsService {
     if (!deleted[0]) throw new NotFoundException('Программа не найдена');
   }
 
-  /** Позиции, выбранные в конкретной анкете; неактивные программы из публичного ответа исчезают. */
+  /**
+   * Позиции, выбранные в конкретной анкете; неактивные программы из публичного ответа исчезают.
+   * Если модель настроила шаблон под себя (ownerModelId = modelId, sourceProgramId = шаблон),
+   * в публичном ответе шаблон заменяется её собственной версией (цена, длительность, описание).
+   */
   async getProgramsForModel(modelId: string): Promise<ModelProgram[]> {
     const rows = await this.db
       .select({ program: modelPrograms })
       .from(modelProfilePrograms)
       .innerJoin(modelPrograms, eq(modelProfilePrograms.programId, modelPrograms.id))
-      .where(and(eq(modelProfilePrograms.modelId, modelId), eq(modelPrograms.isActive, true)))
+      .where(and(
+        eq(modelProfilePrograms.modelId, modelId),
+        eq(modelPrograms.isActive, true),
+        sql`(${modelPrograms.ownerModelId} IS NULL OR ${modelPrograms.ownerModelId} = ${modelId})`,
+      ))
       .orderBy(asc(modelPrograms.sortOrder), asc(modelPrograms.name));
-    return rows.map((row: { program: ModelProgram }) => row.program);
+    const programs: ModelProgram[] = rows.map((row: { program: ModelProgram }) => row.program);
+    const selectedIds = new Set<string>(programs.map((p: ModelProgram) => p.id));
+    const overrides: ModelProgram[] = await this.db
+      .select()
+      .from(modelPrograms)
+      .where(and(
+        eq(modelPrograms.ownerModelId, modelId),
+        eq(modelPrograms.isActive, true),
+        inArray(modelPrograms.sourceProgramId, [...selectedIds]),
+      ));
+    if (overrides.length === 0) return programs;
+    const overrideBySource = new Map<string, ModelProgram>(overrides.map((o: ModelProgram) => [o.sourceProgramId!, o]));
+    return programs.map((p: ModelProgram) => overrideBySource.get(p.id) ?? p);
   }
 
-  /** Атомарно обновить поля анкеты и полностью заменить выбранные программы. */
+  /**
+   * Атомарно обновить поля анкеты и скопировать выбранные админом шаблоны справочника
+   * в собственные программы модели (ownerModelId = id, sourceProgramId = templateId).
+   * Если копия шаблона уже есть (модель настроила её под себя) — она сохраняется без перезаписи.
+   * Полностью собственные программы модели (sourceProgramId IS NULL) при правке админом не отвязываются.
+   */
   async updateProfileWithPrograms(
     id: string,
     updates: Partial<NewModelProfile>,
@@ -741,14 +974,14 @@ export class ModelsService {
     const uniqueProgramIds = [...new Set(programIds)];
 
     return this.db.transaction(async (tx: any) => {
-      if (uniqueProgramIds.length > 0) {
-        const activePrograms = await tx
-          .select({ id: modelPrograms.id })
-          .from(modelPrograms)
-          .where(and(inArray(modelPrograms.id, uniqueProgramIds), eq(modelPrograms.isActive, true)));
-        if (activePrograms.length !== uniqueProgramIds.length) {
-          throw new BadRequestException('Некоторые программы не найдены или больше недоступны');
-        }
+      const templates: ModelProgram[] = uniqueProgramIds.length > 0
+        ? await tx
+            .select()
+            .from(modelPrograms)
+            .where(and(inArray(modelPrograms.id, uniqueProgramIds), eq(modelPrograms.isActive, true), isNull(modelPrograms.ownerModelId)))
+        : [];
+      if (templates.length !== uniqueProgramIds.length) {
+        throw new BadRequestException('Некоторые программы не найдены или больше недоступны');
       }
 
       const updated = await tx
@@ -758,10 +991,52 @@ export class ModelsService {
         .returning();
       if (!updated[0]) throw new NotFoundException('Profile not found');
 
+      const ownRows: ModelProgram[] = await tx
+        .select()
+        .from(modelPrograms)
+        .where(eq(modelPrograms.ownerModelId, id));
+      const overrideBySource = new Map<string, ModelProgram>(
+        ownRows.filter((r) => r.sourceProgramId).map((r) => [r.sourceProgramId!, r]),
+      );
+
+      const finalProgramIds: string[] = [];
+      for (const tpl of templates) {
+        const existingOverride = overrideBySource.get(tpl.id);
+        if (existingOverride) {
+          finalProgramIds.push(existingOverride.id);
+        } else {
+          const inserted = await tx
+            .insert(modelPrograms)
+            .values({
+              slug: `custom-${id.slice(0, 8)}-${randomUUID().slice(0, 8)}`,
+              kind: tpl.kind,
+              category: tpl.category,
+              name: tpl.name,
+              russianName: tpl.russianName,
+              description: tpl.description,
+              price: tpl.price,
+              priceFrom: tpl.priceFrom,
+              priceLabel: tpl.priceLabel,
+              durationMinutes: tpl.durationMinutes,
+              mastersCount: tpl.mastersCount,
+              sections: tpl.sections,
+              sortOrder: tpl.sortOrder,
+              isActive: true,
+              ownerModelId: id,
+              sourceProgramId: tpl.id,
+            })
+            .returning({ id: modelPrograms.id });
+          finalProgramIds.push(inserted[0].id);
+        }
+      }
+      for (const row of ownRows) {
+        if (!row.sourceProgramId) finalProgramIds.push(row.id);
+      }
+
       await tx.delete(modelProfilePrograms).where(eq(modelProfilePrograms.modelId, id));
-      if (uniqueProgramIds.length > 0) {
+      if (finalProgramIds.length > 0) {
         await tx.insert(modelProfilePrograms).values(
-          uniqueProgramIds.map((programId) => ({ modelId: id, programId })),
+          finalProgramIds.map((programId) => ({ modelId: id, programId })),
         );
       }
 
