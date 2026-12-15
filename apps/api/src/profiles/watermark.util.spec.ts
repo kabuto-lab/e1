@@ -1,4 +1,4 @@
-import { applyWatermark } from './watermark.util';
+import { applyWatermark, buildWatermarkSvg } from './watermark.util';
 
 const sharp = require('sharp') as typeof import('sharp').default;
 
@@ -29,6 +29,17 @@ describe('applyWatermark', () => {
     const before = await sharp(input).raw().toBuffer();
     const after = await sharp(output).raw().toBuffer();
     expect(Buffer.compare(before, after)).not.toBe(0);
+  });
+
+  it('uses a prominent watermark inset from the bottom-right corner so 3:4 crops do not clip it', () => {
+    const svg = buildWatermarkSvg(1200, 1600);
+    const fontSize = Number(svg.match(/font-size="(\d+)"/)?.[1]);
+    const textX = Number(svg.match(/<text x="(\d+)"/)?.[1]);
+    const textY = Number(svg.match(/y="(\d+)" text-anchor="end"/)?.[1]);
+    expect(fontSize).toBeGreaterThanOrEqual(64);
+    expect(svg).toContain('fill-opacity="0.72"');
+    expect(textX).toBeLessThanOrEqual(1200 * 0.94);
+    expect(textY).toBeLessThanOrEqual(1600 * 0.91);
   });
 
   it('rejects non-image bytes', async () => {

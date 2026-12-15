@@ -16,12 +16,14 @@ const sharp = require('sharp') as typeof import('sharp').default;
 const WATERMARK_TEXT = 'My Muse';
 const MIN_FONT_SIZE = 16;
 
-function buildWatermarkSvg(width: number, height: number): string {
-  const fontSize = Math.max(MIN_FONT_SIZE, Math.round(width * 0.022));
-  const scrimWidth = Math.round(width * 0.28);
-  const scrimHeight = Math.round(height * 0.18);
-  const rightPad = Math.round(width * 0.024);
-  const bottomPad = Math.round(height * 0.026);
+export function buildWatermarkSvg(width: number, height: number): string {
+  // Крупнее и заметнее (~5.6% ширины), но без плашки на весь кадр.
+  const fontSize = Math.max(MIN_FONT_SIZE, Math.round(width * 0.056));
+  const scrimWidth = Math.round(width * 0.52);
+  const scrimHeight = Math.round(height * 0.26);
+  // Смещено от правого нижнего угла, чтобы не срезалось кропом 3:4 в каталоге.
+  const rightPad = Math.round(width * 0.07);
+  const bottomPad = Math.round(height * 0.1);
 
   const textX = width - rightPad;
   const textY = height - bottomPad;
@@ -30,16 +32,18 @@ function buildWatermarkSvg(width: number, height: number): string {
 
   return `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">
     <defs>
-      <radialGradient id="scrim" cx="100%" cy="100%" r="55%">
-        <stop offset="0%" stop-color="#000000" stop-opacity="0.42"/>
-        <stop offset="60%" stop-color="#000000" stop-opacity="0.16"/>
+      <radialGradient id="scrim" cx="88%" cy="88%" r="55%">
+        <stop offset="0%" stop-color="#000000" stop-opacity="0.38"/>
+        <stop offset="60%" stop-color="#000000" stop-opacity="0.14"/>
         <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
       </radialGradient>
     </defs>
     <rect x="${scrimX}" y="${scrimY}" width="${scrimWidth}" height="${scrimHeight}" fill="url(#scrim)"/>
     <text x="${textX}" y="${textY}" text-anchor="end"
           font-family="Arial, 'Segoe UI', sans-serif" font-weight="700"
-          font-size="${fontSize}" letter-spacing="0.6" fill="#ffffff" fill-opacity="0.48">${WATERMARK_TEXT}</text>
+          font-size="${fontSize}" letter-spacing="0.8"
+          fill="#ffffff" fill-opacity="0.72"
+          stroke="#000000" stroke-opacity="0.32" stroke-width="1.2" paint-order="stroke">${WATERMARK_TEXT}</text>
   </svg>`;
 }
 
