@@ -199,8 +199,8 @@ async function main() {
   ok(verify.status === 200, 'админ верифицировал анкету после загрузки фото и видео', `got ${verify.status}`);
 
   const overview = await req('GET', '/model/placement', { token: model });
-  ok(overview.data?.isPremium === true && overview.data?.dayPriceKopecks === 60_000 && overview.data?.hourPriceKopecks === 4_000,
-    'Премиум ×2: 600 ₽/сутки и 40 ₽/час', JSON.stringify({ p: overview.data?.dayPriceKopecks, h: overview.data?.hourPriceKopecks }));
+  ok(overview.data?.isPremium === true && overview.data?.dayPriceKopecks === 60_000 && overview.data?.hourPackagePriceKopecks === 50_000,
+    'Премиум ×2: 600 ₽/сутки, пакет 24 ч стоит 500 ₽', JSON.stringify({ p: overview.data?.dayPriceKopecks, pkg: overview.data?.hourPackagePriceKopecks }));
 
   const hidden = await req('GET', `/models?city=${encodeURIComponent('Сочи')}&search=${encodeURIComponent(displayName)}`);
   ok(hidden.status === 200 && hidden.data.length === 0, 'без оплаченного размещения анкета скрыта из каталога');
@@ -218,8 +218,20 @@ async function main() {
   const buy = await req('POST', '/model/placement/purchase', { token: model, body: { kind: 'day', dates: [today, tomorrow] } });
   ok(buy.data?.isActiveNow === true && buy.data?.balanceKopecks === 430_000, '2 суток куплены, списано 1 200 ₽ (остаток 4 300 ₽)', JSON.stringify({ bal: buy.data?.balanceKopecks }));
 
+  // Банк часов: пакет 24 ч за 500 ₽, часы тратятся на разные даты, Премиум ×2 расходует 2 ч банка за 1 ч показа
+  const pkgNoMoney = await req('POST', '/model/placement/hour-package', { token: model });
+  ok(pkgNoMoney.status === 200 || pkgNoMoney.status === 201, 'покупка пакета 24 ч за 500 ₽', `got ${pkgNoMoney.status}`);
+  ok(pkgNoMoney.data?.hourBalance === 24 && pkgNoMoney.data?.balanceKopecks === 380_000,
+    'начислено 24 ч, рублёвый баланс 4 300 − 500 = 3 800 ₽', JSON.stringify({ h: pkgNoMoney.data?.hourBalance, bal: pkgNoMoney.data?.balanceKopecks }));
+  const allocH = await req('POST', '/model/placement/purchase', {
+    token: model,
+    body: { kind: 'hour', hours: [new Date(`${mskToday(3)}T10:00:00+03:00`).toISOString()] },
+  });
+  ok(allocH.data?.hourBalance === 22 && allocH.data?.balanceKopecks === 380_000,
+    '1 ч показа Премиум списал 2 ч из банка, рубли не изменились', JSON.stringify({ h: allocH.data?.hourBalance, bal: allocH.data?.balanceKopecks }));
+
   const rebuy = await req('POST', '/model/placement/purchase', { token: model, body: { kind: 'day', dates: [today] } });
-  ok(rebuy.data?.balanceKopecks === 430_000, 'повторная покупка того же дня бесплатна (идемпотентность)');
+  ok(rebuy.data?.balanceKopecks === 380_000, 'повторная покупка того же дня бесплатна (идемпотентность)');
 
   const visible = await req('GET', `/models?city=${encodeURIComponent('Сочи')}&search=${encodeURIComponent(displayName)}`);
   ok(visible.data?.length === 1 && visible.data[0].activeBoostTier === null, 'после оплаты анкета видна в каталоге, activeBoostTier = null');
@@ -244,8 +256,8 @@ async function main() {
   ok(badTier.status === 400, 'неверный tier → 400', `got ${badTier.status}`);
 
   const b1 = await req('POST', '/model/boosts/purchase', { token: model, body: { tier: 'catalog', hours: 3 } });
-  ok((b1.status === 200 || b1.status === 201) && b1.data?.boost?.priceKopecks === 30_000 && b1.data?.overview?.balanceKopecks === 400_000,
-    'буст «Частные» 3 ч = 300 ₽ (остаток 4 000 ₽)', `got ${b1.status}: ${JSON.stringify(b1.data)}`);
+  ok((b1.status === 200 || b1.status === 201) && b1.data?.boost?.priceKopecks === 30_000 && b1.data?.overview?.balanceKopecks === 350_000,
+    'буст «Частные» 3 ч = 300 ₽ (остаток 3 500 ₽)', `got ${b1.status}: ${JSON.stringify(b1.data)}`);
 
   const dupCatalog = await req('POST', '/model/boosts/purchase', { token: model, body: { tier: 'catalog', hours: 3 } });
   ok(dupCatalog.status === 400, 'повторная покупка активного тарифа catalog → 400 (без двойного списания)', `got ${dupCatalog.status}`);
@@ -260,8 +272,8 @@ async function main() {
     'продвигаемая анкета стоит выше непродвигаемых в дефолтной выдаче', `idx=${boostedIdx}, firstPlain=${firstUnboostedIdx}`);
 
   const b2 = await req('POST', '/model/boosts/purchase', { token: model, body: { tier: 'home', hours: 12 } });
-  ok(b2.data?.boost?.priceKopecks === 130_000 && b2.data?.overview?.balanceKopecks === 270_000,
-    'буст «Главная + частные» 12 ч = 1 300 ₽ (остаток 2 700 ₽)', `got ${b2.status}`);
+  ok(b2.data?.boost?.priceKopecks === 130_000 && b2.data?.overview?.balanceKopecks === 220_000,
+    'буст «Главная + частные» 12 ч = 1 300 ₽ (остаток 2 200 ₽)', `got ${b2.status}`);
 
   const dupHome = await req('POST', '/model/boosts/purchase', { token: model, body: { tier: 'home', hours: 3 } });
   ok(dupHome.status === 400, 'повторная покупка активного тарифа home → 400', `got ${dupHome.status}`);
@@ -275,8 +287,9 @@ async function main() {
   const wallet = await req('GET', '/model/wallet', { token: model });
   const types = (wallet.data?.transactions ?? []).map((t) => `${t.type}:${t.amountKopecks}`);
   ok(types.includes('topup:500000') && types.includes('bonus:50000') && types.includes('placement_charge:-120000')
-    && types.includes('boost_charge:-30000') && types.includes('boost_charge:-130000'),
-    'журнал баланса содержит все 5 операций', types.join(', '));
+    && types.includes('boost_charge:-30000') && types.includes('boost_charge:-130000')
+    && types.includes('hour_package_purchase:-50000') && types.includes('hour_allocation:0'),
+    'журнал баланса содержит рублёвые и часовые операции', types.join(', '));
 
   // 8. Cleanup E5
   console.log('\n8. Зачистка старого контура (E5)');
@@ -339,6 +352,7 @@ async function main() {
 
   const topupB = await req('POST', '/model/wallet/topup', { token: modelB, body: { amountKopecks: 100_000 } });
   await req('POST', '/model/wallet/dev/simulate-topup', { token: modelB, body: { topupId: topupB.data?.topupId } });
+  await req('POST', '/model/placement/hour-package', { token: modelB });
   const bPlace = await req('POST', '/model/placement/purchase', {
     token: modelB,
     body: {
@@ -350,12 +364,14 @@ async function main() {
       ],
     },
   });
+  ok(bPlace.data?.hourBalance === 21 && bPlace.data?.balanceKopecks === 550_00,
+    'модель B: 3 ч списаны из банка (осталось 21 ч), рубли не тронуты (1 000 + 50 бонус − 500 = 550 ₽)', JSON.stringify({ h: bPlace.data?.hourBalance, bal: bPlace.data?.balanceKopecks }));
   const balAfterHours = bPlace.data?.balanceKopecks;
   const dayQuote = await req('POST', '/model/placement/quote', { token: modelB, body: { kind: 'day', dates: [tomorrow] } });
-  ok(dayQuote.data?.creditKopecks === 4_000 && dayQuote.data?.totalKopecks === 26_000,
-    'покупка суток зачитывает 2 оплаченных часа (300 ₽ − 40 ₽ = 260 ₽)', JSON.stringify(dayQuote.data));
+  ok(dayQuote.data?.creditKopecks === 4_166 && dayQuote.data?.totalKopecks === 25_834,
+    'покупка суток зачитывает 2 часа из банка (300 ₽ − 41,66 ₽ = 258,34 ₽)', JSON.stringify(dayQuote.data));
   const dayBuy = await req('POST', '/model/placement/purchase', { token: modelB, body: { kind: 'day', dates: [tomorrow] } });
-  ok(dayBuy.data?.balanceKopecks === balAfterHours - 26_000, 'списана только доплата 260 ₽ за сутки', `got ${dayBuy.data?.balanceKopecks}`);
+  ok(dayBuy.data?.balanceKopecks === balAfterHours - 25_834, 'списана только доплата 258,34 ₽ за сутки', `got ${dayBuy.data?.balanceKopecks}`);
 
   const activeView = await req('GET', `/models/${encodeURIComponent(bSlug)}`);
   ok(activeView.data?.isPlacementActive === true && typeof activeView.data?.viewToken === 'string' && activeView.data.viewToken.length > 20,

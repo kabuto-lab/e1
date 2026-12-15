@@ -9,10 +9,12 @@ import {
 } from '@escort/db';
 import { WalletService } from '../wallet/wallet.service';
 import {
+  HOUR_PACKAGE_HOURS,
+  HOUR_PACKAGE_PRICE_KOPECKS,
+  HOUR_UNIT_VALUE_KOPECKS,
   MAX_DAYS_PER_PURCHASE,
   MAX_HOURS_PER_PURCHASE,
   PLACEMENT_DAY_PRICE_KOPECKS,
-  PLACEMENT_HOUR_PRICE_KOPECKS,
   PREMIUM_MIN_HOURLY_RATE_KOPECKS,
   PREMIUM_PLACEMENT_MULTIPLIER,
 } from './placement.constants';
@@ -35,9 +37,14 @@ export interface PlacementQuote {
   alreadyPaidCount: number;
   /** Зачёт уже оплаченных часов, входящих в выбранные сутки (в копейках). */
   creditKopecks: number;
+  /** К оплате в копейках (только для kind = 'day'; почасовой показ списывает часы из банка). */
   totalKopecks: number;
+  /** Сколько часов банка нужно списать (для kind = 'hour'; Премиум ×2 = 2 часа банка за час показа). */
+  totalHours: number;
   balanceKopecks: number;
+  hourBalance: number;
   enoughBalance: boolean;
+  enoughHours: boolean;
 }
 
 interface ExistingSlotRow {
@@ -118,7 +125,8 @@ export interface PlacementOverview extends PlacementQuote {
   verificationStatus: string;
   isPublished: boolean;
   dayPriceKopecks: number;
-  hourPriceKopecks: number;
+  hourPackageHours: number;
+  hourPackagePriceKopecks: number;
   maxDaysPerPurchase: number;
   maxHoursPerPurchase: number;
   isActiveNow: boolean;
@@ -144,9 +152,15 @@ export class PlacementService {
     return Math.round(Number(profile?.rateHourly ?? 0) * 100) >= PREMIUM_MIN_HOURLY_RATE_KOPECKS;
   }
 
+  /** Цена суток в копейках; для часа — условная стоимость 1 часа банка (нужна для зачёта при покупке суток). */
   private unitPrice(kind: PlacementKind, isPremium: boolean): number {
-    const base = kind === 'day' ? PLACEMENT_DAY_PRICE_KOPECKS : PLACEMENT_HOUR_PRICE_KOPECKS;
+    const base = kind === 'day' ? PLACEMENT_DAY_PRICE_KOPECKS : HOUR_UNIT_VALUE_KOPECKS;
     return isPremium ? base * PREMIUM_PLACEMENT_MULTIPLIER : base;
+  }
+
+  /** Сколько часов банка расходуется на 1 час показа: 1 обычный / 2 Премиум. */
+  private hoursPerSlot(isPremium: boolean): number {
+    return isPremium ? PREMIUM_PLACEMENT_MULTIPLIER : 1;
   }
 
   private resolveRequestedSlots(selection: PlacementSelection, now: Date): PlacementSlotInterval[] {
@@ -164,16 +178,19 @@ export class PlacementService {
     return profile;
   }
 
-  private async getBalance(userId: string, db: any = this.db): Promise<number> {
+  private async getBalance(userId: string, db: any = this.db): Promise<{ balanceKopecks: number; hourBalance: number }> {
     const [account] = await db.select().from(walletAccounts).where(eq(walletAccounts.userId, userId));
-    return account?.balanceKopecks ?? 0;
+    return {
+      balanceKopecks: account?.balanceKopecks ?? 0,
+      hourBalance: account?.hourBalance ?? 0,
+    };
   }
 
   async getOverview(userId: string, db: any = this.db): Promise<PlacementOverview> {
     const profile = await this.requireProfile(userId, db);
     const now = new Date();
     const isPremium = await this.computeIsPremium(profile.id, db);
-    const balanceKopecks = await this.getBalance(userId, db);
+    const { balanceKopecks, hourBalance } = await this.getBalance(userId, db);
     const upcomingSlots: ModelPlacementSlot[] = await db
       .select()
       .from(modelPlacementSlots)
@@ -192,7 +209,8 @@ export class PlacementService {
       isPremium,
       unitPriceKopecks: this.unitPrice('day', isPremium),
       dayPriceKopecks: this.unitPrice('day', isPremium),
-      hourPriceKopecks: this.unitPrice('hour', isPremium),
+      hourPackageHours: HOUR_PACKAGE_HOURS,
+      hourPackagePriceKopecks: HOUR_PACKAGE_PRICE_KOPECKS,
       maxDaysPerPurchase: MAX_DAYS_PER_PURCHASE,
       maxHoursPerPurchase: MAX_HOURS_PER_PURCHASE,
       requestedCount: 0,
@@ -200,8 +218,11 @@ export class PlacementService {
       alreadyPaidCount: 0,
       creditKopecks: 0,
       totalKopecks: 0,
+      totalHours: 0,
       balanceKopecks,
+      hourBalance,
       enoughBalance: true,
+      enoughHours: true,
       isActiveNow: Boolean(activeSlot),
       activeSlotEndsAt: activeSlot ? new Date(activeSlot.endsAt) : null,
       paidThroughAt: lastSlot ? new Date(lastSlot.endsAt) : null,
@@ -215,30 +236,41 @@ export class PlacementService {
     const requested = this.resolveRequestedSlots(selection, now);
     if (!requested.length) throw new BadRequestException('Все выбранные даты или часы уже прошли');
 
-    const [isPremium, balanceKopecks, existing] = await Promise.all([
+    const [isPremium, wallet, existing] = await Promise.all([
       this.computeIsPremium(profile.id),
       this.getBalance(userId),
       this.findOverlappingSlots(profile.id, requested),
     ]);
     const unitPriceKopecks = this.unitPrice(selection.kind, isPremium);
-    const { newSlotsCount, alreadyPaidCount, creditKopecks, totalKopecks } = priceRequestedSlots(requested, existing, unitPriceKopecks);
+    const priced = priceRequestedSlots(requested, existing, unitPriceKopecks);
+    const totalHours = selection.kind === 'hour' ? priced.newSlotsCount * this.hoursPerSlot(isPremium) : 0;
+    const totalKopecks = selection.kind === 'day' ? priced.totalKopecks : 0;
 
     return {
       kind: selection.kind,
       isPremium,
       unitPriceKopecks,
       requestedCount: requested.length,
-      newSlotsCount,
-      alreadyPaidCount,
-      creditKopecks,
+      newSlotsCount: priced.newSlotsCount,
+      alreadyPaidCount: priced.alreadyPaidCount,
+      creditKopecks: selection.kind === 'day' ? priced.creditKopecks : 0,
       totalKopecks,
-      balanceKopecks,
-      enoughBalance: balanceKopecks >= totalKopecks,
+      totalHours,
+      balanceKopecks: wallet.balanceKopecks,
+      hourBalance: wallet.hourBalance,
+      enoughBalance: selection.kind === 'day' ? wallet.balanceKopecks >= totalKopecks : true,
+      enoughHours: selection.kind === 'hour' ? wallet.hourBalance >= totalHours : true,
     };
   }
 
+  /** Покупка пакета 24 часа за 500 ₽ с рублёвого баланса. Часы попадают в банк и тратятся на любые даты. */
+  async purchaseHourPackage(userId: string): Promise<PlacementOverview> {
+    await this.walletService.purchaseHourPackage(userId, HOUR_PACKAGE_HOURS, HOUR_PACKAGE_PRICE_KOPECKS);
+    return this.getOverview(userId);
+  }
+
   /**
-   * Покупка выбранных дней/часов: списание с баланса и создание окон в одной транзакции.
+   * Покупка выбранных дней (с баланса в ₽) или часов (из банка часов) в одной транзакции.
    * Блокировка строки анкеты сериализует параллельные покупки одной модели.
    */
   async purchase(userId: string, selection: PlacementSelection): Promise<PlacementOverview> {
@@ -262,9 +294,8 @@ export class PlacementService {
       const { perSlot, newSlotsCount, totalKopecks } = priceRequestedSlots(requested, existing, unitPriceKopecks);
       const fresh = perSlot.filter((p) => !p.covered);
 
-      if (fresh.length > 0 && totalKopecks > 0) {
-        const unitLabel = selection.kind === 'day' ? 'сут.' : 'час.';
-        const description = `Размещение анкеты${isPremium ? ' (Премиум ×2)' : ''}: ${newSlotsCount} ${unitLabel} × ${unitPriceKopecks / 100} ₽`;
+      if (selection.kind === 'day' && fresh.length > 0 && totalKopecks > 0) {
+        const description = `Размещение анкеты${isPremium ? ' (Премиум ×2)' : ''}: ${newSlotsCount} сут. × ${unitPriceKopecks / 100} ₽`;
         await this.walletService.debit({
           tx,
           userId,
@@ -274,6 +305,18 @@ export class PlacementService {
           description,
         });
       }
+
+      if (selection.kind === 'hour' && fresh.length > 0) {
+        const totalHours = fresh.length * this.hoursPerSlot(isPremium);
+        await this.walletService.debitHours({
+          tx,
+          userId,
+          hours: totalHours,
+          idempotencyKey: `placement-hours:${profile.id}:${randomUUID()}`,
+          description: `Почасовое размещение из банка${isPremium ? ' (Премиум ×2)' : ''}: −${totalHours} ч (${newSlotsCount} ч показа)`,
+        });
+      }
+
       if (fresh.length > 0) {
         await tx.insert(modelPlacementSlots).values(
           fresh.map((p) => ({

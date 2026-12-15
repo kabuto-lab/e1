@@ -34,6 +34,7 @@ function createFakeDb() {
     wallet_accounts: [],
     wallet_topups: [],
     wallet_transactions: [],
+    model_profiles: [{ id: 'prof-1', userId: USER_ID }],
   };
 
   /** Ленивый thenable: выполняет запрос ровно один раз, поддерживает .returning()/.orderBy()/.limit(). */
@@ -96,12 +97,23 @@ function createFakeDb() {
             const updated: any[] = [];
             for (const row of state[tableName(table)]) {
               if (eq && row[drizzleCol] !== eq.value) continue;
+              const rest: Record<string, unknown> = { ...patch };
+              const sqlDelta = (expr: SQL): number => {
+                const chunks = expr.queryChunks as any[];
+                const numIdx = chunks.findIndex((c) => typeof c === 'number');
+                const raw = Number(chunks[numIdx] ?? 0);
+                const op = chunks.slice(0, numIdx).map((c) => c?.value?.join?.('') ?? '').join('');
+                return op.includes('-') ? -raw : raw;
+              };
               if (patch.balanceKopecks instanceof SQL) {
-                const delta = (patch.balanceKopecks.queryChunks as unknown[]).find((c) => typeof c === 'number');
-                row.balanceKopecks += Number(delta ?? 0);
-              } else {
-                Object.assign(row, patch);
+                row.balanceKopecks += sqlDelta(patch.balanceKopecks);
+                delete rest.balanceKopecks;
               }
+              if (patch.hourBalance instanceof SQL) {
+                row.hourBalance = (row.hourBalance ?? 0) + sqlDelta(patch.hourBalance);
+                delete rest.hourBalance;
+              }
+              Object.assign(row, rest);
               updated.push(row);
             }
             return updated;
@@ -257,6 +269,35 @@ describe('WalletService', () => {
     expect(topup.status).toBe('failed');
     expect(state.wallet_accounts).toHaveLength(0);
     expect(state.wallet_transactions).toHaveLength(0);
+  });
+
+  it('purchaseHourPackage debits 500 ₽ and credits 24 hours with journal hourDelta; debitHours spends hours without touching rubles', async () => {
+    const { service, state } = makeService({ WALLET_SIMULATION_ENABLED: 'true' });
+    state.wallet_accounts.push({ userId: USER_ID, balanceKopecks: 100000, hourBalance: 0 });
+
+    await service.purchaseHourPackage(USER_ID, 24, 50000);
+    expect(state.wallet_accounts[0].balanceKopecks).toBe(50000);
+    expect(state.wallet_accounts[0].hourBalance).toBe(24);
+    expect(state.wallet_transactions.at(-1)).toMatchObject({
+      type: 'hour_package_purchase',
+      amountKopecks: -50000,
+      balanceAfterKopecks: 50000,
+      hourDelta: 24,
+    });
+
+    await (service as any).db.transaction((tx: any) =>
+      service.debitHours({ tx, userId: USER_ID, hours: 3, idempotencyKey: 'alloc-1', description: 'Размещение 3 ч' }),
+    );
+
+    const wallet = await service.getWallet(USER_ID);
+    expect(wallet.balanceKopecks).toBe(50000);
+    expect(wallet.hourBalance).toBe(21);
+    expect(state.wallet_transactions.at(-1)).toMatchObject({
+      type: 'hour_allocation',
+      amountKopecks: 0,
+      balanceAfterKopecks: 50000,
+      hourDelta: -3,
+    });
   });
 
   it('uses WalletService tables constant exports correctly', () => {

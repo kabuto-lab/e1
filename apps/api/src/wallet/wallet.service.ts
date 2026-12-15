@@ -13,6 +13,7 @@ import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'crypto';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import {
+  modelProfiles,
   walletAccounts,
   walletTopups,
   walletTransactions,
@@ -56,6 +57,7 @@ export class WalletService {
 
   async getWallet(userId: string): Promise<{
     balanceKopecks: number;
+    hourBalance: number;
     bonusGrid: typeof WALLET_TOPUP_BONUSES;
     simulationEnabled: boolean;
     recentTopups: WalletTopup[];
@@ -77,6 +79,7 @@ export class WalletService {
 
     return {
       balanceKopecks: account?.balanceKopecks ?? 0,
+      hourBalance: account?.hourBalance ?? 0,
       bonusGrid: WALLET_TOPUP_BONUSES,
       simulationEnabled: this.isSimulationEnabled(),
       recentTopups,
@@ -225,11 +228,13 @@ export class WalletService {
     tx: any;
     userId: string;
     amountKopecks: number;
-    type: 'placement_charge' | 'boost_charge';
+    type: 'placement_charge' | 'hour_package_purchase' | 'boost_charge';
     idempotencyKey: string;
     description: string;
+    /** Если за рублёвую операцию начисляются часы банка (пакет 24 ч) — пишем hour_delta в журнал. */
+    hourDelta?: number;
   }): Promise<{ balanceAfterKopecks: number }> {
-    const { tx, userId, amountKopecks, type, idempotencyKey, description } = params;
+    const { tx, userId, amountKopecks, type, idempotencyKey, description, hourDelta = 0 } = params;
     if (!Number.isInteger(amountKopecks) || amountKopecks <= 0) {
       throw new BadRequestException('Сумма списания должна быть положительной');
     }
@@ -238,9 +243,14 @@ export class WalletService {
       .update(walletAccounts)
       .set({
         balanceKopecks: sql`${walletAccounts.balanceKopecks} - ${amountKopecks}`,
+        hourBalance: sql`${walletAccounts.hourBalance} + ${hourDelta}`,
         updatedAt: new Date(),
       })
-      .where(and(eq(walletAccounts.userId, userId), sql`${walletAccounts.balanceKopecks} >= ${amountKopecks}`))
+      .where(and(
+        eq(walletAccounts.userId, userId),
+        sql`${walletAccounts.balanceKopecks} >= ${amountKopecks}`,
+        sql`${walletAccounts.hourBalance} + ${hourDelta} >= 0`,
+      ))
       .returning();
 
     if (!account) {
@@ -252,11 +262,74 @@ export class WalletService {
       type,
       amountKopecks: -amountKopecks,
       balanceAfterKopecks: account.balanceKopecks,
+      hourDelta,
       idempotencyKey,
       description,
     });
 
     return { balanceAfterKopecks: account.balanceKopecks };
+  }
+
+  /**
+   * Покупка пакета банка часов (24 часа за 500 ₽) с рублёвого баланса модели.
+   * Часы не сгорают и распределяются по любым будущим датам в разделе «Размещение».
+   */
+  async purchaseHourPackage(userId: string, packageHours: number, packagePriceKopecks: number): Promise<void> {
+    if (!Number.isInteger(packageHours) || packageHours <= 0 || !Number.isInteger(packagePriceKopecks) || packagePriceKopecks <= 0) {
+      throw new BadRequestException('Некорректные параметры пакета часов');
+    }
+    await this.db.transaction(async (tx: any) => {
+      const [existingProfile] = await tx.select({ id: modelProfiles.id }).from(modelProfiles).where(eq(modelProfiles.userId, userId)).limit(1);
+      if (!existingProfile) throw new NotFoundException('Анкета модели не найдена');
+      await this.debit({
+        tx,
+        userId,
+        amountKopecks: packagePriceKopecks,
+        type: 'hour_package_purchase',
+        idempotencyKey: `hour-package:${userId}:${randomUUID()}`,
+        description: `Покупка пакета ${packageHours} часов размещения за ${formatRubles(packagePriceKopecks)} ₽`,
+        hourDelta: packageHours,
+      });
+    });
+  }
+
+  /**
+   * Атомарное списание часов из банка на почасовое размещение.
+   * Рублёвый баланс не двигается (amountKopecks = 0), в журнал пишется отрицательный hour_delta.
+   */
+  async debitHours(params: {
+    tx: any;
+    userId: string;
+    hours: number;
+    idempotencyKey: string;
+    description: string;
+  }): Promise<{ hourBalanceAfter: number }> {
+    const { tx, userId, hours, idempotencyKey, description } = params;
+    if (!Number.isInteger(hours) || hours <= 0) {
+      throw new BadRequestException('Количество списываемых часов должно быть положительным целым');
+    }
+    await tx.insert(walletAccounts).values({ userId, balanceKopecks: 0 }).onConflictDoNothing();
+    const [account] = await tx
+      .update(walletAccounts)
+      .set({ hourBalance: sql`${walletAccounts.hourBalance} - ${hours}`, updatedAt: new Date() })
+      .where(and(eq(walletAccounts.userId, userId), sql`${walletAccounts.hourBalance} >= ${hours}`))
+      .returning();
+
+    if (!account) {
+      throw new HttpException('Недостаточно часов в банке. Купите пакет 24 часа за 500 ₽, чтобы разместить анкету по часам.', HttpStatus.PAYMENT_REQUIRED);
+    }
+
+    await tx.insert(walletTransactions).values({
+      userId,
+      type: 'hour_allocation',
+      amountKopecks: 0,
+      balanceAfterKopecks: account.balanceKopecks,
+      hourDelta: -hours,
+      idempotencyKey,
+      description,
+    });
+
+    return { hourBalanceAfter: account.hourBalance };
   }
 
   /** Идемпотентное зачисление: блокирует строку заявки, обновляет баланс и пишет topup + bonus в журнал. */

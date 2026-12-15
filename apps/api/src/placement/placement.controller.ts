@@ -48,8 +48,14 @@ export class PlacementController {
   }
 
   @Post('purchase')
-  @ApiOperation({ summary: 'Оплатить выбранные дни или часы показа анкеты с баланса' })
+  @ApiOperation({ summary: 'Оплатить выбранные дни с баланса или списать выбранные часы из банка часов' })
   purchase(@Request() req: RequestWithUser, @Body() body: PlacementSelectionDto): Promise<PlacementOverview> {
     return this.placementService.purchase(req.user!.userId, body);
+  }
+
+  @Post('hour-package')
+  @ApiOperation({ summary: 'Купить пакет 24 часа размещения за 500 ₽ с рублёвого баланса' })
+  purchaseHourPackage(@Request() req: RequestWithUser): Promise<PlacementOverview> {
+    return this.placementService.purchaseHourPackage(req.user!.userId);
   }
 }

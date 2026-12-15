@@ -1478,6 +1478,13 @@ export const api = {
     return handleResponse<PlacementOverview>(r);
   },
 
+  async purchaseHourPackage(): Promise<PlacementOverview> {
+    const r = await authFetch(apiUrl('/model/placement/hour-package'), {
+      method: 'POST',
+    });
+    return handleResponse<PlacementOverview>(r);
+  },
+
   async getMyBoosts(): Promise<BoostOverview> {
     const r = await authFetch(apiUrl('/model/boosts'));
     return handleResponse<BoostOverview>(r);
@@ -1500,9 +1507,10 @@ export interface WalletTopupPreset {
 
 export interface WalletTransactionItem {
   id: string;
-  type: 'topup' | 'bonus' | 'placement_charge' | 'boost_charge' | 'adjustment';
+  type: 'topup' | 'bonus' | 'placement_charge' | 'hour_package_purchase' | 'hour_allocation' | 'boost_charge' | 'adjustment';
   amountKopecks: number;
   balanceAfterKopecks: number;
+  hourDelta: number;
   description: string;
   createdAt: string;
 }
@@ -1519,6 +1527,7 @@ export interface WalletTopupItem {
 
 export interface ModelWallet {
   balanceKopecks: number;
+  hourBalance: number;
   bonusGrid: WalletTopupPreset[];
   simulationEnabled: boolean;
   recentTopups: WalletTopupItem[];
@@ -1550,8 +1559,12 @@ export interface PlacementQuote {
   alreadyPaidCount: number;
   creditKopecks: number;
   totalKopecks: number;
+  /** Сколько часов банка спишется за выбранные часы (Премиум ×2 = 2 ч банка за 1 ч показа). */
+  totalHours: number;
   balanceKopecks: number;
+  hourBalance: number;
   enoughBalance: boolean;
+  enoughHours: boolean;
 }
 
 export interface PlacementOverview extends PlacementQuote {
@@ -1559,7 +1572,8 @@ export interface PlacementOverview extends PlacementQuote {
   verificationStatus: string;
   isPublished: boolean;
   dayPriceKopecks: number;
-  hourPriceKopecks: number;
+  hourPackageHours: number;
+  hourPackagePriceKopecks: number;
   maxDaysPerPurchase: number;
   maxHoursPerPurchase: number;
   isActiveNow: boolean;

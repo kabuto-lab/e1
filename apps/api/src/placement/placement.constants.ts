@@ -1,6 +1,14 @@
 /** Тарифы размещения анкеты (E2). Все суммы — в копейках. */
 export const PLACEMENT_DAY_PRICE_KOPECKS = 30_000; // 300 ₽ / календарные сутки
-export const PLACEMENT_HOUR_PRICE_KOPECKS = 2_000; // 20 ₽ / час (~480 ₽ за полные сутки)
+
+/**
+ * Банк часов: модель покупает пакет 24 часа за 500 ₽ и распределяет часы по датам.
+ * 1 час показа = 1 час банка (для Премиум ×2 = 2 часа банка).
+ */
+export const HOUR_PACKAGE_HOURS = 24;
+export const HOUR_PACKAGE_PRICE_KOPECKS = 50_000; // 500 ₽ за 24 часа (~20,83 ₽/час)
+/** Условная рублёвая стоимость 1 часа банка — используется для зачёта при покупке суток поверх часов. */
+export const HOUR_UNIT_VALUE_KOPECKS = Math.round(HOUR_PACKAGE_PRICE_KOPECKS / HOUR_PACKAGE_HOURS);
 
 /** Премиум: ставка от 15 000 ₽ в ЧАС (rate_hourly) → размещение ×2 дороже. */
 export const PREMIUM_MIN_HOURLY_RATE_KOPECKS = 1_500_000;

@@ -33,6 +33,8 @@ const TX_ICON: Record<WalletTransactionItem['type'], typeof Gift> = {
   topup: ArrowDownLeft,
   bonus: Gift,
   placement_charge: Clock3,
+  hour_package_purchase: Clock3,
+  hour_allocation: Clock3,
   boost_charge: Megaphone,
   adjustment: Sparkles,
 };
@@ -142,7 +144,7 @@ export default function ModelWalletPage() {
         <div>
           <h1 className="font-display text-2xl font-bold mc-text">Баланс</h1>
           <p className="mt-1 font-body text-sm mc-text-faint">
-            С баланса оплачивается размещение анкеты: 300 ₽/сутки или 20 ₽/час (Премиум ×2).
+            С баланса оплачивается размещение: 300 ₽/сутки или пакет 24 часа за 500 ₽ (Премиум ×2).
           </p>
         </div>
         <Link
@@ -176,6 +178,20 @@ export default function ModelWalletPage() {
         <p data-qa-wallet-balance={wallet?.balanceKopecks ?? 0} className="mt-2 font-display text-4xl font-bold tabular-nums mc-text">
           {formatRubles(wallet?.balanceKopecks ?? 0)} <span className="mc-gold">₽</span>
         </p>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#d4af37]/15 bg-black/5 px-4 py-3 dark:bg-white/[0.03]">
+          <div className="flex items-center gap-2.5">
+            <Clock3 className="h-4 w-4 mc-gold" />
+            <div>
+              <p className="font-body text-xs uppercase tracking-wide mc-text-muted">Банк часов</p>
+              <p data-qa-wallet-hours={wallet?.hourBalance ?? 0} className="font-display text-xl font-bold tabular-nums mc-text">
+                {wallet?.hourBalance ?? 0} <span className="text-sm font-normal mc-text-muted">ч</span>
+              </p>
+            </div>
+          </div>
+          <Link href="/model/placement" className="font-body text-xs font-semibold mc-gold underline underline-offset-4">
+            Распределить часы →
+          </Link>
+        </div>
         {wallet && wallet.balanceKopecks < 30000 ? (
           <p className="mt-2 font-body text-xs mc-warn">
             Баланса меньше 300 ₽ — при нуле анкета автоматически скрывается из каталога.
@@ -283,7 +299,8 @@ export default function ModelWalletPage() {
           <ul className="mt-3 divide-y mc-divide">
             {wallet.transactions.map((tx) => {
               const Icon = TX_ICON[tx.type] ?? Sparkles;
-              const positive = tx.amountKopecks >= 0;
+              const isHourOnly = tx.type === 'hour_allocation';
+              const positive = isHourOnly ? (tx.hourDelta ?? 0) >= 0 : tx.amountKopecks >= 0;
               return (
                 <li key={tx.id} className="flex items-center gap-3 py-3">
                   <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${positive ? 'bg-emerald-400/10 mc-ok' : 'mc-pill mc-text-muted'}`}>
@@ -296,7 +313,14 @@ export default function ModelWalletPage() {
                     </p>
                   </div>
                   <span className={`shrink-0 font-body text-sm font-semibold tabular-nums ${positive ? 'mc-ok' : 'mc-text-2'}`}>
-                    {positive ? '+' : '−'}{formatRubles(Math.abs(tx.amountKopecks))} ₽
+                    {tx.hourDelta ? (
+                      <>
+                        {tx.hourDelta > 0 ? '+' : '−'}{Math.abs(tx.hourDelta)} ч
+                        {tx.amountKopecks !== 0 ? <span className="ml-1.5 font-normal mc-text-muted">({tx.amountKopecks > 0 ? '+' : '−'}{formatRubles(Math.abs(tx.amountKopecks))} ₽)</span> : null}
+                      </>
+                    ) : (
+                      <>{tx.amountKopecks >= 0 ? '+' : '−'}{formatRubles(Math.abs(tx.amountKopecks))} ₽</>
+                    )}
                   </span>
                 </li>
               );

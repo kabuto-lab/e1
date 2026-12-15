@@ -233,7 +233,8 @@ export async function ensurePublishedModelA(ctx: QaRunnerContext): Promise<{
       body: { kind: 'day', dates: [today] },
     });
     if (buy.status === 400) {
-      // До конца суток < 4 часов: покупаем текущий час + завтрашние сутки (окно > 24 ч для бустов).
+      // До конца суток < 4 часов: покупаем пакет часов, списываем текущий час + завтрашние сутки (окно > 24 ч для бустов).
+      await ctx.request('POST', '/model/placement/hour-package', { token: session.accessToken });
       buy = await ctx.request('POST', '/model/placement/purchase', {
         token: session.accessToken,
         body: { kind: 'hour', hours: [new Date().toISOString()] },

@@ -470,6 +470,13 @@
       "when": 1797399200000,
       "tag": "0066_free_placement_backfill",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1797485600000,
+      "tag": "0067_hour_bank",
+      "breakpoints": true
     }
   ]
 }

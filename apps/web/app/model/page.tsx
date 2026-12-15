@@ -208,7 +208,7 @@ export default function ModelDashboardPage() {
               ? `До ${formatShortDate(placement.activeSlotEndsAt)} МСК`
               : placement?.paidThroughAt
                 ? `Оплачено до ${formatShortDate(placement.paidThroughAt)} МСК`
-                : placement?.isPremium ? 'Премиум-тариф ×2' : 'От 20 ₽/час или 300 ₽/сутки'
+                : placement?.isPremium ? 'Премиум-тариф ×2' : '300 ₽/сутки или 500 ₽ за 24 ч'
           }
           tone={placement?.isActiveNow ? 'ok' : 'warn'}
         />
