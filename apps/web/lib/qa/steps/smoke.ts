@@ -83,7 +83,8 @@ export const smokeSteps: QaStep[] = [
       await waitFor(() => ctx.frameWin().location.pathname === `/models/${slug}`, { label: `переход на /models/${slug}` });
       const profileDoc = ctx.frameDoc();
       await waitFor(() => profileDoc.body.textContent?.includes('QA Модель А') ?? false, { label: 'имя модели в анкете' });
-      ctx.assert(!!findButtonByText(profileDoc, 'Чат на сайте'), 'В анкете нет плитки «Чат на сайте»');
+      ctx.assert(!!findButtonByText(profileDoc, 'Показать телефон'), 'В анкете нет кнопки «Показать телефон»');
+      ctx.assert(!findButtonByText(profileDoc, 'Чат на сайте'), 'Плитка «Чат на сайте» должна быть убрана из анкеты');
     },
   },
   {

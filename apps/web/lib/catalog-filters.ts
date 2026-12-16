@@ -82,6 +82,8 @@ export interface CatalogQueryExtras {
   createdAfter?: string;
   /** ID анкет, которые нужно исключить из выдачи (дедупликация с «Топ анкеты»). */
   excludeIds?: string[];
+  /** Поднять закреплённые админом в «Новые» анкеты выше остальных свежих. */
+  featuredNewFirst?: boolean;
 }
 
 export function buildCatalogParams(
@@ -110,5 +112,6 @@ export function buildCatalogParams(
   for (const id of f.programIds) params.append('programIds', id);
   if (extras?.createdAfter) params.set('createdAfter', extras.createdAfter);
   if (extras?.excludeIds && extras.excludeIds.length > 0) params.set('excludeIds', extras.excludeIds.join(','));
+  if (extras?.featuredNewFirst) params.set('featuredNewFirst', 'true');
   return params;
 }

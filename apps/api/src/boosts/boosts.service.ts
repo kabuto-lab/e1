@@ -30,6 +30,7 @@ export interface BoostOverview {
   balanceKopecks: number;
   placementActive: boolean;
   placementEndsAt: Date | null;
+  permanentPlacement: boolean;
   priceGrid: typeof BOOST_PRICES_KOPECKS;
   activeBoosts: ModelBoost[];
   historyBoosts: ModelBoost[];
@@ -120,8 +121,9 @@ export class BoostsService {
     return {
       profileId: profile.id,
       balanceKopecks,
-      placementActive: computePlacementCoverageEnd(slots, now) !== null,
-      placementEndsAt: computePlacementCoverageEnd(slots, now),
+      placementActive: Boolean(profile.permanentPlacement) || computePlacementCoverageEnd(slots, now) !== null,
+      placementEndsAt: profile.permanentPlacement ? null : computePlacementCoverageEnd(slots, now),
+      permanentPlacement: Boolean(profile.permanentPlacement),
       priceGrid: BOOST_PRICES_KOPECKS,
       activeBoosts: recentBoosts.filter((b: ModelBoost) => new Date(b.startsAt) <= now && new Date(b.endsAt) > now),
       historyBoosts: recentBoosts,
@@ -147,8 +149,8 @@ export class BoostsService {
         throw new BadRequestException('Продвижение доступно только для верифицированной и опубликованной анкеты');
       }
       const slots = await this.getFuturePlacementSlots(profile.id, now, tx);
-      const coverageEnd = computePlacementCoverageEnd(slots, now);
-      if (!coverageEnd) {
+      const coverageEnd = profile.permanentPlacement ? null : computePlacementCoverageEnd(slots, now);
+      if (!profile.permanentPlacement && !coverageEnd) {
         throw new BadRequestException('Сначала оплатите размещение анкеты — продвижение доступно только при активном показе');
       }
 
@@ -177,7 +179,7 @@ export class BoostsService {
       }
 
       const desiredEndMs = now.getTime() + selection.hours * HOUR_MS;
-      if (desiredEndMs > coverageEnd.getTime()) {
+      if (coverageEnd && desiredEndMs > coverageEnd.getTime()) {
         throw new BadRequestException(
           'Выбранный пакет длиннее оплаченного периода показа — сначала продлите размещение на весь срок буста',
         );

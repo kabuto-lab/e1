@@ -479,4 +479,61 @@ export const adminSteps: QaStep[] = [
       ctx.assert(modelsDoc.body.textContent?.includes('Оплаченный показ'), 'В таблице моделей нет колонки оплаченного показа');
     },
   },
+  {
+    id: 'A-12',
+    group: 'admin',
+    title: 'Витрина анкеты из админки: «Топ», «Новая», «Бессрочно» и открытие редактирования модели',
+    expected: 'В таблице моделей переключатели «Топ»/«Новая»/«Бессрочно» меняют флаги через PUT /models/:id/featured; страница /dashboard/models/:id/edit загружается с JWT и не показывает «Модель не найдена».',
+    actions: [
+      'Открыть /dashboard/models/list под админом',
+      'Переключить «Топ», «Новая» и «Бессрочно» на первой анкете и проверить aria-pressed',
+      'Открыть /dashboard/models/:id/edit и проверить загрузку формы редактирования',
+      'Вернуть исходные флаги витрины',
+    ],
+    async run(ctx) {
+      const admin = await ensureAdmin(ctx);
+      ctx.setSession(admin);
+      ctx.action('Открываем список моделей и переключаем флаги витрины');
+      const doc = await ctx.navigate('/dashboard/models/list?from=qa-showcase');
+      await waitFor(() => doc.querySelector('[data-qa-showcase-toggles] button[aria-label*="Топ"]'), { timeoutMs: 15_000, label: 'переключатели витрины' });
+      await ctx.sleep(300);
+      const row = ctx.frameDoc().querySelector('table tbody tr')!;
+      const editHref = row.querySelector('a[href*="/edit"]')?.getAttribute('href');
+      ctx.assert(Boolean(editHref), 'В строке модели нет ссылки на редактирование');
+
+      const getRowButtons = () => Array.from(
+        ctx.frameDoc().querySelectorAll('table tbody tr')[0]?.querySelectorAll('[data-qa-showcase-toggles] button') ?? [],
+      ) as HTMLElement[];
+      const initial = getRowButtons().map((b) => b.getAttribute('aria-pressed') === 'true');
+      for (let i = 0; i < 3; i += 1) {
+        const target = !initial[i];
+        if (getRowButtons()[i]?.getAttribute('aria-pressed') !== String(target)) {
+          await ctx.click(getRowButtons()[i]);
+        }
+        await waitFor(() => getRowButtons()[i]?.getAttribute('aria-pressed') === String(target), { label: `переключение флага витрины #${i}` });
+        await ctx.sleep(300);
+      }
+
+      ctx.action('Открываем редактирование модели из админки (JWT на GET /models/id/:id)');
+      const editDoc = await ctx.navigate(editHref!);
+      await waitFor(() => editDoc.querySelector('form, input[name="displayName"], [data-qa-edit-model]') || editDoc.body.textContent?.includes('Модель не найдена'), {
+        timeoutMs: 20_000,
+        label: 'форма редактирования анкеты',
+      });
+      ctx.assert(!editDoc.body.textContent?.includes('Модель не найдена'), 'Страница редактирования показала «Модель не найдена»');
+
+      ctx.action('Возвращаем исходные флаги витрины');
+      await ctx.navigate('/dashboard/models/list?from=qa-showcase-restore');
+      await waitFor(() => getRowButtons().length === 3, { timeoutMs: 15_000, label: 'таблица моделей' });
+      await ctx.sleep(300);
+      for (let i = 0; i < 3; i += 1) {
+        const now = getRowButtons()[i]?.getAttribute('aria-pressed') === 'true';
+        if (now !== initial[i]) {
+          await ctx.click(getRowButtons()[i]);
+          await waitFor(() => getRowButtons()[i]?.getAttribute('aria-pressed') === String(initial[i]), { label: `возврат флага #${i}` });
+          await ctx.sleep(250);
+        }
+      }
+    },
+  },
 ];

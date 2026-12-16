@@ -166,7 +166,7 @@ describe('Catalog filters — controller parsing and service SQL', () => {
     await service.getCatalog({ includeDrafts: true });
     expect(capturedWhere).toBeUndefined();
 
-    rows = [{ id: 'm1', slug: 'anna' }];
+    rows = [{ id: 'm1', slug: 'anna', userId: 'u1', contactTelegram: '@anna' }];
     activeSlotRows = [];
     const inactive = await service.findBySlugPublic('anna');
     expect(inactive).toMatchObject({ slug: 'anna', isPlacementActive: false });
@@ -174,6 +174,12 @@ describe('Catalog filters — controller parsing and service SQL', () => {
     const active = await service.findBySlugPublic('anna');
     expect(active).toMatchObject({ slug: 'anna', isPlacementActive: true });
     expect(sqlText(capturedWhere)).toContain('model_profile_id =');
+
+    // Бессрочный показ от администрации не требует активного слота
+    activeSlotRows = [];
+    rows = [{ id: 'm1', slug: 'anna', userId: 'u1', contactTelegram: '@anna', permanentPlacement: true }];
+    const permanent = await service.findBySlugPublic('anna');
+    expect(permanent).toMatchObject({ slug: 'anna', isPlacementActive: true });
 
     // Поиск с явной сортировкой по цене всё равно ставит продвигаемые анкеты первыми
     let capturedOrders: unknown[] = [];
@@ -280,7 +286,50 @@ describe('Catalog filters — controller parsing and service SQL', () => {
     chain.orderBy = (...o: unknown[]) => { promotedOrders = o; return chain; };
     await service.findPromotedPublic(undefined, 24);
     expect(sqlText(promotedOrders[0])).toContain('min(');
-    expect(sqlText(promotedOrders[0])).toContain('ASC NULLS LAST');
+    expect(sqlText(promotedOrders[0])).toContain('LEAST(COALESCE(featured_top_at');
+    expect(sqlText(promotedOrders[0])).toContain('ASC');
+  });
+
+  it('featuredNewFirst relaxes createdAfter for pinned models and orders them first', async () => {
+    let capturedWhere: unknown;
+    let capturedOrders: unknown[] = [];
+    const chain: any = {
+      from: () => chain,
+      where: (w: unknown) => { capturedWhere = w; return chain; },
+      orderBy: (...o: unknown[]) => { capturedOrders = o; return chain; },
+      limit: () => chain,
+      offset: () => Promise.resolve([]),
+    };
+    const service = new ModelsService({ select: () => chain } as any, {} as any, {} as any);
+    await service.getCatalog({ featuredNewFirst: true, createdAfter: '2026-12-09T00:00:00.000Z', orderBy: 'createdAt' });
+    const whereSql = sqlText(capturedWhere);
+    expect(whereSql).toContain('is_featured_new');
+    expect(whereSql).toContain('created_at');
+    expect(sqlText(capturedOrders[0])).toContain('is_featured_new');
+    expect(sqlText(capturedOrders[1])).toContain('featured_new_at');
+  });
+
+  it('withTelegramFallback fills contactTelegram from users.telegramUsername only when empty', async () => {
+    const rows = [
+      { id: 'm1', userId: 'u1', contactTelegram: null },
+      { id: 'm2', userId: 'u2', contactTelegram: '@manual_nick' },
+    ];
+    const chain: any = {
+      from: (table: any) => {
+        chain.isUsers = table?.[Symbol.for('drizzle:Name')] === 'users';
+        return chain;
+      },
+      where: () => chain,
+      orderBy: () => chain,
+      limit: () => chain,
+      offset: () => Promise.resolve(rows),
+      then: (resolve: (rows: unknown[]) => unknown) =>
+        Promise.resolve(chain.isUsers ? [{ id: 'u1', telegramUsername: 'tg_nick' }, { id: 'u2', telegramUsername: 'other' }] : rows).then(resolve),
+    };
+    const service = new ModelsService({ select: () => chain } as any, {} as any, {} as any);
+    const result = await service.getCatalog();
+    expect(result[0].contactTelegram).toBe('@tg_nick');
+    expect(result[1].contactTelegram).toBe('@manual_nick');
   });
 
   it('getPublicBatch deduplicates, trims slugs, caps at 50 and returns [] for empty input', async () => {

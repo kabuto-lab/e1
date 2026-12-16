@@ -25,7 +25,7 @@ export const negativeSteps: QaStep[] = [
       const dayPrice = overview.data.dayPriceKopecks as number;
 
       ctx.action('Отправляем два параллельных purchase одного дня');
-      const tomorrow = mskDateString(5);
+      const tomorrow = mskDateString(10);
       const [r1, r2] = await Promise.all([
         ctx.request('POST', '/model/placement/purchase', { token: session.accessToken, body: { kind: 'day', dates: [tomorrow] } }),
         ctx.request('POST', '/model/placement/purchase', { token: session.accessToken, body: { kind: 'day', dates: [tomorrow] } }),

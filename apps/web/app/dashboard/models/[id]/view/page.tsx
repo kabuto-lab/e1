@@ -13,6 +13,7 @@ import { useDashboardTheme } from '@/components/DashboardThemeContext';
 import { dashboardTone } from '@/lib/dashboard-tone';
 import { useAuth } from '@/components/AuthProvider';
 import { api } from '@/lib/api-client';
+import { ShowcaseToggles, type ShowcaseFlag } from '@/components/dashboard/ShowcaseToggles';
 import { publicMediaUrl } from '@/lib/public-media-url';
 import { AVAILABILITY_CLIENT_LABEL, AVAILABILITY_DOT_COLOR, type AvailabilityStatus } from '@/lib/availability';
 import {
@@ -40,6 +41,9 @@ interface ViewModel {
   biography?: string | null;
   verificationStatus: string;
   isPublished: boolean;
+  isFeaturedTop?: boolean;
+  isFeaturedNew?: boolean;
+  permanentPlacement?: boolean;
   availabilityStatus: string;
   physicalAttributes?: {
     age?: number;
@@ -107,6 +111,7 @@ export default function AdminModelViewPage() {
   const [error, setError] = useState<string | null>(null);
   const [toggling, setToggling] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [featuringFlag, setFeaturingFlag] = useState<ShowcaseFlag | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -159,6 +164,29 @@ export default function AdminModelViewPage() {
       alert(e instanceof Error ? e.message : 'Не удалось изменить публикацию');
     } finally {
       setToggling(false);
+    }
+  };
+
+  const handleToggleShowcase = async (flag: ShowcaseFlag) => {
+    if (!model) return;
+    const patch =
+      flag === 'top'
+        ? { top: !model.isFeaturedTop }
+        : flag === 'fresh'
+          ? { fresh: !model.isFeaturedNew }
+          : { permanent: !model.permanentPlacement };
+    setFeaturingFlag(flag);
+    try {
+      const updated = await api.setModelFeatured(model.id, patch);
+      setModel((prev) =>
+        prev
+          ? { ...prev, isFeaturedTop: updated.isFeaturedTop, isFeaturedNew: updated.isFeaturedNew, permanentPlacement: updated.permanentPlacement }
+          : prev,
+      );
+    } catch (e) {
+      alert(e instanceof Error ? e.message : 'Не удалось изменить настройки витрины');
+    } finally {
+      setFeaturingFlag(null);
     }
   };
 
@@ -231,6 +259,9 @@ export default function AdminModelViewPage() {
           <Link href={`/dashboard/dialogs?with=${encodeURIComponent(model.userId ?? '')}`} className={`${t.btnSecondary} px-3 py-1.5 text-xs`}>
             <MessageSquare className="h-3.5 w-3.5" /> Написать
           </Link>
+          {(user?.role === 'admin' || user?.role === 'moderator') ? (
+            <ShowcaseToggles model={model} busy={featuringFlag} onToggle={(flag) => void handleToggleShowcase(flag)} />
+          ) : null}
           {canEdit ? (
             <>
               <button type="button" disabled={toggling} onClick={() => void handleTogglePublish()} className={`${t.btnSecondary} px-3 py-1.5 text-xs`}>

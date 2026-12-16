@@ -54,6 +54,11 @@ interface Profile {
   /** Начало ближайшего оплаченного слота в будущем (ISO), если сейчас не в эфире. */
   nextSlotStartsAt?: string | null;
   activeBoostTier?: 'home' | 'catalog' | null;
+  isFeaturedTop?: boolean;
+  featuredTopAt?: string | null;
+  isFeaturedNew?: boolean;
+  featuredNewAt?: string | null;
+  permanentPlacement?: boolean;
   activeBoostEndsAt?: string | null;
   createdAt: string;
   updatedAt: string;

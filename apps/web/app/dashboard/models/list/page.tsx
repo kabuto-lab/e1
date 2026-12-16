@@ -13,7 +13,8 @@ import { ProtectedRoute } from '@/components/ProtectedRoute';
 import { useDashboardTheme } from '@/components/DashboardThemeContext';
 import { dashboardTone } from '@/lib/dashboard-tone';
 import { useAuth } from '@/components/AuthProvider';
-import { Search, Plus, User, Edit, ExternalLink, Trash2, Loader2, Eye, EyeOff, ChevronLeft, ChevronRight, Crown, CheckCircle2 } from 'lucide-react';
+import { Search, Plus, User, Edit, ExternalLink, Trash2, Loader2, Eye, EyeOff, ChevronLeft, ChevronRight, Crown, CheckCircle2, Infinity as InfinityIcon } from 'lucide-react';
+import { ShowcaseToggles, type ShowcaseFlag } from '@/components/dashboard/ShowcaseToggles';
 import { api, type EmployeeRow, type ExtraTelegramAccount } from '@/lib/api-client';
 import { Profile } from '@/types/model';
 import { AVAILABILITY_LABEL, type AvailabilityStatus } from '@/lib/availability';
@@ -30,7 +31,7 @@ function isLive(model: Profile): boolean {
 }
 
 function isExpired(model: Profile): boolean {
-  return Boolean(model.isPublished && model.verificationStatus === 'verified' && !isLive(model) && !model.nextSlotStartsAt);
+  return Boolean(!model.permanentPlacement && model.isPublished && model.verificationStatus === 'verified' && !isLive(model) && !model.nextSlotStartsAt);
 }
 
 function verificationBadge(status: Profile['verificationStatus']): { label: string; light: string; dark: string } {
@@ -83,6 +84,7 @@ function ModelsListInner() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [togglingId, setTogglingId] = useState<string | null>(null);
+  const [featuring, setFeaturing] = useState<{ id: string; flag: ShowcaseFlag } | null>(null);
   const [bulkBusy, setBulkBusy] = useState<'publish' | 'unpublish' | null>(null);
   const [employees, setEmployees] = useState<EmployeeRow[]>([]);
   const [myTgAccounts, setMyTgAccounts] = useState<ExtraTelegramAccount[]>([]);
@@ -233,6 +235,30 @@ function ModelsListInner() {
     }
   };
 
+  const handleToggleShowcase = async (model: Profile, flag: ShowcaseFlag) => {
+    const patch =
+      flag === 'top'
+        ? { top: !model.isFeaturedTop }
+        : flag === 'fresh'
+          ? { fresh: !model.isFeaturedNew }
+          : { permanent: !model.permanentPlacement };
+    setFeaturing({ id: model.id, flag });
+    try {
+      const updated = await api.setModelFeatured(model.id, patch);
+      setModels((prev) =>
+        prev.map((m) =>
+          m.id === model.id
+            ? { ...m, isFeaturedTop: updated.isFeaturedTop, isFeaturedNew: updated.isFeaturedNew, permanentPlacement: updated.permanentPlacement }
+            : m,
+        ),
+      );
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Не удалось изменить настройки витрины');
+    } finally {
+      setFeaturing(null);
+    }
+  };
+
   const hasActiveFilters = Boolean(debouncedSearch || filterVerification !== 'all' || filterStatus !== 'all' || filterAvailability !== 'all');
   const chipCls = (active: boolean) =>
     `inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
@@ -361,6 +387,7 @@ function ModelsListInner() {
                     <th className={thCls}>Публикация</th>
                     {isStaff ? <th className={thCls}>Оплаченный показ</th> : null}
                     {isStaff ? <th className={thCls}>Продвижение</th> : null}
+                    {isStaff ? <th className={thCls}>Витрина</th> : null}
                     <th className={thCls}>Ставка</th>
                     {isManager ? <th className={thCls}>Оператор</th> : null}
                     <th className={`${thCls} text-right`}>Действия</th>
@@ -422,7 +449,11 @@ function ModelsListInner() {
                         </td>
                         {isStaff ? (
                           <td className={`${tdCls} whitespace-nowrap`}>
-                            {live ? (
+                            {model.permanentPlacement ? (
+                              <span className={`inline-flex items-center gap-1 font-medium ${L ? 'text-[#94700f]' : 'text-[#d4af37]'}`}>
+                                <InfinityIcon className="h-3.5 w-3.5" /> Бессрочно
+                              </span>
+                            ) : live ? (
                               <>
                                 <span className={`inline-flex items-center gap-1.5 font-medium ${L ? 'text-[#047857]' : 'text-emerald-400'}`}>
                                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 shadow-[0_0_6px] shadow-emerald-500/60" />
@@ -461,6 +492,16 @@ function ModelsListInner() {
                             ) : (
                               <span className={`text-[11px] ${t.muted}`}>—</span>
                             )}
+                          </td>
+                        ) : null}
+                        {isStaff ? (
+                          <td className={`${tdCls} whitespace-nowrap`} onClick={(e) => e.stopPropagation()}>
+                            <ShowcaseToggles
+                              model={model}
+                              compact
+                              busy={featuring?.id === model.id ? featuring.flag : null}
+                              onToggle={(flag) => void handleToggleShowcase(model, flag)}
+                            />
                           </td>
                         ) : null}
                         <td className={`${tdCls} whitespace-nowrap`}>

@@ -234,11 +234,11 @@ export const guestSteps: QaStep[] = [
   {
     id: 'G-05',
     group: 'guest',
-    title: 'Контакты анкеты: Telegram / MAX / WhatsApp, чат, нет старых ссылок',
-    expected: 'Плитки ведут в личные t.me / max.ru / wa.me, есть «Чат на сайте», копирование телефона работает; нет брони/эскроу/бота поддержки.',
+    title: 'Контакты анкеты: Telegram / MAX / WhatsApp, нет «Чата на сайте» и старых ссылок',
+    expected: 'Плитки ведут в личные t.me / max.ru / wa.me, «Чата на сайте» нет, копирование телефона работает; нет брони/эскроу/бота поддержки.',
     actions: [
       'Открыть анкету и проверить отсутствие упоминаний брони/эскроу',
-      'Проверить ссылки t.me, max.ru, wa.me и кнопку «Чат на сайте»',
+      'Проверить ссылки t.me, max.ru, wa.me и отсутствие «Чата на сайте»',
       'Проверить копирование контакта в буфер обмена',
     ],
     async run(ctx) {
@@ -260,7 +260,7 @@ export const guestSteps: QaStep[] = [
       ctx.assert(!!tg, 'Нет плитки личного Telegram (t.me)');
       ctx.assert(!!max, 'Нет плитки MAX (max.ru)');
       ctx.assert(!!wa, 'Нет плитки WhatsApp (wa.me)');
-      ctx.assert(findButtonByText(doc, 'Чат на сайте'), 'Нет кнопки «Чат на сайте»');
+      ctx.assert(!findButtonByText(doc, 'Чат на сайте'), 'Плитка «Чат на сайте» должна быть убрана из анкеты');
 
       ctx.action('Проверяем копирование в буфер');
       const phoneApi = await ctx.request('GET', `/models/${slug}/phone`);
@@ -473,15 +473,17 @@ export const guestSteps: QaStep[] = [
         await waitFor(() => doc.body.textContent?.includes(text) ?? false, { label: 'сообщение появилось в ленте' });
       };
 
-      // 2. Клиент: анкета → «Чат на сайте» → отправка сообщения (создаёт диалог, который не должен попасть в «Поддержку» модели)
-      ctx.action('Клиент пишет модели через «Чат на сайте»');
+      // 2. В анкете нет «Чата на сайте»; внутренний диалог клиента не попадает в «Поддержку» модели
+      ctx.action('Проверяем отсутствие «Чата на сайте» и изоляцию диалогов клиента');
       ctx.setSession(clientSession);
       const profileDoc = await ctx.navigate(`/models/${slug}`);
-      const chatTile = await waitFor(
-        () => Array.from(profileDoc.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.includes('Чат на сайте')),
-        { label: 'плитка «Чат на сайте» в анкете' },
-      );
-      await ctx.click(chatTile);
+      await waitFor(() => profileDoc.body.textContent?.includes('Показать телефон') ?? false, { label: 'кнопка телефона в анкете' });
+      ctx.assert(!findButtonByText(profileDoc, 'Чат на сайте'), 'Плитка «Чат на сайте» не должна отображаться в анкете');
+      const clientConv = await ctx.request('POST', '/messages/conversations', {
+        token: clientSession.accessToken, body: { targetUserId: modelSession.user.id },
+      });
+      ctx.expectStatus(clientConv, [200, 201]);
+      await ctx.navigate(`/cabinet/messages?with=${encodeURIComponent(modelSession.user.id)}`);
       await waitFor(() => ctx.frameWin().location.pathname === '/cabinet/messages', { label: 'переход в /cabinet/messages' });
       const fromClient = `QA G-11 вопрос модели ${Date.now()}`;
       await sendUiMessage(fromClient);

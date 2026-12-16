@@ -23,6 +23,7 @@ import {
 } from '@escort/db';
 import { UsersService } from '../users/users.service';
 import { PREMIUM_MIN_HOURLY_RATE_KOPECKS } from '../placement/placement.constants';
+import { ensureStarterPlacement } from '../placement/starter-placement';
 
 /** Экранирование спецсимволов LIKE (% и _), чтобы поиск по подстроке работал буквально. */
 function escapeLikePattern(term: string): string {
@@ -67,6 +68,8 @@ type CatalogFilters = {
   /** Анкеты, где подключена хотя бы одна из выбранных активных программ. */
   programIds?: string[];
   /** Только анкеты, созданные после указанной даты (ISO) — для блока «Свежачок». */
+  /** Поднимать закреплённые админом в «Новые» анкеты выше остальных свежих (см. блок «Новые» на главной). */
+  featuredNewFirst?: boolean;
   createdAfter?: string;
   /** Исключить анкеты по id (например, уже показанные в блоке «Топ анкеты»). */
   excludeIds?: string[];
@@ -309,7 +312,8 @@ export class ModelsService {
         sql`${modelPlacementSlots.endsAt} > now()`,
       ))
       .limit(1);
-    return { ...found[0], isPlacementActive: active.length > 0 };
+    const [withTg] = await this.withTelegramFallback([found[0]]);
+    return { ...withTg, isPlacementActive: found[0].permanentPlacement || active.length > 0 };
   }
 
   /** Пакетная выдача анкет по slug для избранного: анкеты без показа остаются с isPlacementActive=false. */
@@ -329,12 +333,16 @@ export class ModelsService {
         sql`${modelPlacementSlots.endsAt} > now()`,
       ));
     const activeIds = new Set(activeRows.map((r: { modelProfileId: string }) => r.modelProfileId));
-    return rows.map((r) => ({ ...r, isPlacementActive: activeIds.has(r.id) }));
+    const withTg = await this.withTelegramFallback(rows);
+    return withTg.map((r) => ({ ...r, isPlacementActive: Boolean(r.permanentPlacement) || activeIds.has(r.id) }));
   }
 
   /** Анкета видна публично только при наличии оплаченного окна, включающего текущий момент (E2). */
   private activePlacementCondition() {
-    return sql`EXISTS (SELECT 1 FROM ${modelPlacementSlots} WHERE ${modelPlacementSlots.modelProfileId} = ${modelProfiles.id} AND ${modelPlacementSlots.startsAt} <= now() AND ${modelPlacementSlots.endsAt} > now())`;
+    return or(
+      eq(modelProfiles.permanentPlacement, true),
+      sql`EXISTS (SELECT 1 FROM ${modelPlacementSlots} WHERE ${modelPlacementSlots.modelProfileId} = ${modelProfiles.id} AND ${modelPlacementSlots.startsAt} <= now() AND ${modelPlacementSlots.endsAt} > now())`,
+    );
   }
 
   /** Активный буст продвижения (E3); при указании tier — только этого типа. */
@@ -470,8 +478,15 @@ export class ModelsService {
     if (filters?.createdAfter) {
       const ts = Date.parse(filters.createdAfter);
       if (Number.isFinite(ts)) {
-        conditions.push(gte(modelProfiles.createdAt, new Date(ts)));
+        const afterDate = new Date(ts);
+        conditions.push(
+          filters?.featuredNewFirst
+            ? or(eq(modelProfiles.isFeaturedNew, true), gte(modelProfiles.createdAt, afterDate))
+            : gte(modelProfiles.createdAt, afterDate),
+        );
       }
+    } else if (filters?.featuredNewFirst) {
+      conditions.push(eq(modelProfiles.isFeaturedNew, true));
     }
 
     if (filters?.excludeIds && filters.excludeIds.length > 0) {
@@ -574,7 +589,17 @@ export class ModelsService {
 
     const secondaryOrder = rawOrder ?? orderFunc(orderByColumn);
     // FIFO-очередь продвижения: внутри бустнутых первым идёт тот, кто раньше оплатил буст.
-    const orderings = boostFirst
+    const orderings = filters?.featuredNewFirst && isPublicCatalog
+      ? [
+          desc(modelProfiles.isFeaturedNew),
+          sql`${modelProfiles.featuredNewAt} ASC NULLS LAST`,
+          ...(boostFirst
+            ? [desc(this.activeBoostCondition()), sql`${this.minActiveBoostStartsAt()} ASC NULLS LAST`]
+            : []),
+          secondaryOrder,
+          desc(modelProfiles.createdAt),
+        ]
+      : boostFirst
       ? [
           desc(this.activeBoostCondition()),
           sql`${this.minActiveBoostStartsAt()} ASC NULLS LAST`,
@@ -583,28 +608,79 @@ export class ModelsService {
         ]
       : [secondaryOrder];
 
-    return await qb
+    const rows = await qb
       .orderBy(...orderings)
       .limit(limit)
       .offset(offset);
+    return this.withTelegramFallback(rows);
   }
 
-  /** Продвигаемые анкеты для блока на главной (все активные бусты «Главная + частные» по очереди оплаты). */
+  /**
+   * Если модель зарегистрировалась через Telegram и не заполняла «Telegram» в контактах анкеты —
+   * подставляем @username её аккаунта, чтобы плитка Telegram в анкете работала сразу.
+   */
+  private async withTelegramFallback<T extends ModelProfile>(rows: T[]): Promise<T[]> {
+    const missingUserIds = [...new Set(
+      rows.filter((r) => !r.contactTelegram?.trim()).map((r) => r.userId),
+    )];
+    if (missingUserIds.length === 0) return rows;
+    const tgRows = await this.db
+      .select({ id: users.id, telegramUsername: users.telegramUsername })
+      .from(users)
+      .where(inArray(users.id, missingUserIds));
+    const byId = new Map<string, string>(
+      tgRows.filter((u: any) => u.telegramUsername).map((u: any) => [u.id, `@${String(u.telegramUsername).replace(/^@+/, '')}`]),
+    );
+    return rows.map((r) => {
+      const fallback = !r.contactTelegram?.trim() ? byId.get(r.userId) : null;
+      return fallback ? { ...r, contactTelegram: fallback } : r;
+    });
+  }
+
+  /** Продвигаемые анкеты для блока на главной: активные home-бусты + закреплённые админом, единая FIFO-очередь. */
   async findPromotedPublic(city?: string, limit = 24): Promise<ModelProfile[]> {
     const conditions = [
       ...this.publicVisibilityConditions(),
-      this.activeBoostCondition('home'),
+      or(this.activeBoostCondition('home'), eq(modelProfiles.isFeaturedTop, true)),
     ];
     if (city?.trim()) {
       conditions.push(sql`${modelProfiles.physicalAttributes}->>'city' = ${city.trim()}`);
     }
 
-    return this.db
+    const rows = await this.db
       .select()
       .from(modelProfiles)
       .where(and(...conditions))
-      .orderBy(sql`${this.minActiveBoostStartsAt('home')} ASC NULLS LAST`, asc(modelProfiles.createdAt))
+      .orderBy(
+        sql`LEAST(COALESCE(${modelProfiles.featuredTopAt}, TIMESTAMPTZ 'infinity'), COALESCE(${this.minActiveBoostStartsAt('home')}, TIMESTAMPTZ 'infinity')) ASC`,
+        asc(modelProfiles.createdAt),
+      )
       .limit(Math.min(24, Math.max(1, limit)));
+    return this.withTelegramFallback(rows);
+  }
+
+  /** Ручные флаги витрины от администрации: закрепление в «Топ анкеты» / «Новые» и бессрочный показ. */
+  async setFeatured(id: string, patch: { top?: boolean; fresh?: boolean; permanent?: boolean }): Promise<ModelProfile> {
+    const current = await this.findById(id);
+    if (!current) throw new NotFoundException('Profile not found');
+
+    const updates: Partial<NewModelProfile> = { updatedAt: new Date() };
+    if (patch.top !== undefined) {
+      updates.isFeaturedTop = patch.top;
+      if (patch.top && !current.isFeaturedTop) updates.featuredTopAt = new Date();
+      if (!patch.top) updates.featuredTopAt = null;
+    }
+    if (patch.fresh !== undefined) {
+      updates.isFeaturedNew = patch.fresh;
+      if (patch.fresh && !current.isFeaturedNew) updates.featuredNewAt = new Date();
+      if (!patch.fresh) updates.featuredNewAt = null;
+    }
+    if (patch.permanent !== undefined) {
+      updates.permanentPlacement = patch.permanent;
+    }
+
+    const [updated] = await this.db.update(modelProfiles).set(updates).where(eq(modelProfiles.id, id)).returning();
+    return updated;
   }
 
   /** Общее число моделей, подходящих под те же фильтры, что и getCatalog() (без limit/offset) — для пагинации. */
@@ -1115,6 +1191,9 @@ export class ModelsService {
         );
       }
 
+      if ('verificationStatus' in updates || 'isPublished' in updates) {
+        await ensureStarterPlacement(tx, updated[0]);
+      }
       return updated[0];
     });
   }
@@ -1133,6 +1212,9 @@ export class ModelsService {
       throw new NotFoundException('Profile not found');
     }
 
+    if ('verificationStatus' in updates || 'isPublished' in updates) {
+      await ensureStarterPlacement(this.db, updated[0]);
+    }
     return updated[0];
   }
 

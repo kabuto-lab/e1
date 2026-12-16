@@ -23,6 +23,7 @@ import {
 import { MinioService } from './minio.service';
 import { applyWatermark } from './watermark.util';
 import { EmployeesService } from '../employees/employees.service';
+import { ensureStarterPlacement } from '../placement/starter-placement';
 
 @Injectable()
 export class ProfilesService {
@@ -265,10 +266,14 @@ export class ProfilesService {
       }
     }
 
-    return this.updateProfile(id, {
+    const updated = await this.updateProfile(id, {
       isPublished,
       publishedAt: isPublished ? new Date() : null,
     });
+    if (isPublished) {
+      await ensureStarterPlacement(this.db, updated);
+    }
+    return updated;
   }
 
   /**

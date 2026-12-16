@@ -238,23 +238,6 @@ export function ModelProfilePageClient({
     }
   }, [router]);
 
-  /** «Написать» — списаться с моделью в чате платформы. Без аккаунта — на логин с возвратом в чат. */
-  const handleMessageModel = useCallback(() => {
-    if (!profile?.userId) return;
-    if (!authUser) {
-      const returnTo = `/cabinet/messages?with=${profile.userId}`;
-      router.push(`/login?redirect=${encodeURIComponent(returnTo)}`);
-      return;
-    }
-    ymGoal('platform_message_click', { modelId: profile.id });
-    api.recordModelContactEvent(profile.id, 'platform');
-    const base =
-      authUser.role === 'model' ? '/model/messages' :
-      authUser.role === 'client' ? '/cabinet/messages' :
-      '/dashboard/messages';
-    router.push(`${base}?with=${profile.userId}`);
-  }, [authUser, profile, router]);
-
   /** Показать телефон по клику (отдельный rate-limited эндпоинт /phone). При ошибке/429 даём повторить. */
   const handleRevealPhone = useCallback(async () => {
     if (!profile?.id || phoneLoading || phoneRequested) return;
@@ -722,15 +705,6 @@ export function ModelProfilePageClient({
 
     return (
       <div className="grid w-full max-w-[420px] grid-cols-2 gap-2.5">
-        <button
-          type="button"
-          onClick={handleMessageModel}
-          className={tileClass}
-        >
-          <MessageCircle className="pub-gold h-[18px] w-[18px]" strokeWidth={1.8} aria-hidden />
-          <span className="pub-text-2 font-body text-[13px]">Чат на сайте</span>
-        </button>
-
         {telegramUrl ? (
           <a
             href={telegramUrl}
@@ -739,8 +713,13 @@ export function ModelProfilePageClient({
             onClick={() => api.recordModelContactEvent(profile.id, 'telegram')}
             className={tileClass}
           >
-            <Send className="pub-gold h-[18px] w-[18px]" strokeWidth={1.8} aria-hidden />
-            <span className="pub-text-2 font-body text-[13px]">Telegram</span>
+            <Send className="pub-gold h-[18px] w-[18px] shrink-0" strokeWidth={1.8} aria-hidden />
+            <span className="flex min-w-0 flex-col items-start font-body leading-tight">
+              <span className="pub-text-2 text-[13px]">Telegram</span>
+              <span className="pub-text-faint max-w-[130px] truncate text-[11px]" title={profile.contactTelegram ?? undefined}>
+                {telegramUrl.replace(/^https?:\/\/t\.me\//, '@')}
+              </span>
+            </span>
           </a>
         ) : null}
 

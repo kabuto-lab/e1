@@ -643,6 +643,16 @@ export const api = {
     return handleResponse<Profile>(response);
   },
 
+  /** Админ/модератор: закрепить в «Топ анкеты» / «Новые» или включить бессрочный показ. */
+  async setModelFeatured(id: string, patch: { top?: boolean; fresh?: boolean; permanent?: boolean }): Promise<Profile> {
+    const response = await authFetch(apiUrl(`/models/${id}/featured`), {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(patch),
+    });
+    return handleResponse<Profile>(response);
+  },
+
   // ============================================
   // MEDIA
   // ============================================
@@ -1633,6 +1643,7 @@ export interface PlacementOverview extends PlacementQuote {
   maxDaysPerPurchase: number;
   maxHoursPerPurchase: number;
   isActiveNow: boolean;
+  permanentPlacement?: boolean;
   activeSlotEndsAt: string | null;
   paidThroughAt: string | null;
   upcomingSlots: PlacementSlotItem[];
@@ -1656,6 +1667,7 @@ export interface BoostOverview {
   balanceKopecks: number;
   placementActive: boolean;
   placementEndsAt: string | null;
+  permanentPlacement?: boolean;
   priceGrid: Record<BoostTier, Record<BoostDurationHours, number>>;
   activeBoosts: BoostItem[];
   historyBoosts: BoostItem[];

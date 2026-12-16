@@ -131,6 +131,7 @@ export interface PlacementOverview extends PlacementQuote {
   maxDaysPerPurchase: number;
   maxHoursPerPurchase: number;
   isActiveNow: boolean;
+  permanentPlacement: boolean;
   activeSlotEndsAt: Date | null;
   paidThroughAt: Date | null;
   upcomingSlots: ModelPlacementSlot[];
@@ -224,7 +225,8 @@ export class PlacementService {
       hourBalance,
       enoughBalance: true,
       enoughHours: true,
-      isActiveNow: Boolean(activeSlot),
+      isActiveNow: Boolean(profile.permanentPlacement) || Boolean(activeSlot),
+      permanentPlacement: Boolean(profile.permanentPlacement),
       activeSlotEndsAt: activeSlot ? new Date(activeSlot.endsAt) : null,
       paidThroughAt: lastSlot ? new Date(lastSlot.endsAt) : null,
       upcomingSlots,

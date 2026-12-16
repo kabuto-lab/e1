@@ -137,7 +137,7 @@ export function ModelsLanding({
             city,
             0,
             FRESH_LIMIT,
-            { createdAfter: new Date(Date.now() - FRESH_WINDOW_MS).toISOString() },
+            { createdAfter: new Date(Date.now() - FRESH_WINDOW_MS).toISOString(), featuredNewFirst: true },
           ).toString()}`,
         ),
       )
