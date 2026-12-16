@@ -817,11 +817,12 @@ export const api = {
   async moderateProfileVerification(
     profileId: string,
     verificationStatus: 'verified' | 'rejected',
+    reason?: string,
   ): Promise<unknown> {
     const response = await authFetch(apiUrl(`/models/moderation/profiles/${profileId}/verification`), {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ verificationStatus }),
+      body: JSON.stringify({ verificationStatus, ...(reason ? { reason } : {}) }),
     });
     return handleResponse(response);
   },

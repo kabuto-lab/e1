@@ -4,7 +4,7 @@
 
 import { Controller, Get, Patch, Body, Param, UseGuards, Request } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
-import { IsEnum } from 'class-validator';
+import { IsEnum, IsOptional, IsString, MaxLength } from 'class-validator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard, Roles, Role } from '../auth/guards/roles.guard';
 import { ModerationService } from './moderation.service';
@@ -12,6 +12,11 @@ import { ModerationService } from './moderation.service';
 class PatchVerificationDto {
   @IsEnum(['verified', 'rejected'])
   verificationStatus!: 'verified' | 'rejected';
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  reason?: string;
 }
 
 @ApiTags('Moderation')
@@ -39,6 +44,6 @@ export class ModerationController {
     @Request() req: { user: { userId: string; role: string } },
   ) {
     const u = req.user;
-    return this.moderationService.setProfileVerification(id, body.verificationStatus, u.role, u.userId);
+    return this.moderationService.setProfileVerification(id, body.verificationStatus, u.role, u.userId, body.reason);
   }
 }

@@ -380,7 +380,10 @@ export class ProfilesService {
     // скачать оригинал, наложить водяной знак и перезаписать по тому же ключу.
     // Только публичные фото портфолио: верификационные селфи с листом и датой должны
     // оставаться чистыми для модератора, видео sharp не обрабатывает.
-    const isVerificationPhoto = existing.albumCategory === 'verified' || existing.albumCategory === 'verification';
+    // albumCategory приходит в confirmUpload (presign его не хранит) — учитываем оба источника,
+    // иначе верификационные селфи с листом и датой получали водяной знак.
+    const effectiveAlbum = data.albumCategory ?? existing.albumCategory;
+    const isVerificationPhoto = effectiveAlbum === 'verified' || effectiveAlbum === 'verification';
     if (existing.fileType === 'photo' && !isVerificationPhoto) {
       try {
         const { buffer } = await this.minioService.downloadObject(existing.storageKey);
@@ -412,6 +415,15 @@ export class ProfilesService {
 
     if (!updated || updated.length === 0) {
       throw new NotFoundException('Media not found');
+    }
+
+    // Повторная загрузка верификационных материалов возвращает отклонённую анкету в очередь
+    // и сбрасывает прежнюю причину отказа.
+    if (data.modelId && (effectiveAlbum === 'verified' || effectiveAlbum === 'verification_video')) {
+      await this.db
+        .update(modelProfiles)
+        .set({ verificationStatus: 'pending', verificationRejectionReason: null, updatedAt: new Date() })
+        .where(eq(modelProfiles.id, data.modelId));
     }
 
     return updated[0];

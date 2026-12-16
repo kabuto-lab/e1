@@ -98,6 +98,7 @@ interface ModelProfile {
   slug: string | null;
   biography: string | null;
   verificationStatus: 'pending' | 'video_required' | 'document_required' | 'verified' | 'rejected';
+  verificationRejectionReason?: string | null;
   eliteStatus: boolean;
   isPublished: boolean;
   mainPhotoUrl: string | null;

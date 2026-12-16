@@ -5,7 +5,7 @@
 import { Injectable, ForbiddenException, NotFoundException, BadRequestException } from '@nestjs/common';
 import { Inject } from '@nestjs/common';
 import { eq, and, desc, inArray } from 'drizzle-orm';
-import { modelProfiles, mediaFiles } from '@escort/db';
+import { modelProfiles, mediaFiles, users } from '@escort/db';
 import { ModelsService } from '../models/models.service';
 
 const PROFILE_VERIFICATION_QUEUE = ['pending', 'video_required', 'document_required'] as const;
@@ -43,12 +43,20 @@ export class ModerationService {
           eq(modelProfiles.managerId, scope.managerId as string),
         );
 
-    const candidateProfiles = await this.db
-      .select()
+    const candidateRows = await this.db
+      .select({
+        profile: modelProfiles,
+        userLogin: users.login,
+      })
       .from(modelProfiles)
+      .leftJoin(users, eq(modelProfiles.userId, users.id))
       .where(profileWhere)
       .orderBy(desc(modelProfiles.createdAt))
       .limit(100);
+    const candidateProfiles = candidateRows.map((r: { profile: Record<string, unknown>; userLogin: string | null }) => ({
+      ...r.profile,
+      userLogin: r.userLogin,
+    }));
 
     // Самостоятельно зарегистрировавшаяся модель (без менеджера) не должна попадать
     // модератору без загруженных верификационного фото (albumCategory='verified') и
@@ -116,6 +124,7 @@ export class ModerationService {
     verificationStatus: 'verified' | 'rejected',
     role: string,
     userId: string,
+    reason?: string,
   ) {
     const mp = await this.modelsService.findById(profileId);
     if (!mp) throw new NotFoundException('Profile not found');
@@ -141,6 +150,7 @@ export class ModerationService {
     return this.modelsService.updateProfile(profileId, {
       verificationStatus,
       verificationCompletedAt: verificationStatus === 'verified' ? new Date() : null,
+      verificationRejectionReason: verificationStatus === 'rejected' ? (reason?.trim() || null) : null,
     });
   }
 }

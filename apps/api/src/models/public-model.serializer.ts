@@ -19,6 +19,7 @@ export function toPublicModelProfile<T extends Partial<ModelProfile>>(profile: T
     biography: profile.biography ?? null,
     verificationStatus: profile.verificationStatus,
     verificationCompletedAt: profile.verificationCompletedAt ?? null,
+    verificationRejectionReason: profile.verificationRejectionReason ?? null,
     eliteStatus: profile.eliteStatus ?? false,
     rateHourly: profile.rateHourly ?? null,
     rateOvernight: profile.rateOvernight ?? null,

@@ -39,6 +39,8 @@ export const modelProfiles = pgTable(
       .$type<'pending' | 'video_required' | 'document_required' | 'verified' | 'rejected'>()
       .default('pending'),
     verificationCompletedAt: timestamp('verification_completed_at'),
+    /** Причина последнего отказа верификации — показывается модели на шаге верификации; очищается при повторной загрузке и одобрении. */
+    verificationRejectionReason: varchar('verification_rejection_reason', { length: 500 }),
     lastVideoVerification: timestamp('last_video_verification'),
     eliteStatus: boolean('elite_status').default(false),
 
