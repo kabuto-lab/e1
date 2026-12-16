@@ -5,8 +5,12 @@ import Link from 'next/link';
 import { Plus, Trash2, ListOrdered, Pencil } from 'lucide-react';
 import { api, type MassageMaster } from '@/lib/api-client';
 import { formatMoneyRu } from '@/lib/format-date';
+import { useDashboardTheme } from '@/components/DashboardThemeContext';
+import { dashboardTone } from '@/lib/dashboard-tone';
 
 export default function MastersPage() {
+  const { isWpAdmin: L } = useDashboardTheme();
+  const t = dashboardTone(L);
   const [masters, setMasters] = useState<MassageMaster[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -36,8 +40,8 @@ export default function MastersPage() {
     <div className="flex-1 font-body">
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
-          <h1 className="font-display text-xl font-semibold text-white">Мастера</h1>
-          <p className="mt-0.5 text-xs text-[#a8a29e]">Массажный режим — управление карточками мастеров</p>
+          <h1 className={t.h1}>Мастера</h1>
+          <p className={`mt-0.5 text-xs ${t.muted}`}>Массажный режим — управление карточками мастеров</p>
         </div>
         <Link
           href="/dashboard/masters/create"
@@ -56,44 +60,44 @@ export default function MastersPage() {
           <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#d4af37]/20 border-t-[#d4af37]" />
         </div>
       ) : masters.length === 0 ? (
-        <p className="py-16 text-center text-sm text-[#a8a29e]">Мастеров пока нет.</p>
+        <p className={`py-16 text-center text-sm ${t.muted}`}>Мастеров пока нет.</p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-white/[0.06]">
+        <div className={t.tableWrap}>
           <table className="w-full text-left text-sm">
-            <thead className="bg-black/25 text-xs uppercase text-[#a8a29e]">
+            <thead className={t.th}>
               <tr>
-                <th className="px-4 py-2.5 min-w-[160px]">Имя</th>
-                <th className="px-4 py-2.5 min-w-[200px]">Slug</th>
-                <th className="px-4 py-2.5 min-w-[120px]">Цена от</th>
-                <th className="px-4 py-2.5 min-w-[120px]">Статус</th>
-                <th className="px-4 py-2.5">Опубликован</th>
-                <th className="px-4 py-2.5" />
+                <th className="px-4 py-2.5 min-w-[160px] font-semibold">Имя</th>
+                <th className="px-4 py-2.5 min-w-[200px] font-semibold">Slug</th>
+                <th className="px-4 py-2.5 min-w-[120px] font-semibold">Цена от</th>
+                <th className="px-4 py-2.5 min-w-[120px] font-semibold">Статус</th>
+                <th className="px-4 py-2.5 font-semibold">Опубликован</th>
+                <th className="px-4 py-2.5 min-w-0" />
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/[0.06]">
+            <tbody className={`divide-y ${L ? 'divide-[rgba(28,22,14,0.08)]' : 'divide-white/[0.06]'}`}>
               {masters.map((m) => (
-                <tr key={m.id} className="text-white/85 hover:bg-white/[0.02]">
+                <tr key={m.id} className={t.tr}>
                   <td className="px-4 py-2.5 font-medium">{m.displayName}</td>
-                  <td className="px-4 py-2.5 text-white/60">{m.slug}</td>
+                  <td className={`px-4 py-2.5 ${t.muted}`}>{m.slug}</td>
                   <td className="px-4 py-2.5">{m.priceFrom ? `${formatMoneyRu(m.priceFrom)} ₽` : '—'}</td>
-                  <td className="px-4 py-2.5 text-white/50">{m.availabilityStatus}</td>
+                  <td className={`px-4 py-2.5 ${t.muted}`}>{m.availabilityStatus}</td>
                   <td className="px-4 py-2.5 flex justify-center">{m.isPublished ? '✓' : '—'}</td>
                   <td className="px-4 py-2.5">
                     <div className="flex items-center justify-end gap-2">
                       <Link
                         href={`/dashboard/masters/${m.id}/programs`}
-                        className="rounded-md border border-white/[0.08] p-1.5 text-white/60 hover:border-[#d4af37]/40 hover:text-[#d4af37]"
+                        className={`rounded-md border p-1.5 transition-colors hover:border-[#d4af37]/50 hover:text-[#d4af37] ${L ? 'border-[rgba(28,22,14,0.14)] text-[#57534e]' : 'border-white/[0.08] text-white/60'}`}
                         title="Программы"
                       >
                         <ListOrdered className="h-4 w-4" />
                       </Link>
                       <Link
                         href={`/dashboard/masters/${m.id}/edit`}
-                        className="flex items-center gap-1 rounded-md border border-white/[0.08] px-2.5 py-1.5 text-xs text-white/70 hover:border-[#d4af37]/40 hover:text-[#d4af37]"
+                        className={`flex items-center gap-1 rounded-md border px-2.5 py-1.5 text-xs transition-colors hover:border-[#d4af37]/50 hover:text-[#d4af37] ${L ? 'border-[rgba(28,22,14,0.14)] text-[#292524]' : 'border-white/[0.08] text-white/70'}`}
                       >
                         <Pencil className="h-3.5 w-3.5" /> Править
                       </Link>
-                      <button type="button" onClick={() => remove(m.id)} className="rounded-md border border-white/[0.08] p-1.5 text-red-400/70 hover:border-red-500/40 hover:text-red-400">
+                      <button type="button" onClick={() => remove(m.id)} className={`rounded-md border p-1.5 transition-colors hover:border-red-500/40 hover:text-red-500 ${L ? 'border-[rgba(28,22,14,0.14)] text-red-600/70' : 'border-white/[0.08] text-red-400/70'}`}>
                         <Trash2 className="h-4 w-4" />
                       </button>
                     </div>

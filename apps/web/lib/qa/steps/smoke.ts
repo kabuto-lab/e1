@@ -257,8 +257,8 @@ export const smokeSteps: QaStep[] = [
     expected: 'Фото модели появляется в очереди модерации админа и исчезает после «Одобрить».',
     actions: [
       'Открыть «/model/photos» под моделью и загрузить фото через UI',
-      'Войти под админом и открыть «/dashboard» (очередь модерации)',
-      'Найти фото модели в колонке «Фото» и нажать «Одобрить»',
+      'Войти под админом и открыть «/dashboard/moderation?tab=media»',
+      'Найти фото модели в сетке медиа и нажать «Одобрить»',
       'Проверить, что фото исчезло из очереди на модерации',
     ],
     async run(ctx) {
@@ -275,21 +275,21 @@ export const smokeSteps: QaStep[] = [
       fileInput.dispatchEvent(new win.Event('change', { bubbles: true }));
       await waitFor(() => photosDoc.querySelectorAll('.grid img').length > beforeImgs && (photosDoc.body.textContent?.includes('Главное') ?? false), { timeoutMs: 15_000, label: 'фото появилось в сетке модели' });
 
-      ctx.action('Открываем очередь модерации под админом');
+      ctx.action('Открываем вкладку «Медиа на проверке» под админом');
       const admin = await ensureAdmin(ctx);
       ctx.setSession(admin);
-      const dashDoc = await ctx.navigate('/dashboard');
-      const photoSection = await waitFor(() => dashDoc.querySelector('section[aria-label="Фото на модерации"]'), { timeoutMs: 15_000, label: 'колонка «Фото на модерации»' });
+      const dashDoc = await ctx.navigate('/dashboard/moderation?tab=media');
+      const grid = await waitFor(() => dashDoc.querySelector('[data-qa="media-moderation-grid"]'), { timeoutMs: 15_000, label: 'сетка медиа на модерации' });
 
       ctx.action('Одобряем фото модели в очереди');
       const card = await waitFor(() => {
-        const cards = Array.from(photoSection.querySelectorAll('div.rounded-lg.border'));
-        return cards.find((c) => c.textContent?.includes('QA Модель А') && !c.textContent?.includes('Верификационное фото')) ?? null;
+        const cards = Array.from(grid.querySelectorAll<HTMLElement>('div.relative.group, article, div.rounded-xl, div.rounded-lg'));
+        return cards.find((c) => c.textContent?.includes('QA Модель А') && !!findButtonByText(c, 'Одобрить')) ?? null;
       }, { timeoutMs: 15_000, label: 'карточка фото модели в очереди' });
-      const approveBtn = findButtonByText(card as HTMLElement, 'Одобрить') as HTMLButtonElement;
+      const approveBtn = findButtonByText(card, 'Одобрить') as HTMLButtonElement;
       if (!approveBtn) throw new QaAssertionError('Кнопка «Одобрить» не найдена');
       await ctx.click(approveBtn);
-      await waitFor(() => !photoSection.contains(card), { timeoutMs: 15_000, label: 'карточка исчезла из очереди' });
+      await waitFor(() => !dashDoc.contains(card), { timeoutMs: 15_000, label: 'карточка исчезла из очереди' });
       void profileId;
     },
   },

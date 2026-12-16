@@ -433,4 +433,50 @@ export const adminSteps: QaStep[] = [
       await ctx.frameWin().localStorage.setItem('dashboard-ui-theme', 'wp-admin');
     },
   },
+  {
+    id: 'A-11',
+    group: 'admin',
+    title: 'Оболочка админки: группы меню, переключатель темы в шапке, финансовая главная и таблица моделей',
+    expected: 'В меню есть секции «Обзор», «Анкеты», «Коммуникации», «Люди», «Система»; кнопка в шапке переключает тему; /dashboard показывает выручку; /dashboard/models/list — таблица со строками.',
+    actions: [
+      'Открыть /dashboard под админом и проверить секции меню',
+      'Проверить KPI-карточки финансовой главной и GET /admin/overview',
+      'Переключить тему через кнопку в верхней шапке (wp-admin ↔ default) и проверить сохранение в localStorage',
+      'Открыть /dashboard/models/list и проверить таблицу анкет',
+    ],
+    async run(ctx) {
+      const admin = await ensureAdmin(ctx);
+      ctx.setSession(admin);
+      ctx.action('Открываем главную админки и проверяем группы меню');
+      const doc = await ctx.navigate('/dashboard');
+      await waitFor(() => doc.querySelector('[data-qa="dashboard-topbar"]'), { timeoutMs: 15_000, label: 'верхняя шапка админки' });
+      const menuText = doc.querySelector('aside')?.textContent ?? '';
+      for (const section of ['Обзор', 'Анкеты', 'Коммуникации', 'Люди', 'Система']) {
+        ctx.assert(menuText.includes(section), `В меню админки нет секции «${section}»`);
+      }
+
+      ctx.action('Проверяем финансовые KPI на главной');
+      await waitFor(() => doc.body.textContent?.includes('Выручка за 30 дней'), { timeoutMs: 15_000, label: 'KPI выручки за 30 дней' });
+      for (const label of ['На балансах моделей', 'Банк часов', 'В эфире сейчас', 'Последние операции']) {
+        ctx.assert(doc.body.textContent?.includes(label), `На главной нет блока «${label}»`);
+      }
+      const overview = await ctx.request('GET', '/admin/overview', { token: admin.accessToken });
+      ctx.expectStatus(overview, 200);
+
+      ctx.action('Проверяем переключатель темы в шапке');
+      const before = ctx.frameDoc().querySelector('[data-dashboard-theme]')?.getAttribute('data-dashboard-theme');
+      await ctx.click(ctx.frameDoc().querySelector('[data-qa="dashboard-theme-toggle"]')!);
+      await waitFor(() => {
+        const now = ctx.frameDoc().querySelector('[data-dashboard-theme]')?.getAttribute('data-dashboard-theme');
+        return now && now !== before ? now : null;
+      }, { label: 'смена data-dashboard-theme по клику в шапке' });
+      const stored = ctx.frameWin().localStorage.getItem('dashboard-ui-theme');
+      ctx.assert(stored !== before && (stored === 'wp-admin' || stored === 'default'), 'Тема не сохранилась в localStorage');
+
+      ctx.action('Открываем таблицу моделей');
+      const modelsDoc = await ctx.navigate('/dashboard/models/list');
+      await waitFor(() => modelsDoc.querySelector('table tbody tr'), { timeoutMs: 15_000, label: 'строки таблицы моделей' });
+      ctx.assert(modelsDoc.body.textContent?.includes('Оплаченный показ'), 'В таблице моделей нет колонки оплаченного показа');
+    },
+  },
 ];

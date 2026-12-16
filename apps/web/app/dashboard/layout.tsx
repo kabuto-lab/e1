@@ -35,6 +35,9 @@ import {
   BarChart3,
   Send,
   ListChecks,
+  Sun,
+  Moon,
+  ExternalLink,
 } from 'lucide-react';
 import { supportStaffApi } from '@/lib/support-staff-api';
 import { formatTimeRu } from '@/lib/format-date';
@@ -54,7 +57,7 @@ function DashboardShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
-  const { isWpAdmin } = useDashboardTheme();
+  const { isWpAdmin, setTheme } = useDashboardTheme();
   const { textLogo } = usePlatformBranding();
   const logoFirstLetter = (textLogo?.trim() || 'L')[0].toUpperCase();
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -71,24 +74,22 @@ function DashboardShell({ children }: { children: ReactNode }) {
   const isModerator = user?.role === 'moderator';
   const isEmployee = user?.role === 'employee';
   const navigation = [
-    { name: 'Главная',      href: '/dashboard/overview',  icon: Home,            managerOnly: true  },
-    { name: 'Дэшборд',      href: '/dashboard',           icon: LayoutDashboard, adminOnly: true    },
-    // { name: 'Главная',      href: '/dashboard/home',       icon: Home,            adminOnly: true    },
-    { name: 'Главная',      href: '/dashboard/employee-home', icon: Home,         employeeVisible: true },
-    { name: 'Модели',       href: '/dashboard/models',     icon: Users,           shared: true,      employeeVisible: true },
-    { name: 'Мастера',      href: '/dashboard/masters',    icon: Sparkles,        adminOnly: true    },
-    { name: 'Программы',    href: '/dashboard/programs',   icon: ListChecks,      adminOnly: true    },
-    { name: 'Медиатека',    href: '/dashboard/media',      icon: ImageIcon,       shared: true       },
-    { name: 'Статистика',   href: '/dashboard/statistics', icon: BarChart3,       managerOnly: true  },
-    { name: 'Сотрудники',   href: '/dashboard/employees',  icon: UserCheck,       managerOnly: true  },
-    { name: 'Telegram-аккаунты', href: '/dashboard/telegram-accounts', icon: Send, managerOnly: true, employeeVisible: true },
-    { name: 'Модерация',    href: '/dashboard/team-inbox', icon: Shield,          managerOnly: true, employeeVisible: true },
-    { name: 'Диалоги',      href: '/dashboard/dialogs',    icon: MessageSquare,   shared: true,      employeeVisible: true },
-    { name: 'Модерация',    href: '/dashboard/moderation', icon: Shield,          adminOnly: true    },
-    { name: 'Пользователи', href: '/dashboard/users',      icon: UserCheck,       adminOnly: true    },
-    { name: 'Чёрный список', href: '/dashboard/blacklist', icon: Ban,             adminOnly: true    },
-    // { name: 'Страницы',     href: '/dashboard/pages',      icon: FileText,        adminOnly: true    },
-    { name: 'Настройки',    href: '/dashboard/settings',   icon: Settings,        adminOnly: true    },
+    { name: 'Дэшборд',      href: '/dashboard',           icon: LayoutDashboard, section: 'Обзор', adminOnly: true    },
+    { name: 'Главная',      href: '/dashboard/overview',  icon: Home,            section: 'Обзор', managerOnly: true  },
+    { name: 'Главная',      href: '/dashboard/employee-home', icon: Home,        section: 'Обзор', employeeVisible: true },
+    { name: 'Модели',       href: '/dashboard/models',     icon: Users,          section: 'Анкеты', shared: true,      employeeVisible: true },
+    { name: 'Мастера',      href: '/dashboard/masters',    icon: Sparkles,       section: 'Анкеты', adminOnly: true    },
+    { name: 'Программы',    href: '/dashboard/programs',   icon: ListChecks,     section: 'Анкеты', adminOnly: true    },
+    { name: 'Медиатека',    href: '/dashboard/media',      icon: ImageIcon,      section: 'Анкеты', shared: true       },
+    { name: 'Диалоги',      href: '/dashboard/dialogs',    icon: MessageSquare,  section: 'Коммуникации', shared: true, employeeVisible: true },
+    { name: 'Модерация',    href: '/dashboard/team-inbox', icon: Shield,         section: 'Коммуникации', managerOnly: true, employeeVisible: true },
+    { name: 'Модерация',    href: '/dashboard/moderation', icon: Shield,         section: 'Коммуникации', adminOnly: true    },
+    { name: 'Пользователи', href: '/dashboard/users',      icon: UserCheck,      section: 'Люди', adminOnly: true    },
+    { name: 'Чёрный список', href: '/dashboard/blacklist', icon: Ban,            section: 'Люди', adminOnly: true    },
+    { name: 'Сотрудники',   href: '/dashboard/employees',  icon: UserCheck,      section: 'Люди', managerOnly: true  },
+    { name: 'Telegram-аккаунты', href: '/dashboard/telegram-accounts', icon: Send, section: 'Люди', managerOnly: true, employeeVisible: true },
+    { name: 'Статистика',   href: '/dashboard/statistics', icon: BarChart3,      section: 'Люди', managerOnly: true  },
+    { name: 'Настройки',    href: '/dashboard/settings',   icon: Settings,       section: 'Система', adminOnly: true    },
   ].filter(item => {
     if (isEmployee) {
       if ((item as any).employeeVisible !== true) return false;
@@ -274,7 +275,7 @@ function DashboardShell({ children }: { children: ReactNode }) {
   const asideBase =
     `fixed z-50 flex flex-col transition-all duration-200 lg:translate-x-0 ${sidebarW} ` +
     (isWpAdmin
-      ? 'top-8 left-0 h-[calc(100dvh-2rem)] border-r border-[#00000040] bg-[#1c1917] lg:top-8'
+      ? 'top-0 left-0 h-screen border-r border-black/20 bg-[#1c1917]'
       : 'top-0 left-0 h-screen border-r border-white/[0.06] bg-[#141414]');
 
   const navLinkClass = (active: boolean) => {
@@ -317,19 +318,68 @@ function DashboardShell({ children }: { children: ReactNode }) {
     'group-hover:opacity-100 group-focus-visible:opacity-100 ' +
     (isWpAdmin ? 'text-[#e2e4e7]' : 'text-gray-200');
 
+  const ROLE_LABELS: Record<string, string> = {
+    admin: 'Администратор',
+    moderator: 'Модератор',
+    manager: 'Менеджер',
+    employee: 'Сотрудник',
+  };
+  const currentTitle =
+    navigation.find((item) => isNavItemActive(item.href))?.name ?? 'Панель управления';
+
+  const renderNav = () => {
+    let lastSection: string | undefined;
+    return navigation.map((item) => {
+      const isActive = isNavItemActive(item.href) && item.href !== '#';
+      const badgeCount = navBadgeCount(item.href);
+      const showSectionHeader = !collapsed && item.section && item.section !== lastSection;
+      lastSection = item.section;
+      return (
+        <div key={`${item.section}-${item.name}-${item.href}`}>
+          {showSectionHeader && (
+            <div className="px-3 pb-1 pt-4 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a8a29e]">
+              {item.section}
+            </div>
+          )}
+          <Link
+            href={item.href}
+            title={collapsed ? item.name : undefined}
+            className={navLinkClass(isActive)}
+            onClick={() => setSidebarOpen(false)}
+          >
+            <item.icon className="h-4 w-4 flex-shrink-0" />
+            {!collapsed && (
+              <span className={isWpAdmin ? 'truncate' : 'font-body text-sm font-medium'}>
+                {item.name}
+              </span>
+            )}
+            {!collapsed && badgeCount > 0 && (
+              <span className={`ml-auto flex h-5 min-w-[1.25rem] items-center justify-center rounded-full px-1 text-[10px] font-bold ${
+                isWpAdmin ? 'bg-[#dc2626] text-white' : 'bg-[#d4af37] text-black'
+              }`}>
+                {badgeCount > 99 ? '99+' : badgeCount}
+              </span>
+            )}
+            {collapsed && badgeCount > 0 && (
+              <span className={`absolute right-1 top-1 h-2 w-2 rounded-full ${isWpAdmin ? 'bg-[#dc2626]' : 'bg-[#d4af37]'}`} />
+            )}
+            {collapsed && (
+              <span className="pointer-events-none absolute left-[calc(100%+0.5rem)] top-1/2 z-[60] -translate-y-1/2 whitespace-nowrap rounded border border-[#292524] bg-[#1c1917] px-2.5 py-1.5 text-xs font-medium text-white shadow-lg opacity-0 transition-opacity group-hover:opacity-100">
+                {item.name}
+              </span>
+            )}
+          </Link>
+        </div>
+      );
+    });
+  };
+
   return (
     <div
       className={isWpAdmin ? 'min-h-screen bg-[#faf8f4]' : 'min-h-screen bg-[#0a0a0a]'}
       data-dashboard-theme={isWpAdmin ? 'wp-admin' : 'default'}
+      style={{ colorScheme: isWpAdmin ? 'light' : 'dark' }}
     >
-      {isWpAdmin && (
-        <div className="fixed left-0 right-0 top-0 z-[60] flex h-8 items-center gap-4 border-b border-black/40 bg-[#1c1917] px-4 text-[12px] text-[#c9c4bc]">
-          <span className="font-display font-semibold text-[#d4af37]">My Muse</span>
-          <span className="hidden text-[#a8a29e] sm:inline">Панель управления</span>
-          <Link href="/" className="ml-auto text-[#c9c4bc] transition-colors hover:text-[#e0c25a]">Открыть сайт →</Link>
-        </div>
-      )}
-
       {sidebarOpen && (
         <div
           className={`fixed inset-0 z-40 lg:hidden ${isWpAdmin ? 'bg-black/50' : 'bg-black/50'}`}
@@ -378,100 +428,30 @@ function DashboardShell({ children }: { children: ReactNode }) {
           )}
         </div>
 
-        {isManager ? (
-          <nav className="flex-1 space-y-1 overflow-y-auto px-4 py-6">
-            {navigation.map((item) => {
-              const isActive = isNavItemActive(item.href);
-              const badgeCount = navBadgeCount(item.href);
-              return (
-                <Link
-                  key={item.name}
-                  href={item.href}
-                  className={`flex items-center gap-3 rounded-lg px-4 py-3 font-body text-sm font-medium transition-all ${
-                    isActive && item.href !== '#'
-                      ? 'border border-[#d4af37]/20 bg-[#d4af37]/10 text-[#d4af37]'
-                      : 'text-gray-400 hover:bg-[#262626] hover:text-white'
-                  }`}
-                  onClick={() => setSidebarOpen(false)}
-                >
-                  <item.icon className="h-5 w-5 flex-shrink-0" />
-                  <span>{item.name}</span>
-                  {badgeCount > 0 && (
-                    <span className="ml-auto flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-[#d4af37] px-1 text-[10px] font-bold text-black">
-                      {badgeCount}
-                    </span>
-                  )}
-                </Link>
-              );
-            })}
-          </nav>
-        ) : (
-          <nav className={`flex-1 space-y-0.5 ${
-            collapsed
-              ? 'overflow-visible px-1 py-2'
-              : isWpAdmin
-                ? 'overflow-y-auto px-0 py-2'
-                : 'overflow-y-auto space-y-2 px-4 py-6'
-          }`}>
-            {navigation.map((item) => {
-              const isActive = isNavItemActive(item.href);
-              const badgeCount = navBadgeCount(item.href);
-              return (
-                <Link
-                  key={item.name}
-                  href={item.href}
-                  className={navLinkClass(isActive && item.href !== '#')}
-                  onClick={() => setSidebarOpen(false)}
-                >
-                  <item.icon className="h-4 w-4 flex-shrink-0" />
-                  {!collapsed && (
-                    <span className={isWpAdmin ? 'truncate' : 'font-body text-sm font-medium'}>
-                      {item.name}
-                    </span>
-                  )}
-                  {!collapsed && badgeCount > 0 && (
-                    <span className={`ml-auto flex h-5 min-w-[1.25rem] items-center justify-center rounded-full px-1 text-[10px] font-bold ${
-                      isWpAdmin ? 'bg-[#dc2626] text-white' : 'bg-[#d4af37] text-black'
-                    }`}>
-                      {badgeCount}
-                    </span>
-                  )}
-                  {collapsed && badgeCount > 0 && (
-                    <span className={`absolute right-1 top-1 h-2 w-2 rounded-full ${isWpAdmin ? 'bg-[#dc2626]' : 'bg-[#d4af37]'}`} />
-                  )}
-                  {collapsed && (
-                    <span className={`pointer-events-none absolute left-[calc(100%+0.5rem)] top-1/2 z-[60] -translate-y-1/2 whitespace-nowrap rounded px-2.5 py-1.5 text-xs font-medium shadow-lg opacity-0 transition-opacity group-hover:opacity-100 ${
-                      isWpAdmin
-                        ? 'bg-[#1c1917] text-white border border-[#292524]'
-                        : 'bg-[#1a1a1a] text-white border border-white/10'
-                    }`}>
-                      {item.name}
-                    </span>
-                  )}
-                </Link>
-              );
-            })}
-          </nav>
-        )}
+        <nav className={`flex-1 space-y-0.5 ${
+          collapsed
+            ? 'overflow-visible px-1 py-2'
+            : isWpAdmin
+              ? 'overflow-y-auto px-0 py-1'
+              : 'overflow-y-auto px-3 py-3'
+        }`}>
+          {renderNav()}
+        </nav>
 
         {isManager ? (
-          <div className="border-t border-white/[0.06] p-4">
-            <p className="mb-3 truncate font-body text-xs text-white/65">{user?.email}</p>
+          <div className={`border-t p-4 ${isWpAdmin ? 'border-[#292524]' : 'border-white/[0.06]'}`}>
             <button
               type="button"
               onClick={handleLogout}
-              className="flex w-full items-center justify-center gap-2 rounded-lg border border-white/[0.08] px-4 py-2.5 font-body text-sm text-white/70 transition-colors hover:border-red-500/30 hover:bg-red-500/10 hover:text-red-300"
+              className={`flex w-full items-center justify-center gap-2 rounded-lg border px-4 py-2.5 font-body text-sm transition-colors ${
+                isWpAdmin
+                  ? 'border-[#44403c] text-[#e7e5e4] hover:border-red-400/50 hover:bg-red-500/10 hover:text-red-300'
+                  : 'border-white/[0.08] text-white/70 hover:border-red-500/30 hover:bg-red-500/10 hover:text-red-300'
+              }`}
             >
               <LogOut className="h-4 w-4 flex-shrink-0" />
               Выйти
             </button>
-            <Link
-              href="/"
-              className="mt-3 flex items-center justify-center gap-2 rounded-lg bg-[#d4af37]/10 px-4 py-2.5 font-body text-sm font-medium text-[#d4af37] hover:bg-[#d4af37]/20"
-            >
-              <Home className="h-4 w-4 shrink-0" />
-              На сайт
-            </Link>
           </div>
         ) : (
           <div className={isWpAdmin ? 'border-t border-[#292524]' : 'border-t border-white/[0.06]'}>
@@ -611,17 +591,6 @@ function DashboardShell({ children }: { children: ReactNode }) {
         )}
       </aside>
 
-      <button
-        type="button"
-        className={`fixed z-[45] rounded-md p-2 shadow-md lg:hidden ${
-          isWpAdmin ? 'left-2 top-10 bg-[#1c1917] text-[#c9c4bc] hover:text-white' : 'left-2 top-2 bg-[#141414] text-gray-300 hover:text-white'
-        }`}
-        onClick={() => setSidebarOpen(true)}
-        aria-label="Открыть меню"
-      >
-        <Menu className="h-6 w-6" />
-      </button>
-
       <div className={`flex min-h-dvh flex-col transition-all duration-200 ${
         isManager
           ? 'lg:ml-64'
@@ -629,11 +598,88 @@ function DashboardShell({ children }: { children: ReactNode }) {
             ? 'lg:ml-14'
             : isWpAdmin ? 'lg:ml-56' : 'lg:ml-64'
       }`}>
+        <header
+          data-qa="dashboard-topbar"
+          className={`sticky top-0 z-40 flex h-12 shrink-0 items-center gap-2 border-b px-3 sm:px-5 ${
+            isWpAdmin
+              ? 'border-[#e7e5e4] bg-white/95 backdrop-blur-sm'
+              : 'border-white/[0.06] bg-[#111110]/95 backdrop-blur-sm'
+          }`}
+        >
+          <button
+            type="button"
+            onClick={() => setSidebarOpen(true)}
+            aria-label="Открыть меню"
+            className={`rounded-md p-1.5 lg:hidden ${isWpAdmin ? 'text-[#44403c] hover:bg-[#f6f2eb]' : 'text-gray-300 hover:bg-white/[0.06]'}`}
+          >
+            <Menu className="h-5 w-5" />
+          </button>
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className={`font-display text-sm font-semibold ${isWpAdmin ? 'text-[#1b1712]' : 'text-[#f5f2ec]'}`}>
+              {currentTitle}
+            </span>
+            <span className={`hidden rounded-full px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide sm:inline ${
+              isWpAdmin ? 'bg-[#f6f2eb] text-[#57534e]' : 'bg-white/[0.06] text-[#a8a29e]'
+            }`}>
+              {ROLE_LABELS[user?.role ?? ''] ?? user?.role}
+            </span>
+          </div>
+
+          <div className="ml-auto flex items-center gap-1 sm:gap-2">
+            <button
+              type="button"
+              data-qa="dashboard-theme-toggle"
+              onClick={() => setTheme(isWpAdmin ? 'default' : 'wp-admin')}
+              title={isWpAdmin ? 'Переключить на тёмную тему' : 'Переключить на светлую тему'}
+              aria-label={isWpAdmin ? 'Переключить на тёмную тему' : 'Переключить на светлую тему'}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1.5 text-xs font-medium transition-colors ${
+                isWpAdmin
+                  ? 'border-[#e7e5e4] bg-[#faf8f4] text-[#44403c] hover:border-[#b8941f]/50 hover:bg-white'
+                  : 'border-white/[0.08] bg-white/[0.03] text-gray-300 hover:border-[#d4af37]/40 hover:text-white'
+              }`}
+            >
+              {isWpAdmin ? <Moon className="h-3.5 w-3.5" /> : <Sun className="h-3.5 w-3.5 text-[#d4af37]" />}
+              <span className="hidden md:inline">{isWpAdmin ? 'Тёмная' : 'Светлая'}</span>
+            </button>
+
+            <Link
+              href="/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`hidden items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors sm:inline-flex ${
+                isWpAdmin ? 'text-[#57534e] hover:bg-[#f6f2eb] hover:text-[#1b1712]' : 'text-gray-400 hover:bg-white/[0.05] hover:text-white'
+              }`}
+            >
+              Открыть сайт
+              <ExternalLink className="h-3.5 w-3.5" />
+            </Link>
+
+            {user?.email && (
+              <span className={`hidden max-w-[180px] truncate border-l px-3 text-xs lg:inline ${
+                isWpAdmin ? 'border-[#e7e5e4] text-[#57534e]' : 'border-white/[0.08] text-gray-400'
+              }`}>
+                {user.email}
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={handleLogout}
+              title="Выйти"
+              aria-label="Выйти"
+              className={`rounded-lg p-1.5 transition-colors ${
+                isWpAdmin ? 'text-[#57534e] hover:bg-red-50 hover:text-[#b91c1c]' : 'text-gray-400 hover:bg-red-500/10 hover:text-red-300'
+              }`}
+            >
+              <LogOut className="h-4 w-4" />
+            </button>
+          </div>
+        </header>
+
         <main
           className={
             isWpAdmin
-              ? 'flex min-h-0 flex-1 flex-col bg-[#faf8f4] p-4 pt-10 lg:pt-12'
-              : 'flex min-h-0 flex-1 flex-col bg-[#0a0a0a] p-4 pt-14 lg:p-6 lg:pr-8'
+              ? 'flex min-h-0 flex-1 flex-col bg-[#faf8f4] p-3 sm:p-4 lg:p-5'
+              : 'flex min-h-0 flex-1 flex-col bg-[#0a0a0a] p-3 sm:p-4 lg:p-6 lg:pr-8'
           }
         >
           <div

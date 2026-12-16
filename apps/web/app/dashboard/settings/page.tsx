@@ -293,12 +293,14 @@ function ModeOptionCard({
   headline,
   desc,
   onClick,
+  light = false,
 }: {
   active: boolean;
   kicker: string;
   headline: string;
   desc: string;
   onClick: () => void;
+  light?: boolean;
 }) {
   return (
     <button
@@ -306,8 +308,12 @@ function ModeOptionCard({
       onClick={onClick}
       className={`relative rounded-xl border p-4 text-left transition-colors ${
         active
-          ? 'border-[#d4af37] bg-gradient-to-b from-[#d4af37]/[0.08] to-[#d4af37]/[0.02]'
-          : 'border-white/[0.1] bg-[#0a0a0a] hover:border-white/20'
+          ? light
+            ? 'border-[#b8941f] bg-[#fdfaf2]'
+            : 'border-[#d4af37] bg-gradient-to-b from-[#d4af37]/[0.08] to-[#d4af37]/[0.02]'
+          : light
+            ? 'border-[rgba(28,22,14,0.12)] bg-[#faf8f4] hover:border-[#b8941f]/50 hover:bg-white'
+            : 'border-white/[0.1] bg-[#0a0a0a] hover:border-white/20'
       }`}
     >
       <span
@@ -315,13 +321,13 @@ function ModeOptionCard({
           active ? 'border-[#d4af37]' : 'border-white/[0.15]'
         }`}
       >
-        {active ? <span className="h-2 w-2 rounded-full bg-[#d4af37]" /> : null}
+        {active ? <span className={`h-2 w-2 rounded-full ${light ? 'bg-[#94700f]' : 'bg-[#d4af37]'}`} /> : null}
       </span>
-      <div className={`text-[10px] font-semibold uppercase tracking-wider ${active ? 'text-[#d4af37]' : 'text-[#a8a29e]'}`}>
+      <div className={`text-[10px] font-semibold uppercase tracking-wider ${active ? (light ? 'text-[#94700f]' : 'text-[#d4af37]') : 'text-[#a8a29e]'}`}>
         {kicker}
       </div>
-      <div className="mt-2 font-display text-sm font-semibold text-white">{headline}</div>
-      <div className="mt-1.5 text-xs leading-snug text-[#a8a29e]">{desc}</div>
+      <div className={`mt-2 font-display text-sm font-semibold ${light ? 'text-[#1b1712]' : 'text-white'}`}>{headline}</div>
+      <div className={`mt-1.5 text-xs leading-snug ${light ? 'text-[#57534e]' : 'text-[#a8a29e]'}`}>{desc}</div>
     </button>
   );
 }
@@ -586,10 +592,10 @@ export default function SettingsPage() {
               </p>
             </div>
 
-            <div className="flex items-center justify-between rounded-lg border border-white/[0.06] bg-[#0a0a0a] p-4">
+            <div className={`flex items-center justify-between rounded-lg border p-4 ${isWpAdmin ? 'border-[rgba(28,22,14,0.1)] bg-[#faf8f4]' : 'border-white/[0.06] bg-[#0a0a0a]'}`}>
               <div>
-                <div className="text-sm font-medium text-white">Включить массажный режим</div>
-                <div className="mt-1 text-xs text-[#a8a29e]">
+                <div className={`text-sm font-medium ${isWpAdmin ? 'text-[#1b1712]' : 'text-white'}`}>Включить массажный режим</div>
+                <div className={`mt-1 text-xs ${isWpAdmin ? 'text-[#57534e]' : 'text-[#a8a29e]'}`}>
                   Показывает контент массажного салона вместо эскорт-каталога на общих страницах сайта.
                 </div>
               </div>
@@ -597,16 +603,18 @@ export default function SettingsPage() {
                 checked={massageSettings.enabled}
                 onChange={(v) => setMassageSettings({ ...massageSettings, enabled: v })}
                 ariaLabel="Включить массажный режим"
+                light={isWpAdmin}
               />
             </div>
 
             <div>
-              <label className="block text-base font-medium text-white">Режим каталога</label>
-              <p className="mt-1 text-[14px] leading-snug text-[#a8a29e]">
+              <label className={`block text-base font-medium ${isWpAdmin ? 'text-[#1b1712]' : 'text-white'}`}>Режим каталога</label>
+              <p className={`mt-1 text-[14px] leading-snug ${isWpAdmin ? 'text-[#57534e]' : 'text-[#a8a29e]'}`}>
                 Как посетители видят сетку мастеров на общих страницах сайта.
               </p>
               <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                 <ModeOptionCard
+                  light={isWpAdmin}
                   active={massageSettings.catalogMode === 'open'}
                   kicker="Открытый"
                   headline="Сетка мастеров видна всем"
@@ -614,6 +622,7 @@ export default function SettingsPage() {
                   onClick={() => setMassageSettings({ ...massageSettings, catalogMode: 'open' })}
                 />
                 <ModeOptionCard
+                  light={isWpAdmin}
                   active={massageSettings.catalogMode === 'closed'}
                   kicker="Закрытый"
                   headline="«Доступен по предварительной заявке»"
@@ -624,14 +633,15 @@ export default function SettingsPage() {
             </div>
 
             <div>
-              <label className="block text-base font-medium text-white">
+              <label className={`block text-base font-medium ${isWpAdmin ? 'text-[#1b1712]' : 'text-white'}`}>
                 Режим лендинга
               </label>
-              <p className="mt-1 text-[14px] leading-snug text-[#a8a29e]">
+              <p className={`mt-1 text-[14px] leading-snug ${isWpAdmin ? 'text-[#57534e]' : 'text-[#a8a29e]'}`}>
                 Независимо от переключателя выше — какую версию рекрутинговой страницы видит мастер/студия, переходя по рекламе.
               </p>
               <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                 <ModeOptionCard
+                  light={isWpAdmin}
                   active={massageSettings.landingMode === 'main'}
                   kicker="Основной"
                   headline="Платформа персонального сопровождения 18+"
@@ -639,6 +649,7 @@ export default function SettingsPage() {
                   onClick={() => setMassageSettings({ ...massageSettings, landingMode: 'main' })}
                 />
                 <ModeOptionCard
+                  light={isWpAdmin}
                   active={massageSettings.landingMode === 'massage'}
                   kicker="Массажные мастера"
                   headline="Бесплатно получайте новых клиентов через My Muse"

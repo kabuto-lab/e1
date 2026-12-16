@@ -21,7 +21,7 @@ import { useAuth } from '@/components/AuthProvider';
 import { useDashboardTheme } from '@/components/DashboardThemeContext';
 import { dashboardTone } from '@/lib/dashboard-tone';
 import { publicMediaUrl } from '@/lib/public-media-url';
-import { formatDateRu, formatTimeRu, mskDateInputValue } from '@/lib/format-date';
+import { formatDateRu, formatMoneyRu, formatTimeRu, mskDateInputValue } from '@/lib/format-date';
 import { supportStaffApi, type StaffSupportThread } from '@/lib/support-staff-api';
 import { api } from '@/lib/api-client';
 import type { MessagesConversation } from '@/types/chat';
@@ -161,7 +161,7 @@ function ModelDialogContextCard({ modelId, light }: { modelId: string; light: bo
           </p>
         </div>
         <div className={`space-y-1.5 border-y py-2.5 text-xs ${light ? 'border-[rgba(28,22,14,0.08)]' : 'border-white/[0.07]'}`}>
-          <div className="flex justify-between"><span className={t.muted}>Ставка</span><span className="font-semibold tabular-nums">{profile.rateHourly ? `${Number(profile.rateHourly).toLocaleString('ru-RU')} ₽/ч` : '—'}</span></div>
+          <div className="flex justify-between"><span className={t.muted}>Ставка</span><span className="font-semibold tabular-nums">{profile.rateHourly ? `${formatMoneyRu(Number(profile.rateHourly))} ₽/ч` : '—'}</span></div>
           <div className="flex justify-between"><span className={t.muted}>Публикация</span><span>{profile.isPublished ? 'Опубликована' : 'Черновик'}</span></div>
           <div className="flex justify-between"><span className={t.muted}>Медиа</span><span>{profile.photoCount} фото · {profile.videoCount} видео</span></div>
         </div>
