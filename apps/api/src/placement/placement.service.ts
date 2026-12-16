@@ -1,6 +1,6 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { randomUUID } from 'crypto';
-import { and, asc, eq, gt, lt } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, lt } from 'drizzle-orm';
 import {
   modelPlacementSlots,
   modelProfiles,
@@ -48,6 +48,7 @@ export interface PlacementQuote {
 }
 
 interface ExistingSlotRow {
+  id: string;
   startsAt: Date | string;
   endsAt: Date | string;
   priceKopecks: number;
@@ -318,16 +319,44 @@ export class PlacementService {
       }
 
       if (fresh.length > 0) {
-        await tx.insert(modelPlacementSlots).values(
-          fresh.map((p) => ({
+        // Частично пересекающиеся слоты (например, час с 00:00 при покупке суток с 00:00)
+        // нельзя оставлять: unique (model_profile_id, starts_at) даст 23505.
+        // Стоимость таких слотов уже зачтена в creditKopecks — пересоздаём их атомарно.
+        const replaceIds = existing
+          .filter((row) => {
+            const rs = new Date(row.startsAt).getTime();
+            const re = new Date(row.endsAt).getTime();
+            if (rs === re) return false;
+            return fresh.some((p) => {
+              const s = p.slot.startsAt.getTime();
+              const e = p.slot.endsAt.getTime();
+              const subsumesRow = s <= rs && e >= re;
+              const subsumesFresh = rs <= s && re >= e;
+              return (subsumesRow || subsumesFresh) && !(s === rs && e === re);
+            });
+          })
+          .map((row) => row.id);
+        const replaceStartTimes = new Set(
+          fresh
+            .filter((p) => existing.some((row) => new Date(row.startsAt).getTime() === p.slot.startsAt.getTime()))
+            .map((p) => p.slot.startsAt.getTime()),
+        );
+        if (replaceIds.length > 0) {
+          await tx.delete(modelPlacementSlots).where(inArray(modelPlacementSlots.id, replaceIds));
+        }
+        const toInsert = fresh
+          .filter((p) => replaceStartTimes.has(p.slot.startsAt.getTime()) || !existing.some((row) => new Date(row.startsAt).getTime() === p.slot.startsAt.getTime()))
+          .map((p) => ({
             modelProfileId: profile.id,
             userId,
             kind: selection.kind,
             startsAt: p.slot.startsAt,
             endsAt: p.slot.endsAt,
             priceKopecks: p.priceKopecks,
-          })),
-        );
+          }));
+        if (toInsert.length > 0) {
+          await tx.insert(modelPlacementSlots).values(toInsert);
+        }
       }
 
       return this.getOverview(userId, tx);
@@ -340,6 +369,7 @@ export class PlacementService {
     const maxEnd = new Date(Math.max(...slots.map((s) => s.endsAt.getTime())));
     return db
       .select({
+        id: modelPlacementSlots.id,
         startsAt: modelPlacementSlots.startsAt,
         endsAt: modelPlacementSlots.endsAt,
         priceKopecks: modelPlacementSlots.priceKopecks,

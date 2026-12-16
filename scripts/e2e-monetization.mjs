@@ -373,6 +373,18 @@ async function main() {
   const dayBuy = await req('POST', '/model/placement/purchase', { token: modelB, body: { kind: 'day', dates: [tomorrow] } });
   ok(dayBuy.data?.balanceKopecks === balAfterHours - 25_834, 'списана только доплата 258,34 ₽ за сутки', `got ${dayBuy.data?.balanceKopecks}`);
 
+  // Регрессия: час с 00:00, затем сутки того же дня — раньше падало с unique conflict на (model_profile_id, starts_at)
+  const day5 = mskToday(5);
+  const midnightHour = await req('POST', '/model/placement/purchase', {
+    token: modelB,
+    body: { kind: 'hour', hours: [new Date(`${day5}T00:00:00+03:00`).toISOString()] },
+  });
+  ok(midnightHour.status === 200 || midnightHour.status === 201, 'час с 00:00 куплен из банка часов', `got ${midnightHour.status}`);
+  const fullDayAfterMidnight = await req('POST', '/model/placement/purchase', { token: modelB, body: { kind: 'day', dates: [day5] } });
+  const day5Slots = (fullDayAfterMidnight.data?.upcomingSlots ?? []).filter((s) => new Date(s.startsAt).toISOString() === new Date(`${day5}T00:00:00+03:00`).toISOString());
+  ok(fullDayAfterMidnight.status === 201 && day5Slots.length === 1 && new Date(day5Slots[0].endsAt).toISOString() === new Date(`${mskToday(6)}T00:00:00+03:00`).toISOString(),
+    'покупка суток после часа с 00:00 заменяет частичный слот без конфликта 23505', JSON.stringify(fullDayAfterMidnight.data));
+
   const activeView = await req('GET', `/models/${encodeURIComponent(bSlug)}`);
   ok(activeView.data?.isPlacementActive === true && typeof activeView.data?.viewToken === 'string' && activeView.data.viewToken.length > 20,
     'при активном показе анкета выдаёт подписанный токен просмотра viewToken (TTL 1 час)');

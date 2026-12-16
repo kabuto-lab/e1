@@ -8,18 +8,19 @@ function makeDb(options: {
   hourBalance?: number;
   rateHourly?: string | null;
   existingStarts?: Date[];
-  existingSlots?: Array<{ startsAt: Date; endsAt: Date; priceKopecks: number }>;
+  existingSlots?: Array<{ id?: string; startsAt: Date; endsAt: Date; priceKopecks: number }>;
   verified?: boolean;
   published?: boolean;
   onDebit?: (amount: number) => void;
   onDebitHours?: (hours: number) => void;
   onInsertSlots?: (rows: unknown[]) => void;
+  onDeleteSlots?: (ids: string[]) => void;
 }) {
-  const existing = options.existingSlots ?? (options.existingStarts ?? []).map((startsAt) => ({
+  const existing = (options.existingSlots ?? (options.existingStarts ?? []).map((startsAt) => ({
     startsAt,
     endsAt: new Date(startsAt.getTime() + 24 * 3600_000),
     priceKopecks: PLACEMENT_DAY_PRICE_KOPECKS,
-  }));
+  })) as Array<{ id?: string; startsAt: Date; endsAt: Date; priceKopecks: number }>).map((row, i) => ({ ...row, id: row.id ?? `slot-${i}` }));
   let currentBalance = options.balanceKopecks ?? 0;
   let currentHours = options.hourBalance ?? 0;
   const profile = {
@@ -55,6 +56,11 @@ function makeDb(options: {
       values: (rows: unknown[]) => {
         options.onInsertSlots?.(Array.isArray(rows) ? rows : [rows]);
         return Promise.resolve();
+      },
+    }),
+    delete: () => ({
+      where: async () => {
+        options.onDeleteSlots?.(existing.map((r) => r.id));
       },
     }),
   };
@@ -288,6 +294,58 @@ describe('PlacementService', () => {
     await service.purchase('user-1', { kind: 'day', dates: [date] });
     expect(debits).toEqual([23_751]);
     expect(inserted[0]).toMatchObject({ kind: 'day', priceKopecks: 23_751 });
+  });
+
+  it('replaces a paid 00:00 hour atomically when buying the full MSK day (no unique starts_at conflict)', async () => {
+    const date = mskDateString(new Date(Date.now() + 48 * 3600_000));
+    const day = daySlotFromMskDate(date);
+    const midnightHour = {
+      id: 'slot-midnight',
+      startsAt: day.startsAt,
+      endsAt: new Date(day.startsAt.getTime() + 3600_000),
+      priceKopecks: 2_083,
+    };
+    const debits: number[] = [];
+    const deleted: string[] = [];
+    const inserted: any[] = [];
+    const { service } = makeDb({
+      balanceKopecks: 100_000,
+      existingSlots: [midnightHour],
+      onDebit: (a) => debits.push(a),
+      onDeleteSlots: (ids) => deleted.push(...ids),
+      onInsertSlots: (rows) => inserted.push(...rows),
+    });
+
+    const quote = await service.quote('user-1', { kind: 'day', dates: [date] });
+    expect(quote.alreadyPaidCount).toBe(0);
+    expect(quote.creditKopecks).toBe(2_083);
+    expect(quote.totalKopecks).toBe(27_917);
+
+    await service.purchase('user-1', { kind: 'day', dates: [date] });
+    expect(debits).toEqual([27_917]);
+    expect(deleted).toEqual(['slot-midnight']);
+    expect(inserted).toHaveLength(1);
+    expect(inserted[0]).toMatchObject({ kind: 'day', startsAt: day.startsAt, priceKopecks: 27_917 });
+  });
+
+  it('does not delete or re-insert a fully covered day', async () => {
+    const date = mskDateString(new Date(Date.now() + 48 * 3600_000));
+    const day = daySlotFromMskDate(date);
+    const debits: number[] = [];
+    const deleted: string[] = [];
+    const inserted: any[] = [];
+    const { service } = makeDb({
+      balanceKopecks: 100_000,
+      existingSlots: [{ ...day, priceKopecks: 30_000 }],
+      onDebit: (a) => debits.push(a),
+      onDeleteSlots: (ids) => deleted.push(...ids),
+      onInsertSlots: (rows) => inserted.push(...rows),
+    });
+
+    await service.purchase('user-1', { kind: 'day', dates: [date] });
+    expect(debits).toEqual([]);
+    expect(deleted).toEqual([]);
+    expect(inserted).toEqual([]);
   });
 
   it('rejects full-day purchase when less than 4 hours remain before end of MSK day', async () => {
