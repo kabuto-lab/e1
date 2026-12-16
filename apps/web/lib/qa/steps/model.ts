@@ -502,13 +502,19 @@ export const modelSteps: QaStep[] = [
       ctx.assert(!/привязать telegram|привязка telegram-бота/i.test(doc.body.textContent ?? ''), 'В настройках осталась привязка ТГ-бота');
       ctx.assert(!doc.querySelector('[aria-label="Открыть «Поддержка»"]'), 'В кабинете модели осталась плавающая кнопка поддержки');
 
-      ctx.action('Открываем «Поддержку»: справка в начале диалога и только чат с администрацией');
+      ctx.action('Открываем «Поддержку»: сразу диалог с администрацией, справка сворачивается');
       const msgDoc = await ctx.navigate('/model/messages');
       await waitFor(() => msgDoc.querySelector<HTMLElement>('[data-qa-chat-help-panel]'), { label: 'блок справки в начале диалога' });
       await waitFor(() => msgDoc.querySelector('[data-qa-chat-header]')?.textContent?.includes('Админ') ?? false, { label: 'автооткрытие диалога с администрацией' });
+      ctx.assert(!msgDoc.querySelector('[data-qa-chat-sidebar]'), 'В режиме поддержки не должно быть левой колонки со списком диалогов');
+      const helpToggle = await waitFor(() => msgDoc.querySelector<HTMLButtonElement>('[data-qa-chat-help-toggle]'), { label: 'переключатель справки' });
+      ctx.assert(helpToggle.getAttribute('aria-expanded') === 'false', 'Справка по умолчанию должна быть свёрнута');
+      await ctx.click(helpToggle);
+      await waitFor(() => msgDoc.body.textContent?.includes('Верификация анкеты') ?? false, { label: 'раскрытие тем справки' });
+      await ctx.click(helpToggle);
+      ctx.assert(!msgDoc.body.textContent?.includes('Верификация анкеты'), 'Справка должна сворачиваться обратно');
       ctx.assert(!msgDoc.querySelector('input[type="email"]'), 'В справке не должно быть email-формы');
       ctx.assert(msgDoc.location.pathname === '/model/messages', 'Страница поддержки не должна уводить на /contacts');
-      ctx.assert(!Array.from(msgDoc.querySelectorAll('button')).some((b) => b.title === 'Новый диалог'), 'В режиме поддержки не должно быть создания произвольных диалогов');
     },
   },
   {

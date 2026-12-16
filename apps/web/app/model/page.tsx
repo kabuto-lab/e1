@@ -194,6 +194,8 @@ const HELP_STEPS: { title: string; text: string; href?: string; linkLabel?: stri
   {
     title: '2. Пройдите верификацию',
     text: 'Загрузите селфи с листом «My Muse» и сегодняшней датой и запишите короткое видео с жестом. Модератор проверит анкету — без верификации размещение не оплачивается.',
+    href: '/model/profile?step=verification',
+    linkLabel: 'Пройти верификацию',
   },
   {
     title: '3. Пополните баланс и оплатите размещение',

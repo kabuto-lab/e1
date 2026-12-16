@@ -545,8 +545,9 @@ export default function ChatPanel({ currentUserId, mc = false, adminOnly = false
     <>
       <div className={`relative flex overflow-hidden rounded-2xl ${mc ? 'h-[calc(100dvh-180px)] min-h-[440px]' : 'h-[calc(100dvh-120px)] sm:h-[calc(100dvh-96px)]'} ${th('border border-white/[0.06] bg-[#111111]', 'mc-card')}`}>
 
-        {/* ── Sidebar (always visible on sm+; list-only on mobile) ── */}
-        <div className={`flex-col ${th('border-r border-white/[0.06]', 'mc-border border-r')} ${mobileView === 'chat' ? 'hidden sm:flex' : 'flex'} w-full sm:w-64 flex-shrink-0`}>
+        {/* ── Sidebar (always visible on sm+; list-only on mobile). В режиме «Поддержка» список не нужен — сразу диалог с администрацией. ── */}
+        {!adminOnly ? (
+        <div data-qa-chat-sidebar className={`flex-col ${th('border-r border-white/[0.06]', 'mc-border border-r')} ${mobileView === 'chat' ? 'hidden sm:flex' : 'flex'} w-full sm:w-64 flex-shrink-0`}>
           <div className={`flex items-center justify-between ${th('border-b border-white/[0.06]', 'mc-border border-b')} px-4 py-3`}>
             <span className={`${th('font-display text-sm font-semibold text-white', 'mc-text font-display text-sm font-semibold')}`}>Диалоги</span>
             {!adminOnly ? (
@@ -637,6 +638,7 @@ export default function ChatPanel({ currentUserId, mc = false, adminOnly = false
             })}
           </div>
         </div>
+        ) : null}
 
         {/* ── Chat area (always visible on sm+; chat-only on mobile) ── */}
         <div className={`flex-col flex-1 ${mobileView === 'list' ? 'hidden sm:flex' : 'flex'}`}>
@@ -684,7 +686,7 @@ export default function ChatPanel({ currentUserId, mc = false, adminOnly = false
                     {headerRoleLabel}
                   </div>
                 </div>
-                {activeConv && (
+                {activeConv && !adminOnly && (
                   <button
                     onClick={() => activeConvId && deleteConversation(activeConvId)}
                     className={`ml-auto rounded-lg p-1.5 ${th('text-white/30 transition-colors hover:bg-red-500/10 hover:text-red-400', 'mc-text-faint transition-colors hover:bg-red-500/10 hover:text-red-400')}`}
