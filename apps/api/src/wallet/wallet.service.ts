@@ -35,8 +35,14 @@ export interface TbankNotification {
   [key: string]: unknown;
 }
 
-const FAILED_TBANK_STATUSES = new Set(['REJECTED', 'CANCELED', 'DEADLINE_EXPIRED']);
+const FAILED_TBANK_STATUSES = new Set(['REJECTED', 'CANCELED', 'REVERSED', 'DEADLINE_EXPIRED']);
 const REFUND_TBANK_STATUSES = new Set(['REFUNDED', 'PARTIAL_REFUNDED']);
+
+function tbankPaymentId(value: unknown): string {
+  if (typeof value === 'number' && (!Number.isSafeInteger(value) || value <= 0)) return '';
+  const id = typeof value === 'string' || typeof value === 'number' ? String(value) : '';
+  return /^[1-9]\d{0,63}$/.test(id) ? id : '';
+}
 
 export function formatRubles(kopecks: number): string {
   return Math.round(kopecks / 100).toLocaleString('ru-RU');
@@ -60,6 +66,7 @@ export class WalletService {
     hourBalance: number;
     bonusGrid: typeof WALLET_TOPUP_BONUSES;
     simulationEnabled: boolean;
+    refundReviewPending: boolean;
     recentTopups: WalletTopup[];
     transactions: WalletTransaction[];
   }> {
@@ -76,12 +83,16 @@ export class WalletService {
       .where(eq(walletTransactions.userId, userId))
       .orderBy(desc(walletTransactions.createdAt))
       .limit(50);
+    const [refundPending] = await this.db.select().from(walletTopups).where(and(
+      eq(walletTopups.userId, userId), eq(walletTopups.status, 'refund_pending'),
+    )).limit(1);
 
     return {
       balanceKopecks: account?.balanceKopecks ?? 0,
       hourBalance: account?.hourBalance ?? 0,
       bonusGrid: WALLET_TOPUP_BONUSES,
       simulationEnabled: this.isSimulationEnabled(),
+      refundReviewPending: Boolean(refundPending),
       recentTopups,
       transactions,
     };
@@ -96,9 +107,10 @@ export class WalletService {
     if (!preset) throw new BadRequestException('Выберите сумму пополнения из предложенных вариантов');
 
     const orderId = `mm_${randomUUID().replace(/-/g, '')}`;
-    const [topup] = await this.db
-      .insert(walletTopups)
-      .values({
+    const topup = await this.db.transaction(async (tx: any) => {
+      await this.lockAccount(tx, userId);
+      await this.assertNoRefundReview(tx, userId);
+      const [created] = await tx.insert(walletTopups).values({
         userId,
         orderId,
         amountKopecks: preset.amountKopecks,
@@ -106,6 +118,8 @@ export class WalletService {
         status: 'pending',
       })
       .returning();
+      return created;
+    });
 
     const terminalKey = this.config.get<string>('TBANK_TERMINAL_KEY');
     const password = this.config.get<string>('TBANK_PASSWORD');
@@ -126,9 +140,10 @@ export class WalletService {
       TerminalKey: terminalKey,
       Amount: preset.amountKopecks,
       OrderId: orderId,
+      PayType: 'O',
       Description: `Пополнение баланса My Muse на ${formatRubles(preset.amountKopecks)} ₽`,
-      SuccessURL: `${frontendUrl}/model/wallet?payment=success`,
-      FailURL: `${frontendUrl}/model/wallet?payment=fail`,
+      SuccessURL: `${frontendUrl}/model/wallet?payment=success&topup=${topup.id}`,
+      FailURL: `${frontendUrl}/model/wallet?payment=fail&topup=${topup.id}`,
     };
     if (notificationUrl) payload.NotificationURL = notificationUrl;
     const token = createTbankToken(payload, password);
@@ -144,35 +159,46 @@ export class WalletService {
         Success?: boolean;
         PaymentURL?: string;
         PaymentId?: number | string;
+        TerminalKey?: string;
+        OrderId?: string;
+        Amount?: number;
         Message?: string;
         Details?: string;
       };
 
-      if (!response.ok || !data.Success || !data.PaymentURL) {
+      if (!response.ok || data.Success !== true || !data.PaymentURL) {
         this.logger.error(`T-Bank Init failed for order ${orderId}: ${data.Message ?? response.status} ${data.Details ?? ''}`);
-        await this.db.update(walletTopups).set({ status: 'failed', updatedAt: new Date() }).where(eq(walletTopups.id, topup.id));
+        if (response.ok && data.Success === false) await this.markUnboundInitFailed(topup.id);
         throw new ServiceUnavailableException(data.Message || 'Не удалось создать платёж T-Bank');
       }
 
-      await this.db
-        .update(walletTopups)
-        .set({
+      const paymentId = tbankPaymentId(data.PaymentId);
+      if (!paymentId || data.TerminalKey !== terminalKey || data.OrderId !== orderId || data.Amount !== preset.amountKopecks) {
+        this.logger.error(`T-Bank Init identity mismatch for order ${orderId}; reconciliation required`);
+        throw new ServiceUnavailableException('Не удалось проверить платёж T-Bank');
+      }
+      await this.db.transaction(async (tx: any) => {
+        const [current] = await tx.select().from(walletTopups).where(eq(walletTopups.id, topup.id)).for('update');
+        // A webhook may arrive before Init returns. Never replace its bound payment or terminal state.
+        this.assertPaymentBinding(current, paymentId);
+        await tx.update(walletTopups).set({
           paymentUrl: data.PaymentURL,
-          tbankPaymentId: data.PaymentId != null ? String(data.PaymentId) : null,
+          tbankPaymentId: paymentId,
           updatedAt: new Date(),
-        })
-        .where(eq(walletTopups.id, topup.id));
+        }).where(eq(walletTopups.id, topup.id));
+      });
 
       return { topupId: topup.id, paymentUrl: data.PaymentURL, simulationAvailable: false };
     } catch (error) {
       if (error instanceof ServiceUnavailableException) throw error;
+      if (error instanceof BadRequestException) throw new ServiceUnavailableException('Не удалось проверить платёж T-Bank');
       this.logger.error(`T-Bank Init network error for order ${orderId}: ${(error as Error).message}`);
-      await this.db.update(walletTopups).set({ status: 'failed', updatedAt: new Date() }).where(eq(walletTopups.id, topup.id));
+      // A timeout is an unknown Init outcome. Keep the order eligible for its eventual signed webhook.
       throw new ServiceUnavailableException('T-Bank временно недоступен, попробуйте позже');
     }
   }
 
-  /** Публичный webhook T-Bank: проверяет подпись, сумму и зачисляет средства ровно один раз. */
+  /** Signed notifications are bound to one terminal/order/payment and serialized with wallet debits. */
   async handleTbankNotification(body: TbankNotification): Promise<'OK'> {
     const password = this.config.get<string>('TBANK_PASSWORD');
     if (!password) throw new ServiceUnavailableException('T-Bank не настроен');
@@ -181,32 +207,68 @@ export class WalletService {
       throw new ForbiddenException('Invalid notification signature');
     }
 
+    const terminalKey = this.config.get<string>('TBANK_TERMINAL_KEY');
+    if (!terminalKey) throw new ServiceUnavailableException('T-Bank не настроен');
+    if (body.TerminalKey !== terminalKey) throw new ForbiddenException('Invalid notification terminal');
+
     const orderId = typeof body.OrderId === 'string' ? body.OrderId : '';
+    const paymentId = tbankPaymentId(body.PaymentId);
+    if (!orderId || !paymentId || typeof body.Status !== 'string' || typeof body.Success !== 'boolean') {
+      throw new BadRequestException('Некорректное уведомление T-Bank');
+    }
+    if (!Number.isSafeInteger(body.Amount) || Number(body.Amount) < 0) {
+      throw new BadRequestException('Некорректная сумма уведомления');
+    }
     const [topup] = await this.db.select().from(walletTopups).where(eq(walletTopups.orderId, orderId));
     if (!topup) throw new NotFoundException('Заявка на пополнение не найдена');
 
-    if (body.Amount != null && Number(body.Amount) !== topup.amountKopecks) {
+    const isRefund = REFUND_TBANK_STATUSES.has(body.Status);
+    if ((!isRefund && body.Amount !== topup.amountKopecks) || Number(body.Amount) > topup.amountKopecks) {
       this.logger.warn(`T-Bank amount mismatch for ${orderId}: got ${body.Amount}, expected ${topup.amountKopecks}`);
       throw new BadRequestException('Сумма уведомления не совпадает с заявкой');
     }
+    if ((isRefund || body.Status === 'CONFIRMED') && body.Success !== true) {
+      throw new BadRequestException('Неуспешное уведомление об оплате или возврате');
+    }
 
-    const paymentId = body.PaymentId != null ? String(body.PaymentId) : '';
-    if (body.Success === true && body.Status === 'CONFIRMED') {
-      await this.confirmTopup(topup.id, paymentId);
-    } else if (body.Status && REFUND_TBANK_STATUSES.has(body.Status)) {
-      if (topup.status === 'pending') {
-        await this.db
-          .update(walletTopups)
-          .set({ status: 'failed', tbankPaymentId: paymentId || topup.tbankPaymentId, updatedAt: new Date() })
-          .where(eq(walletTopups.id, topup.id));
-      } else if (topup.status === 'succeeded') {
-        await this.reverseConfirmedTopup(topup.id, paymentId);
+    const needsReconciliation = await this.db.transaction(async (tx: any) => {
+      // Account first, then topup: the same lock order is used by confirmations and ruble debits.
+      const account = await this.lockAccount(tx, topup.userId);
+      const [current] = await tx.select().from(walletTopups).where(eq(walletTopups.id, topup.id)).for('update');
+      this.assertPaymentBinding(current, paymentId);
+      if (!current.tbankPaymentId) {
+        await tx.update(walletTopups).set({ tbankPaymentId: paymentId, updatedAt: new Date() }).where(eq(walletTopups.id, current.id));
       }
-    } else if (body.Status && FAILED_TBANK_STATUSES.has(body.Status) && topup.status === 'pending') {
-      await this.db
-        .update(walletTopups)
-        .set({ status: 'failed', tbankPaymentId: paymentId || topup.tbankPaymentId, updatedAt: new Date() })
-        .where(eq(walletTopups.id, topup.id));
+
+      if (body.Status === 'PARTIAL_REFUNDED' && current.status !== 'refunded') {
+        // The public notification/GetState contracts only call Amount "sum in kopecks".
+        // They do not establish original vs per-refund vs remaining/cumulative amount.
+        // Preserve the signed event durably without guessing a monetary debit, and ask for retries.
+        await tx.insert(walletTransactions).values({
+          userId: current.userId,
+          type: 'adjustment',
+          amountKopecks: 0,
+          balanceAfterKopecks: account.balanceKopecks,
+          topupId: current.id,
+          idempotencyKey: `refund-review:${current.id}:${body.Token!.slice(0, 40).toLowerCase()}`,
+          description: `Частичный возврат T-Bank требует сверки: PaymentId=${paymentId}, Amount=${body.Amount} коп. (поле банка)`,
+        }).onConflictDoNothing();
+        await tx.update(walletTopups).set({ status: 'refund_pending', updatedAt: new Date() }).where(eq(walletTopups.id, current.id));
+        return true;
+      }
+      if (body.Status === 'REFUNDED') {
+        await this.reverseLockedTopup(tx, current, account);
+      } else if (body.Status === 'CONFIRMED' && current.status === 'pending') {
+        await this.creditLockedTopup(tx, current, paymentId);
+      } else if (FAILED_TBANK_STATUSES.has(body.Status!) && current.status === 'pending') {
+        await tx.update(walletTopups).set({ status: 'failed', updatedAt: new Date() }).where(eq(walletTopups.id, current.id));
+      }
+      return false;
+    });
+    if (needsReconciliation) {
+      this.logger.error(`TBANK_REFUND_RECONCILIATION_REQUIRED order=${orderId} payment=${paymentId}; event saved, ruble spending frozen`);
+      // Throw after commit: rolling back the transaction would lose the event and the spending freeze.
+      throw new ServiceUnavailableException('Частичный возврат сохранён; требуется сверка T-Bank');
     }
 
     return 'OK';
@@ -238,7 +300,8 @@ export class WalletService {
     if (!Number.isInteger(amountKopecks) || amountKopecks <= 0) {
       throw new BadRequestException('Сумма списания должна быть положительной');
     }
-    await tx.insert(walletAccounts).values({ userId, balanceKopecks: 0 }).onConflictDoNothing();
+    await this.lockAccount(tx, userId);
+    await this.assertNoRefundReview(tx, userId);
     const [account] = await tx
       .update(walletAccounts)
       .set({
@@ -334,75 +397,96 @@ export class WalletService {
 
   /** Идемпотентное зачисление: блокирует строку заявки, обновляет баланс и пишет topup + bonus в журнал. */
   private async confirmTopup(topupId: string, paymentId: string): Promise<void> {
+    const [existing] = await this.db.select().from(walletTopups).where(eq(walletTopups.id, topupId));
+    if (!existing) throw new NotFoundException('Заявка не найдена');
     await this.db.transaction(async (tx: any) => {
+      await this.lockAccount(tx, existing.userId);
       const [topup] = await tx.select().from(walletTopups).where(eq(walletTopups.id, topupId)).for('update');
       if (!topup) throw new NotFoundException('Заявка не найдена');
       if (topup.status === 'succeeded') return;
       if (topup.status !== 'pending') throw new BadRequestException('Заявка уже отменена');
+      await this.creditLockedTopup(tx, topup, paymentId);
+    });
+  }
 
-      const total = topup.amountKopecks + topup.bonusKopecks;
-      await tx.insert(walletAccounts).values({ userId: topup.userId, balanceKopecks: 0 }).onConflictDoNothing();
-      const [account] = await tx
-        .update(walletAccounts)
-        .set({ balanceKopecks: sql`${walletAccounts.balanceKopecks} + ${total}`, updatedAt: new Date() })
-        .where(eq(walletAccounts.userId, topup.userId))
-        .returning();
+  private async lockAccount(tx: any, userId: string): Promise<{ balanceKopecks: number }> {
+    await tx.insert(walletAccounts).values({ userId, balanceKopecks: 0 }).onConflictDoNothing();
+    const [account] = await tx.select().from(walletAccounts).where(eq(walletAccounts.userId, userId)).for('update');
+    return account;
+  }
 
+  private async assertNoRefundReview(tx: any, userId: string): Promise<void> {
+    const [refundPending] = await tx.select().from(walletTopups).where(and(
+      eq(walletTopups.userId, userId), eq(walletTopups.status, 'refund_pending'),
+    )).limit(1);
+    if (refundPending) {
+      throw new HttpException('Пополнение и расходование баланса приостановлены до сверки возврата T-Bank.', HttpStatus.CONFLICT);
+    }
+  }
+
+  private assertPaymentBinding(topup: WalletTopup | undefined, paymentId: string): asserts topup is WalletTopup {
+    if (!topup) throw new NotFoundException('Заявка не найдена');
+    if (topup.tbankPaymentId && topup.tbankPaymentId !== paymentId) {
+      this.logger.error(`T-Bank payment identity mismatch for order ${topup.orderId}`);
+      throw new BadRequestException('Платёж уведомления не совпадает с заявкой');
+    }
+  }
+
+  private async markUnboundInitFailed(topupId: string): Promise<void> {
+    await this.db.transaction(async (tx: any) => {
+      const [topup] = await tx.select().from(walletTopups).where(eq(walletTopups.id, topupId)).for('update');
+      if (topup?.status === 'pending' && !topup.tbankPaymentId) {
+        await tx.update(walletTopups).set({ status: 'failed', updatedAt: new Date() }).where(eq(walletTopups.id, topupId));
+      }
+    });
+  }
+
+  /** Caller holds the wallet account and topup row locks. */
+  private async creditLockedTopup(tx: any, topup: WalletTopup, paymentId: string): Promise<void> {
+    const total = topup.amountKopecks + topup.bonusKopecks;
+    const [account] = await tx.update(walletAccounts)
+      .set({ balanceKopecks: sql`${walletAccounts.balanceKopecks} + ${total}`, updatedAt: new Date() })
+      .where(eq(walletAccounts.userId, topup.userId)).returning();
+
+    await tx.insert(walletTransactions).values({
+      userId: topup.userId,
+      type: 'topup',
+      amountKopecks: topup.amountKopecks,
+      balanceAfterKopecks: account.balanceKopecks - topup.bonusKopecks,
+      topupId: topup.id,
+      idempotencyKey: `topup:${topup.id}`,
+      description: `Пополнение баланса на ${formatRubles(topup.amountKopecks)} ₽`,
+    });
+    if (topup.bonusKopecks > 0) {
       await tx.insert(walletTransactions).values({
         userId: topup.userId,
-        type: 'topup',
-        amountKopecks: topup.amountKopecks,
-        balanceAfterKopecks: account.balanceKopecks - topup.bonusKopecks,
+        type: 'bonus',
+        amountKopecks: topup.bonusKopecks,
+        balanceAfterKopecks: account.balanceKopecks,
         topupId: topup.id,
-        idempotencyKey: `topup:${topup.id}`,
-        description: `Пополнение баланса на ${formatRubles(topup.amountKopecks)} ₽`,
+        idempotencyKey: `bonus:${topup.id}`,
+        description: `Бонус за пополнение +${formatRubles(topup.bonusKopecks)} ₽`,
       });
-
-      if (topup.bonusKopecks > 0) {
-        await tx.insert(walletTransactions).values({
-          userId: topup.userId,
-          type: 'bonus',
-          amountKopecks: topup.bonusKopecks,
-          balanceAfterKopecks: account.balanceKopecks,
-          topupId: topup.id,
-          idempotencyKey: `bonus:${topup.id}`,
-          description: `Бонус за пополнение +${formatRubles(topup.bonusKopecks)} ₽`,
-        });
-      }
-
-      await tx
-        .update(walletTopups)
-        .set({
-          status: 'succeeded',
-          tbankPaymentId: paymentId || topup.tbankPaymentId,
-          confirmedAt: new Date(),
-          updatedAt: new Date(),
-        })
-        .where(eq(walletTopups.id, topup.id));
-    });
+    }
+    await tx.update(walletTopups).set({
+      status: 'succeeded', tbankPaymentId: paymentId,
+      confirmedAt: new Date(), updatedAt: new Date(),
+    }).where(eq(walletTopups.id, topup.id));
   }
 
   /**
    * Идемпотентный возврат уже зачисленного пополнения (REFUNDED в T-Bank):
    * списывает сумму + бонус (не ниже нуля, если часть уже потрачена) и закрывает заявку.
    */
-  private async reverseConfirmedTopup(topupId: string, paymentId: string): Promise<void> {
-    await this.db.transaction(async (tx: any) => {
-      const [topup] = await tx.select().from(walletTopups).where(eq(walletTopups.id, topupId)).for('update');
-      if (!topup || topup.status !== 'succeeded') return;
-
-      const [account] = await tx.select().from(walletAccounts).where(eq(walletAccounts.userId, topup.userId)).for('update');
+  private async reverseLockedTopup(tx: any, topup: WalletTopup, account: { balanceKopecks: number }): Promise<void> {
+    if (topup.status === 'refunded') return;
+    // A refund can arrive before confirmation. Close it without crediting or touching other funds.
+    if (topup.status === 'succeeded' || topup.confirmedAt) {
       const total = topup.amountKopecks + topup.bonusKopecks;
-      const current = account?.balanceKopecks ?? 0;
-      const reversal = Math.min(current, total);
-      const balanceAfter = current - reversal;
-
-      if (account) {
-        await tx
-          .update(walletAccounts)
-          .set({ balanceKopecks: balanceAfter, updatedAt: new Date() })
-          .where(eq(walletAccounts.userId, topup.userId));
-      }
+      const reversal = Math.min(account.balanceKopecks, total);
+      const balanceAfter = account.balanceKopecks - reversal;
+      await tx.update(walletAccounts).set({ balanceKopecks: balanceAfter, updatedAt: new Date() })
+        .where(eq(walletAccounts.userId, topup.userId));
       await tx.insert(walletTransactions).values({
         userId: topup.userId,
         type: 'adjustment',
@@ -415,11 +499,8 @@ export class WalletService {
           (topup.bonusKopecks > 0 ? ` и бонуса ${formatRubles(topup.bonusKopecks)} ₽` : '') +
           (reversal < total ? ` (списано ${formatRubles(reversal)} ₽ — часть уже использована)` : ''),
       });
-      await tx
-        .update(walletTopups)
-        .set({ status: 'refunded', tbankPaymentId: paymentId || topup.tbankPaymentId, updatedAt: new Date() })
-        .where(eq(walletTopups.id, topup.id));
       this.logger.warn(`Reversed succeeded topup ${topup.orderId}: -${reversal} kopecks (expected ${total})`);
-    });
+    }
+    await tx.update(walletTopups).set({ status: 'refunded', updatedAt: new Date() }).where(eq(walletTopups.id, topup.id));
   }
 }

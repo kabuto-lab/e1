@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { api, type ModelWallet, type WalletTransactionItem } from '@/lib/api-client';
 import { formatDateTimeRu, formatMoneyRu } from '@/lib/format-date';
+import { walletPaymentStatus } from '@/lib/wallet-payment-status';
 
 function formatRubles(kopecks: number): string {
   return formatMoneyRu(kopecks / 100);
@@ -47,6 +48,7 @@ export default function ModelWalletPage() {
   const [simulatingId, setSimulatingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [noticeKind, setNoticeKind] = useState<'info' | 'success'>('info');
 
   const load = useCallback(async () => {
     try {
@@ -65,36 +67,50 @@ export default function ModelWalletPage() {
     const params = new URLSearchParams(window.location.search);
     const payment = params.get('payment');
     if (payment === 'success') {
-      setNotice('Оплата прошла. Баланс обновится автоматически после подтверждения банка (обычно до минуты).');
-      const startedBalance = wallet?.balanceKopecks;
+      setNotice('Проверяем оплату. Баланс обновится после подтверждения банка.');
+      const topupId = params.get('topup');
       let stopped = false;
+      let resolved = false;
       const timer = window.setInterval(async () => {
         try {
           const data = await api.getMyWallet();
           if (stopped) return;
           setWallet(data);
-          if (startedBalance === undefined || data.balanceKopecks !== startedBalance) {
+          const status = walletPaymentStatus(topupId, data.recentTopups);
+          if (status !== 'waiting') {
+            resolved = true;
             window.clearInterval(timer);
-            setNotice('Баланс пополнен — зачисление подтверждено банком.');
+            setNoticeKind(status === 'confirmed' ? 'success' : 'info');
+            setNotice(status === 'confirmed'
+              ? 'Баланс пополнен. Зачисление подтверждено банком.'
+              : status === 'refund_review'
+                ? 'Возврат проверяется. Поддержка поможет уточнить статус.'
+                : status === 'refunded'
+                  ? 'Пополнение возвращено.'
+                  : 'Оплата не подтверждена. Проверьте историю пополнений.');
           }
         } catch { /* повторим на следующем тике */ }
       }, 4000);
-      const stopTimer = window.setTimeout(() => window.clearInterval(timer), 60_000);
+      const stopTimer = window.setTimeout(() => {
+        window.clearInterval(timer);
+        if (!stopped && !resolved) setNotice('Банк ещё не подтвердил зачисление. Обновите страницу позже или напишите в поддержку.');
+      }, 60_000);
       return () => {
         stopped = true;
         window.clearInterval(timer);
         window.clearTimeout(stopTimer);
       };
     } else if (payment === 'fail') {
-      setNotice('Оплата не завершена — деньги не списаны. Можно попробовать ещё раз.');
+      setNotice('Оплата не подтверждена. Проверьте историю пополнений перед повторной оплатой.');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [load]);
 
   const handleTopup = async () => {
-    if (!selected || paying) return;
+    if (!selected || paying || wallet?.refundReviewPending) return;
     setError(null);
     setNotice(null);
+    setNoticeKind('info');
     setPaying(true);
     try {
       const result = await api.createWalletTopup(selected);
@@ -119,6 +135,7 @@ export default function ModelWalletPage() {
     try {
       const updated = await api.simulateWalletTopup(topupId);
       setWallet(updated);
+      setNoticeKind('success');
       setNotice('Оплата эмулирована: сумма и бонус зачислены на баланс.');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Не удалось эмулировать оплату');
@@ -163,9 +180,21 @@ export default function ModelWalletPage() {
       ) : null}
 
       {notice ? (
-        <div className="flex items-start gap-2 rounded-xl border mc-ok-badge px-4 py-3">
-          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 mc-ok" />
-          <p className="flex-1 font-body text-sm mc-ok">{notice}</p>
+        <div role="status" className={`flex items-start gap-2 rounded-xl border px-4 py-3 ${noticeKind === 'success' ? 'mc-ok-badge' : 'mc-border'}`}>
+          {noticeKind === 'success'
+            ? <CheckCircle2 aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 mc-ok" />
+            : <Clock3 aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 mc-gold" />}
+          <p className={`flex-1 font-body text-sm ${noticeKind === 'success' ? 'mc-ok' : 'mc-text'}`}>{notice}</p>
+        </div>
+      ) : null}
+
+      {wallet?.refundReviewPending ? (
+        <div role="status" className="flex items-start gap-2 rounded-xl border border-amber-300/20 bg-amber-300/5 px-4 py-3">
+          <AlertCircle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 mc-warn" />
+          <p className="font-body text-sm mc-text">
+            Проверяем частичный возврат. Пополнение и списания с баланса временно приостановлены.{' '}
+            <Link href="/model/messages" className="mc-gold underline underline-offset-4">Написать в поддержку</Link>
+          </p>
         </div>
       ) : null}
 
@@ -237,7 +266,7 @@ export default function ModelWalletPage() {
         <button
           type="button"
           onClick={() => void handleTopup()}
-          disabled={!selected || paying}
+          disabled={!selected || paying || wallet?.refundReviewPending}
           className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#d4af37] to-[#b8941f] px-4 py-3 font-body text-sm font-semibold text-black transition-all hover:shadow-lg disabled:opacity-50 sm:w-auto sm:px-8"
         >
           {paying ? <Loader2 className="h-4 w-4 animate-spin" /> : null}

@@ -1560,7 +1560,7 @@ export interface WalletTopupItem {
   orderId: string;
   amountKopecks: number;
   bonusKopecks: number;
-  status: 'pending' | 'succeeded' | 'failed';
+  status: 'pending' | 'succeeded' | 'failed' | 'refunded' | 'refund_pending';
   paymentUrl: string | null;
   createdAt: string;
 }
@@ -1570,6 +1570,7 @@ export interface ModelWallet {
   hourBalance: number;
   bonusGrid: WalletTopupPreset[];
   simulationEnabled: boolean;
+  refundReviewPending: boolean;
   recentTopups: WalletTopupItem[];
   transactions: WalletTransactionItem[];
 }
