@@ -59,3 +59,153 @@ jobs:
         run: node scripts/verify-worktree.mjs
         env:
           SECURITY_TEST_DATABASE_URL: postgresql://ci:ci-only-not-a-secret@127.0.0.1:5432/security_auth_test
+
+  browser-e2e:
+    name: Browser E2E (QA runner)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    needs: project-checks
+
+    # Полностью одноразовый контур: своя БД mymuse_e2e, Redis и MinIO в Docker.
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: mymuse_e2e
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci-only-not-a-secret
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d mymuse_e2e"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+
+    env:
+      DATABASE_URL: postgresql://ci:ci-only-not-a-secret@127.0.0.1:5432/mymuse_e2e
+      PORT: '3100'
+      API_URL: http://127.0.0.1:3100
+      INTERNAL_API_URL: http://127.0.0.1:3100
+      API_PROXY_UPSTREAM: http://127.0.0.1:3100
+      NEXT_PUBLIC_API_URL: ''
+      FRONTEND_URL: http://127.0.0.1:3001
+      NEXT_PUBLIC_SITE_URL: http://127.0.0.1:3001
+      ALLOWED_ORIGINS: http://localhost:3001,http://127.0.0.1:3001
+      REDIS_URL: redis://127.0.0.1:6379
+      MINIO_ENDPOINT: 127.0.0.1:19004
+      MINIO_PRESIGN_ENDPOINT: 127.0.0.1:19004
+      MINIO_ACCESS_KEY: ci_minio_admin
+      MINIO_SECRET_KEY: ci_minio_password_12345
+      MINIO_BUCKET: escort-media
+      MINIO_PUBLIC_URL: http://127.0.0.1:19004
+      NEXT_PUBLIC_MINIO_PUBLIC_URL: http://127.0.0.1:19004
+      WALLET_SIMULATION_ENABLED: 'true'
+      NEXT_PUBLIC_QA_RUNNER_ENABLED: 'true'
+      RATE_LIMIT_DISABLED: 'true'
+      E2E_WEB_URL: http://127.0.0.1:3001
+      E2E_API_URL: http://127.0.0.1:3100
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Use the repository npm version
+        run: npm install --global npm@10.9.0
+
+      - name: Install locked dependencies
+        run: npm ci --include=dev
+
+      - name: Start RustFS (S3) and create media bucket
+        run: |
+          docker run -d --name rustfs -p 19004:9000 \
+            -e RUSTFS_ACCESS_KEY="$MINIO_ACCESS_KEY" \
+            -e RUSTFS_SECRET_KEY="$MINIO_SECRET_KEY" \
+            -e RUSTFS_CONSOLE_ENABLE=false \
+            -e RUSTFS_VOLUMES=/data \
+            rustfs/rustfs:latest rustfs
+          ready=0
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:19004/health/live >/dev/null; then ready=1; break; fi
+            sleep 1
+          done
+          if [ "$ready" -ne 1 ]; then docker logs rustfs; exit 1; fi
+          node scripts/init-e2e-storage.mjs
+
+      - name: Build database, API and web (QA runner enabled)
+        run: |
+          npm run build --workspace=@escort/db
+          npm run build --workspace=@escort/api
+          npm run build --workspace=@escort/web
+        env:
+          NODE_ENV: production
+
+      - name: Bootstrap disposable database
+        run: |
+          npm run db:migrate
+          npm run seed:admin --workspace=@escort/api
+          npm run seed:models --workspace=@escort/api
+
+      - name: Install Playwright Core (uses preinstalled Chrome)
+        run: npm install --global playwright-core
+
+      - name: Start API and Web
+        env:
+          # development нужен только для WALLET_SIMULATION_ENABLED=true в изолированном CI-контуре
+          NODE_ENV: development
+        run: |
+          export JWT_SECRET=$(openssl rand -hex 32)
+          export JWT_REFRESH_SECRET=$(openssl rand -hex 32)
+          export ENCRYPTION_KEY=$(openssl rand -hex 32)
+          API_MAIN=apps/api/dist/api/src/main.js
+          [ -f "$API_MAIN" ] || API_MAIN=apps/api/dist/main.js
+          nohup node "$API_MAIN" > /tmp/e2e-api.log 2>&1 &
+          API_PID=$!
+          nohup npm run start --workspace=@escort/web > /tmp/e2e-web.log 2>&1 &
+          WEB_PID=$!
+          for i in $(seq 1 60); do
+            if curl -sf http://127.0.0.1:3100/health >/dev/null && curl -sf http://127.0.0.1:3001/ >/dev/null; then
+              echo "API and Web are ready"
+              exit 0
+            fi
+            if ! kill -0 "$API_PID" 2>/dev/null || ! kill -0 "$WEB_PID" 2>/dev/null; then
+              echo "A server process exited early"
+              break
+            fi
+            sleep 2
+          done
+          echo "=== API log ==="; tail -100 /tmp/e2e-api.log
+          echo "=== Web log ==="; tail -100 /tmp/e2e-web.log
+          exit 1
+
+      - name: Run API E2E (monetization & cleanup)
+        run: node scripts/e2e-monetization.mjs
+
+      - name: Run browser E2E (QA runner)
+        run: node scripts/e2e-browser.mjs
+
+      - name: Upload QA report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-browser-report
+          path: .dsh-artifacts/
+          if-no-files-found: ignore

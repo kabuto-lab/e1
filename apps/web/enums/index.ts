@@ -10,7 +10,8 @@ enum ContactMethod {
     Phone = 'phone',
     Telegram = 'telegram',
     Email = 'email',
-    WhatsApp = 'whatsapp'
+    WhatsApp = 'whatsapp',
+    Max = 'max'
 }
 
 export { Role, ContactMethod };

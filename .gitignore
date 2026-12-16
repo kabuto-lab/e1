@@ -109,3 +109,6 @@ MyMuse-handoff-*/
 # Skills
 .agents/*
 skills-lock.json
+
+# QA-отчёты и скриншоты E2E-прогонов
+.dsh-artifacts/

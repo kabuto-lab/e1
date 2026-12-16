@@ -33,7 +33,8 @@ const MODELS_DATA = [
     about: 'Привет! Я люблю искусство, путешествия и новые впечатления.',
     psychotypeTags: ['romantic', 'adaptable'],
     languages: ['ru', 'en'],
-    physicalAttributes: { age: 22, height: 168, weight: 52, bodyType: 'fit', city: 'Москва', country: 'Россия' },
+    physicalAttributes: { age: 22, height: 168, weight: 52, bodyType: 'fit', city: 'Москва', country: 'Россия', district: 'Арбат', metro: 'Смоленская' },
+    rateHourly: 10000,
   },
   {
     displayName: 'Виктория',
@@ -44,7 +45,8 @@ const MODELS_DATA = [
     about: 'Изысканная и элегантная. Ценю красоту в деталях.',
     psychotypeTags: ['sophisticated', 'gentle'],
     languages: ['ru', 'en'],
-    physicalAttributes: { age: 25, height: 172, weight: 55, bodyType: 'curvy', city: 'Санкт-Петербург', country: 'Россия' },
+    physicalAttributes: { age: 25, height: 172, weight: 55, bodyType: 'curvy', city: 'Санкт-Петербург', country: 'Россия', district: 'Центральный', metro: 'Невский проспект' },
+    rateHourly: 15000,
   },
   {
     displayName: 'Алина',
@@ -55,7 +57,8 @@ const MODELS_DATA = [
     about: 'Энергичная и жизнерадостная. Увлекаюсь фитнесом и йогой.',
     psychotypeTags: ['active', 'cheerful'],
     languages: ['ru', 'en'],
-    physicalAttributes: { age: 23, height: 165, weight: 50, bodyType: 'slim', city: 'Москва', country: 'Россия' },
+    physicalAttributes: { age: 23, height: 165, weight: 50, bodyType: 'slim', city: 'Москва', country: 'Россия', district: 'Тверской', metro: 'Тверская' },
+    rateHourly: 8000,
   },
   {
     displayName: 'София',
@@ -220,13 +223,13 @@ async function seed() {
       const psychotypeArray = '{' + (modelData.psychotypeTags || []).join(',') + '}';
       const languagesArray = '{' + (modelData.languages || []).join(',') + '}';
 
-      await sql`
+      const [profile] = await sql`
         INSERT INTO model_profiles (
           user_id,
           display_name, slug, elite_status, verification_status,
           psychotype_tags, languages, physical_attributes,
           biography, availability_status, rating_reliability,
-          is_published, created_at, updated_at
+          rate_hourly, is_published, created_at, updated_at
         ) VALUES (
           ${userId},
           ${modelData.displayName},
@@ -239,12 +242,35 @@ async function seed() {
           ${modelData.about},
           ${'online'},
           ${modelData.rating.toString()},
+          ${modelData.rateHourly ?? 5000},
           true,
           NOW(),
           NOW()
         )
         RETURNING id, display_name, slug
       `;
+
+      // E2: без активного оплаченного окна анкета скрыта из каталога — выдаём сидовым
+      // верифицированным моделям сутки показа, чтобы свежий db:bootstrap не давал пустой каталог.
+      if (modelData.verificationStatus === 'verified') {
+        await sql`
+          INSERT INTO model_placement_slots (
+            model_profile_id, user_id, kind, starts_at, ends_at, price_kopecks, created_at
+          )
+          SELECT
+            ${profile.id},
+            ${userId},
+            'day',
+            date_trunc('day', NOW() AT TIME ZONE 'Europe/Moscow') AT TIME ZONE 'Europe/Moscow',
+            (date_trunc('day', NOW() AT TIME ZONE 'Europe/Moscow') + INTERVAL '1 day') AT TIME ZONE 'Europe/Moscow',
+            30000,
+            NOW()
+          WHERE NOT EXISTS (
+            SELECT 1 FROM model_placement_slots
+            WHERE model_profile_id = ${profile.id} AND ends_at > NOW()
+          )
+        `;
+      }
 
       logger.log(`✅ Created: ${modelData.displayName} (${modelData.slug})`);
       created++;

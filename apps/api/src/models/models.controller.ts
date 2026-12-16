@@ -2,7 +2,9 @@
  * Models Controller - endpoints для каталога моделей
  */
 
-import { Controller, Get, Post, Put, Delete, Body, Param, Query, Res, UseGuards, Request, BadRequestException, NotFoundException, ForbiddenException } from '@nestjs/common';
+import { Controller, Get, Post, Put, Delete, Body, Param, Query, Res, UseGuards, Request, BadRequestException, NotFoundException, ForbiddenException, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
 import { IsString, IsOptional, IsNumber, IsEnum, IsArray, IsBoolean, IsUUID, MinLength, MaxLength, Min, ValidateNested, ArrayMaxSize } from 'class-validator';
@@ -14,11 +16,16 @@ import { RolesGuard, Roles, Role } from '../auth/guards/roles.guard';
 import { BotSecretGuard } from '../auth/guards/bot-secret.guard';
 import { TelegramRelayService } from '../telegram-relay/telegram-relay.service';
 import { EmployeesService } from '../employees/employees.service';
-import type { ModelProfile, ModelProgram } from '@escort/db';
+import { BoostsService } from '../boosts/boosts.service';
+import { toPublicMediaFile, toPublicModelProfile, type PublicModelProfile } from './public-model.serializer';
+import { signViewToken, verifyViewToken } from './view-token';
+import type { BoostTier, ModelProfile, ModelProgram } from '@escort/db';
 
 type CatalogMedia = { id: string; url: string; fileType: 'photo' | 'video' };
-type CatalogModelProfile = ModelProfile & { media: CatalogMedia[] };
-type ModelProfileWithPrograms = ModelProfile & { programs: ModelProgram[] };
+type CatalogModelProfile = PublicModelProfile & { media: CatalogMedia[]; activeBoostTier?: BoostTier | null };
+type ModelProfileWithPrograms = PublicModelProfile & { programs: ModelProgram[] };
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 class ContactRequestDto {
   @IsString() telegramId: string;
@@ -31,13 +38,15 @@ class PhysicalAttributesDto {
   @IsOptional() @IsNumber() weight?: number;
   @IsOptional() @IsNumber() bustSize?: number;
   @IsOptional() @IsEnum(['natural', 'silicone']) bustType?: string;
-  @IsOptional() @IsEnum(['slim', 'curvy', 'bbw', 'pear', 'fit']) bodyType?: string;
+  @IsOptional() @IsEnum(['slim', 'normal', 'curvy', 'bbw', 'pear', 'fit']) bodyType?: string;
   @IsOptional() @IsEnum(['gentle', 'active', 'adaptable']) temperament?: string;
   @IsOptional() @IsEnum(['active', 'passive', 'universal']) sexuality?: string;
   @IsOptional() @IsString() hairColor?: string;
   @IsOptional() @IsString() eyeColor?: string;
   @IsOptional() @IsString() city?: string;
   @IsOptional() @IsString() country?: string;
+  @IsOptional() @IsString() @MaxLength(100) district?: string;
+  @IsOptional() @IsString() @MaxLength(100) metro?: string;
 }
 
 class CreateModelProfileDto {
@@ -97,11 +106,12 @@ class UpdateModelProfileDto {
   @IsOptional() @IsBoolean() isPublished?: boolean;
   /** Пустая строка — сбросить главное фото в профиле */
   @IsOptional() @IsString() mainPhotoUrl?: string;
-  /** Контакт менеджера (показывается клиенту после оплаты эскроу) */
-  @IsOptional() @IsString() contactTelegram?: string;
-  @IsOptional() @IsString() contactPhone?: string;
-  @IsOptional() @IsString() contactWhatsapp?: string;
-  @IsOptional() @IsString() contactEmail?: string;
+  /** Публичные контакты модели (телефон открывается по клику, мессенджеры — плитками) */
+  @IsOptional() @IsString() @MaxLength(120) contactTelegram?: string;
+  @IsOptional() @IsString() @MaxLength(40) contactPhone?: string;
+  @IsOptional() @IsString() @MaxLength(40) contactWhatsapp?: string;
+  @IsOptional() @IsString() @MaxLength(120) contactMax?: string;
+  @IsOptional() @IsString() @MaxLength(255) contactEmail?: string;
   /** Доля менеджера (0..1) от 95%-пула; только ADMIN может её менять (см. update() ниже). */
   @IsOptional() @IsString() managerCommissionRate?: string;
   /** Комиссия площадки (0..1) для этой модели; только ADMIN/MODERATOR может её менять (см. update() ниже). */
@@ -121,29 +131,63 @@ export class ModelsController {
     private readonly mediaService: MediaService,
     private readonly telegramRelayService: TelegramRelayService,
     private readonly employeesService: EmployeesService,
+    private readonly boostsService: BoostsService,
+    @Optional() private readonly configService?: ConfigService,
   ) {}
 
-  /** Батч-приложение публичных фото/видео к списку профилей (для каталога). */
-  private async withMedia(profiles: ModelProfile[]): Promise<CatalogModelProfile[]> {
-    const mediaByModel = await this.mediaService.getPublicMediaForModels(profiles.map((p) => p.id));
+  /** Батч-приложение публичных фото/видео и активных бустов к списку профилей (для каталога). */
+  private async withMedia(profiles: ModelProfile[], withBoosts = false): Promise<CatalogModelProfile[]> {
+    const ids = profiles.map((p) => p.id);
+    const [mediaByModel, boostTiers] = await Promise.all([
+      this.mediaService.getPublicMediaForModels(ids),
+      withBoosts ? this.boostsService.getActiveTiers(ids) : Promise.resolve({} as Record<string, BoostTier>),
+    ]);
+    const isActive = (p: ModelProfile) => !('isPlacementActive' in p) || Boolean((p as ModelProfile & { isPlacementActive?: boolean }).isPlacementActive);
+    const secret = this.getViewTokenSecret();
     return profiles.map((p) => ({
-      ...p,
-      media: (mediaByModel[p.id] ?? []).map((f) => ({
-        id: f.id,
-        url: f.cdnUrl ?? '',
-        fileType: f.fileType as 'photo' | 'video',
-      })),
+      ...toPublicModelProfile(p),
+      ...('isPlacementActive' in p ? { isPlacementActive: Boolean(p.isPlacementActive) } : {}),
+      ...(isActive(p) ? { viewToken: signViewToken(p.id, secret) } : {}),
+      media: (mediaByModel[p.id] ?? []).map(toPublicMediaFile),
+      ...(withBoosts ? { activeBoostTier: boostTiers[p.id] ?? null } : {}),
     }));
   }
 
   private async withPrograms(profile: ModelProfile): Promise<ModelProfileWithPrograms> {
-    return { ...profile, programs: await this.modelsService.getProgramsForModel(profile.id) };
+    return { ...toPublicModelProfile(profile), programs: await this.modelsService.getProgramsForModel(profile.id) };
   }
 
   @Get('program-catalog')
   @ApiOperation({ summary: 'Общий справочник программ и дополнительных услуг моделей' })
   async getProgramCatalog(): Promise<ModelProgram[]> {
     return this.modelsService.getProgramCatalog();
+  }
+
+  @Get('promoted')
+  @ApiOperation({ summary: 'Все продвигаемые анкеты для блока на главной (FIFO по времени оплаты буста)' })
+  @ApiQuery({ name: 'city', required: false, type: String })
+  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'До 24 анкет, по умолчанию 24' })
+  async getPromoted(
+    @Query('city') city: string | undefined,
+    @Query('limit') limit: string | undefined,
+  ): Promise<CatalogModelProfile[]> {
+    const profiles = await this.modelsService.findPromotedPublic(
+      city?.trim() || undefined,
+      Math.min(24, Math.max(1, parseInt(limit ?? '', 10) || 24)),
+    );
+    return this.withMedia(profiles, true);
+  }
+
+  @Get('public/batch')
+  @ApiOperation({ summary: 'Пакетная выдача публичных анкет по slug (для гостевого избранного)' })
+  @ApiQuery({ name: 'slugs', required: true, type: String, description: 'До 50 slug через запятую' })
+  async getPublicBatch(@Query('slugs') slugsParam: string): Promise<CatalogModelProfile[]> {
+    const slugs = Array.from(new Set(
+      String(slugsParam ?? '').split(',').map((s) => s.trim()).filter(Boolean),
+    )).slice(0, 50);
+    if (slugs.length === 0) return [];
+    const profiles = await this.modelsService.findBySlugsPublic(slugs);
+    return this.withMedia(profiles);
   }
 
   @Get()
@@ -156,26 +200,75 @@ export class ModelsController {
   @ApiQuery({ name: 'country', required: false, type: String, description: 'Точное совпадение с physicalAttributes.country' })
   @ApiQuery({ name: 'ageMin', required: false, type: Number })
   @ApiQuery({ name: 'ageMax', required: false, type: Number })
+  @ApiQuery({ name: 'heightMin', required: false, type: Number })
+  @ApiQuery({ name: 'heightMax', required: false, type: Number })
+  @ApiQuery({ name: 'weightMin', required: false, type: Number })
+  @ApiQuery({ name: 'weightMax', required: false, type: Number })
+  @ApiQuery({ name: 'bustMin', required: false, type: Number })
+  @ApiQuery({ name: 'bustMax', required: false, type: Number })
+  @ApiQuery({ name: 'priceMin', required: false, type: Number })
+  @ApiQuery({ name: 'priceMax', required: false, type: Number })
+  @ApiQuery({ name: 'districtOrMetro', required: false, type: String, description: 'Подстрока в районе или метро' })
+  @ApiQuery({ name: 'premiumOnly', required: false, type: Boolean, description: 'Только Премиум (ставка от 15 000 ₽/час)' })
+  @ApiQuery({ name: 'hasVideoOnly', required: false, type: Boolean, description: 'Только анкеты с одобренным видео' })
+  @ApiQuery({ name: 'programIds', required: false, type: String, description: 'UUID программ через запятую или повторяющийся параметр' })
+  @ApiQuery({ name: 'createdAfter', required: false, type: String, description: 'ISO-дата: только анкеты, созданные после неё («Свежачок»)' })
+  @ApiQuery({ name: 'excludeIds', required: false, type: String, description: 'UUID анкет через запятую — исключить из выдачи (дедупликация с «Топ анкеты»)' })
   @ApiQuery({ name: 'limit', required: false, type: Number })
   @ApiQuery({ name: 'offset', required: false, type: Number })
-  @ApiQuery({ name: 'orderBy', required: false, enum: ['rating', 'createdAt', 'displayName'] })
+  @ApiQuery({ name: 'orderBy', required: false, enum: ['rating', 'createdAt', 'displayName', 'price'] })
   @ApiQuery({ name: 'order', required: false, enum: ['asc', 'desc'] })
   async getCatalog(
     @Query() query: any,
     @Res({ passthrough: true }) res: Response,
   ): Promise<CatalogModelProfile[]> {
+    const nonNeg = (v: unknown): number | undefined => {
+      if (v === undefined || v === null || v === '') return undefined;
+      const n = Number(v);
+      return Number.isFinite(n) && n >= 0 ? n : undefined;
+    };
+    const rawProgramIds: string[] = Array.isArray(query.programIds)
+      ? query.programIds.flatMap((v: unknown) => String(v).split(','))
+      : typeof query.programIds === 'string'
+        ? query.programIds.split(',')
+        : [];
+    const programIds = [...new Set(rawProgramIds.map((s) => s.trim()).filter((s) => UUID_RE.test(s)))].slice(0, 20);
+    const rawExcludeIds: string[] = Array.isArray(query.excludeIds)
+      ? query.excludeIds.flatMap((v: unknown) => String(v).split(','))
+      : typeof query.excludeIds === 'string'
+        ? query.excludeIds.split(',')
+        : [];
+    const excludeIds = [...new Set(rawExcludeIds.map((s) => s.trim()).filter((s) => UUID_RE.test(s)))].slice(0, 30);
+    const createdAfterTs = typeof query.createdAfter === 'string' && query.createdAfter.length <= 40
+      ? Date.parse(query.createdAfter)
+      : NaN;
+
     const filters = {
-      search: query.search ? String(query.search) : undefined,
+      search: query.search ? String(query.search).slice(0, 80) : undefined,
       availabilityStatus: query.availabilityStatus,
       verificationStatus: query.verificationStatus,
       eliteStatus: query.eliteStatus === 'true',
       city: query.city || undefined,
       country: query.country || undefined,
-      ageMin: query.ageMin ? parseInt(query.ageMin) : undefined,
-      ageMax: query.ageMax ? parseInt(query.ageMax) : undefined,
-      limit: query.limit ? parseInt(query.limit) : 50,
-      offset: query.offset ? parseInt(query.offset) : 0,
-      orderBy: query.orderBy as 'rating' | 'createdAt' | 'displayName',
+      ageMin: nonNeg(query.ageMin),
+      ageMax: nonNeg(query.ageMax),
+      heightMin: nonNeg(query.heightMin),
+      heightMax: nonNeg(query.heightMax),
+      weightMin: nonNeg(query.weightMin),
+      weightMax: nonNeg(query.weightMax),
+      bustMin: nonNeg(query.bustMin),
+      bustMax: nonNeg(query.bustMax),
+      priceMin: nonNeg(query.priceMin),
+      priceMax: nonNeg(query.priceMax),
+      districtOrMetro: query.districtOrMetro ? String(query.districtOrMetro).slice(0, 80) : undefined,
+      premiumOnly: query.premiumOnly === 'true',
+      hasVideoOnly: query.hasVideoOnly === 'true',
+      programIds: programIds.length > 0 ? programIds : undefined,
+      createdAfter: Number.isFinite(createdAfterTs) ? new Date(createdAfterTs).toISOString() : undefined,
+      excludeIds: excludeIds.length > 0 ? excludeIds : undefined,
+      limit: Math.min(100, Math.max(1, parseInt(query.limit) || 50)),
+      offset: Math.max(0, parseInt(query.offset) || 0),
+      orderBy: query.orderBy as 'rating' | 'createdAt' | 'displayName' | 'price',
       order: query.order as 'asc' | 'desc',
     };
 
@@ -184,7 +277,7 @@ export class ModelsController {
       this.modelsService.countCatalog(filters),
     ]);
     res.setHeader('X-Total-Count', String(total));
-    return this.withMedia(profiles);
+    return this.withMedia(profiles, true);
   }
 
   @Get('my')
@@ -248,35 +341,23 @@ export class ModelsController {
     return this.modelsService.getStats();
   }
 
-  /** Строго до @Get(':slug') — иначе Nest может неверно сопоставить сегмент `id`. */
+  /** Строго до @Get(':slug') — иначе Nest может неверно сопоставить сегмент `id`. Только владелец или staff (включает черновики). */
   @Get('id/:id')
-  @ApiOperation({ summary: 'Профиль модели по ID' })
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Профиль модели по ID (владелец или staff)' })
   @ApiResponse({ status: 404, description: 'Профиль не найден' })
-  async getById(@Param('id') id: string): Promise<ModelProfileWithPrograms> {
+  async getById(@Param('id') id: string, @Request() req: RequestWithUser) {
     const profile = await this.modelsService.findById(id);
     if (!profile) {
       throw new NotFoundException('Model profile not found');
     }
-    return this.withPrograms(profile);
-  }
-
-  /** Строго до @Get(':slug') */
-  @Get(':slug/contacts')
-  @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
-  @ApiOperation({
-    summary: 'Контакты менеджера по модели — только если есть funded/confirmed бронирование',
-  })
-  async getContacts(
-    @Param('slug') slug: string,
-    @Request() req: RequestWithUser,
-  ): Promise<{ contactTelegram: string | null; contactPhone: string | null; contactWhatsapp: string | null }> {
-    const userId = req.user!.userId;
-    const result = await this.modelsService.getContactsForUser(slug, userId);
-    if (!result) {
-      throw new ForbiddenException('Contacts are available only after escrow is funded');
+    const role = req.user!.role;
+    const isStaff = role === Role.ADMIN || role === Role.MODERATOR || (role === Role.MANAGER && profile.managerId === req.user!.userId);
+    if (!isStaff && profile.userId !== req.user!.userId) {
+      throw new ForbiddenException('Not your profile');
     }
-    return result;
+    return { ...profile, programs: await this.modelsService.getProgramsForModel(profile.id) };
   }
 
   /** Строго до @Get(':slug') */
@@ -311,16 +392,63 @@ export class ModelsController {
     return this.modelsService.sendContactRequestNotification(id, body.telegramId, body.telegramUsername);
   }
 
+  /** Строго до @Get(':slug') — телефон подгружается отдельно по клику «Показать телефон». */
+  @Get(':slug/phone')
+  @Throttle({ default: { limit: 20, ttl: 60000 } })
+  @ApiOperation({ summary: 'Публичный телефон модели (по клику на сайте, без привязки к брони)' })
+  @ApiResponse({ status: 200, description: 'Телефон модели или null, если не указан' })
+  @ApiResponse({ status: 404, description: 'Профиль не найден' })
+  async getPublicPhone(@Param('slug') slug: string): Promise<{ phone: string | null }> {
+    const profile = await this.modelsService.findBySlugPublic(slug);
+    if (!profile || !profile.isPlacementActive) {
+      throw new NotFoundException('Model profile not found');
+    }
+    return { phone: profile.contactPhone?.trim() || null };
+  }
+
+  private getViewTokenSecret(): string {
+    const secret = this.configService?.get<string>('JWT_SECRET') ?? process.env.JWT_SECRET;
+    if (!secret) throw new Error('JWT_SECRET is not configured');
+    return secret;
+  }
+
   @Get(':slug')
-  @ApiOperation({ summary: 'Профиль модели по slug (только опубликованные и верифицированные)' })
+  @ApiOperation({ summary: 'Профиль модели по slug (без активного показа — контакты по токену ?t= с TTL 1 час)' })
+  @ApiQuery({ name: 't', required: false, type: String, description: 'Подписанный токен просмотра из ссылки /models/<slug>?t=...' })
   @ApiResponse({ status: 200, description: 'Профиль найден' })
   @ApiResponse({ status: 404, description: 'Профиль не найден' })
-  async getBySlug(@Param('slug') slug: string): Promise<ModelProfileWithPrograms> {
+  async getBySlug(@Param('slug') slug: string, @Query('t') token?: string) {
     const profile = await this.modelsService.findBySlugPublic(slug);
     if (!profile) {
       throw new NotFoundException('Model profile not found');
     }
-    return this.withPrograms(profile);
+    const secret = this.getViewTokenSecret();
+
+    if (profile.isPlacementActive) {
+      // Анкета в каталоге: выдаём подписанный токен на 1 час для шаринга ссылки с контактами.
+      return {
+        ...(await this.withPrograms(profile)),
+        isPlacementActive: true,
+        hasViewGrant: true,
+        viewToken: signViewToken(profile.id, secret),
+      };
+    }
+
+    if (verifyViewToken(token, profile.id, secret)) {
+      // Показ завершён, но ссылка с валидным токеном была выдана меньше часа назад во время показа.
+      return { ...(await this.withPrograms(profile)), isPlacementActive: false, hasViewGrant: true };
+    }
+
+    // Прямая ссылка без активного показа и валидного токена: визитка без мессенджеров, программ и галереи.
+    return {
+      ...toPublicModelProfile(profile),
+      contactTelegram: null,
+      contactWhatsapp: null,
+      contactMax: null,
+      programs: [],
+      isPlacementActive: false,
+      hasViewGrant: false,
+    };
   }
 
   @Post()
@@ -418,7 +546,11 @@ export class ModelsController {
       throw new ForbiddenException('Not your model');
     }
 
-    return this.modelsService.setMainPhoto(modelId, body.photoUrl);
+    const photoUrl = body?.photoUrl ?? (body as unknown as { mainPhotoUrl?: string })?.mainPhotoUrl;
+    if (!photoUrl || typeof photoUrl !== 'string') {
+      throw new BadRequestException('Поле photoUrl обязательно');
+    }
+    return this.modelsService.setMainPhoto(modelId, photoUrl);
   }
 
   @Put(':id/availability')

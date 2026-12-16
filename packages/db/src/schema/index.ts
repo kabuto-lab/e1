@@ -8,16 +8,8 @@ export * from './users';
 export * from './client-profiles';
 export * from './model-profiles';
 export * from './model-programs';
-export * from './bookings';
-export * from './escrow';
-export * from './escrow-ton-deposits';
-export * from './escrow-audit-events';
-export * from './tbank-orders';
-export * from './payout-requests';
-export * from './reviews';
 export * from './blacklists';
 export * from './media';
-export * from './audit';
 export * from './sessions';
 export * from './telegram-link-tokens';
 export * from './client-favorites';
@@ -35,6 +27,9 @@ export * from './massage-bookings';
 export * from './massage-access-requests';
 export * from './massage-settings';
 export * from './support-chat';
+export * from './wallet';
+export * from './placement';
+export * from './boosts';
 
 // Export relations
 export * from './relations';

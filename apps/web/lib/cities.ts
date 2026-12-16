@@ -9,11 +9,63 @@ export const CITIES = ['Москва', 'Санкт-Петербург', 'Каз�
 export type City = (typeof CITIES)[number];
 
 /**
- * Кнопки городов в каталоге (`/models`). Временно (2026-11-26): только города, где реально
- * есть анкеты — сейчас лишь Москва. Остальные из `CITIES` вернуть сюда, когда появятся анкеты.
- * Анкета модели по-прежнему использует полный `CITIES`.
+ * Города в фильтре каталога на главной (`/#catalog`).
+ * Казань остаётся в `CITIES` для форм анкеты, но в публичный ряд не выводится.
  */
-export const CATALOG_CITIES = ['Москва'] as const satisfies readonly City[];
+export const CATALOG_CITIES = ['Москва', 'Санкт-Петербург', 'Сочи'] as const satisfies readonly City[];
+
+export type CatalogCity = (typeof CATALOG_CITIES)[number];
+
+export const DEFAULT_CATALOG_CITY: CatalogCity = 'Москва';
+
+/** Ключ localStorage — выбранный город сохраняется между главной, каталогом и анкетой. */
+export const CATALOG_CITY_STORAGE_KEY = 'mymuse_catalog_city';
+
+const CITY_ALIASES: Record<string, CatalogCity> = {
+  'москва': 'Москва',
+  'moscow': 'Москва',
+  'msk': 'Москва',
+  'санкт-петербург': 'Санкт-Петербург',
+  'санкт петербург': 'Санкт-Петербург',
+  'петербург': 'Санкт-Петербург',
+  'питер': 'Санкт-Петербург',
+  'spb': 'Санкт-Петербург',
+  'spb.ru': 'Санкт-Петербург',
+  'piter': 'Санкт-Петербург',
+  'сочи': 'Сочи',
+  'sochi': 'Сочи',
+  'sochi.ru': 'Сочи',
+};
+
+/**
+ * Приводит значение из URL/localStorage к одному из публичных городов каталога.
+ * Неизвестное или пустое значение → '' («Все города»).
+ */
+export function normalizeCatalogCity(raw: string | null | undefined): CatalogCity | '' {
+  if (!raw) return '';
+  const trimmed = raw.trim();
+  if ((CATALOG_CITIES as readonly string[]).includes(trimmed)) return trimmed as CatalogCity;
+  return CITY_ALIASES[trimmed.toLowerCase()] ?? '';
+}
+
+export function readStoredCatalogCity(): CatalogCity | '' {
+  if (typeof window === 'undefined') return '';
+  try {
+    return normalizeCatalogCity(window.localStorage.getItem(CATALOG_CITY_STORAGE_KEY));
+  } catch {
+    return '';
+  }
+}
+
+export function storeCatalogCity(city: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (city) window.localStorage.setItem(CATALOG_CITY_STORAGE_KEY, city);
+    else window.localStorage.removeItem(CATALOG_CITY_STORAGE_KEY);
+  } catch {
+    // localStorage может быть недоступен (приватный режим) — переключение всё равно работает в рамках вкладки.
+  }
+}
 
 /**
  * Опции селекта города в анкете: «Не указан» (город необязателен) + города из `CITIES`.

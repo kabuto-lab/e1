@@ -10,6 +10,7 @@ import { useDashboardTheme } from '@/components/DashboardThemeContext';
 import { dashboardTone } from '@/lib/dashboard-tone';
 import { useAuth } from '@/components/AuthProvider';
 import { api } from '@/lib/api-client';
+import { formatDateRu, formatDateTimeRu } from '@/lib/format-date';
 
 interface ManagerApplication {
   id: string;
@@ -60,7 +61,7 @@ function ManagerApplicationsSection({ L, t }: { L: boolean; t: ReturnType<typeof
   const pending = managers.length;
 
   return (
-    <div className={`mb-6 overflow-hidden rounded-xl border ${L ? 'border-[#dcdcde] bg-white' : 'border-white/[0.06] bg-[#141414]'}`}>
+    <div className={`mb-6 overflow-hidden rounded-xl border ${L ? 'border-[#e7e5e4] bg-white' : 'border-white/[0.06] bg-[#141414]'}`}>
       {/* Header */}
       <div
         role="button"
@@ -68,24 +69,24 @@ function ManagerApplicationsSection({ L, t }: { L: boolean; t: ReturnType<typeof
         onClick={() => setCollapsed(v => !v)}
         onKeyDown={e => e.key === 'Enter' && setCollapsed(v => !v)}
         className={`flex w-full cursor-pointer items-center justify-between px-5 py-4 text-left transition-colors ${
-          L ? 'hover:bg-[#f6f7f7]' : 'hover:bg-white/[0.02]'
+          L ? 'hover:bg-[#f6f2eb]' : 'hover:bg-white/[0.02]'
         }`}
       >
         <div className="flex items-center gap-3">
           <div className={`flex h-8 w-8 items-center justify-center rounded-lg ${
-            L ? 'bg-[#f0f6fc]' : 'bg-[#d4af37]/10'
+            L ? 'bg-[#fdfaf2]' : 'bg-[#d4af37]/10'
           }`}>
-            <UserCheck className={`h-4 w-4 ${L ? 'text-[#2271b1]' : 'text-[#d4af37]'}`} />
+            <UserCheck className={`h-4 w-4 ${L ? 'text-[#94700f]' : 'text-[#d4af37]'}`} />
           </div>
           <div className='flex items-center'>
-            <span className={`font-display text-sm font-bold ${L ? 'text-[#1d2327]' : 'text-white'}`}>
+            <span className={`font-display text-sm font-bold ${L ? 'text-[#1b1712]' : 'text-white'}`}>
               Заявки менеджеров
             </span>
             {!loading && (
               <span className={`ml-2 rounded-full px-2 py-0.5 font-mono text-[10px] ${
                 pending > 0
                   ? L ? 'bg-amber-100 text-amber-700' : 'bg-amber-400/15 text-amber-400'
-                  : L ? 'bg-[#f0f0f1] text-[#50575e]' : 'bg-white/10 text-gray-400'
+                  : L ? 'bg-[#faf8f4] text-[#44403c]' : 'bg-white/10 text-gray-400'
               }`}>
                 {pending}
               </span>
@@ -96,21 +97,21 @@ function ManagerApplicationsSection({ L, t }: { L: boolean; t: ReturnType<typeof
           <button
             type="button"
             onClick={e => { e.stopPropagation(); load(); }}
-            className={`rounded p-1 transition-colors ${L ? 'text-[#646970] hover:text-[#1d2327]' : 'text-gray-500 hover:text-white'}`}
+            className={`rounded p-1 transition-colors ${L ? 'text-[#57534e] hover:text-[#1b1712]' : 'text-[#a8a29e] hover:text-white'}`}
             title="Обновить"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
           </button>
           {collapsed
-            ? <ChevronDown className={`h-4 w-4 ${L ? 'text-[#646970]' : 'text-gray-500'}`} />
-            : <ChevronUp className={`h-4 w-4 ${L ? 'text-[#646970]' : 'text-gray-500'}`} />
+            ? <ChevronDown className={`h-4 w-4 ${L ? 'text-[#57534e]' : 'text-[#a8a29e]'}`} />
+            : <ChevronUp className={`h-4 w-4 ${L ? 'text-[#57534e]' : 'text-[#a8a29e]'}`} />
           }
         </div>
       </div>
 
       {/* Body */}
       {!collapsed && (
-        <div className={`border-t px-5 py-4 ${L ? 'border-[#dcdcde]' : 'border-white/[0.06]'}`}>
+        <div className={`border-t px-5 py-4 ${L ? 'border-[#e7e5e4]' : 'border-white/[0.06]'}`}>
           {loading ? (
             <p className={`text-sm ${t.muted}`}>Загрузка…</p>
           ) : pending === 0 ? (
@@ -121,12 +122,12 @@ function ManagerApplicationsSection({ L, t }: { L: boolean; t: ReturnType<typeof
                 <div
                   key={m.id}
                   className={`flex flex-col gap-3 rounded-xl border p-4 ${
-                    L ? 'border-[#dcdcde] bg-[#fafafa]' : 'border-white/[0.08] bg-black/20'
+                    L ? 'border-[#e7e5e4] bg-[#fafafa]' : 'border-white/[0.08] bg-black/20'
                   }`}
                 >
                   {/* Name + email */}
                   <div>
-                    <p className={`text-sm font-semibold ${L ? 'text-[#1d2327]' : 'text-white'}`}>
+                    <p className={`text-sm font-semibold ${L ? 'text-[#1b1712]' : 'text-white'}`}>
                       {m.profile?.fullName ?? '—'}
                     </p>
                     <p className={`mt-0.5 truncate text-xs ${t.muted}`}>{m.email}</p>
@@ -156,7 +157,7 @@ function ManagerApplicationsSection({ L, t }: { L: boolean; t: ReturnType<typeof
 
                   {/* Date */}
                   <p className={`text-[10px] ${t.muted}`}>
-                    {new Date(m.profile?.profileCreatedAt ?? m.createdAt).toLocaleString('ru-RU', {
+                    {formatDateTimeRu(m.profile?.profileCreatedAt ?? m.createdAt, {
                       day: '2-digit', month: '2-digit', year: '2-digit',
                       hour: '2-digit', minute: '2-digit',
                     })}
@@ -170,7 +171,7 @@ function ManagerApplicationsSection({ L, t }: { L: boolean; t: ReturnType<typeof
                       onClick={() => run(m.id, () => api.approveManager(m.id))}
                       className={`flex flex-1 items-center justify-center gap-1 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors disabled:opacity-50 ${
                         L
-                          ? 'border-[#00a32a]/40 bg-[#edfaef] text-[#00a32a] hover:bg-[#d1fadf]'
+                          ? 'border-[#059669]/40 bg-[#edfaef] text-[#059669] hover:bg-[#d1fadf]'
                           : 'border-green-500/30 bg-green-500/10 text-green-400 hover:bg-green-500/20'
                       }`}
                     >
@@ -186,7 +187,7 @@ function ManagerApplicationsSection({ L, t }: { L: boolean; t: ReturnType<typeof
                       }}
                       className={`flex flex-1 items-center justify-center gap-1 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors disabled:opacity-50 ${
                         L
-                          ? 'border-[#d63638]/40 bg-[#fcf0f1] text-[#d63638] hover:bg-[#fad7d8]'
+                          ? 'border-[#dc2626]/40 bg-[#fef2f2] text-[#dc2626] hover:bg-[#fad7d8]'
                           : 'border-red-500/30 bg-red-500/10 text-red-400 hover:bg-red-500/20'
                       }`}
                     >
@@ -266,32 +267,32 @@ function ModeratorsSection({ L, t }: { L: boolean; t: ReturnType<typeof dashboar
 
   const inputClass = `w-full rounded-lg border px-3 py-2 text-sm outline-none transition-colors ${
     L
-      ? 'border-[#dcdcde] bg-white text-[#1d2327] focus:border-[#2271b1]'
+      ? 'border-[#e7e5e4] bg-white text-[#1b1712] focus:border-[#94700f]'
       : 'border-white/[0.08] bg-white/[0.04] text-white placeholder:text-white/20 focus:border-[#d4af37]/50'
   }`;
 
   return (
-    <div className={`mb-6 overflow-hidden rounded-xl border ${L ? 'border-[#dcdcde] bg-white' : 'border-white/[0.06] bg-[#141414]'}`}>
+    <div className={`mb-6 overflow-hidden rounded-xl border ${L ? 'border-[#e7e5e4] bg-white' : 'border-white/[0.06] bg-[#141414]'}`}>
       <div
         role="button"
         tabIndex={0}
         onClick={() => setCollapsed(v => !v)}
         onKeyDown={e => e.key === 'Enter' && setCollapsed(v => !v)}
         className={`flex w-full cursor-pointer items-center justify-between px-5 py-4 text-left transition-colors ${
-          L ? 'hover:bg-[#f6f7f7]' : 'hover:bg-white/[0.02]'
+          L ? 'hover:bg-[#f6f2eb]' : 'hover:bg-white/[0.02]'
         }`}
       >
         <div className="flex items-center gap-3">
-          <div className={`flex h-8 w-8 items-center justify-center rounded-lg ${L ? 'bg-[#f0f6fc]' : 'bg-[#d4af37]/10'}`}>
-            <UserPlus className={`h-4 w-4 ${L ? 'text-[#2271b1]' : 'text-[#d4af37]'}`} />
+          <div className={`flex h-8 w-8 items-center justify-center rounded-lg ${L ? 'bg-[#fdfaf2]' : 'bg-[#d4af37]/10'}`}>
+            <UserPlus className={`h-4 w-4 ${L ? 'text-[#94700f]' : 'text-[#d4af37]'}`} />
           </div>
           <div className="flex items-center">
-            <span className={`font-display text-sm font-bold ${L ? 'text-[#1d2327]' : 'text-white'}`}>
+            <span className={`font-display text-sm font-bold ${L ? 'text-[#1b1712]' : 'text-white'}`}>
               Модераторы
             </span>
             {!loadingList && (
               <span className={`ml-2 rounded-full px-2 py-0.5 font-mono text-[10px] ${
-                L ? 'bg-[#f0f0f1] text-[#50575e]' : 'bg-white/10 text-gray-400'
+                L ? 'bg-[#faf8f4] text-[#44403c]' : 'bg-white/10 text-gray-400'
               }`}>
                 {moderators.length}
               </span>
@@ -299,13 +300,13 @@ function ModeratorsSection({ L, t }: { L: boolean; t: ReturnType<typeof dashboar
           </div>
         </div>
         {collapsed
-          ? <ChevronDown className={`h-4 w-4 ${L ? 'text-[#646970]' : 'text-gray-500'}`} />
-          : <ChevronUp className={`h-4 w-4 ${L ? 'text-[#646970]' : 'text-gray-500'}`} />
+          ? <ChevronDown className={`h-4 w-4 ${L ? 'text-[#57534e]' : 'text-[#a8a29e]'}`} />
+          : <ChevronUp className={`h-4 w-4 ${L ? 'text-[#57534e]' : 'text-[#a8a29e]'}`} />
         }
       </div>
 
       {!collapsed && (
-        <div className={`border-t px-5 py-4 ${L ? 'border-[#dcdcde]' : 'border-white/[0.06]'}`}>
+        <div className={`border-t px-5 py-4 ${L ? 'border-[#e7e5e4]' : 'border-white/[0.06]'}`}>
           <form onSubmit={submit} className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
             <div>
               <label className={`mb-1 block text-xs font-medium ${t.muted}`}>Логин</label>
@@ -335,7 +336,7 @@ function ModeratorsSection({ L, t }: { L: boolean; t: ReturnType<typeof dashboar
               disabled={saving}
               className={`flex items-center justify-center gap-2 rounded-lg border px-4 py-2 text-sm font-semibold transition-colors disabled:opacity-50 ${
                 L
-                  ? 'border-[#2271b1]/40 bg-[#f0f6fc] text-[#2271b1] hover:bg-[#dcedfa]'
+                  ? 'border-[#94700f]/40 bg-[#fdfaf2] text-[#94700f] hover:bg-[#f3e7c3]'
                   : 'border-[#d4af37]/30 bg-[#d4af37]/10 text-[#d4af37] hover:bg-[#d4af37]/15'
               }`}
             >
@@ -354,7 +355,7 @@ function ModeratorsSection({ L, t }: { L: boolean; t: ReturnType<typeof dashboar
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
                   <thead>
-                    <tr className={`border-b text-xs uppercase tracking-wide ${L ? 'border-[#dcdcde] text-[#646970]' : 'border-white/[0.06] text-gray-500'}`}>
+                    <tr className={`border-b text-xs uppercase tracking-wide ${L ? 'border-[#e7e5e4] text-[#57534e]' : 'border-white/[0.06] text-[#a8a29e]'}`}>
                       <th className="py-2 pr-4 font-medium min-w-[200px]">Логин</th>
                       <th className="py-2 pr-4 font-medium min-w-[140px]">Статус</th>
                       <th className="py-2 pr-4 font-medium min-w-[100px]">Создан</th>
@@ -363,11 +364,11 @@ function ModeratorsSection({ L, t }: { L: boolean; t: ReturnType<typeof dashboar
                   </thead>
                   <tbody>
                     {moderators.map((m) => (
-                      <tr key={m.id} className={`border-b last:border-0 ${L ? 'border-[#dcdcde]' : 'border-white/[0.06]'}`}>
-                        <td className={`py-2.5 pr-4 font-medium ${L ? 'text-[#1d2327]' : 'text-white'}`}>{m.login ?? '—'}</td>
+                      <tr key={m.id} className={`border-b last:border-0 ${L ? 'border-[#e7e5e4]' : 'border-white/[0.06]'}`}>
+                        <td className={`py-2.5 pr-4 font-medium ${L ? 'text-[#1b1712]' : 'text-white'}`}>{m.login ?? '—'}</td>
                         <td className={`py-2.5 pr-4 ${t.muted}`}>{m.status}</td>
                         <td className={`py-2.5 pr-4 ${t.muted}`}>
-                          {new Date(m.createdAt).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: '2-digit' })}
+                          {formatDateRu(m.createdAt, { day: '2-digit', month: '2-digit', year: '2-digit' })}
                         </td>
                         <td className="py-2.5 pr-0 text-right">
                           <button
@@ -376,7 +377,7 @@ function ModeratorsSection({ L, t }: { L: boolean; t: ReturnType<typeof dashboar
                             onClick={() => remove(m)}
                             className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors disabled:opacity-50 ${
                               L
-                                ? 'border-[#d63638]/40 bg-[#fcf0f1] text-[#d63638] hover:bg-[#fad7d8]'
+                                ? 'border-[#dc2626]/40 bg-[#fef2f2] text-[#dc2626] hover:bg-[#fad7d8]'
                                 : 'border-red-500/30 bg-red-500/10 text-red-400 hover:bg-red-500/20'
                             }`}
                           >
@@ -412,7 +413,7 @@ export default function ModerationPage() {
       <div className={`flex min-h-0 flex-1 flex-col ${t.page}`}>
         <div className="mb-5 flex shrink-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <h1 className={`font-display text-2xl font-bold ${L ? 'font-normal text-[#1d2327]' : 'text-white'}`}>
+            <h1 className={`font-display text-2xl font-bold ${L ? 'font-normal text-[#1b1712]' : 'text-white'}`}>
               Модерация
             </h1>
             <p className={`mt-1 text-sm ${t.muted}`}>Верификация анкет, медиа, отзывы и заявки менеджеров.</p>

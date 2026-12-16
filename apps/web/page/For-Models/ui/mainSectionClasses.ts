@@ -9,7 +9,7 @@
 export const MAIN_SECTION_CLASS = 'py-16 md:py-24';
 
 /** Заголовок секции: 30px на телефоне, 48px от md — как у остальных заголовков сайта. */
-export const MAIN_SECTION_TITLE_CLASS = 'font-display text-3xl font-bold leading-tight text-white md:text-5xl';
+export const MAIN_SECTION_TITLE_CLASS = 'pub-text font-display text-3xl font-bold leading-tight md:text-5xl';
 
 /** Отступ от заголовка секции до её содержимого. */
 export const MAIN_SECTION_BODY_CLASS = 'mt-10 md:mt-14';

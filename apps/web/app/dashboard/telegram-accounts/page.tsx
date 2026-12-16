@@ -119,7 +119,7 @@ function TelegramAccountsPageInner() {
     <div className={`flex-1 font-body ${t.page}`}>
       <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
-          <h1 className={`font-display text-2xl font-bold ${L ? 'font-normal text-[#1d2327]' : 'text-white'}`}>
+          <h1 className={`font-display text-2xl font-bold ${L ? 'font-normal text-[#1b1712]' : 'text-white'}`}>
             Telegram-аккаунты
           </h1>
           <p className={`mt-1 text-sm ${t.muted}`}>
@@ -206,7 +206,7 @@ function TelegramAccountsPageInner() {
                 </div>
               ) : (
                 <div className="flex items-center justify-between gap-2">
-                  <span className={`truncate font-display text-sm font-semibold ${L ? 'text-[#1d2327]' : 'text-white'}`}>
+                  <span className={`truncate font-display text-sm font-semibold ${L ? 'text-[#1b1712]' : 'text-white'}`}>
                     {acc.label || 'Без названия'}
                   </span>
                   <button type="button" onClick={() => startEditing(acc)} className={`${t.muted} hover:text-current`}>

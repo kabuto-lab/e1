@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { apiUrl } from '@/lib/api-url';
+import { formatTimeRu } from '@/lib/format-date';
 
 interface DebugInfo {
   /** Подпись: прямой API или same-origin /api */
@@ -67,7 +68,7 @@ export function DebugPanel() {
             url: healthUrl,
             method: 'GET',
             status: response.status,
-            time: new Date().toLocaleTimeString(),
+            time: formatTimeRu(new Date()),
             duration: Math.round(duration),
           },
           ...prev.requests.slice(0, 9),
@@ -90,7 +91,7 @@ export function DebugPanel() {
             url: healthUrl,
             method: 'GET',
             status: null,
-            time: new Date().toLocaleTimeString(),
+            time: formatTimeRu(new Date()),
             duration: Math.round(duration),
           },
           ...prev.requests.slice(0, 9),
@@ -217,7 +218,7 @@ export function DebugPanel() {
               <div style={{ marginBottom: '6px' }}>
                 <span style={{ color: '#6b6b6b' }}>Last Check: </span>
                 <span style={{ color: '#e0e0e0' }}>
-                  {debug.lastCheck?.toLocaleTimeString() || 'Never'}
+                  {debug.lastCheck ? formatTimeRu(debug.lastCheck, { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : 'Never'}
                 </span>
               </div>
               {debug.errorMessage && (

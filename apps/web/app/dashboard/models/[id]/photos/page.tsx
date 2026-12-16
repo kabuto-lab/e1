@@ -126,11 +126,11 @@ export default function ModelPhotosPage() {
     <div className={`mx-auto max-w-4xl space-y-8 font-body ${t.page}`}>
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">
-          <Link href="/dashboard/models" className={`rounded-lg p-2 transition-colors ${L ? 'hover:bg-[#f0f0f1]' : 'hover:bg-[#141414]'}`}>
+          <Link href="/dashboard/models" className={`rounded-lg p-2 transition-colors ${L ? 'hover:bg-[#faf8f4]' : 'hover:bg-[#141414]'}`}>
             <ArrowLeft className={`h-5 w-5 ${t.muted}`} />
           </Link>
           <div>
-            <h1 className={`font-display text-2xl font-bold ${L ? 'text-[#1d2327]' : 'text-white'}`}>Фотографии</h1>
+            <h1 className={`font-display text-2xl font-bold ${L ? 'text-[#1b1712]' : 'text-white'}`}>Фотографии</h1>
             <p className={`text-sm ${t.muted}`}>Загрузка и управление фото</p>
           </div>
         </div>
@@ -140,13 +140,13 @@ export default function ModelPhotosPage() {
       </div>
 
       {error && (
-        <div className={L ? 'rounded-sm border border-[#d63638] bg-[#fcf0f1] p-4' : 'rounded-xl border border-red-500/30 bg-red-500/10 p-4'}>
-          <div className={`text-sm ${L ? 'text-[#d63638]' : 'text-red-400'}`}>{error}</div>
+        <div className={L ? 'rounded-sm border border-[#dc2626] bg-[#fef2f2] p-4' : 'rounded-xl border border-red-500/30 bg-red-500/10 p-4'}>
+          <div className={`text-sm ${L ? 'text-[#dc2626]' : 'text-red-400'}`}>{error}</div>
         </div>
       )}
 
       <section className={`${t.formSection}`}>
-        <h2 className={`mb-6 text-lg font-bold ${L ? 'text-[#1d2327]' : 'text-white'}`}>Загрузить фото</h2>
+        <h2 className={`mb-6 text-lg font-bold ${L ? 'text-[#1b1712]' : 'text-white'}`}>Загрузить фото</h2>
         <ImageUpload
           modelId={modelId}
           onUploadComplete={handleUploadComplete}
@@ -157,7 +157,7 @@ export default function ModelPhotosPage() {
 
       {/* Gallery */}
       <section className={t.formSection}>
-        <h2 className={`mb-6 text-lg font-bold ${L ? 'text-[#1d2327]' : 'text-white'}`}>Галерея ({media.length})</h2>
+        <h2 className={`mb-6 text-lg font-bold ${L ? 'text-[#1b1712]' : 'text-white'}`}>Галерея ({media.length})</h2>
 
         {isLoading ? (
           <div className={`py-12 text-center ${t.muted}`}>Загрузка...</div>

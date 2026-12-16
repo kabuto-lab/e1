@@ -2,9 +2,10 @@ import { BadRequestException, Body, Controller, ForbiddenException, Get, Header,
 import { ConfigService } from '@nestjs/config';
 import { ArrayMaxSize, IsArray, IsOptional, IsString, IsUUID, Length } from 'class-validator';
 import type { Request, Response } from 'express';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { JwtAuthGuard, type RequestWithUser } from '../auth/guards/jwt-auth.guard';
 import { Role, Roles, RolesGuard } from '../auth/guards/roles.guard';
 import { Throttle } from '../security/rate-limit.config';
+import { isOriginAllowed } from '../security/origin-matcher';
 import { SUPPORT_SESSION_SECONDS, SupportChatService } from './support-chat.service';
 import { SupportOperatorGuard } from './support-operator.guard';
 
@@ -21,7 +22,7 @@ export function readSupportCookie(header: string | undefined, name: string): str
   return /^[a-f0-9]{48}$/.test(value) ? value : undefined;
 }
 
-export function assertSupportOrigin(origin: string | undefined, production: boolean, localOrigin?: string): void {
+export function assertSupportOrigin(origin: string | undefined, production: boolean, localOrigin?: string, extraOrigins?: string[]): void {
   const allowed = new Set(['https://mymuseclub.com', 'https://www.mymuseclub.com']);
   if (!production) {
     for (const host of ['localhost', '127.0.0.1']) {
@@ -34,6 +35,8 @@ export function assertSupportOrigin(origin: string | undefined, production: bool
             && !parsed.username && !parsed.password && !parsed.search && !parsed.hash && parsed.pathname === '/') allowed.add(parsed.origin);
       } catch { /* Invalid development configuration does not widen access. */ }
     }
+    // Dev-туннели (например, ngrok): точные origin и wildcard-паттерны из ALLOWED_ORIGINS.
+    if (isOriginAllowed(origin, extraOrigins ?? [], true)) return;
   }
   if (!origin || !allowed.has(origin)) throw new ForbiddenException('Откройте чат на сайте MyMuse и повторите запрос.');
 }
@@ -72,7 +75,10 @@ export class SupportChatController {
 
   private production() { return this.config.get<string>('NODE_ENV') === 'production'; }
   private cookie(req: Request) { return readSupportCookie(req.headers.cookie, supportCookieName(this.production())); }
-  private origin(req: Request) { assertSupportOrigin(req.headers.origin, this.production(), this.config.get<string>('FRONTEND_URL')); }
+  private origin(req: Request) {
+    const extra = (this.config.get<string>('ALLOWED_ORIGINS') ?? '').split(',').map((value) => value.trim()).filter(Boolean);
+    assertSupportOrigin(req.headers.origin, this.production(), this.config.get<string>('FRONTEND_URL'), extra);
+  }
 
   @Get('status')
   @Header('Cache-Control', 'no-store')
@@ -146,6 +152,53 @@ export class SupportChatController {
   operatorRead(@Req() req: Request, @Param('id') id: string, @Body() body: ReadSupportMessagesDto) {
     this.origin(req);
     return this.service.operatorRead(req.headers.authorization, id, body?.messageIds);
+  }
+
+  @Get('staff/threads')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN, Role.MODERATOR, Role.MANAGER)
+  @Header('Cache-Control', 'no-store')
+  @Throttle({ default: { limit: 60, ttl: 60000 } })
+  staffThreads(@Query('limit') limit?: string, @Query('cursor') cursor?: string, @Query('q') q?: string) {
+    return this.service.staffThreads(limit, cursor, q);
+  }
+
+  @Get('staff/threads/:id/messages')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN, Role.MODERATOR, Role.MANAGER)
+  @Header('Cache-Control', 'no-store')
+  @Throttle({ default: { limit: 60, ttl: 60000 } })
+  staffHistory(@Param('id') id: string, @Query('before') before?: string, @Query('limit') limit?: string) {
+    return this.service.staffHistory('', id, before, limit);
+  }
+
+  @Post('staff/threads/:id/messages')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN, Role.MODERATOR, Role.MANAGER)
+  @Header('Cache-Control', 'no-store')
+  @Throttle({ default: { limit: 30, ttl: 60000 } })
+  staffSend(@Req() req: RequestWithUser, @Param('id') id: string, @Body() body: SendSupportMessageDto) {
+    const user = req.user!;
+    return this.service.staffSend(user.userId, user.email || 'Поддержка', id, body?.clientMessageId, body?.text);
+  }
+
+  @Post('staff/threads/:id/read')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN, Role.MODERATOR, Role.MANAGER)
+  @Header('Cache-Control', 'no-store')
+  @Throttle({ default: { limit: 60, ttl: 60000 } })
+  staffRead(@Req() req: RequestWithUser, @Param('id') id: string, @Body() body: ReadSupportMessagesDto) {
+    const user = req.user!;
+    return this.service.staffRead(user.userId, user.email || 'Поддержка', id, body?.messageIds);
+  }
+
+  @Get('staff/unread-count')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN, Role.MODERATOR, Role.MANAGER)
+  @Header('Cache-Control', 'no-store')
+  @Throttle({ default: { limit: 60, ttl: 60000 } })
+  staffUnreadCount() {
+    return this.service.staffUnreadCount();
   }
 
   @Post('admin/operator-link')

@@ -25,16 +25,10 @@ describe('TelegramNotifyService', () => {
     expect(requestMock.mock.calls[0].slice(0, 2)).toEqual(['test-token', 'sendMessage']);
   });
 
-  it('escapes guest contact details and does not duplicate Telegram recipients', async () => {
-    await service.notifyMany([222n, null, 222n], {
-      event: 'booking_requested', bookingId: 'booking-id', note: 'Гость: <Иван> @client_test',
-    });
+  it('escapes Telegram contact alerts and sends them to the configured group', async () => {
+    await service.notifyNewTelegramContact('Anna_test <VIP>', 'https://mymuseclub.com/dashboard/team-inbox?a=1&b=2');
     expect(requestMock).toHaveBeenCalledTimes(1);
-    expect(requestMock.mock.calls[0][2].text).toContain('Гость: &lt;Иван&gt; @client_test');
-  });
-
-  it('sends booking alerts to the configured group', async () => {
-    await service.notifyNewBookingRequest('Anna_test', 'https://mymuseclub.com/dashboard/bookings/booking-id');
     expect(requestMock.mock.calls[0][2]).toMatchObject({ chat_id: '-100123', parse_mode: 'HTML' });
+    expect(requestMock.mock.calls[0][2].text).toContain('Anna_test &lt;VIP&gt;');
   });
 });

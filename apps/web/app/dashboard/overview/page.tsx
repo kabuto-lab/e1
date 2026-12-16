@@ -7,9 +7,10 @@ import { ProtectedRoute } from '@/components/ProtectedRoute';
 import { apiUrl } from '@/lib/api-url';
 import { authFetch } from '@/lib/api-client';
 import {
-  Users, CalendarDays, Clock, CheckCircle2, XCircle,
+  Users, Clock, CheckCircle2, XCircle,
   Plus, ArrowRight,
 } from 'lucide-react';
+import { formatDateRu } from '@/lib/format-date';
 
 interface ManagerProfile {
   id: string;
@@ -36,7 +37,6 @@ function ManagerMainPageContent() {
   const { user } = useAuth();
   const [profile, setProfile] = useState<ManagerProfile | null>(null);
   const [modelsCount, setModelsCount] = useState<number>(0);
-  const [bookingsCount, setBookingsCount] = useState<number>(0);
 
   useEffect(() => {
     const load = () => {
@@ -51,11 +51,6 @@ function ManagerMainPageContent() {
           if (total != null) return setModelsCount(parseInt(total, 10));
           return r.json().then((data: unknown[]) => setModelsCount(Array.isArray(data) ? data.length : 0));
         })
-        .catch(() => null);
-
-      authFetch(apiUrl('/bookings/all'))
-        .then(r => r.json())
-        .then((data: unknown[]) => setBookingsCount(Array.isArray(data) ? data.length : 0))
         .catch(() => null);
     };
 
@@ -90,7 +85,7 @@ function ManagerMainPageContent() {
           <div className="min-w-0 flex-1">
             <h1 className="font-display text-xl font-bold leading-tight text-white">{displayName}</h1>
             {profile?.companyName && (
-              <p className="mt-0.5 font-body text-sm text-white/35">{profile.companyName}</p>
+              <p className="mt-0.5 font-body text-sm text-white/65">{profile.companyName}</p>
             )}
             <div className="mt-3 flex flex-wrap items-center gap-2">
               {isActive && (
@@ -108,7 +103,7 @@ function ManagerMainPageContent() {
                   <XCircle className="h-3 w-3" /> Отклонён
                 </span>
               )}
-              <span className="rounded-full border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 font-body text-xs font-medium text-white/35">
+              <span className="rounded-full border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 font-body text-xs font-medium text-white/65">
                 Менеджер
               </span>
             </div>
@@ -118,8 +113,8 @@ function ManagerMainPageContent() {
           {profile?.createdAt && (
             <div className="ml-auto shrink-0 text-right">
               <p className="font-body text-[10px] uppercase tracking-widest text-white/20">Заявка подана</p>
-              <p className="mt-0.5 font-body text-xs text-white/40">
-                {new Date(profile.createdAt).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric' })}
+              <p className="mt-0.5 font-body text-xs text-white/60">
+                {formatDateRu(profile.createdAt, { day: 'numeric', month: 'short', year: 'numeric' })}
               </p>
             </div>
           )}
@@ -133,7 +128,7 @@ function ManagerMainPageContent() {
           <div className="font-body text-sm">
             <p className="font-medium text-amber-300">Аккаунт на проверке</p>
             <p className="mt-0.5 text-amber-300/50">
-              Администратор рассмотрит заявку в ближайшее время. До одобрения создание моделей и броней недоступно.
+              Администратор рассмотрит заявку в ближайшее время. До одобрения создание моделей недоступно.
             </p>
           </div>
         </div>
@@ -152,24 +147,15 @@ function ManagerMainPageContent() {
       )}
 
       {/* ── Stats ── */}
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="flex flex-col gap-3 rounded-2xl border border-white/[0.06] bg-[#141414] px-5 py-4">
           <div className="flex items-center gap-2">
             <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#d4af37]/10">
               <Users className="h-3.5 w-3.5 text-[#d4af37]" />
             </div>
-            <span className="font-body text-xs text-white/35">Моделей</span>
+            <span className="font-body text-xs text-white/65">Моделей</span>
           </div>
           <p className="font-display text-3xl font-bold text-white">{modelsCount}</p>
-        </div>
-        <div className="flex flex-col gap-3 rounded-2xl border border-white/[0.06] bg-[#141414] px-5 py-4">
-          <div className="flex items-center gap-2">
-            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#d4af37]/10">
-              <CalendarDays className="h-3.5 w-3.5 text-[#d4af37]" />
-            </div>
-            <span className="font-body text-xs text-white/35">Бронирований</span>
-          </div>
-          <p className="font-display text-3xl font-bold text-white">{bookingsCount}</p>
         </div>
       </div>
 
@@ -188,7 +174,7 @@ function ManagerMainPageContent() {
           >
             <div className="flex items-center gap-3">
               <div className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/[0.06] bg-white/[0.02] transition-colors group-hover:border-[#d4af37]/20 group-hover:bg-[#d4af37]/10">
-                <Plus className="h-3.5 w-3.5 text-white/40 group-hover:text-[#d4af37]" />
+                <Plus className="h-3.5 w-3.5 text-white/60 group-hover:text-[#d4af37]" />
               </div>
               <span className="font-body text-sm text-white/60 group-hover:text-white/90">Добавить модель</span>
             </div>
@@ -201,22 +187,9 @@ function ManagerMainPageContent() {
           >
             <div className="flex items-center gap-3">
               <div className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/[0.06] bg-white/[0.02] transition-colors group-hover:border-[#d4af37]/20 group-hover:bg-[#d4af37]/10">
-                <Users className="h-3.5 w-3.5 text-white/40 group-hover:text-[#d4af37]" />
+                <Users className="h-3.5 w-3.5 text-white/60 group-hover:text-[#d4af37]" />
               </div>
               <span className="font-body text-sm text-white/60 group-hover:text-white/90">Мои модели</span>
-            </div>
-            <ArrowRight className="h-3.5 w-3.5 text-white/20 transition-colors group-hover:text-[#d4af37]/60" />
-          </Link>
-
-          <Link
-            href="/dashboard/bookings"
-            className="group flex items-center justify-between rounded-xl border border-white/[0.06] px-4 py-3 transition-colors hover:border-[#d4af37]/20 hover:bg-[#d4af37]/[0.03]"
-          >
-            <div className="flex items-center gap-3">
-              <div className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/[0.06] bg-white/[0.02] transition-colors group-hover:border-[#d4af37]/20 group-hover:bg-[#d4af37]/10">
-                <CalendarDays className="h-3.5 w-3.5 text-white/40 group-hover:text-[#d4af37]" />
-              </div>
-              <span className="font-body text-sm text-white/60 group-hover:text-white/90">Бронирования</span>
             </div>
             <ArrowRight className="h-3.5 w-3.5 text-white/20 transition-colors group-hover:text-[#d4af37]/60" />
           </Link>

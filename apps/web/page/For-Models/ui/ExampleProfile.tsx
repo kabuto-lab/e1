@@ -87,8 +87,8 @@ export const ExampleProfile: FC<IProps> = ({ mode }) => {
                     />
                     <Screenshot
                         src={pageImage}
-                        alt="Страница анкеты с кнопкой связи и бронирования"
-                        onOpen={() => setOpenSrc({ src: pageImage, alt: "Страница анкеты с кнопкой связи и бронирования" })}
+                        alt="Страница анкеты с фотографиями, программами и кнопками связи"
+                        onOpen={() => setOpenSrc({ src: pageImage, alt: "Страница анкеты с фотографиями, программами и кнопками связи" })}
                     />
                 </div>
 

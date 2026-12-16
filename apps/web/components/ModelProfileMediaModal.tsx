@@ -127,34 +127,34 @@ export function ModelProfileMediaModal({
   const shell = isWpAdmin
     ? {
         overlay: 'bg-black/60',
-        frame: 'bg-white text-[#2c3338] shadow-[0_5px_15px_rgba(0,0,0,0.2)]',
-        header: 'border-b border-[#dcdcde] bg-[#fcfcfc]',
-        title: 'text-[#1d2327]',
-        close: 'text-[#646970] hover:text-[#1d2327] hover:bg-[#f0f0f1]',
-        sidebar: 'w-[152px] shrink-0 border-r border-[#dcdcde] bg-[#f6f7f7]',
+        frame: 'bg-white text-[#292524] shadow-[0_5px_15px_rgba(0,0,0,0.2)]',
+        header: 'border-b border-[#e7e5e4] bg-[#fcfcfc]',
+        title: 'text-[#1b1712]',
+        close: 'text-[#57534e] hover:text-[#1b1712] hover:bg-[#faf8f4]',
+        sidebar: 'w-[152px] shrink-0 border-r border-[#e7e5e4] bg-[#f6f2eb]',
         navItem: 'block w-full border-0 px-3 py-2.5 text-left text-[13px] transition-colors',
-        navInactive: 'text-[#50575e] hover:bg-[#f0f0f1] hover:text-[#1d2327]',
-        navActive: 'border-l-[3px] border-l-[#2271b1] bg-white font-semibold text-[#2271b1]',
+        navInactive: 'text-[#44403c] hover:bg-[#faf8f4] hover:text-[#1b1712]',
+        navActive: 'border-l-[3px] border-l-[#94700f] bg-white font-semibold text-[#94700f]',
         content: 'bg-white',
-        dropBorder: 'border-[#c3c4c7] bg-[#f6f7f7]',
-        dropActive: 'border-[#2271b1] bg-[#f0f6fc]',
+        dropBorder: 'border-[#d6d3d1] bg-[#f6f2eb]',
+        dropActive: 'border-[#94700f] bg-[#fdfaf2]',
         btnPrimary:
-          'rounded border border-[#2271b1] bg-[#2271b1] px-3 py-1.5 text-xs font-normal text-white shadow-sm hover:bg-[#135e96] disabled:opacity-45',
+          'rounded border border-[#94700f] bg-[#94700f] px-3 py-1.5 text-xs font-normal text-white shadow-sm hover:bg-[#6b4f05] disabled:opacity-45',
         btnSecondary:
-          'rounded border border-[#c3c4c7] bg-[#f6f7f7] px-3 py-1.5 text-xs text-[#2c3338] hover:bg-white disabled:opacity-45',
-        muted: 'text-[#646970]',
-        thumbRing: 'ring-[#2271b1]',
-        notice: 'rounded-sm border border-[#c3c4c7] bg-[#f6f7f7] p-3 text-xs text-[#50575e]',
+          'rounded border border-[#d6d3d1] bg-[#f6f2eb] px-3 py-1.5 text-xs text-[#292524] hover:bg-white disabled:opacity-45',
+        muted: 'text-[#57534e]',
+        thumbRing: 'ring-[#94700f]',
+        notice: 'rounded-sm border border-[#d6d3d1] bg-[#f6f2eb] p-3 text-xs text-[#44403c]',
       }
     : {
         overlay: 'bg-black/75',
         frame: 'border border-white/[0.08] bg-[#1a1a1a] text-gray-200 shadow-2xl',
         header: 'border-b border-white/[0.08] bg-[#141414]',
         title: 'text-white',
-        close: 'text-gray-500 hover:bg-white/[0.06] hover:text-white',
+        close: 'text-[#a8a29e] hover:bg-white/[0.06] hover:text-white',
         sidebar: 'w-[152px] shrink-0 border-r border-white/[0.08] bg-[#0f0f0f]',
         navItem: 'block w-full border-0 px-3 py-2.5 text-left text-[13px] transition-colors',
-        navInactive: 'text-gray-500 hover:bg-white/[0.04] hover:text-gray-200',
+        navInactive: 'text-[#a8a29e] hover:bg-white/[0.04] hover:text-gray-200',
         navActive: 'border-l-[3px] border-l-[#d4af37] bg-[#1a1a1a] font-semibold text-[#d4af37]',
         content: 'bg-[#141414]',
         dropBorder: 'border-white/[0.12] bg-[#0a0a0a]',
@@ -163,9 +163,9 @@ export function ModelProfileMediaModal({
           'rounded border border-[#d4af37] bg-gradient-to-r from-[#d4af37] to-[#b8941f] px-3 py-1.5 text-xs font-semibold text-black hover:brightness-105 disabled:opacity-45',
         btnSecondary:
           'rounded border border-white/[0.12] bg-white/[0.04] px-3 py-1.5 text-xs text-gray-300 hover:bg-white/[0.08] disabled:opacity-45',
-        muted: 'text-gray-500',
+        muted: 'text-[#a8a29e]',
         thumbRing: 'ring-[#d4af37]',
-        notice: 'rounded-lg border border-white/[0.08] bg-[#0a0a0a] p-3 text-xs text-gray-500',
+        notice: 'rounded-lg border border-white/[0.08] bg-[#0a0a0a] p-3 text-xs text-[#a8a29e]',
       };
 
   if (typeof document === 'undefined' || !open) return null;
@@ -228,7 +228,7 @@ export function ModelProfileMediaModal({
           <div className={`relative flex min-h-0 flex-1 flex-col overflow-hidden ${shell.content}`}>
             {busy ? (
               <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-black/25 backdrop-blur-[1px]">
-                <Loader2 className={`h-8 w-8 animate-spin ${isWpAdmin ? 'text-[#2271b1]' : 'text-[#d4af37]'}`} />
+                <Loader2 className={`h-8 w-8 animate-spin ${isWpAdmin ? 'text-[#94700f]' : 'text-[#d4af37]'}`} />
               </div>
             ) : null}
 
@@ -292,7 +292,7 @@ export function ModelProfileMediaModal({
                   </div>
                 ) : libraryLoading ? (
                   <div className="flex flex-1 items-center justify-center p-8">
-                    <Loader2 className={`h-7 w-7 animate-spin ${isWpAdmin ? 'text-[#2271b1]' : 'text-[#d4af37]'}`} />
+                    <Loader2 className={`h-7 w-7 animate-spin ${isWpAdmin ? 'text-[#94700f]' : 'text-[#d4af37]'}`} />
                   </div>
                 ) : libraryError ? (
                   <div className="p-5">
@@ -324,7 +324,7 @@ export function ModelProfileMediaModal({
                                         isWpAdmin ? 'ring-offset-white' : 'ring-offset-[#141414]'
                                       }`
                                     : isWpAdmin
-                                      ? 'border-[#dcdcde] hover:border-[#2271b1]/50'
+                                      ? 'border-[#e7e5e4] hover:border-[#94700f]/50'
                                       : 'border-white/[0.08] hover:border-[#d4af37]/40'
                                 }`}
                                 title={item.name}
@@ -338,7 +338,7 @@ export function ModelProfileMediaModal({
                     </div>
                     <div
                       className={`flex flex-shrink-0 items-center justify-end gap-2 border-t px-4 py-3 ${
-                        isWpAdmin ? 'border-[#dcdcde] bg-[#fcfcfc]' : 'border-white/[0.08] bg-[#141414]'
+                        isWpAdmin ? 'border-[#e7e5e4] bg-[#fcfcfc]' : 'border-white/[0.08] bg-[#141414]'
                       }`}
                     >
                       <button type="button" className={shell.btnSecondary} onClick={() => !busy && onClose()}>
@@ -363,7 +363,7 @@ export function ModelProfileMediaModal({
         {tab === 'upload' && canUse ? (
           <div
             className={`flex flex-shrink-0 justify-end gap-2 border-t px-4 py-3 ${
-              isWpAdmin ? 'border-[#dcdcde] bg-[#fcfcfc]' : 'border-white/[0.08] bg-[#141414]'
+              isWpAdmin ? 'border-[#e7e5e4] bg-[#fcfcfc]' : 'border-white/[0.08] bg-[#141414]'
             }`}
           >
             <button type="button" className={shell.btnSecondary} onClick={() => !busy && onClose()}>

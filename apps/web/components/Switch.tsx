@@ -19,7 +19,7 @@ export function Switch({ checked, onChange, light = false, ariaLabel }: IProps) 
       aria-label={ariaLabel}
       onClick={() => onChange(!checked)}
       className={`relative h-6 w-11 shrink-0 rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]/40 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0a0a0a] ${
-        checked ? (L ? 'bg-[#2271b1]' : 'bg-[#d4af37]') : L ? 'bg-[#c3c4c7]' : 'bg-white/[0.14]'
+        checked ? (L ? 'bg-[#94700f]' : 'bg-[#d4af37]') : L ? 'bg-[#d6d3d1]' : 'bg-white/[0.14]'
       }`}
     >
       <span

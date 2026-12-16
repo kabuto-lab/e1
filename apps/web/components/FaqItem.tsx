@@ -37,12 +37,12 @@ export function FaqItem({ question, answer }: { question: string; answer: ReactN
           aria-expanded={open}
           aria-controls={panelId}
           onClick={() => setOpen((value) => !value)}
-          className="flex w-full cursor-pointer items-center justify-between gap-4 py-5 text-left font-display text-base font-semibold text-white transition-colors duration-200 hover:text-[#d4af37] focus:outline-none focus-visible:text-[#d4af37]"
+          className="pub-text flex w-full cursor-pointer items-center justify-between gap-4 py-5 text-left font-display text-base font-semibold transition-colors duration-200 hover:text-[#d4af37] focus:outline-none focus-visible:text-[#d4af37]"
         >
           {question}
           <span
             aria-hidden
-            className={`shrink-0 text-xl font-normal text-[#d4af37] transition-transform duration-300 ${FAQ_EASE} motion-reduce:transition-none ${open ? 'rotate-45' : ''}`}
+            className={`pub-gold shrink-0 text-xl font-normal transition-transform duration-300 ${FAQ_EASE} motion-reduce:transition-none ${open ? 'rotate-45' : ''}`}
           >
             +
           </span>
@@ -58,7 +58,7 @@ export function FaqItem({ question, answer }: { question: string; answer: ReactN
       >
         <div
           ref={contentRef}
-          className={`space-y-2.5 pb-5 pr-8 font-body text-sm leading-relaxed text-white/60 transition-opacity duration-300 motion-reduce:transition-none ${open ? 'delay-100 opacity-100' : 'opacity-0'}`}
+          className={`pub-text-2 space-y-2.5 pb-5 pr-8 font-body text-sm leading-relaxed transition-opacity duration-300 motion-reduce:transition-none ${open ? 'delay-100 opacity-100' : 'opacity-0'}`}
         >
           {typeof answer === 'string' ? <p>{answer}</p> : answer}
         </div>

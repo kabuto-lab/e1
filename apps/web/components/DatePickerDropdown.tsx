@@ -77,36 +77,36 @@ export function DatePickerDropdown({ value, onChange, placeholder = 'Выбер�
         type="button"
         onClick={openPicker}
         aria-expanded={open}
-        className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-white/[0.04] px-3 py-2.5 text-left font-body text-sm transition-colors focus:outline-none ${
+        className={`mc-input flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-left font-body text-sm transition-colors focus:outline-none ${
           open ? 'border-[#d4af37]/40' : ''
-        } ${value ? 'text-white' : 'text-white/35'}`}
+        } ${value ? 'mc-text' : 'mc-text-faint'}`}
       >
         <span className="flex items-center gap-2">
-          <Calendar className="h-3.5 w-3.5 text-[#d4af37]/70" />
+          <Calendar className="mc-gold h-3.5 w-3.5" />
           {label}
         </span>
-        <ChevronDown className={`h-4 w-4 text-[#d4af37]/60 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
+        <ChevronDown className={`mc-gold h-4 w-4 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
       </button>
 
       {open && (
-        <div className="absolute z-20 mt-2 w-full min-w-[280px] rounded-lg border border-white/[0.08] bg-[#141414] p-3 shadow-[0_16px_40px_rgba(0,0,0,0.5)]">
+        <div className="mc-border mc-surface absolute z-20 mt-2 w-full min-w-[280px] rounded-lg border p-3 shadow-[0_16px_40px_rgba(0,0,0,0.25)]">
           <div className="mb-2 flex items-center justify-between">
             <button
               type="button"
               disabled={isCurrentMonth}
               onClick={() => setCalendarMonth((m) => new Date(m.getFullYear(), m.getMonth() - 1, 1))}
-              className="rounded-lg p-1.5 text-white/50 transition-colors hover:bg-white/[0.06] hover:text-white disabled:cursor-not-allowed disabled:opacity-25"
+              className="mc-text-muted mc-hover-row mc-hover-gold-text rounded-lg p-1.5 transition-colors disabled:cursor-not-allowed disabled:opacity-25"
               aria-label="Предыдущий месяц"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
-            <span className="font-body text-sm font-medium text-white">
+            <span className="mc-text font-body text-sm font-medium">
               {MONTH_LABELS_NOM[calendarMonth.getMonth()]} {calendarMonth.getFullYear()}
             </span>
             <button
               type="button"
               onClick={() => setCalendarMonth((m) => new Date(m.getFullYear(), m.getMonth() + 1, 1))}
-              className="rounded-lg p-1.5 text-white/50 transition-colors hover:bg-white/[0.06] hover:text-white"
+              className="mc-text-muted mc-hover-row mc-hover-gold-text rounded-lg p-1.5 transition-colors"
               aria-label="Следующий месяц"
             >
               <ChevronRight className="h-4 w-4" />
@@ -114,7 +114,7 @@ export function DatePickerDropdown({ value, onChange, placeholder = 'Выбер�
           </div>
           <div className="grid grid-cols-7 gap-1 mb-1">
             {WEEKDAY_LABELS.map((w) => (
-              <span key={w} className="flex h-7 items-center justify-center font-body text-[10px] font-medium uppercase text-white/30">
+              <span key={w} className="mc-text-faint flex h-7 items-center justify-center font-body text-[10px] font-medium uppercase">
                 {w}
               </span>
             ))}
@@ -136,12 +136,12 @@ export function DatePickerDropdown({ value, onChange, placeholder = 'Выбер�
                     onChange(key);
                     setOpen(false);
                   }}
-                  className={`flex h-8 items-center justify-center rounded-lg font-body text-sm transition-colors disabled:cursor-not-allowed disabled:text-white/15 ${
+                  className={`flex h-8 items-center justify-center rounded-lg font-body text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-30 ${
                     isSelected
                       ? 'bg-[#d4af37] font-semibold text-black'
                       : isToday
-                        ? 'border border-[#d4af37]/40 text-white/80'
-                        : 'text-white/70 hover:bg-white/[0.06]'
+                        ? 'mc-text-2 border border-[#d4af37]/40'
+                        : 'mc-text-2 mc-hover-row'
                   }`}
                 >
                   {cell.getDate()}

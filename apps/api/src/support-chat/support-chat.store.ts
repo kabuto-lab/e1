@@ -180,9 +180,14 @@ export class SupportChatStore {
     if (!state.valid) throw new NotFoundException('Диалог не найден или истёк.');
   }
 
-  async sendOperatorMessage(identity: OperatorIdentity, threadId: string, clientMessageId: string, content: string): Promise<SupportMessage> {
+  async unreadTotal(): Promise<number> {
+    const rows = await this.db.execute(sql`SELECT count(*)::int AS count FROM support_messages WHERE sender = 'visitor' AND operator_read_at IS NULL`);
+    return Number(rows[0]?.count ?? 0);
+  }
+
+  async sendOperatorMessage(identity: OperatorIdentity, threadId: string, clientMessageId: string, content: string, opts?: { skipOperatorLock?: boolean }): Promise<SupportMessage> {
     return this.db.transaction(async (tx: any) => {
-      await this.lockOperator(tx, identity);
+      if (!opts?.skipOperatorLock) await this.lockOperator(tx, identity);
       await this.lockThread(tx, threadId);
       const createdRows = await tx.execute(sql`INSERT INTO support_messages (thread_id, client_message_id, content, sender, delivery_status, created_at)
         SELECT ${threadId}::uuid, ${clientMessageId}::uuid, ${content}, 'operator', 'none', clock_timestamp()
@@ -201,9 +206,9 @@ export class SupportChatStore {
     });
   }
 
-  async readOperatorMessages(identity: OperatorIdentity, threadId: string, ids: string[]): Promise<number> {
+  async readOperatorMessages(identity: OperatorIdentity, threadId: string, ids: string[], opts?: { skipOperatorLock?: boolean }): Promise<number> {
     return this.db.transaction(async (tx: any) => {
-      await this.lockOperator(tx, identity);
+      if (!opts?.skipOperatorLock) await this.lockOperator(tx, identity);
       await this.lockThread(tx, threadId);
       if (ids.length) await tx.execute(sql`UPDATE support_messages SET operator_read_at = clock_timestamp()
         WHERE thread_id = ${threadId}::uuid AND sender = 'visitor' AND operator_read_at IS NULL

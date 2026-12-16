@@ -1,4 +1,5 @@
 import { Profile } from "@/types/model";
+import type { CatalogCardModel } from "@/components/CatalogModelCard";
 
 const INTERNAL_API = process.env.INTERNAL_API_URL ?? 'http://localhost:3000';
 
@@ -31,6 +32,10 @@ export async function serverFetchModelsWithTotal(
   } catch {
     return null;
   }
+}
+
+export async function serverFetchPromotedModels(query = 'limit=24'): Promise<CatalogCardModel[]> {
+  return (await serverGet<CatalogCardModel[]>(`/models/promoted?${query}`, 15)) ?? [];
 }
 
 export async function serverFetchModelStats() {

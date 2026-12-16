@@ -6,7 +6,7 @@ interface PhysicalAttributes {
   weight?: number;
   bustSize?: number;
   bustType?: 'natural' | 'silicone';
-  bodyType?: 'slim' | 'curvy' | 'bbw' | 'pear' | 'fit';
+  bodyType?: 'slim' | 'normal' | 'curvy' | 'bbw' | 'pear' | 'fit';
   temperament?: 'gentle' | 'active' | 'adaptable';
   sexuality?: 'active' | 'passive' | 'universal';
   hairColor?: string;
@@ -22,7 +22,6 @@ interface CatalogPreviewRow {
     city?: string;
     verified: boolean;
     rateHourly?: string | number | null;
-    reviewCount?: number;
     image: string;
 };
 
@@ -111,13 +110,15 @@ interface ModelProfile {
     weight?: number;
     bustSize?: number;
     bustType?: 'natural' | 'silicone';
-    bodyType?: 'slim' | 'curvy' | 'bbw' | 'pear' | 'fit';
+    bodyType?: 'slim' | 'normal' | 'curvy' | 'bbw' | 'pear' | 'fit';
     temperament?: 'gentle' | 'active' | 'adaptable';
     sexuality?: 'active' | 'passive' | 'universal';
     hairColor?: string;
     eyeColor?: string;
     city?: string;
     country?: string;
+    district?: string;
+    metro?: string;
   } | null;
   languages: string[] | null;
   psychotypeTags: string[] | null;
@@ -129,6 +130,7 @@ interface ModelProfile {
   contactTelegram: string | null;
   contactPhone: string | null;
   contactWhatsapp: string | null;
+  contactMax: string | null;
   contactEmail: string | null;
   videoWalkthroughUrl: string | null;
   nextAvailableAt: string | null;

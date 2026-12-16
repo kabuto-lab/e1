@@ -2,7 +2,7 @@
  * Auth Service - JWT аутентификация и авторизация
  */
 
-import { Injectable, UnauthorizedException, ForbiddenException } from '@nestjs/common';
+import { BadRequestException, Injectable, UnauthorizedException, ForbiddenException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { UsersService } from '../users/users.service';
@@ -27,45 +27,28 @@ export class AuthService {
   async register(
     login: string,
     password: string,
-    role: 'client' | 'model' | 'manager' | 'admin' = 'client',
+    role: 'model' = 'model',
     userData?: {
-      phone?: string;
-      companyName?: string;
-      contactMethod?: 'phone' | 'telegram' | 'email' | 'whatsapp';
+      contactMethod?: 'phone' | 'telegram' | 'email' | 'whatsapp' | 'max';
       contactValue?: string;
     },
   ) {
+    if (role !== 'model') {
+      throw new BadRequestException('Самостоятельная регистрация доступна только для моделей');
+    }
     const user = await this.usersService.createUser({
       login,
       password,
       role,
-      phone: role === 'client' ? userData?.phone : undefined,
-      // Менеджер, выбравший email способом связи, получает его сразу на аккаунт.
-      email: role === 'manager' && userData?.contactMethod === 'email' ? userData.contactValue : undefined,
     });
 
-    if (role === 'model') {
-      await this.modelsService.createFullProfile({
-        displayName: login,
-        userId: user.id,
-        isPublished: false,
-        contactMethod: userData?.contactMethod,
-        contactValue: userData?.contactValue,
-      });
-    }
-
-    if (role === 'manager') {
-      const isPhone = userData?.contactMethod === 'phone';
-      const isTelegram = userData?.contactMethod === 'telegram';
-      const isWhatsapp = userData?.contactMethod === 'whatsapp';
-      await this.managersService.createProfile(user.id, {
-        fullName: login,
-        companyName: userData?.companyName,
-        phone: isPhone ? userData?.contactValue : undefined,
-        telegramContact: isTelegram ? userData?.contactValue : undefined,
-        contactWhatsapp: isWhatsapp ? userData?.contactValue : undefined,
-      });
-    }
+    await this.modelsService.createFullProfile({
+      displayName: login,
+      userId: user.id,
+      isPublished: false,
+      contactMethod: userData?.contactMethod,
+      contactValue: userData?.contactValue,
+    });
 
     const tokens = await this.generateTokens(user, '');
 

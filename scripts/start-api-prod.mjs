@@ -34,6 +34,7 @@ if (ensure.status !== 0) {
 /** Nest с path mapping на packages/db даёт вложенный dist; без symlink — плоский dist/main.js. */
 function resolveApiMainJs(repoRoot) {
   const candidates = [
+    path.join(repoRoot, 'apps/api/dist/api/src/main.js'),
     path.join(repoRoot, 'apps/api/dist/apps/api/src/main.js'),
     path.join(repoRoot, 'apps/api/dist/main.js'),
   ];

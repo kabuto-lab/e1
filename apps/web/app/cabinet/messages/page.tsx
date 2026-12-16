@@ -11,7 +11,7 @@ export default function CabinetMessagesPage() {
   return (
     <div className="space-y-4">
       <h1 className="font-display text-2xl font-bold text-white">Сообщения</h1>
-      <ChatPanel currentUserId={user.id} />
+      <ChatPanel currentUserId={user.id} mc />
     </div>
   );
 }

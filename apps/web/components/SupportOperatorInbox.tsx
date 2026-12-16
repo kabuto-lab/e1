@@ -4,9 +4,10 @@ import Script from 'next/script';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowLeft, ArrowUpRight, Check, ChevronDown, LoaderCircle, MessageCircle, RefreshCw, Search, Send, X } from 'lucide-react';
 import { supportAttempt, type SupportSendAttempt } from '@/lib/support-chat-api';
-import { createSupportOperatorClient, mergeOperatorMessages, mergeOperatorThreads, OperatorError, reconcileOperatorAttempt, SUPPORT_OPERATOR_BOT,
+import { createSupportOperatorClient, mergeOperatorMessages, mergeOperatorThreads, OperatorError, reconcileOperatorAttempt,
   type OperatorSession, type SupportThread, type TranscriptPage } from '@/lib/support-operator-api';
 import styles from './support-operator.module.css';
+import { formatDateRu, formatTimeRu } from '@/lib/format-date';
 
 interface TelegramWebApp {
   initData: string;
@@ -20,9 +21,9 @@ const telegramApp = (): TelegramWebApp | undefined => (window as Window & { Tele
 const api = createSupportOperatorClient();
 type AuthPhase = 'loading' | 'ready' | 'outside' | 'denied' | 'expired' | 'error';
 type CachedThread = TranscriptPage & { loaded: boolean };
-const time = (value: string) => new Date(value).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
-const activityTime = (value: string) => new Date(value).toLocaleDateString('ru-RU') === new Date().toLocaleDateString('ru-RU') ? time(value) : new Date(value).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
-const day = (value: string) => new Date(value).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
+const time = (value: string) => formatTimeRu(value, { hour: '2-digit', minute: '2-digit' });
+const activityTime = (value: string) => formatDateRu(value, { day: '2-digit', month: '2-digit', year: 'numeric' }) === formatDateRu(new Date(), { day: '2-digit', month: '2-digit', year: 'numeric' }) ? time(value) : formatDateRu(value, { day: 'numeric', month: 'short' });
+const day = (value: string) => formatDateRu(value, { day: 'numeric', month: 'long', year: 'numeric' });
 const initials = (name: string) => name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toLocaleUpperCase('ru-RU');
 const failureText = (error: unknown) => error instanceof Error ? error.message : 'Не удалось загрузить диалоги. Попробуйте ещё раз.';
 
@@ -328,8 +329,8 @@ export default function SupportOperatorInbox() {
       <h1>Диалоги MyMuse</h1>
       {authPhase === 'loading' ? <><div className={styles.authSkeleton} aria-hidden="true" /><p role="status">Проверяем доступ оператора…</p></> : <>
         <h2>{authPhase === 'outside' ? 'Откройте диалоги в Telegram' : authPhase === 'denied' ? 'Доступ только для оператора' : authPhase === 'expired' ? 'Сессия закончилась' : 'Не удалось подключиться'}</h2>
-        <p>{authPhase === 'outside' ? 'Войдите в @my_muze_bot с привязанного аккаунта оператора и нажмите «Диалоги MyMuse».' : authError || 'Закройте приложение и снова нажмите «Диалоги MyMuse» в боте. Черновики сохранятся, пока открыта эта страница.'}</p>
-        <a className={styles.primaryButton} href={SUPPORT_OPERATOR_BOT} target="_blank" rel="noopener noreferrer">Открыть бота<ArrowUpRight size={17} aria-hidden="true" /></a>
+        <p>{authPhase === 'outside' ? 'Отвечать на обращения посетителей можно в разделе «Поддержка» панели управления на сайте.' : authError || 'Сессия оператора завершена. Откройте раздел «Поддержка» в панели управления. Черновики сохранятся, пока открыта эта страница.'}</p>
+        <a className={styles.primaryButton} href="/dashboard/support">Перейти в поддержку<ArrowUpRight size={17} aria-hidden="true" /></a>
         {authPhase !== 'outside' ? <button className={styles.textButton} type="button" onClick={() => { if (!telegramApp()) window.location.reload(); else setAuthRetry(value => value + 1); }}><RefreshCw size={16} aria-hidden="true" />{authPhase === 'error' ? 'Повторить подключение' : 'Проверить доступ снова'}</button> : null}
       </>}
     </div> : <div className={`${styles.workspace} ${selected ? styles.threadSelected : ''}`}>

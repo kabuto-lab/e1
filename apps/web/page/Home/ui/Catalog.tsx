@@ -6,6 +6,7 @@ import { publicMediaUrl } from '@/lib/public-media-url';
 import { useMassageMode } from "@/hooks/useMassageMode";
 import { CatalogPreviewRow, Profile } from "@/types/model";
 import { formatPrice } from '@/lib/format-price';
+import { formatMoneyRu } from '@/lib/format-date';
 
 import Image from "next/image";
 import Link from "next/link";
@@ -77,36 +78,6 @@ export const Catalog = ({ initialCatalog }: IProps) => {
         };
     }, [isMassage.enabled]);
 
-    /** Ключ по id анкет: эффект ниже сам обновляет catalogPreview (reviewCount), поэтому от массива целиком зависеть нельзя — будет бесконечный цикл. */
-    const catalogPreviewIdsKey = catalogPreview.map((row) => row.id).join(',');
-
-    useEffect(() => {
-        if (isMassage.enabled || !catalogPreviewIdsKey) return;
-        let cancelled = false;
-
-        Promise.all(
-            catalogPreviewIdsKey.split(',').map(async (id) => {
-                try {
-                    const reviews = await api.getPublicModelReviews(id, 1);
-                    return [id, reviews.totalReviews] as const;
-                } catch {
-                    return [id, 0] as const;
-                }
-            }),
-        ).then((counts) => {
-            if (cancelled) return;
-            const reviewCounts = new Map(counts);
-            setCatalogPreview((current) => current.map((row) => ({
-                ...row,
-                reviewCount: reviewCounts.get(row.id) || 0,
-            })));
-        });
-
-        return () => {
-            cancelled = true;
-        };
-    }, [catalogPreviewIdsKey, isMassage.enabled]);
-
       useEffect(() => {
         if (!isMassage.enabled) return;
         let cancelled = false;
@@ -144,7 +115,7 @@ export const Catalog = ({ initialCatalog }: IProps) => {
                         ) : null}
                     </div>
                     <Link
-                        href="/models"
+                        href="/#catalog"
                         className="group inline-flex items-center gap-1.5 font-body text-sm font-medium uppercase tracking-wider text-[#d4af37] transition-colors duration-200 hover:text-[#f5e6b8]"
                     >
                         Открыть каталог
@@ -170,7 +141,7 @@ export const Catalog = ({ initialCatalog }: IProps) => {
                         ) : !masters.length ? (
                             <p className="col-span-full text-center font-body text-sm text-white/35 py-8">
                                 Пока нет опубликованных мастеров — откройте{' '}
-                                <Link href="/models" className="font-medium text-[#d4af37] transition-colors duration-200 hover:text-[#f5e6b8]">
+                                <Link href="/#catalog" className="font-medium text-[#d4af37] transition-colors duration-200 hover:text-[#f5e6b8]">
                                     каталог
                                 </Link>
                                 .
@@ -204,7 +175,7 @@ export const Catalog = ({ initialCatalog }: IProps) => {
                                                 {master.displayName}
                                             </h3>
                                             <p className="font-body text-xs text-white/35 mt-1">
-                                                {master.priceFrom ? `от ${Math.round(Number(master.priceFrom)).toLocaleString('ru-RU')} ₽` : '—'}
+                                                {master.priceFrom ? `от ${formatMoneyRu(master.priceFrom)} ₽` : '—'}
                                             </p>
                                         </div>
                                     </Link>
@@ -227,7 +198,7 @@ export const Catalog = ({ initialCatalog }: IProps) => {
                     ) : !catalogPreview.length ? (
                         <p className="col-span-full text-center font-body text-sm text-white/35 py-8">
                             Пока нет опубликованных анкет — откройте{' '}
-                            <Link href="/models" className="font-medium text-[#d4af37] transition-colors duration-200 hover:text-[#f5e6b8]">
+                            <Link href="/#catalog" className="font-medium text-[#d4af37] transition-colors duration-200 hover:text-[#f5e6b8]">
                                 каталог
                             </Link>
                             .
@@ -265,9 +236,6 @@ export const Catalog = ({ initialCatalog }: IProps) => {
                     ) : null}
                     {model.rateHourly != null && Number(model.rateHourly) > 0 ? (
                         <p className="mt-3 font-display text-sm font-semibold text-white">{formatPrice(model.rateHourly)} ₽ / час</p>
-                    ) : null}
-                    {model.reviewCount ? (
-                        <p className="mt-1 font-body text-xs text-white/50">Отзывы · {model.reviewCount}</p>
                     ) : null}
                                 </div>
                             </Link>

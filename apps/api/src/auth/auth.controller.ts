@@ -13,7 +13,7 @@ import { UsersService } from '../users/users.service';
 import { EmployeesService } from '../employees/employees.service';
 import type { UserTelegramAccount } from '@escort/db';
 
-import { IsString, MinLength, IsOptional, IsIn, Matches, IsNumberString, MaxLength, ValidateIf } from 'class-validator';
+import { IsString, MinLength, IsOptional, IsIn, Matches, IsNumberString, ValidateIf } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 /** bigint не сериализуется в JSON нативно — приводим telegramId к строке перед отдачей на фронт. */
@@ -34,25 +34,18 @@ export class RegisterDto {
   })
   password!: string;
 
-  @ApiProperty({ required: false, enum: ['client', 'model', 'manager'] })
+  @ApiProperty({ required: false, enum: ['model'], description: 'Самостоятельная регистрация доступна только моделям' })
   @IsOptional()
-  @IsIn(['client', 'model', 'manager'])
-  role?: 'client' | 'model' | 'manager';
+  @IsIn(['model'], { message: 'Регистрация доступна только для моделей' })
+  role?: 'model';
 
-  @ApiProperty({ required: false, example: '+79001234567', description: 'Только для клиента, необязательно' })
-  @IsOptional()
-  @IsString()
-  @MinLength(10, { message: 'Введите корректный номер телефона' })
-  @MaxLength(20, { message: 'Номер телефона слишком длинный' })
-  phone?: string;
+  @ApiProperty({ enum: ['phone', 'telegram', 'email', 'whatsapp', 'max'], description: 'Обязательно для модели' })
+  @ValidateIf(() => true)
+  @IsIn(['phone', 'telegram', 'email', 'whatsapp', 'max'], { message: 'Выберите способ связи' })
+  contactMethod?: 'phone' | 'telegram' | 'email' | 'whatsapp' | 'max';
 
-  @ApiProperty({ enum: ['phone', 'telegram', 'email', 'whatsapp'], description: 'Обязательно для модели и менеджера' })
-  @ValidateIf((o) => o.role === 'model' || o.role === 'manager')
-  @IsIn(['phone', 'telegram', 'email', 'whatsapp'], { message: 'Выберите способ связи' })
-  contactMethod?: 'phone' | 'telegram' | 'email' | 'whatsapp';
-
-  @ApiProperty({ example: '@ivan_model', description: 'Обязательно для модели и менеджера — значение выбранного contactMethod' })
-  @ValidateIf((o) => o.role === 'model' || o.role === 'manager')
+  @ApiProperty({ example: '@ivan_model', description: 'Обязательно — значение выбранного contactMethod' })
+  @ValidateIf(() => true)
   @IsString()
   @MinLength(1, { message: 'Укажите контакт для связи' })
   contactValue?: string;
@@ -178,13 +171,12 @@ export class AuthController {
   ) {}
 
   @Post('register')
-  @ApiOperation({ summary: 'Регистрация нового пользователя' })
+  @ApiOperation({ summary: 'Регистрация модели' })
   @ApiResponse({ status: 201, description: 'Успешная регистрация' })
-  @ApiResponse({ status: 409, description: 'Email уже занят' })
+  @ApiResponse({ status: 400, description: 'Регистрация доступна только для моделей' })
+  @ApiResponse({ status: 409, description: 'Логин уже занят' })
   async register(@Body() body: RegisterDto) {
-    return await this.authService.register(body.login, body.password, body.role || 'client', {
-      phone: body.phone,
-      companyName: body.companyName,
+    return await this.authService.register(body.login, body.password, 'model', {
       contactMethod: body.contactMethod,
       contactValue: body.contactValue,
     });

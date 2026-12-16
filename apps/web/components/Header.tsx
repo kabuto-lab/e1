@@ -1,90 +1,46 @@
 'use client';
 
-import { useState, useEffect, type ReactNode } from 'react';
+import { useState, useEffect, useRef, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { Ban, Heart, Info, LayoutDashboard, LogIn, SlidersHorizontal, UserPlus } from 'lucide-react';
+import { CATALOG_FILTERS_STATE_EVENT, openCatalogFilters } from '@/lib/catalog-filters-drawer';
 import Logo from '@/components/Logo';
+import { CatalogCityButtons } from '@/components/CatalogCityButtons';
+import { CitySwitcher } from '@/components/CitySwitcher';
 import { MobileNavDrawer, MobileMenuTrigger } from '@/components/MobileNavDrawer';
 import { useAuthOrGuest } from '@/components/AuthProvider';
 import { useMassageMode } from '@/hooks/useMassageMode';
+import { useFavoriteCount } from '@/hooks/useFavoriteCount';
 import type { PublicMobileNavItem } from '@/lib/public-mobile-nav';
-
-/** Основной режим: одно и то же меню на всех публичных страницах (главная и внутренние). */
-const MAIN_NAV = [
-  { href: '/models', label: 'Каталог' },
-  { href: '/for-models', label: 'Для моделей' },
-  { href: '/help', label: 'FAQ' },
-  { href: '/contacts', label: 'Поддержка' },
-] as const;
 
 /** Массажный режим: свой короткий набор («Мастера», «Контакты»), без «Вопросов и ответов». */
 const MASSAGE_NAV = [
   { href: '/', label: 'О нас' },
-  { href: '/models', label: 'Мастера' },
+  { href: '/#catalog', label: 'Мастера' },
   { href: '/contacts', label: 'Контакты' },
 ] as const;
 
-export type SiteHeaderCrumb = { href?: string; label: string };
-
-function SiteHeaderCrumbs({
-  crumbs,
-  hint,
-  className,
-}: {
-  crumbs: SiteHeaderCrumb[];
-  hint?: ReactNode;
-  className?: string;
-}) {
-  if (!crumbs.length && !hint) return null;
-  const lastIdx = crumbs.length - 1;
-  const inner = (
-    <>
-      {crumbs.map((c, i) => {
-        const isLast = i === lastIdx;
-        const segmentRow = isLast
-          ? 'flex min-w-0 flex-1 items-center gap-2'
-          : 'flex shrink-0 items-center gap-2';
-        const textCommon =
-          'font-body text-[13px] font-bold leading-normal text-white/90 transition-colors hover:text-white md:text-[14px] whitespace-nowrap';
-        /* flex-1 min-w-0 + truncate: полный текст, пока есть место; «…» только когда ряд сжат (до отступа под бургер) */
-        const textLast = `${textCommon} min-w-0 flex-1 truncate`;
-        const textMid = `${textCommon} shrink-0`;
-        return (
-          <span key={`${i}-${c.label}`} className={segmentRow}>
-            <span className="shrink-0 font-light text-white/35" aria-hidden>
-              /
-            </span>
-            {c.href ? (
-              <Link href={c.href} className={isLast ? textLast : textMid} title={isLast ? c.label : undefined}>
-                {c.label}
-              </Link>
-            ) : (
-              <span className={isLast ? textLast : textMid} title={isLast ? c.label : undefined}>
-                {c.label}
-              </span>
-            )}
-          </span>
-        );
-      })}
-      {hint ? (
-        <span className="ml-1 min-w-0 max-w-[32%] shrink truncate whitespace-nowrap md:max-w-[min(12rem,40vw)]">
-          {hint}
-        </span>
-      ) : null}
-    </>
-  );
-  if (crumbs.length) {
-    return (
-      <nav
-        className={`flex min-w-0 max-w-full flex-nowrap items-center gap-x-2 gap-y-1 ${className ?? ''}`}
-        aria-label="Хлебные крошки"
-      >
-        {inner}
-      </nav>
-    );
-  }
+function HeaderWarningStrip() {
+  const items = [
+    { icon: Info, text: <>18+ только для совершеннолетних<span className="max-md:hidden"> пользователей</span></>, key: '18+' },
+    { icon: Info, text: 'только массаж', key: 'массаж' },
+    { icon: Ban, text: 'интим-услуги запрещены', key: 'запрет' },
+  ];
   return (
-    <div className={`flex min-w-0 max-w-full flex-nowrap items-center gap-x-2 gap-y-1 ${className ?? ''}`}>{inner}</div>
+    <div className="pub-header-strip pointer-events-auto h-[var(--site-header-strip)]">
+      <div className="mx-auto grid h-full max-w-[1280px] grid-cols-3 items-center gap-1.5 px-2 md:flex md:justify-center md:gap-8 md:px-8">
+        {items.map(({ icon: Icon, text, key }) => (
+          <span
+            key={key}
+            className="inline-flex min-w-0 items-center justify-center gap-1 text-center font-body text-[8.5px] uppercase leading-[1.15] tracking-[0.02em] min-[390px]:text-[9px] md:gap-1.5 md:text-[10.5px] md:leading-none md:tracking-[0.05em]"
+          >
+            <Icon className="h-3 w-3 shrink-0 opacity-90 min-[390px]:h-3.5 min-[390px]:w-3.5" strokeWidth={2} aria-hidden />
+            <span>{text}</span>
+          </span>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -98,21 +54,21 @@ function DesktopNav({
   pathname: string;
 }) {
   return (
-    <nav
-      className="site-header-capsule-nav flex flex-nowrap items-center justify-center gap-x-4 md:gap-x-5"
-      aria-label="Основное меню"
-    >
+    <nav className="flex flex-nowrap items-center gap-x-4 2xl:gap-x-5" aria-label="Основное меню">
       {items.map((link) => {
-        const isActive = link.href === '/' ? pathname === '/' : pathname.startsWith(link.href);
+        const isActive =
+          link.href === '/#catalog'
+            ? pathname === '/' || pathname.startsWith('/models')
+            : link.href === '/'
+              ? pathname === '/'
+              : pathname.startsWith(link.href);
         return (
           <Link
             key={link.href}
             href={link.href}
             onClick={(e) => onAnchor(e, link.href)}
-            className={`site-header-nav-link font-body text-[13px] font-medium uppercase leading-none tracking-[0.12em] transition-colors duration-200 focus:outline-none focus-visible:text-[#f5e6b8] ${
-              isActive
-                ? 'text-[#d4af37] site-header-nav-link--active'
-                : 'text-white/75 hover:text-[#f5e6b8]'
+            className={`font-body text-[12px] font-semibold uppercase leading-none tracking-[0.08em] transition-colors duration-200 focus:outline-none ${
+              isActive ? 'pub-gold' : 'pub-text-2 pub-hover-text-gold'
             }`}
           >
             {link.label}
@@ -123,142 +79,266 @@ function DesktopNav({
   );
 }
 
+function BrandLogo() {
+  return (
+    <Link href="/" className="flex shrink-0 cursor-pointer items-baseline gap-2" aria-label="My Muse — на главную">
+      <span className="h-1.5 w-1.5 shrink-0 self-center rounded-full bg-[#d4af37]" aria-hidden />
+      <span className="hidden min-[360px]:inline md:inline">
+        <Logo className="text-base uppercase leading-none tracking-[0.05em] min-[360px]:text-lg md:text-[20px]" />
+      </span>
+    </Link>
+  );
+}
+
+function HeaderAction({
+  href,
+  onClick,
+  icon: Icon,
+  top,
+  bottom,
+  className = '',
+  title,
+}: {
+  href?: string;
+  onClick?: () => void;
+  icon: typeof Heart;
+  top: string;
+  bottom: string;
+  className?: string;
+  title?: string;
+}) {
+  const inner = (
+    <>
+      <Icon
+        className="pub-gold h-5 w-5 shrink-0 transition-transform duration-200 group-hover:scale-105 md:h-[22px] md:w-[22px]"
+        strokeWidth={1.8}
+        aria-hidden
+      />
+      <span className="flex flex-col items-start text-left leading-tight">
+        <span className="pub-text block whitespace-nowrap text-left font-body text-[12px] font-semibold">{top}</span>
+        <span className="pub-text-muted block whitespace-nowrap text-left font-body text-[10.5px] tabular-nums">{bottom}</span>
+      </span>
+    </>
+  );
+  const cls = `group items-center gap-2 rounded-lg px-1.5 py-1 transition-colors hover:bg-[var(--pub-gold-soft)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]/40 ${className}`;
+  const label = title ?? `${top} ${bottom}`;
+  if (onClick) {
+    return (
+      <button type="button" onClick={onClick} title={label} className={cls}>
+        {inner}
+      </button>
+    );
+  }
+  return (
+    <Link href={href ?? '/'} title={label} className={cls}>
+      {inner}
+    </Link>
+  );
+}
+
 export function Header({
   variant,
-  segment,
-  /** Слот справа от золотой кнопки «Войти» / «Вход» (только md+), вне капсулы меню */
+  /** Слот справа от кнопки входа/кабинета (только md+), например правка анкеты для админа */
   afterLoginCta,
 }: {
   variant: 'home' | 'page';
-  segment?: { crumbs: SiteHeaderCrumb[]; hint?: ReactNode };
   afterLoginCta?: ReactNode;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [scrollHidden, setScrollHidden] = useState(false);
+  const lastScrollY = useRef(0);
+  const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pathname = usePathname();
-  const { user, privateAreaHref, privateAreaLabel } = useAuthOrGuest();
+  const { user, privateAreaHref } = useAuthOrGuest();
   const massage = useMassageMode();
+  const favoriteCount = useFavoriteCount();
+  const [activeFiltersCount, setActiveFiltersCount] = useState(0);
   const isStaffUser = Boolean(
     user && (user.role === 'admin' || user.role === 'manager' || user.role === 'moderator' || user.role === 'employee'),
   );
-  const navItems = massage.enabled ? MASSAGE_NAV : MAIN_NAV;
+  const navItems = massage.enabled ? MASSAGE_NAV : [];
   const mobileItems: PublicMobileNavItem[] | undefined = !massage.enabled
     ? [
-        { href: '/models', label: 'Каталог', icon: 'models' },
-        { href: '/for-models', label: 'Для моделей', icon: 'dashboard' },
+        { href: '/#catalog', label: 'Каталог', icon: 'models' },
+        { href: '/for-models', label: 'Разместить анкету', icon: 'dashboard' },
         { href: '/help', label: 'FAQ', icon: 'help' },
         { href: '/contacts', label: 'Поддержка', icon: 'contacts' },
+        { href: '/favorites', label: 'Избранное', icon: 'heart' },
         { href: user ? privateAreaHref : '/login', label: user ? 'Личный кабинет' : 'Войти', icon: user ? 'home' : 'login' },
-        /* Сотрудникам — вторая кнопка, как на десктопе в шапке: «Кабинет» → /cabinet */
         ...(isStaffUser ? [{ href: '/cabinet', label: 'Кабинет', icon: 'dashboard' as const }] : []),
       ]
     : undefined;
 
   useEffect(() => {
-    const fn = () => setScrolled(window.scrollY > 48);
+    const fn = () => setScrolled(window.scrollY > 24);
     fn();
     window.addEventListener('scroll', fn, { passive: true });
     return () => window.removeEventListener('scroll', fn);
   }, []);
 
+  // Мобильная шапка: скрывается при скролле вниз (с небольшой задержкой), появляется при скролле вверх.
+  useEffect(() => {
+    lastScrollY.current = window.scrollY;
+    const clearHideTimer = () => {
+      if (hideTimer.current) {
+        clearTimeout(hideTimer.current);
+        hideTimer.current = null;
+      }
+    };
+    const onScroll = () => {
+      const y = window.scrollY;
+      const delta = y - lastScrollY.current;
+      if (window.innerWidth >= 768 || y < 72) {
+        clearHideTimer();
+        setScrollHidden(false);
+        lastScrollY.current = y;
+        return;
+      }
+      if (delta > 4) {
+        if (!hideTimer.current) {
+          hideTimer.current = setTimeout(() => {
+            setScrollHidden(true);
+            hideTimer.current = null;
+          }, 140);
+        }
+      } else if (delta < -4) {
+        clearHideTimer();
+        setScrollHidden(false);
+      }
+      lastScrollY.current = y;
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      clearHideTimer();
+      window.removeEventListener('scroll', onScroll);
+    };
+  }, []);
+
+  useEffect(() => {
+    const onFilters = (e: Event) => setActiveFiltersCount(Number((e as CustomEvent<number>).detail) || 0);
+    window.addEventListener(CATALOG_FILTERS_STATE_EVENT, onFilters);
+    return () => window.removeEventListener(CATALOG_FILTERS_STATE_EVENT, onFilters);
+  }, []);
+
   const handleAnchor = (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
     if (!href.startsWith('/#')) return;
     const el = pathname === '/' ? document.querySelector(href.slice(1)) : null;
-    if (!el) return; // не на главной — обычный переход на /#якорь
+    if (!el) return;
     e.preventDefault();
     el.scrollIntoView({ behavior: 'smooth' });
+    window.history.replaceState(null, '', href);
     setMenuOpen(false);
   };
-
-  const crumbs = segment?.crumbs ?? [];
-  const crumbHint = segment?.hint;
-
-  const showMobileCrumbs = crumbs.length > 0 || Boolean(crumbHint);
-
-  const leftCluster = (
-    <div className="relative z-[11] flex min-w-0 flex-1 items-center md:gap-3">
-      <div className="site-header-mobile-brand-capsule xl:hidden">
-        <Link href="/" className="-translate-y-px shrink-0 text-xl leading-none" aria-label="На главную">
-          <Logo />
-        </Link>
-        {showMobileCrumbs ? (
-          <div className="min-w-0 flex-1 overflow-hidden">
-            <SiteHeaderCrumbs crumbs={crumbs} hint={crumbHint} className="items-center" />
-          </div>
-        ) : null}
-      </div>
-    </div>
-  );
 
   return (
     <div className="site-header-slot">
       <header
-        className={`pointer-events-none fixed inset-x-0 top-0 z-[100] w-full shadow-none border-b transition-[background,border-color] duration-300 ease-out ${
-          scrolled
-            ? 'bg-[rgba(6,6,8,0.84)] backdrop-blur-xl border-white/[0.05]'
-            : 'bg-transparent border-transparent'
+        className={`pointer-events-none fixed inset-x-0 top-0 z-[100] w-full transition-transform duration-300 ease-out ${
+          scrollHidden && !menuOpen ? 'max-md:-translate-y-full' : 'max-md:translate-y-0'
         }`}
         data-site-header={variant}
       >
-        <div className="pointer-events-auto mx-auto flex h-[var(--site-header-height)] max-w-[1200px] items-center px-[20px]">
-          <div className="relative flex w-full items-center justify-between gap-3">
-            {leftCluster}
+        <HeaderWarningStrip />
 
-            {/* До xl шапка — мобильная: капсула с лого и крошками слева, бургер справа (меню и CTA в дровере).
-                Ряд с логотипом, капсулой меню и кнопками — только с xl. */}
-            <div className="pointer-events-none absolute inset-x-0 top-0 bottom-0 z-[9] hidden items-center justify-center xl:flex">
-              {/* Ширина ряда ≈ контентная зона под max-w-[1200px]; раньше max 58rem + капсула max 42rem сжимали меню и включали flex-wrap */}
-              <div className="pointer-events-auto flex w-full max-w-full items-center justify-center gap-2 md:gap-4 lg:gap-5">
-                <Link
-                  href="/"
-                  className="site-header-capsule-logo mt-[6px] hidden shrink-0 items-center leading-none text-xl md:inline-flex md:-translate-y-[4px] md:text-2xl"
-                  aria-label="На главную"
-                >
-                  <Logo />
-                </Link>
-                <div className={`hidden min-w-0 max-w-[min(46vw,14rem)] shrink md:block lg:max-w-[min(40vw,20rem)] ${crumbs.length <= 1 && !crumbHint ? 'xl:max-2xl:hidden' : ''}`}>
-                  <SiteHeaderCrumbs crumbs={crumbs} hint={crumbHint} />
-                </div>
-                {/* Меню в шапке показываем только с xl: ниже 1280px ряд не помещается вместе с CTA-кнопками,
-                    и меню уезжает в бургер (MobileNavDrawer), который виден до xl включительно. */}
-                <div className="hidden shrink-0 xl:block">
-                  <div className="site-header-nav-capsule shrink-0 !pt-[16px]">
-                    <DesktopNav items={navItems} onAnchor={handleAnchor} pathname={pathname} />
+        <div
+          className={`pub-header-bar pointer-events-auto border-b backdrop-blur-xl transition-shadow duration-300 ${
+            scrolled ? 'shadow-[0_10px_30px_-18px_rgba(0,0,0,0.45)]' : ''
+          }`}
+        >
+          <div className="relative mx-auto flex h-[var(--site-header-inner)] max-w-[1280px] items-center justify-between gap-3 px-4 md:grid md:grid-cols-[1fr_auto_1fr] md:px-8">
+            {/* Слева: бургер + логотип + выбор города (на десктопе — компактные кнопки городов) */}
+            <div className="flex min-w-0 flex-1 items-center gap-2 md:flex-none md:justify-start md:gap-3">
+              <MobileMenuTrigger open={menuOpen} onClick={() => setMenuOpen((o) => !o)} className="md:hidden" />
+              {!massage.enabled ? (
+                <>
+                  <div className="lg:hidden">
+                    <CitySwitcher variant="headerAction" />
                   </div>
-                </div>
-                <div className="hidden shrink-0 items-center gap-2 md:flex">
-                  {/* ТЗ массажного режима: кнопку «Войти» для гостей убрать (§1). Но если персонал уже
-                      залогинен (admin/manager/moderator), «Панель» остаётся — это не публичное
-                      приглашение войти, а быстрый доступ для тех, кто уже авторизован. */}
-                  {!massage.enabled || isStaffUser ? (
-                    <Link
-                      href={privateAreaHref}
-                      className="site-header-cta-enter inline-flex !pt-[10px]"
-                    >
-                      <span className="site-header-cta-enter__label">{!massage.enabled ? (user ? 'Личный кабинет' : 'Войти') : privateAreaLabel}</span>
-                    </Link>
-                  ) : null}
-                  {/* Закрытый каталог массажного режима: та же кнопка, что и на /models, только в шапке. */}
-                  {massage.enabled && massage.catalogMode === 'closed' ? (
-                    <Link href="/contacts" className="site-header-cta-enter inline-flex !pt-[10px]">
-                      <span className="site-header-cta-enter__label">Запросить доступ</span>
-                    </Link>
-                  ) : null}
-                  {/* Материал — как у .btn-secondary (тёмная капсула с золотой рамкой),
-                      размер — под шапку: по высоте совпадает с соседней золотой кнопкой. */}
-                  {!massage.enabled && isStaffUser ? (
-                    <Link href="/cabinet" className="btn-secondary !min-h-0 !px-5 !py-2">
-                      <span className="site-header-cta-enter__label">Кабинет</span>
-                    </Link>
-                  ) : null}
-                  {afterLoginCta ? <div className="flex shrink-0 items-center">{afterLoginCta}</div> : null}
-                </div>
+                  <CatalogCityButtons className="hidden lg:flex" />
+                </>
+              ) : null}
+              <div className="md:hidden">
+                <BrandLogo />
               </div>
+              {navItems.length > 0 ? (
+                <div className="hidden shrink-0 lg:block">
+                  <DesktopNav items={navItems} onAnchor={handleAnchor} pathname={pathname} />
+                </div>
+              ) : null}
             </div>
 
-            {/* max-xl: shrink-0 — только ширина кнопки; иначе flex-1 делил шапку пополам и крошки усечены «раньше» бургера. До xl бургер — единственный доступ к меню. */}
-            <div className="relative z-[11] flex shrink-0 justify-end md:flex-1">
-              <MobileMenuTrigger open={menuOpen} onClick={() => setMenuOpen((o) => !o)} />
+            {/* Центр: логотип на десктопе */}
+            <div className="hidden md:flex md:justify-center">
+              <BrandLogo />
+            </div>
+
+            {/* Справа: «Разместить анкету», вход/кабинет, избранное (на мобиле — фильтры) */}
+            <div className="flex shrink-0 items-center gap-1.5 md:justify-end md:gap-2.5">
+              {!massage.enabled ? (
+                <>
+                  <button
+                    type="button"
+                    data-qa-open-filters
+                    onClick={openCatalogFilters}
+                    aria-label={activeFiltersCount > 0 ? `Фильтры каталога (активно: ${activeFiltersCount})` : 'Фильтры каталога'}
+                    title="Фильтры каталога"
+                    className="pub-border pub-pill relative inline-flex h-10 w-10 items-center justify-center rounded-full border transition-colors hover:border-[#d4af37]/50 md:hidden"
+                  >
+                    <SlidersHorizontal className="pub-gold h-4.5 w-4.5" strokeWidth={2} aria-hidden />
+                    {activeFiltersCount > 0 ? (
+                      <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#d4af37] px-1 text-[9px] font-bold text-black">
+                        {activeFiltersCount}
+                      </span>
+                    ) : null}
+                  </button>
+
+                  <HeaderAction
+                    href="/for-models"
+                    icon={UserPlus}
+                    top="Разместить"
+                    bottom="анкету"
+                    className="hidden lg:inline-flex"
+                  />
+                  <HeaderAction
+                    href={privateAreaHref}
+                    icon={user ? LayoutDashboard : LogIn}
+                    top={user ? (isStaffUser ? 'Панель' : 'Личный') : 'Вход для'}
+                    bottom={user ? (isStaffUser ? 'управления' : 'кабинет') : 'моделей'}
+                    className="hidden md:inline-flex"
+                  />
+                  <HeaderAction
+                    href="/favorites"
+                    icon={Heart}
+                    top="Избранное"
+                    bottom={favoriteCount === null ? '…' : String(favoriteCount)}
+                    className="hidden md:inline-flex"
+                    title="Избранные анкеты"
+                  />
+                  {afterLoginCta ? <div className="hidden shrink-0 items-center md:flex">{afterLoginCta}</div> : null}
+                </>
+              ) : (
+                <>
+                  {isStaffUser ? (
+                    <HeaderAction
+                      href={privateAreaHref}
+                      icon={user ? LayoutDashboard : LogIn}
+                      top={user ? 'Панель' : 'Войти'}
+                      bottom={user ? 'управления' : 'для персонала'}
+                      className="hidden md:inline-flex"
+                    />
+                  ) : null}
+                  {massage.catalogMode === 'closed' ? (
+                    <HeaderAction
+                      href="/contacts"
+                      icon={LogIn}
+                      top="Запросить"
+                      bottom="доступ"
+                      className="hidden md:inline-flex"
+                    />
+                  ) : null}
+                </>
+              )}
             </div>
           </div>
         </div>

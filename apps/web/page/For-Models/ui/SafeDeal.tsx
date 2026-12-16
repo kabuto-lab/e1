@@ -20,27 +20,27 @@ export const SafeDeal = () => {
             <div className="flex flex-col gap-12">
                 <div className="w-full text-center flex flex-col gap-3">
                     <span className="text-[#d4af37] font-body text-xs font-semibold uppercase tracking-[0.2em]">
-                        Гарантия платформы
+                        Прямая связь
                     </span>
 
                     <h2 className="font-display text-3xl md:text-5xl font-extrabold mt-3 mb-5">
-                        Безопасная сделка
+                        Общение без посредников
                     </h2>
                 </div>
 
                 <div className="flex flex-col gap-10">
                     <div className="flex flex-wrap items-center justify-center gap-3 max-[720px]:flex-col">
-                        <FlowStep text="Клиент бронирует" />
+                        <FlowStep text="Клиент находит анкету" />
                         <ArrowRight className="h-5 w-5 shrink-0 text-[#d4af37] max-[720px]:rotate-90" />
-                        <FlowStep text="Оплачивает через My Muse" />
+                        <FlowStep text="Смотрит проверенные фото и программы" />
                         <ArrowRight className="h-5 w-5 shrink-0 text-[#d4af37] max-[720px]:rotate-90" />
-                        <FlowStep text="Заказ выполняется" />
+                        <FlowStep text="Пишет в чат или мессенджер" />
                         <ArrowRight className="h-5 w-5 shrink-0 text-[#d4af37] max-[720px]:rotate-90" />
-                        <FlowStep text="Выплата исполнителю / менеджеру" highlighted />
+                        <FlowStep text="Вы договариваетесь напрямую" highlighted />
                     </div>
 
                     <p className="text-center font-body text-base text-white/50">
-                        Комиссия платформы — <span className="font-bold text-[#d4af37]">5%</span> только с состоявшейся сделки.
+                        Без комиссии с обращений и встреч — оплачиваются только выбранные дни или часы показа анкеты.
                     </p>
                 </div>
             </div>

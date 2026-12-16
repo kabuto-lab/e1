@@ -19,6 +19,7 @@
     "db:bootstrap": "npm run db:migrate --workspace=@escort/db && npm run seed:admin --workspace=@escort/api && npm run seed:client --workspace=@escort/api && npm run seed:models --workspace=@escort/api",
     "db:align-password": "node scripts/align-postgres-password-with-env.mjs",
     "verify:database": "node scripts/verify-database-url.mjs",
+    "test:e2e": "node scripts/e2e-monetization.mjs && node scripts/e2e-browser.mjs",
     "ensure:database": "node scripts/ensure-database-url.mjs",
     "check:postgres-env": "node scripts/check-postgres-password-sync.mjs",
     "pm2:reload-api": "node scripts/legacy-deploy-disabled.mjs",

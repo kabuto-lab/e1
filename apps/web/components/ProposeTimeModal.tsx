@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { X, CalendarClock } from 'lucide-react';
 import { useDashboardTheme } from '@/components/DashboardThemeContext';
 import { dashboardTone } from '@/lib/dashboard-tone';
+import { mskDateInputValue } from '@/lib/format-date';
 
 interface IProps {
   onSubmit: (proposedStartTimeIso: string) => Promise<void>;
@@ -60,7 +61,7 @@ export function ProposeTimeModal({ onSubmit, onClose }: IProps) {
                 type="date"
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
-                min={new Date().toISOString().slice(0, 10)}
+                min={mskDateInputValue()}
                 required
                 className={`${t.inputXs} ${L ? '' : '[color-scheme:dark]'}`}
               />

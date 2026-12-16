@@ -55,40 +55,113 @@ test('successful SSR keeps the API pagination total', async () => {
 });
 
 test('SSR failure passes no initialModels so the existing mount effect fetches automatically', async () => {
-  const { default: page } = load('app/models/page.tsx', {
-    './ModelsClientPage': { ModelsClientPage: () => null },
-    '@/lib/api-server': { serverFetchModelsWithTotal: async () => null, serverFetchModelStats: async () => ({ total: 0 }) },
+  const { default: page } = load('app/page.tsx', {
+    '@/page/Home': { Home: () => null },
+    '@/lib/api-server': {
+      serverFetchModelsWithTotal: async () => null,
+      serverFetchModels: async () => [],
+      serverFetchPromotedModels: async () => [],
+      serverFetchPreviewModels: async () => [],
+      serverFetchMassageMode: async () => ({ enabled: false, catalogMode: 'open', siteName: 'My Muse', landingMode: 'main' }),
+    },
   });
-  const element = await page();
+  const element = await page({ searchParams: Promise.resolve({}) });
   assert.equal(element.props.initialModels, undefined);
-  assert.equal(element.props.initialTotalCount, undefined);
+  assert.equal(element.props.initialTotal, 0);
 });
 
 test('successful empty SSR is not converted into an unavailable request', async () => {
-  const { default: page } = load('app/models/page.tsx', {
-    './ModelsClientPage': { ModelsClientPage: () => null },
-    '@/lib/api-server': { serverFetchModelsWithTotal: async () => ({ items: [], total: 0 }), serverFetchModelStats: async () => ({ total: 0 }) },
+  const { default: page } = load('app/page.tsx', {
+    '@/page/Home': { Home: () => null },
+    '@/lib/api-server': {
+      serverFetchModelsWithTotal: async () => ({ items: [], total: 0 }),
+      serverFetchModels: async () => [],
+      serverFetchPromotedModels: async () => [],
+      serverFetchPreviewModels: async () => [],
+      serverFetchMassageMode: async () => ({ enabled: false, catalogMode: 'open', siteName: 'My Muse', landingMode: 'main' }),
+    },
   });
-  const element = await page();
+  const element = await page({ searchParams: Promise.resolve({ city: 'Сочи' }) });
   assert.equal(element.props.initialModels.length, 0);
-  assert.equal(element.props.initialTotalCount, 0);
+  assert.equal(element.props.initialTotal, 0);
 });
 
-test('server-provided profiles are visible in the first HTML render before effects or filters', () => {
-  const { ModelsClientPage } = load('app/models/ModelsClientPage.tsx', {
-    'next/image': { __esModule: true, default: ({ src, alt }) => React.createElement('img', { src, alt }) },
-    'next/link': { __esModule: true, default: ({ href, children }) => React.createElement('a', { href }, children) },
-    'next/navigation': { useRouter: () => ({ push() {} }) },
-    '@/components/Header': { Header: () => null },
-    '@/components/LocationSidebar': { LocationSidebar: () => null },
-    '@/components/SelectDropdown': { SelectDropdown: () => null },
-    '@/components/GuestBookingModal': { GuestBookingModal: () => null },
-    '@/components/AuthProvider': { useAuth: () => ({ user: null, loading: false }) },
-    '@/hooks/useMassageMode': { useMassageMode: () => ({ enabled: false, catalogMode: 'open' }) },
+test('server-provided profiles and pagination render on the home page in the first HTML pass', () => {
+  const { ModelsLanding } = load('page/Home/ui/ModelsLanding.tsx', {
+    '@/components/CitySwitcher': { CitySwitcher: () => null },
+    '@/components/CatalogModelCard': {
+      CatalogModelCard: ({ model }) => React.createElement('a', { href: `/models/${model.slug}` }, model.displayName),
+    },
+    '@/components/AuthProvider': { useAuth: () => ({ user: null }) },
     '@/lib/api-client': { __esModule: true, default: {}, api: {} },
   });
-  const fixture = { id: 'catalog-fixture', slug: 'catalog-fixture', displayName: 'Catalog fixture', userId: 'fixture-owner', managerId: null, verificationStatus: 'verified', eliteStatus: false, availabilityStatus: 'online', rateHourly: null, rateOvernight: null, psychotypeTags: [], languages: [], mainPhotoUrl: null, physicalAttributes: null, ratingReliability: '0', totalMeetings: 0, photoCount: 0, videoWalkthroughUrl: null, createdAt: '2026-01-01T00:00:00Z' };
-  const html = renderToStaticMarkup(React.createElement(ModelsClientPage, { initialModels: [fixture], initialTotalCount: 1 }));
-  assert.match(html, /href="\/models\/catalog-fixture"/);
+  const items = Array.from({ length: 20 }, (_, i) => ({
+    id: `catalog-fixture-${i}`,
+    slug: `catalog-fixture-${i}`,
+    displayName: i === 0 ? 'Catalog fixture' : `Model ${i}`,
+    userId: 'fixture-owner',
+    managerId: null,
+  }));
+  const html = renderToStaticMarkup(
+    React.createElement(ModelsLanding, { initialModels: items, initialTotal: 30, initialCity: 'Москва' }),
+  );
+  assert.match(html, /href="\/models\/catalog-fixture-0"/);
   assert.match(html, /Catalog fixture/);
+  assert.match(html, /aria-label="Страницы каталога"/);
+  assert.doesNotMatch(html, /Все модели — /);
+});
+
+test('catalog filters drawer renders programs and subtitle no longer mentions removed reviews', () => {
+  const { CatalogFiltersPanel } = load('components/CatalogFiltersPanel.tsx', {
+    '@/components/SelectDropdown': { SelectDropdown: () => null },
+  });
+  const html = renderToStaticMarkup(
+    React.createElement(CatalogFiltersPanel, {
+      drawer: true,
+      value: {
+        search: '', districtOrMetro: '', onlineOnly: false, premiumOnly: false, hasVideoOnly: false,
+        priceMin: '', priceMax: '', ageMin: '', ageMax: '', heightMin: '', heightMax: '',
+        weightMin: '', weightMax: '', bustMin: '', bustMax: '', programIds: [], sort: 'default',
+      },
+      onChange() {},
+      resultCount: 3,
+      loading: false,
+      programs: [{ id: 'p1', name: 'Classic', russianName: 'Классическая', kind: 'program', category: 'hourly', price: 16000, isActive: true }],
+    }),
+  );
+  assert.match(html, /Классическая/);
+  assert.match(html, /16/);
+  const landingSource = fs.readFileSync(path.join(web, 'page/Home/ui/ModelsLanding.tsx'), 'utf8');
+  assert.match(landingSource, /programs=\{programs\}/);
+  assert.doesNotMatch(landingSource, /отзывы/);
+});
+
+test('catalog card renders name/params without a duplicated Top badge and seed creates paid placement slots', () => {
+  const { CatalogModelCard } = load('components/CatalogModelCard.tsx', {
+    'next/image': { __esModule: true, default: () => null },
+    'next/link': { __esModule: true, default: ({ children, href }) => React.createElement('a', { href }, children) },
+    'next/navigation': { useRouter: () => ({ push() {} }) },
+    '@/components/ModelFavoriteButton': { ModelFavoriteButton: () => null },
+  });
+  const html = renderToStaticMarkup(
+    React.createElement(CatalogModelCard, { model: { id: 'b1', slug: 'b1', displayName: 'Буст', activeBoostTier: 'home' } }),
+  );
+  assert.match(html, /Буст/);
+  assert.doesNotMatch(html, /Топ/);
+  const seed = fs.readFileSync(path.resolve(web, '../api/src/scripts/seed-models-simple.ts'), 'utf8');
+  assert.match(seed, /INSERT INTO model_placement_slots/);
+});
+
+test('retired /models route redirects to /#catalog and header keeps city select without duplicated left nav', () => {
+  const config = require(path.join(web, 'next.config.js'));
+  assert.equal(fs.existsSync(path.join(web, 'app/models/page.tsx')), false);
+  return config.redirects().then((rules) => {
+    assert.ok(rules.some((r) => r.source === '/models' && r.destination === '/#catalog' && r.permanent === true));
+    const headerSource = fs.readFileSync(path.join(web, 'components/Header.tsx'), 'utf8');
+    assert.match(headerSource, /CitySwitcher/);
+    assert.doesNotMatch(headerSource, /MAIN_NAV|SiteHeaderCrumbs|segment\?:/);
+    assert.match(headerSource, /интим-услуги запрещены/);
+    assert.match(headerSource, /только массаж/);
+    assert.doesNotMatch(headerSource, /Проверенные анкеты/);
+  });
 });

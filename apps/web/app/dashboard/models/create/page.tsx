@@ -33,12 +33,12 @@ import { apiUrl } from '@/lib/api-url';
 import { useDashboardTheme } from '@/components/DashboardThemeContext';
 import { dashboardTone } from '@/lib/dashboard-tone';
 import { HeroImageSlider } from '@/components/HeroImageSlider';
-import { useAuth } from '@/components/AuthProvider';
 import { ModelProfileMediaModal } from '@/components/ModelProfileMediaModal';
 import { SelectDropdown } from '@/components/SelectDropdown';
 import { buildCityOptions } from '@/lib/cities';
 import { NumberStepperInput } from '@/components/NumberStepperInput';
 import { Profile } from '@/types/model';
+import { formatDateTimeRu } from '@/lib/format-date';
 
 import Image from 'next/image';
 interface ModelProfile {
@@ -79,14 +79,6 @@ interface GalleryPhoto {
 interface GalleryVideo {
   id: string;
   url: string;
-}
-
-interface ModelReviewRow {
-  id: string;
-  rating: number;
-  comment?: string | null;
-  createdAt: string;
-  moderationStatus?: 'pending' | 'approved' | 'rejected' | null;
 }
 
 function mediaSnapshotOf(main: string, gallery: GalleryPhoto[], videos: GalleryVideo[]) {
@@ -139,13 +131,10 @@ export default function CreateModelPage() {
   const [uploadingVideo, setUploadingVideo] = useState(false);
   const videoInputRef = useRef<HTMLInputElement>(null);
   const [previewPhotoIndex, setPreviewPhotoIndex] = useState(0);
-  const [modelReviews, setModelReviews] = useState<ModelReviewRow[]>([]);
-  const [reviewsHint, setReviewsHint] = useState<string | null>(null);
   const previewGalleryInitRef = useRef(false);
   const mediaBaselineRef = useRef<string | null>(null);
   const [mediaModalOpen, setMediaModalOpen] = useState(false);
   const [mediaModalSlot, setMediaModalSlot] = useState(0);
-  const { loading: authLoading } = useAuth();
 
   const {
     register,
@@ -181,7 +170,7 @@ export default function CreateModelPage() {
   const slugInputRef = useRef<HTMLInputElement | null>(null);
   const { isWpAdmin: L } = useDashboardTheme();
   const t = dashboardTone(L);
-  const accent = L ? 'text-[#2271b1]' : 'text-[#d4af37]';
+  const accent = L ? 'text-[#94700f]' : 'text-[#d4af37]';
 
   useUnsavedWarning(isDirty);
   const formData = watch();
@@ -193,46 +182,6 @@ export default function CreateModelPage() {
   useEffect(() => {
     previewGalleryInitRef.current = false;
   }, [createdId]);
-
-  useEffect(() => {
-    if (!createdId || authLoading) {
-      if (!createdId) {
-        setModelReviews([]);
-        setReviewsHint(null);
-      }
-      return;
-    }
-    let cancelled = false;
-    setReviewsHint(null);
-    api
-      .getModelReviews(createdId, 100)
-      .then((data) => {
-        if (cancelled) return;
-        if (data?.accessMode === 'list' && Array.isArray(data.reviews)) {
-          setModelReviews(data.reviews as ModelReviewRow[]);
-          setReviewsHint(null);
-          return;
-        }
-        if (data?.accessMode === 'summary') {
-          setModelReviews([]);
-          setReviewsHint(
-            `По тарифу доступна только сводка: ${data.averageRating} / 5, отзывов: ${data.totalReviews}.`,
-          );
-          return;
-        }
-        setModelReviews([]);
-        setReviewsHint('Отзывы недоступны (войдите снова или проверьте роль / привязку менеджера к анкете).');
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setModelReviews([]);
-          setReviewsHint('Не удалось загрузить отзывы.');
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [createdId, authLoading]);
 
   const refreshModel = useCallback(async (id: string): Promise<ModelProfile | null> => {
     try {
@@ -701,7 +650,7 @@ export default function CreateModelPage() {
 
   const slugVal = formData.slug || model?.slug || '';
   const updatedLabel = model?.updatedAt
-    ? new Date(model.updatedAt).toLocaleString('ru-RU', { dateStyle: 'short', timeStyle: 'short' })
+    ? formatDateTimeRu(model.updatedAt)
     : '—';
   const mediaDirty =
     mediaBaselineRef.current !== null &&
@@ -722,25 +671,25 @@ export default function CreateModelPage() {
         <div className="flex min-w-0 flex-1 items-center gap-2">
           <Link
             href="/dashboard/models/list"
-            className={`shrink-0 rounded-lg p-2 transition-colors ${L ? 'text-[#646970] hover:bg-[#f0f0f1] hover:text-[#1d2327]' : 'text-gray-400 hover:bg-white/[0.06] hover:text-white'}`}
+            className={`shrink-0 rounded-lg p-2 transition-colors ${L ? 'text-[#57534e] hover:bg-[#faf8f4] hover:text-[#1b1712]' : 'text-gray-400 hover:bg-white/[0.06] hover:text-white'}`}
             aria-label="Назад к списку"
           >
             <ArrowLeft className="h-5 w-5" />
           </Link>
           <nav className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1 gap-y-0.5 text-xs sm:text-sm" aria-label="Хлебные крошки">
-            <Link href="/dashboard" className={`shrink-0 font-display transition-colors ${L ? 'text-[#646970] hover:text-[#2271b1]' : 'text-zinc-500 hover:text-[#d4af37]'}`}>
+            <Link href="/dashboard" className={`shrink-0 font-display transition-colors ${L ? 'text-[#57534e] hover:text-[#94700f]' : 'text-zinc-500 hover:text-[#d4af37]'}`}>
               Дэшборд
             </Link>
-            <span className={`shrink-0 px-1 font-display font-bold ${L ? 'text-[#a7aaad]' : 'text-zinc-700'}`} aria-hidden>
+            <span className={`shrink-0 px-1 font-display font-bold ${L ? 'text-[#c9c4bc]' : 'text-zinc-700'}`} aria-hidden>
               /
             </span>
-            <Link href="/dashboard/models/list" className={`shrink-0 font-display transition-colors ${L ? 'text-[#646970] hover:text-[#2271b1]' : 'text-zinc-500 hover:text-[#d4af37]'}`}>
+            <Link href="/dashboard/models/list" className={`shrink-0 font-display transition-colors ${L ? 'text-[#57534e] hover:text-[#94700f]' : 'text-zinc-500 hover:text-[#d4af37]'}`}>
               Модели
             </Link>
-            <span className={`shrink-0 px-1 font-display font-bold ${L ? 'text-[#a7aaad]' : 'text-zinc-700'}`} aria-hidden>
+            <span className={`shrink-0 px-1 font-display font-bold ${L ? 'text-[#c9c4bc]' : 'text-zinc-700'}`} aria-hidden>
               /
             </span>
-            <span className={`min-w-0 truncate font-display ${L ? 'text-[#1d2327]' : 'text-zinc-300'}`} title={crumbName}>
+            <span className={`min-w-0 truncate font-display ${L ? 'text-[#1b1712]' : 'text-zinc-300'}`} title={crumbName}>
               {crumbName}
             </span>
           </nav>
@@ -756,7 +705,7 @@ export default function CreateModelPage() {
           ) : (
             <span
               title="Сначала создайте анкету"
-              className={`flex cursor-not-allowed items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs ${L ? 'border-[#dcdcde] text-[#a7aaad]' : 'border-white/[0.04] text-gray-600'}`}
+              className={`flex cursor-not-allowed items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs ${L ? 'border-[#e7e5e4] text-[#c9c4bc]' : 'border-white/[0.04] text-gray-600'}`}
             >
               <ImageIcon className="h-3.5 w-3.5" /> Фото / видео
             </span>
@@ -771,7 +720,7 @@ export default function CreateModelPage() {
               <ExternalLink className="h-3.5 w-3.5" /> Предпросмотр
             </a>
           ) : (
-            <span className={`flex cursor-not-allowed items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs ${L ? 'border-[#dcdcde] text-[#a7aaad]' : 'border-white/[0.04] text-gray-600'}`}>
+            <span className={`flex cursor-not-allowed items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs ${L ? 'border-[#e7e5e4] text-[#c9c4bc]' : 'border-white/[0.04] text-gray-600'}`}>
               <ExternalLink className="h-3.5 w-3.5" /> Предпросмотр
             </span>
           )}
@@ -779,11 +728,11 @@ export default function CreateModelPage() {
             type="submit"
             form="create-model-form"
             disabled={saveDisabled}
-            className={`flex items-center gap-1.5 rounded px-4 py-1.5 text-xs font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-50 ${L ? 'border border-[#2271b1] bg-[#2271b1] text-white hover:bg-[#135e96]' : 'bg-gradient-to-r from-[#d4af37] to-[#b8941f] text-black hover:shadow-lg'}`}
+            className={`flex items-center gap-1.5 rounded px-4 py-1.5 text-xs font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-50 ${L ? 'border border-[#94700f] bg-[#94700f] text-white hover:bg-[#6b4f05]' : 'bg-gradient-to-r from-[#d4af37] to-[#b8941f] text-black hover:shadow-lg'}`}
           >
             {isSaving ? (
               <>
-                <div className={`h-3 w-3 animate-spin rounded-full border-2 border-t-transparent ${L ? 'border-[#2271b1]/30 border-t-[#2271b1]' : 'border-black/30 border-t-black'}`} /> Сохранение
+                <div className={`h-3 w-3 animate-spin rounded-full border-2 border-t-transparent ${L ? 'border-[#94700f]/30 border-t-[#94700f]' : 'border-black/30 border-t-black'}`} /> Сохранение
               </>
             ) : (
               <>
@@ -796,18 +745,18 @@ export default function CreateModelPage() {
       </div>
 
       {error && (
-        <div className={L ? 'mx-6 my-4 flex flex-shrink-0 items-center gap-2 rounded-sm border border-[#d63638] bg-[#fcf0f1] p-2.5' : 'mx-6 my-4 flex flex-shrink-0 items-center gap-2 rounded-lg border border-red-500/30 bg-red-500/10 p-2.5'}>
-          <AlertCircle className={`h-4 w-4 flex-shrink-0 ${L ? 'text-[#d63638]' : 'text-red-500'}`} />
-          <span className={`text-xs ${L ? 'text-[#d63638]' : 'text-red-400'}`}>{error}</span>
+        <div className={L ? 'mx-6 my-4 flex flex-shrink-0 items-center gap-2 rounded-sm border border-[#dc2626] bg-[#fef2f2] p-2.5' : 'mx-6 my-4 flex flex-shrink-0 items-center gap-2 rounded-lg border border-red-500/30 bg-red-500/10 p-2.5'}>
+          <AlertCircle className={`h-4 w-4 flex-shrink-0 ${L ? 'text-[#dc2626]' : 'text-red-500'}`} />
+          <span className={`text-xs ${L ? 'text-[#dc2626]' : 'text-red-400'}`}>{error}</span>
           <button type="button" onClick={() => setError(null)} className="ml-auto text-red-500/50 hover:text-red-400">
             <X className="h-3 w-3" />
           </button>
         </div>
       )}
       {success && (
-        <div className={L ? 'mx-6 my-4 flex flex-shrink-0 items-center gap-2 rounded-sm border border-[#00a32a] bg-[#edfaef] p-2.5' : 'mx-6 my-4 flex flex-shrink-0 items-center gap-2 rounded-lg border border-green-500/30 bg-green-500/10 p-2.5'}>
-          <Check className={`h-4 w-4 flex-shrink-0 ${L ? 'text-[#00a32a]' : 'text-green-500'}`} />
-          <span className={`text-xs ${L ? 'text-[#00a32a]' : 'text-green-400'}`}>{success}</span>
+        <div className={L ? 'mx-6 my-4 flex flex-shrink-0 items-center gap-2 rounded-sm border border-[#059669] bg-[#edfaef] p-2.5' : 'mx-6 my-4 flex flex-shrink-0 items-center gap-2 rounded-lg border border-green-500/30 bg-green-500/10 p-2.5'}>
+          <Check className={`h-4 w-4 flex-shrink-0 ${L ? 'text-[#059669]' : 'text-green-500'}`} />
+          <span className={`text-xs ${L ? 'text-[#059669]' : 'text-green-400'}`}>{success}</span>
         </div>
       )}
 
@@ -817,11 +766,11 @@ export default function CreateModelPage() {
             className={`mx-auto flex w-full min-h-[min(400px,52dvh)] flex-1 flex-col overflow-hidden xl:min-h-0 ${t.phoneOuter}`}
           >
             <div
-              className={`flex min-h-0 flex-1 flex-col overflow-hidden overscroll-contain ${L ? 'bg-[#f6f7f7]' : 'bg-[#0a0a0a]'}`}
+              className={`flex min-h-0 flex-1 flex-col overflow-hidden overscroll-contain ${L ? 'bg-[#f6f2eb]' : 'bg-[#0a0a0a]'}`}
             >
               <div
                 className={`phone-mockup-status-bar grid flex-shrink-0 grid-cols-[1fr_minmax(0,auto)_1fr] items-center gap-x-2 px-3 py-2.5 backdrop-blur-lg ${
-                  L ? 'border-b border-[#dcdcde] bg-white/95' : 'border-b border-white/[0.06] bg-[#0a0a0a]/90'
+                  L ? 'border-b border-[#e7e5e4] bg-white/95' : 'border-b border-white/[0.06] bg-[#0a0a0a]/90'
                 }`}
                 aria-label="Статус-бар мокапа"
               >
@@ -856,8 +805,8 @@ export default function CreateModelPage() {
                         }}
                         className={`min-w-0 max-w-[min(180px,50vw)] flex-1 border-0 bg-transparent py-0.5 font-mono text-[12px] outline-none ring-0 focus:ring-0 ${
                           L
-                            ? 'text-[#1d2327] placeholder:text-[#a7aaad]'
-                            : 'text-white placeholder:text-white/30'
+                            ? 'text-[#1b1712] placeholder:text-[#c9c4bc]'
+                            : 'text-white placeholder:text-white/60'
                         }`}
                         placeholder="anna-moscow"
                         title="Публичный адрес"
@@ -868,7 +817,7 @@ export default function CreateModelPage() {
                         onClick={() => setSlugEditing(true)}
                         className={`min-w-0 max-w-[min(180px,50vw)] truncate text-left font-mono text-[12px] font-semibold ${
                           L
-                            ? 'text-[#1d2327] hover:text-[#2271b1]'
+                            ? 'text-[#1b1712] hover:text-[#94700f]'
                             : 'text-white hover:text-[#d4af37]/90'
                         }`}
                       >
@@ -882,14 +831,14 @@ export default function CreateModelPage() {
                   </div>
                 </div>
                 <span
-                  className={`min-w-0 justify-self-end font-body text-[10px] tabular-nums ${L ? 'text-[#646970]' : 'text-white/30'}`}
+                  className={`min-w-0 justify-self-end font-body text-[10px] tabular-nums ${L ? 'text-[#57534e]' : 'text-white/60'}`}
                 >
                   {previewSlideCount > 0 ? `${previewPhotoIndex + 1}/${previewSlideCount}` : '—'}
                 </span>
               </div>
 
               <div
-                className={`relative w-full min-h-[min(280px,48dvh)] flex-1 overflow-hidden sm:min-h-[min(320px,52dvh)] ${L ? 'bg-[#f6f7f7]' : 'bg-black'}`}
+                className={`relative w-full min-h-[min(280px,48dvh)] flex-1 overflow-hidden sm:min-h-[min(320px,52dvh)] ${L ? 'bg-[#f6f2eb]' : 'bg-black'}`}
               >
                 {previewSlides.length > 0 ? (
                   <>
@@ -919,7 +868,7 @@ export default function CreateModelPage() {
                           }}
                           className={`absolute right-2 top-2 z-[11] flex items-center gap-1 rounded border px-2 py-1 text-[10px] font-medium shadow-md backdrop-blur-md transition-colors disabled:opacity-50 ${
                             L
-                              ? 'border-[#2271b1]/55 bg-white/95 text-[#1d2327] hover:bg-white'
+                              ? 'border-[#94700f]/55 bg-white/95 text-[#1b1712] hover:bg-white'
                               : 'border-white/15 bg-black/70 text-white hover:bg-black/85'
                           }`}
                           title="Вставить медиафайл (загрузка или медиатека)"
@@ -932,7 +881,7 @@ export default function CreateModelPage() {
                   </>
                 ) : (
                   <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#141414] px-6 text-center">
-                    <User className={`mb-3 h-14 w-14 ${L ? 'text-[#a7aaad]' : 'text-gray-600'}`} />
+                    <User className={`mb-3 h-14 w-14 ${L ? 'text-[#c9c4bc]' : 'text-gray-600'}`} />
                     {!createdId ? (
                       <>
                         <button
@@ -941,7 +890,7 @@ export default function CreateModelPage() {
                           disabled={isSaving}
                           className={`inline-flex max-w-full items-center justify-center gap-2 rounded px-3 py-2.5 text-[12px] font-bold shadow-sm transition-[filter] disabled:opacity-50 ${
                             L
-                              ? 'border border-[#2271b1] bg-[#2271b1] text-white hover:bg-[#135e96]'
+                              ? 'border border-[#94700f] bg-[#94700f] text-white hover:bg-[#6b4f05]'
                               : 'bg-gradient-to-b from-[#e8c547] via-[#d4af37] to-[#b8941f] text-black hover:brightness-105'
                           }`}
                         >
@@ -954,13 +903,13 @@ export default function CreateModelPage() {
                           )}
                           Создать анкету
                         </button>
-                        <span className={`mt-2 text-[12px] ${L ? 'text-[#646970]' : 'text-gray-500'}`}>
+                        <span className={`mt-2 text-[12px] ${L ? 'text-[#57534e]' : 'text-[#a8a29e]'}`}>
                           Сначала нажмите «Создать анкету», чтобы добавить фото
                         </span>
                       </>
                     ) : (
                       <>
-                        <span className={`mb-3 text-[13px] ${L ? 'text-[#646970]' : 'text-gray-500'}`}>
+                        <span className={`mb-3 text-[13px] ${L ? 'text-[#57534e]' : 'text-[#a8a29e]'}`}>
                           Нет фото в превью
                         </span>
                         <button
@@ -969,7 +918,7 @@ export default function CreateModelPage() {
                           onClick={() => openMediaModal(0)}
                           className={`rounded border px-3 py-1.5 text-[11px] font-medium transition-colors disabled:opacity-50 ${
                             L
-                              ? 'border-[#2271b1] bg-[#2271b1] text-white hover:bg-[#135e96]'
+                              ? 'border-[#94700f] bg-[#94700f] text-white hover:bg-[#6b4f05]'
                               : 'border-[#d4af37]/50 bg-[#d4af37]/10 text-[#d4af37] hover:bg-[#d4af37]/20'
                           }`}
                         >
@@ -1048,7 +997,7 @@ export default function CreateModelPage() {
                         onClick={() => setCardEdit('height')}
                         className="inline-flex items-center gap-1 text-left hover:opacity-90"
                       >
-                        <Ruler className="h-3 w-3 shrink-0 text-white/35" aria-hidden />
+                        <Ruler className="h-3 w-3 shrink-0 text-white/65" aria-hidden />
                         <span className="text-white/80">{formData.physicalAttributes?.height || '—'} см</span>
                       </button>
                     )}
@@ -1069,7 +1018,7 @@ export default function CreateModelPage() {
                         onClick={() => setCardEdit('weight')}
                         className="inline-flex items-center gap-1 text-left hover:opacity-90"
                       >
-                        <Weight className="h-3 w-3 shrink-0 text-white/35" aria-hidden />
+                        <Weight className="h-3 w-3 shrink-0 text-white/65" aria-hidden />
                         <span className="text-white/80">{formData.physicalAttributes?.weight || '—'} кг</span>
                       </button>
                     )}
@@ -1083,13 +1032,13 @@ export default function CreateModelPage() {
                   <div className="flex gap-4">
                     {formData.rateHourly ? (
                       <div>
-                        <div className={`text-[8px] ${L ? 'text-[#646970]' : 'text-gray-500'}`}>Час</div>
+                        <div className={`text-[8px] ${L ? 'text-[#57534e]' : 'text-[#a8a29e]'}`}>Час</div>
                         <div className={`text-xs font-bold ${accent}`}>{formData.rateHourly} ₽</div>
                       </div>
                     ) : null}
                     {formData.rateOvernight ? (
                       <div>
-                        <div className={`text-[8px] ${L ? 'text-[#646970]' : 'text-gray-500'}`}>Ночь</div>
+                        <div className={`text-[8px] ${L ? 'text-[#57534e]' : 'text-[#a8a29e]'}`}>Ночь</div>
                         <div className={`text-xs font-bold ${accent}`}>{formData.rateOvernight} ₽</div>
                       </div>
                     ) : null}
@@ -1097,8 +1046,8 @@ export default function CreateModelPage() {
                 </div>
               )}
 
-              <div className={`shrink-0 border-t px-2 pb-1.5 pt-2 ${L ? 'border-[#dcdcde] bg-[#f6f7f7]' : 'border-white/[0.08] bg-[#0a0a0a]'}`}>
-                <div className={`grid grid-cols-6 ${L ? 'gap-px bg-[#dcdcde]' : 'gap-px bg-white/[0.04]'}`}>
+              <div className={`shrink-0 border-t px-2 pb-1.5 pt-2 ${L ? 'border-[#e7e5e4] bg-[#f6f2eb]' : 'border-white/[0.08] bg-[#0a0a0a]'}`}>
+                <div className={`grid grid-cols-6 ${L ? 'gap-px bg-[#e7e5e4]' : 'gap-px bg-white/[0.04]'}`}>
                   {gridCells.map((photo, idx) => (
                     <div key={photo?.id ?? `slot-${idx}`} className={`group relative ${t.phoneThumb}`}>
                       {photo ? (
@@ -1120,7 +1069,7 @@ export default function CreateModelPage() {
                           ) : null}
                           {photo.url === mainPhoto ? (
                             <div
-                              className={`absolute left-0.5 top-0.5 z-[2] rounded px-1 py-px text-[6px] font-bold uppercase ${L ? 'bg-[#2271b1] text-white' : 'bg-[#d4af37] text-black'}`}
+                              className={`absolute left-0.5 top-0.5 z-[2] rounded px-1 py-px text-[6px] font-bold uppercase ${L ? 'bg-[#94700f] text-white' : 'bg-[#d4af37] text-black'}`}
                             >
                               Главн.
                             </div>
@@ -1159,14 +1108,14 @@ export default function CreateModelPage() {
                           className={`flex h-full w-full flex-col items-center justify-center transition-colors ${
                             createdId
                               ? L
-                                ? 'cursor-pointer text-[#646970] hover:bg-[#f0f6fc] hover:text-[#2271b1]'
-                                : 'cursor-pointer text-gray-500 hover:bg-white/[0.04] hover:text-[#d4af37]'
+                                ? 'cursor-pointer text-[#57534e] hover:bg-[#fdfaf2] hover:text-[#94700f]'
+                                : 'cursor-pointer text-[#a8a29e] hover:bg-white/[0.04] hover:text-[#d4af37]'
                               : 'cursor-not-allowed opacity-50'
                           }`}
                           aria-label={`Слот ${idx + 1}: добавить фото`}
                         >
                           {uploadingCell === idx ? (
-                            <div className={`h-5 w-5 animate-spin rounded-full border-2 border-t-transparent ${L ? 'border-[#2271b1]/30 border-t-[#2271b1]' : 'border-[#d4af37]/30 border-t-[#d4af37]'}`} />
+                            <div className={`h-5 w-5 animate-spin rounded-full border-2 border-t-transparent ${L ? 'border-[#94700f]/30 border-t-[#94700f]' : 'border-[#d4af37]/30 border-t-[#d4af37]'}`} />
                           ) : (
                             <>
                               <Upload className="h-3 w-3 opacity-70" />
@@ -1179,7 +1128,7 @@ export default function CreateModelPage() {
                   ))}
                 </div>
                 {!createdId ? (
-                  <p className={`mt-1.5 text-[9px] ${L ? 'text-[#646970]' : 'text-gray-600'}`}>Сохраните карточку, чтобы загрузить фото</p>
+                  <p className={`mt-1.5 text-[9px] ${L ? 'text-[#57534e]' : 'text-gray-600'}`}>Сохраните карточку, чтобы загрузить фото</p>
                 ) : null}
               </div>
             </div>
@@ -1192,7 +1141,7 @@ export default function CreateModelPage() {
               <div className="min-w-0 space-y-4">
                 <section className={t.formSection}>
                   <h2
-                    className={`mb-4 text-xs font-bold uppercase tracking-wide ${L ? 'text-[#1d2327]' : 'text-gray-400'}`}
+                    className={`mb-4 text-xs font-bold uppercase tracking-wide ${L ? 'text-[#1b1712]' : 'text-gray-400'}`}
                     style={L ? undefined : { fontFamily: 'Unbounded, sans-serif' }}
                   >
                     Биография
@@ -1210,18 +1159,18 @@ export default function CreateModelPage() {
 
                 <section className={t.formSection}>
                   <h2
-                    className={`mb-4 text-xs font-bold uppercase tracking-wide ${L ? 'text-[#1d2327]' : 'text-gray-400'}`}
+                    className={`mb-4 text-xs font-bold uppercase tracking-wide ${L ? 'text-[#1b1712]' : 'text-gray-400'}`}
                     style={L ? undefined : { fontFamily: 'Unbounded, sans-serif' }}
                   >
                     Параметры
                   </h2>
-                  <p className={`mb-3 text-[10px] leading-relaxed ${L ? 'text-[#646970]' : 'text-gray-600'}`}>
+                  <p className={`mb-3 text-[10px] leading-relaxed ${L ? 'text-[#57534e]' : 'text-gray-600'}`}>
                     Имя, возраст, рост и вес — в мокапе телефона выше (на широком экране — слева).
                   </p>
                   <div className="space-y-2.5">
                     <div className="grid grid-cols-2 gap-2">
                       <div>
-                        <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#50575e]' : 'text-gray-400'}`}>
+                        <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#44403c]' : 'text-gray-400'}`}>
                           Грудь
                         </label>
                         <NumberStepperInput
@@ -1234,7 +1183,7 @@ export default function CreateModelPage() {
                         />
                       </div>
                       <div>
-                        <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#50575e]' : 'text-gray-400'}`}>
+                        <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#44403c]' : 'text-gray-400'}`}>
                           Тип
                         </label>
                         <SelectDropdown
@@ -1251,7 +1200,7 @@ export default function CreateModelPage() {
                     </div>
                     <div className="grid grid-cols-2 gap-2">
                       <div>
-                        <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#50575e]' : 'text-gray-400'}`}>
+                        <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#44403c]' : 'text-gray-400'}`}>
                           Фигура
                         </label>
                         <SelectDropdown
@@ -1267,7 +1216,7 @@ export default function CreateModelPage() {
                         />
                       </div>
                       <div>
-                        <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#50575e]' : 'text-gray-400'}`}>
+                        <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#44403c]' : 'text-gray-400'}`}>
                           Темперамент
                         </label>
                         <SelectDropdown
@@ -1284,7 +1233,7 @@ export default function CreateModelPage() {
                     </div>
                     <div className="grid grid-cols-2 gap-2">
                       <div>
-                        <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#50575e]' : 'text-gray-400'}`}>
+                        <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#44403c]' : 'text-gray-400'}`}>
                           Волосы
                         </label>
                         <input
@@ -1294,7 +1243,7 @@ export default function CreateModelPage() {
                         />
                       </div>
                       <div>
-                        <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#50575e]' : 'text-gray-400'}`}>
+                        <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#44403c]' : 'text-gray-400'}`}>
                           Глаза
                         </label>
                         <input
@@ -1306,7 +1255,7 @@ export default function CreateModelPage() {
                     </div>
                     <div className="grid grid-cols-2 gap-2">
                       <div>
-                        <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#50575e]' : 'text-gray-400'}`}>
+                        <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#44403c]' : 'text-gray-400'}`}>
                           Страна
                         </label>
                         <input
@@ -1316,7 +1265,7 @@ export default function CreateModelPage() {
                         />
                       </div>
                       <div>
-                        <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#50575e]' : 'text-gray-400'}`}>
+                        <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#44403c]' : 'text-gray-400'}`}>
                           Город
                         </label>
                         {/* Город — селект из lib/cities.ts (2026-11-24); свободный ввод только в TG-боте
@@ -1340,7 +1289,7 @@ export default function CreateModelPage() {
                 <section className={t.formSection}>
                   <div className="mb-4 flex items-center justify-between">
                     <h2
-                      className={`text-xs font-bold uppercase tracking-wide ${L ? 'text-[#1d2327]' : 'text-gray-400'}`}
+                      className={`text-xs font-bold uppercase tracking-wide ${L ? 'text-[#1b1712]' : 'text-gray-400'}`}
                       style={L ? undefined : { fontFamily: 'Unbounded, sans-serif' }}
                     >
                       Видео
@@ -1352,7 +1301,7 @@ export default function CreateModelPage() {
                       title={!createdId ? 'Сначала сохраните анкету' : undefined}
                       className={`flex items-center gap-1.5 rounded px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-wide transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
                         L
-                          ? 'border border-[#2271b1] bg-[#2271b1] text-white hover:bg-[#135e96]'
+                          ? 'border border-[#94700f] bg-[#94700f] text-white hover:bg-[#6b4f05]'
                           : 'border border-[#d4af37]/30 bg-[#d4af37]/10 text-[#d4af37] hover:bg-[#d4af37]/15'
                       }`}
                     >
@@ -1368,7 +1317,7 @@ export default function CreateModelPage() {
                     />
                   </div>
                   {videos.length === 0 ? (
-                    <p className={`text-[10px] ${L ? 'text-[#646970]' : 'text-gray-600'}`}>Видео пока не загружены.</p>
+                    <p className={`text-[10px] ${L ? 'text-[#57534e]' : 'text-gray-600'}`}>Видео пока не загружены.</p>
                   ) : (
                     <div className="grid grid-cols-2 gap-2">
                       {videos.map((v) => (
@@ -1389,104 +1338,6 @@ export default function CreateModelPage() {
                 </section>
               </div>
 
-              <section
-                className={`${t.formSection} max-h-[min(520px,55vh)] overflow-y-auto xl:max-h-[calc(100dvh-8rem)]`}
-                aria-label="Отзывы о модели"
-              >
-                <h2
-                  className={`mb-3 text-xs font-bold uppercase tracking-wide ${L ? 'text-[#1d2327]' : 'text-gray-400'}`}
-                  style={L ? undefined : { fontFamily: 'Unbounded, sans-serif' }}
-                >
-                  Отзывы
-                  {createdId ? (
-                    <span
-                      className={`ml-2 font-body text-[10px] font-normal normal-case ${L ? 'text-[#646970]' : 'text-gray-500'}`}
-                    >
-                      ({modelReviews.length})
-                    </span>
-                  ) : null}
-                </h2>
-                {!createdId ? (
-                  <p className={`text-[11px] leading-relaxed ${L ? 'text-[#646970]' : 'text-gray-500'}`}>
-                    После создания анкеты здесь появятся отзывы клиентов.
-                  </p>
-                ) : modelReviews.length === 0 ? (
-                  <p className={`text-[11px] leading-relaxed ${L ? 'text-[#646970]' : 'text-gray-500'}`}>
-                    {reviewsHint ?? 'Пока нет отзывов.'}
-                  </p>
-                ) : (
-                  <ul className="flex flex-col gap-2">
-                    {modelReviews.map((r) => (
-                      <li
-                        key={r.id}
-                        className={`rounded-md border px-2 py-1.5 ${L ? 'border-[#dcdcde] bg-[#fcfcfc]' : 'border-white/[0.08] bg-black/25'}`}
-                      >
-                        <div className="mb-0.5 flex flex-wrap items-center justify-between gap-1">
-                          <span className="text-[10px] tracking-tight" aria-hidden>
-                            {Array.from({ length: 5 }, (_, i) => (
-                              <span
-                                key={i}
-                                className={
-                                  i < Math.min(5, Math.max(0, r.rating))
-                                    ? L
-                                      ? 'text-[#b8941f]'
-                                      : 'text-[#d4af37]'
-                                    : L
-                                      ? 'text-[#c3c4c7]'
-                                      : 'text-white/12'
-                                }
-                              >
-                                ★
-                              </span>
-                            ))}
-                          </span>
-                          <span className="flex items-center gap-1.5">
-                            {r.moderationStatus ? (
-                              <span
-                                className={`rounded px-1 py-px font-body text-[8px] font-semibold uppercase ${
-                                  r.moderationStatus === 'approved'
-                                    ? L
-                                      ? 'bg-[#edfaef] text-[#00a32a]'
-                                      : 'bg-emerald-500/15 text-emerald-400'
-                                    : r.moderationStatus === 'pending'
-                                      ? L
-                                        ? 'bg-[#fcf9e8] text-[#996800]'
-                                        : 'bg-amber-500/15 text-amber-300'
-                                      : L
-                                        ? 'bg-[#fcf0f1] text-[#d63638]'
-                                        : 'bg-red-500/15 text-red-400'
-                                }`}
-                              >
-                                {r.moderationStatus === 'approved'
-                                  ? 'ок'
-                                  : r.moderationStatus === 'pending'
-                                    ? 'ожид.'
-                                    : 'откл.'}
-                              </span>
-                            ) : null}
-                            <time
-                              className={`font-body text-[9px] tabular-nums ${L ? 'text-[#646970]' : 'text-gray-500'}`}
-                              dateTime={r.createdAt}
-                            >
-                              {new Date(r.createdAt).toLocaleDateString('ru-RU', {
-                                day: 'numeric',
-                                month: 'short',
-                              })}
-                            </time>
-                          </span>
-                        </div>
-                        {r.comment?.trim() ? (
-                          <p className={`line-clamp-3 text-[11px] leading-snug ${L ? 'text-[#2c3338]' : 'text-gray-300'}`}>
-                            {r.comment.trim()}
-                          </p>
-                        ) : (
-                          <p className={`text-[10px] italic ${L ? 'text-[#a7aaad]' : 'text-gray-600'}`}>Без текста</p>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </section>
             </div>
           </form>
         </div>
@@ -1497,7 +1348,7 @@ export default function CreateModelPage() {
               Публикация
             </h2>
             <div className="mb-3 flex items-center justify-between gap-2">
-              <span className={`text-[10px] uppercase tracking-wide ${L ? 'text-[#646970]' : 'text-gray-500'}`}>Статус</span>
+              <span className={`text-[10px] uppercase tracking-wide ${L ? 'text-[#57534e]' : 'text-[#a8a29e]'}`}>Статус</span>
               <span
                 className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                   !model
@@ -1510,8 +1361,8 @@ export default function CreateModelPage() {
                 {!model ? 'Новая' : model.isPublished ? 'Опубликовано' : 'Черновик'}
               </span>
             </div>
-            <p className={`mb-4 text-[10px] leading-relaxed ${L ? 'text-[#646970]' : 'text-gray-500'}`}>
-              <span className={L ? 'text-[#50575e]' : 'text-gray-600'}>Изменено:</span> {updatedLabel}
+            <p className={`mb-4 text-[10px] leading-relaxed ${L ? 'text-[#57534e]' : 'text-[#a8a29e]'}`}>
+              <span className={L ? 'text-[#44403c]' : 'text-gray-600'}>Изменено:</span> {updatedLabel}
             </p>
             <div className="flex flex-col gap-2">
               <button
@@ -1520,7 +1371,7 @@ export default function CreateModelPage() {
                 onClick={() => onSaveDraft()}
                 className={t.btnSecondary + ' w-full py-2.5 text-[12px]'}
               >
-                <FileEdit className={`h-3.5 w-3.5 ${L ? 'text-[#646970]' : 'text-gray-400'}`} />
+                <FileEdit className={`h-3.5 w-3.5 ${L ? 'text-[#57534e]' : 'text-gray-400'}`} />
                 Сохранить черновик
               </button>
               <button
@@ -1528,7 +1379,7 @@ export default function CreateModelPage() {
                 disabled={isSaving}
                 onClick={() => onSavePublish()}
                 className={`flex w-full items-center justify-center gap-2 rounded px-3 py-2.5 text-[12px] font-bold shadow-sm transition-[filter] disabled:opacity-50 ${
-                  L ? 'border border-[#2271b1] bg-[#2271b1] text-white hover:bg-[#135e96]' : 'bg-gradient-to-b from-[#e8c547] via-[#d4af37] to-[#b8941f] text-black hover:brightness-105'
+                  L ? 'border border-[#94700f] bg-[#94700f] text-white hover:bg-[#6b4f05]' : 'bg-gradient-to-b from-[#e8c547] via-[#d4af37] to-[#b8941f] text-black hover:brightness-105'
                 }`}
               >
                 {isSaving ? (
@@ -1542,12 +1393,12 @@ export default function CreateModelPage() {
           </section>
 
           <section className={`${t.formSection} max-[1630px]:w-1/2 max-[750px]:w-full`}>
-            <h2 className={`mb-4 text-xs font-bold uppercase tracking-wide ${L ? 'text-[#1d2327]' : 'text-gray-400'}`} style={L ? undefined : { fontFamily: 'Unbounded, sans-serif' }}>
+            <h2 className={`mb-4 text-xs font-bold uppercase tracking-wide ${L ? 'text-[#1b1712]' : 'text-gray-400'}`} style={L ? undefined : { fontFamily: 'Unbounded, sans-serif' }}>
               Расценки
             </h2>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#50575e]' : 'text-gray-400'}`}>Час (₽)</label>
+                <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#44403c]' : 'text-gray-400'}`}>Час (₽)</label>
                 <NumberStepperInput
                   value={formData.rateHourly ? Number(formData.rateHourly) : undefined}
                   onChange={(v) => setValue('rateHourly', v as any, { shouldDirty: true })}
@@ -1559,7 +1410,7 @@ export default function CreateModelPage() {
                 />
               </div>
               <div>
-                <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#50575e]' : 'text-gray-400'}`}>Ночь (₽)</label>
+                <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#44403c]' : 'text-gray-400'}`}>Ночь (₽)</label>
                 <NumberStepperInput
                   value={formData.rateOvernight ? Number(formData.rateOvernight) : undefined}
                   onChange={(v) => setValue('rateOvernight', v as any, { shouldDirty: true })}
@@ -1571,8 +1422,8 @@ export default function CreateModelPage() {
                 />
               </div>
             </div>
-            <div className={`mt-3 flex items-center justify-between border-t pt-3 ${L ? 'border-[#dcdcde]' : 'border-white/[0.06]'}`}>
-              <span className={`text-[9px] ${L ? 'text-[#646970]' : 'text-gray-500'}`}>Итого:</span>
+            <div className={`mt-3 flex items-center justify-between border-t pt-3 ${L ? 'border-[#e7e5e4]' : 'border-white/[0.06]'}`}>
+              <span className={`text-[9px] ${L ? 'text-[#57534e]' : 'text-[#a8a29e]'}`}>Итого:</span>
               <span className={`text-sm font-bold ${accent}`}>
                 {(Number(formData.rateHourly) || 0) + (Number(formData.rateOvernight) || 0)} ₽
               </span>

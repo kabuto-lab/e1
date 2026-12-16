@@ -9,7 +9,7 @@ export const LoginForm = ({ identifier, onChangeIdentifier, password, onChangePa
     return (
         <>
             <div className="mb-4">
-                <label className="block font-body text-xs font-medium text-white/40 uppercase tracking-[0.08em] mb-2">
+                <label className="pub-text-muted mb-2 block font-body text-xs font-medium uppercase tracking-[0.08em]">
                     Логин
                 </label>
                 <input
@@ -18,11 +18,11 @@ export const LoginForm = ({ identifier, onChangeIdentifier, password, onChangePa
                     onChange={(e) => onChangeIdentifier(e.target.value)}
                     required
                     placeholder="ivan_petrov"
-                    className="input"
+                    className="pub-input"
                 />
             </div>
-            <div className="mb-4">
-                <label className="block font-body text-xs font-medium text-white/40 uppercase tracking-[0.08em] mb-2">
+            <div className="mb-5">
+                <label className="pub-text-muted mb-2 block font-body text-xs font-medium uppercase tracking-[0.08em]">
                     Пароль
                 </label>
                 <input
@@ -31,7 +31,7 @@ export const LoginForm = ({ identifier, onChangeIdentifier, password, onChangePa
                     onChange={(e) => onChangePassword(e.target.value)}
                     required
                     placeholder="••••••••"
-                    className="input"
+                    className="pub-input"
                 />
             </div>
         </>

@@ -18,8 +18,8 @@ export default function LoginPage() {
   if (isMassageMode.enabled) return null;
   
   return (
-    <div className="flex min-h-screen flex-col bg-[#0a0a0a] pt-[var(--site-header-height)]">
-      <Header variant="page" segment={{ crumbs: [{ label: 'Вход' }] }} />
+    <div className="pub-page pub-auth-bg flex min-h-screen flex-col pt-[var(--site-header-height)]">
+      <Header variant="page" />
       <Suspense fallback={null}>
         <Auth />
       </Suspense>

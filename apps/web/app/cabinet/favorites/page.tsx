@@ -55,8 +55,8 @@ export default function CabinetFavoritesPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-display text-2xl font-bold text-white md:text-3xl">Избранное</h1>
-        <p className="mt-2 font-body text-sm text-white/40">
+        <h1 className="font-display text-2xl font-bold mc-text md:text-3xl">Избранное</h1>
+        <p className="mt-2 font-body text-sm mc-text-muted">
           {useServer
             ? 'Ваши избранные анкеты сохранены и доступны с любого устройства.'
             : 'Список сохранён только в этом браузере. Войдите в аккаунт, чтобы видеть его везде.'}
@@ -64,23 +64,23 @@ export default function CabinetFavoritesPage() {
       </div>
 
       {error ? (
-        <p className="rounded-lg border border-red-500/20 bg-red-500/5 px-3 py-2 font-body text-xs text-red-300">
+        <p className="rounded-lg border border-red-500/20 bg-red-500/5 px-3 py-2 font-body text-xs mc-err">
           {error}
         </p>
       ) : null}
 
       {loading ? (
-        <div className="flex items-center gap-2 font-body text-sm text-white/40">
+        <div className="flex items-center gap-2 font-body text-sm mc-text-muted">
           <Loader2 className="h-4 w-4 animate-spin" />
           Загружаем…
         </div>
       ) : isEmpty ? (
-        <div className="rounded-xl border border-white/[0.06] bg-[#141414]/60 p-8 text-center">
-          <Star className="mx-auto mb-3 h-8 w-8 text-white/20" />
-          <p className="font-body text-white/45">Пока пусто.</p>
+        <div className="rounded-xl border mc-border mc-surface/60 p-8 text-center">
+          <Star className="mx-auto mb-3 h-8 w-8 mc-text-faint" />
+          <p className="font-body mc-text-muted">Пока пусто.</p>
           <Link
-            href="/models"
-            className="mt-4 inline-block font-body text-sm font-medium text-[#d4af37] hover:underline"
+            href="/#catalog"
+            className="mt-4 inline-block font-body text-sm font-medium mc-gold hover:underline"
           >
             Перейти к каталогу
           </Link>
@@ -91,7 +91,7 @@ export default function CabinetFavoritesPage() {
             <li key={m.id} className="group relative">
               <Link
                 href={`/models/${encodeURIComponent(m.slug)}`}
-                className="block overflow-hidden rounded-xl border border-white/[0.06] bg-[#141414]/80 transition-colors hover:border-[#d4af37]/20"
+                className="block overflow-hidden rounded-xl mc-card transition-colors hover:border-[#d4af37]/20"
               >
                 {m.mainPhotoUrl ? (
                   <div className="aspect-[3/4] overflow-hidden">
@@ -105,19 +105,19 @@ export default function CabinetFavoritesPage() {
                     />
                   </div>
                 ) : (
-                  <div className="aspect-[3/4] bg-white/[0.03]" />
+                  <div className="aspect-[3/4] mc-pill" />
                 )}
                 <div className="px-3 py-2">
-                  <p className="font-body text-sm font-medium text-white truncate">{m.displayName}</p>
+                  <p className="font-body text-sm font-medium mc-text truncate">{m.displayName}</p>
                 </div>
               </Link>
               <button
                 type="button"
                 onClick={() => handleRemove(m.modelId)}
-                className="absolute right-2 top-2 rounded-lg bg-black/60 p-1.5 text-white/60 opacity-0 transition-opacity hover:text-red-300 group-hover:opacity-100"
+                className="absolute right-2 top-2 rounded-lg bg-black/60 p-1.5 mc-text-muted opacity-0 transition-opacity hover:mc-err group-hover:opacity-100"
                 aria-label="Убрать из избранного"
               >
-                <Star className="h-4 w-4 fill-[#d4af37] text-[#d4af37]" />
+                <Star className="h-4 w-4 fill-[#d4af37] mc-gold" />
               </button>
             </li>
           ))}
@@ -128,10 +128,10 @@ export default function CabinetFavoritesPage() {
             <li key={m.slug}>
               <Link
                 href={`/models/${encodeURIComponent(m.slug)}`}
-                className="flex items-center justify-between rounded-xl border border-white/[0.06] bg-[#141414]/80 px-4 py-3 transition-colors hover:border-[#d4af37]/20"
+                className="flex items-center justify-between rounded-xl mc-card px-4 py-3 transition-colors hover:border-[#d4af37]/20"
               >
-                <span className="font-body font-medium text-white">{m.displayName}</span>
-                <span className="font-body text-xs text-white/35">Открыть →</span>
+                <span className="font-body font-medium mc-text">{m.displayName}</span>
+                <span className="font-body text-xs mc-text-faint">Открыть →</span>
               </Link>
             </li>
           ))}

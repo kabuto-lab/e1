@@ -1,13 +1,12 @@
 /**
- * Единая очередь модерации: анкеты (верификация), медиа, отзывы.
+ * Единая очередь модерации: анкеты (верификация) и медиа.
  */
 
 import { Injectable, ForbiddenException, NotFoundException, BadRequestException } from '@nestjs/common';
 import { Inject } from '@nestjs/common';
 import { eq, and, desc, inArray } from 'drizzle-orm';
-import { modelProfiles, mediaFiles, reviews } from '@escort/db';
+import { modelProfiles, mediaFiles } from '@escort/db';
 import { ModelsService } from '../models/models.service';
-import { ReviewsService } from '../reviews/reviews.service';
 
 const PROFILE_VERIFICATION_QUEUE = ['pending', 'video_required', 'document_required'] as const;
 
@@ -16,7 +15,6 @@ export class ModerationService {
   constructor(
     @Inject('DRIZZLE') private readonly db: any,
     private readonly modelsService: ModelsService,
-    private readonly reviewsService: ReviewsService,
   ) {}
 
   /** admin/moderator — видят и модерируют всё (глобальная роль, не привязана к managerId); manager — только свои анкеты. */
@@ -110,53 +108,7 @@ export class ModerationService {
       ? mediaRows
       : mediaRows.filter((row: { managerId: string | null }) => row.managerId === scope.managerId);
 
-    const reviewRows = await this.db
-      .select({
-        id: reviews.id,
-        modelId: reviews.modelId,
-        rating: reviews.rating,
-        comment: reviews.comment,
-        createdAt: reviews.createdAt,
-        moderationStatus: reviews.moderationStatus,
-        modelName: modelProfiles.displayName,
-        slug: modelProfiles.slug,
-        managerId: modelProfiles.managerId,
-      })
-      .from(reviews)
-      .innerJoin(modelProfiles, eq(reviews.modelId, modelProfiles.id))
-      .where(eq(reviews.moderationStatus, 'pending'))
-      .orderBy(desc(reviews.createdAt))
-      .limit(150);
-
-    const reviewItems = scope.scopeAll
-      ? reviewRows
-      : reviewRows.filter((row: { managerId: string | null }) => row.managerId === scope.managerId);
-
-    const disputedRows = await this.db
-      .select({
-        id: reviews.id,
-        modelId: reviews.modelId,
-        rating: reviews.rating,
-        comment: reviews.comment,
-        createdAt: reviews.createdAt,
-        complaintReason: reviews.complaintReason,
-        complaintComment: reviews.complaintComment,
-        complaintCreatedAt: reviews.complaintCreatedAt,
-        modelName: modelProfiles.displayName,
-        slug: modelProfiles.slug,
-        managerId: modelProfiles.managerId,
-      })
-      .from(reviews)
-      .innerJoin(modelProfiles, eq(reviews.modelId, modelProfiles.id))
-      .where(eq(reviews.complaintStatus, 'open'))
-      .orderBy(desc(reviews.complaintCreatedAt))
-      .limit(150);
-
-    const disputedReviews = scope.scopeAll
-      ? disputedRows
-      : disputedRows.filter((row: { managerId: string | null }) => row.managerId === scope.managerId);
-
-    return { profiles, media, reviews: reviewItems, disputedReviews };
+    return { profiles, media };
   }
 
   async setProfileVerification(
@@ -190,40 +142,5 @@ export class ModerationService {
       verificationStatus,
       verificationCompletedAt: verificationStatus === 'verified' ? new Date() : null,
     });
-  }
-
-  async setReviewModeration(
-    reviewId: string,
-    moderationStatus: 'approved' | 'rejected',
-    moderationReason: string | undefined,
-    role: string,
-    userId: string,
-  ) {
-    const rev = await this.reviewsService.findById(reviewId);
-    if (!rev) throw new NotFoundException('Review not found');
-    const mp = await this.modelsService.findById(rev.modelId);
-    if (!mp) throw new NotFoundException('Model not found');
-    await this.assertCanModerateModel(role, userId, mp);
-    return this.reviewsService.update(reviewId, {
-      moderationStatus,
-      moderationReason: moderationReason?.trim() || null,
-      updatedAt: new Date(),
-      isPublic: moderationStatus === 'approved',
-    });
-  }
-
-  async resolveReviewComplaint(
-    reviewId: string,
-    resolution: 'dismissed' | 'redacted' | 'deleted',
-    redactedComment: string | undefined,
-    role: string,
-    userId: string,
-  ) {
-    const rev = await this.reviewsService.findById(reviewId);
-    if (!rev) throw new NotFoundException('Review not found');
-    const mp = await this.modelsService.findById(rev.modelId);
-    if (!mp) throw new NotFoundException('Model not found');
-    await this.assertCanModerateModel(role, userId, mp);
-    return this.reviewsService.resolveComplaint(reviewId, resolution, redactedComment, userId);
   }
 }

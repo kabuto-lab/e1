@@ -45,7 +45,6 @@ interface Settings {
   // Features
   enableRegistration: boolean;
   requireEmailVerification: boolean;
-  enableReviews: boolean;
   enableMessaging: boolean;
   
   // Payments
@@ -86,7 +85,7 @@ const defaultSettings: Settings = {
   secondaryColor: '#f4d03f',
   brandingLightFontUi: 'system-ui',
   brandingLightFontBody: 'Inter',
-  brandingLightAccent: '#2271b1',
+  brandingLightAccent: '#94700f',
   brandingDarkFontDisplay: 'Unbounded',
   brandingDarkFontBody: 'Inter',
   brandingDarkGold: '#d4af37',
@@ -96,7 +95,6 @@ const defaultSettings: Settings = {
   // Features
   enableRegistration: true,
   requireEmailVerification: false,
-  enableReviews: true,
   enableMessaging: true,
   
   // Payments
@@ -148,17 +146,17 @@ function LightModelPagePhoneMock({
       <p className={`mb-1.5 text-[9px] font-semibold uppercase tracking-wider`}>Страница модели</p>
       <div className="w-[200px] rounded-[26px] border-[3px] border-[#6b6b6b] bg-[#1e1e1e] p-[5px] shadow-xl">
         <div className="flex h-[312px] flex-col overflow-hidden rounded-[20px] bg-[#0a0a0a] shadow-inner ring-1 ring-black/30">
-          <div className="flex h-[26px] shrink-0 items-center justify-between gap-1 border-b border-[#dcdcde] bg-[#f6f7f7] px-2.5">
-            <span style={{ fontFamily: fontStack(fontBody) }} className="text-[6px] font-medium text-[#646970]">
+          <div className="flex h-[26px] shrink-0 items-center justify-between gap-1 border-b border-[#e7e5e4] bg-[#f6f2eb] px-2.5">
+            <span style={{ fontFamily: fontStack(fontBody) }} className="text-[6px] font-medium text-[#57534e]">
               ← Модели
             </span>
             <span
-              style={{ fontFamily: fontStack(fontUi), color: '#1d2327' }}
+              style={{ fontFamily: fontStack(fontUi), color: '#1b1712' }}
               className="max-w-[45%] truncate text-center text-[7px] font-semibold"
             >
               Анна
             </span>
-            <span style={{ fontFamily: fontStack(fontBody) }} className="text-[5px] tabular-nums text-[#646970]">
+            <span style={{ fontFamily: fontStack(fontBody) }} className="text-[5px] tabular-nums text-[#57534e]">
               1/5
             </span>
           </div>
@@ -172,7 +170,7 @@ function LightModelPagePhoneMock({
               </div>
             </div>
           </div>
-          <div className="flex gap-1 border-t border-[#dcdcde] bg-[#f0f0f1] px-2 py-1.5">
+          <div className="flex gap-1 border-t border-[#e7e5e4] bg-[#faf8f4] px-2 py-1.5">
             {MODEL_MOCK_THUMB_KEYS.map((i) => (
               <div
                 key={i}
@@ -183,10 +181,10 @@ function LightModelPagePhoneMock({
               />
             ))}
           </div>
-          <div className="flex items-center justify-between gap-2 border-t border-[#dcdcde] bg-[#f6f7f7] px-2.5 py-2">
-            <div style={{ fontFamily: fontStack(fontBody) }} className="text-[5px] leading-tight text-[#50575e]">
-              <span className="block text-[4px] uppercase text-[#8c8f94]">Час</span>
-              <span className="font-semibold tabular-nums text-[#1d2327]">15 000 ₽</span>
+          <div className="flex items-center justify-between gap-2 border-t border-[#e7e5e4] bg-[#f6f2eb] px-2.5 py-2">
+            <div style={{ fontFamily: fontStack(fontBody) }} className="text-[5px] leading-tight text-[#44403c]">
+              <span className="block text-[4px] uppercase text-[#a8a29e]">Час</span>
+              <span className="font-semibold tabular-nums text-[#1b1712]">15 000 ₽</span>
             </div>
             <span
               style={{ fontFamily: fontStack(fontUi), backgroundColor: accent }}
@@ -215,7 +213,7 @@ function DarkModelPagePhoneMock({
 }) {
   return (
     <div className="flex flex-col items-center">
-      <p className="mb-1.5 text-[9px] font-semibold uppercase tracking-wider text-gray-500">Страница модели</p>
+      <p className="mb-1.5 text-[9px] font-semibold uppercase tracking-wider text-[#a8a29e]">Страница модели</p>
       <div className="w-[200px] rounded-[26px] border-[3px] border-[#d4af37]/45 bg-[#0a0a0a] p-[5px] shadow-xl shadow-black/40">
         <div className="flex h-[312px] flex-col overflow-hidden rounded-[20px] bg-[#0a0a0a] ring-1 ring-white/[0.08]">
           <div className="flex h-[26px] shrink-0 items-center justify-between gap-1 border-b border-white/[0.06] bg-[#0a0a0a]/95 px-2.5">
@@ -228,7 +226,7 @@ function DarkModelPagePhoneMock({
             >
               Анна
             </span>
-            <span style={{ fontFamily: fontStack(fontBody) }} className="text-[5px] tabular-nums text-white/30">
+            <span style={{ fontFamily: fontStack(fontBody) }} className="text-[5px] tabular-nums text-white/60">
               1/5
             </span>
           </div>
@@ -258,7 +256,7 @@ function DarkModelPagePhoneMock({
             ))}
           </div>
           <div className="flex items-center justify-between gap-2 border-t border-white/[0.06] bg-[#0a0a0a] px-2.5 py-2">
-            <div style={{ fontFamily: fontStack(fontBody) }} className="text-[5px] leading-tight text-white/40">
+            <div style={{ fontFamily: fontStack(fontBody) }} className="text-[5px] leading-tight text-white/60">
               <span className="block text-[4px] uppercase tracking-wide text-white/25">Час</span>
               <span style={{ color: gold }} className="font-display text-[7px] font-bold tabular-nums">
                 15 000 ₽
@@ -319,11 +317,11 @@ function ModeOptionCard({
       >
         {active ? <span className="h-2 w-2 rounded-full bg-[#d4af37]" /> : null}
       </span>
-      <div className={`text-[10px] font-semibold uppercase tracking-wider ${active ? 'text-[#d4af37]' : 'text-gray-500'}`}>
+      <div className={`text-[10px] font-semibold uppercase tracking-wider ${active ? 'text-[#d4af37]' : 'text-[#a8a29e]'}`}>
         {kicker}
       </div>
       <div className="mt-2 font-display text-sm font-semibold text-white">{headline}</div>
-      <div className="mt-1.5 text-xs leading-snug text-gray-500">{desc}</div>
+      <div className="mt-1.5 text-xs leading-snug text-[#a8a29e]">{desc}</div>
     </button>
   );
 }
@@ -432,7 +430,7 @@ export default function SettingsPage() {
     }
   };
 
-  const sectionTitleClass = `text-base font-semibold mb-2 ${isWpAdmin ? 'text-[#1d2327]' : 'text-white'}`;
+  const sectionTitleClass = `text-base font-semibold mb-2 ${isWpAdmin ? 'text-[#1b1712]' : 'text-white'}`;
 
   const isDirty =
     activeTab === 'massage'
@@ -458,23 +456,23 @@ export default function SettingsPage() {
 
   return (
     <div
-      className={`flex-1 font-body ${isWpAdmin ? '[&_h2]:text-[#1d2327] [&_h3]:text-[#1d2327] [&_label]:text-[#50575e] [&_input]:border-[#8c8f94] [&_input]:bg-white [&_input]:text-[#2c3338] [&_textarea]:border-[#8c8f94] [&_textarea]:bg-white [&_textarea]:text-[#2c3338] [&_select]:border-[#8c8f94] [&_select]:bg-white [&_select]:text-[#2c3338]' : ''}`}
+      className={`flex-1 font-body ${isWpAdmin ? '[&_h2]:text-[#1b1712] [&_h3]:text-[#1b1712] [&_label]:text-[#44403c] [&_input]:border-[#a8a29e] [&_input]:bg-white [&_input]:text-[#292524] [&_textarea]:border-[#a8a29e] [&_textarea]:bg-white [&_textarea]:text-[#292524] [&_select]:border-[#a8a29e] [&_select]:bg-white [&_select]:text-[#292524]' : ''}`}
     >
       {/* Header */}
       <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1
-            className={`text-xl font-semibold leading-tight ${isWpAdmin ? 'text-[#1d2327]' : 'font-display text-white'}`}
+            className={`text-xl font-semibold leading-tight ${isWpAdmin ? 'text-[#1b1712]' : 'font-display text-white'}`}
           >
             Настройки
           </h1>
-          <p className={`mt-0.5 text-xs ${isWpAdmin ? 'text-[#646970]' : 'text-gray-500'}`}>
+          <p className={`mt-0.5 text-xs ${isWpAdmin ? 'text-[#57534e]' : 'text-[#a8a29e]'}`}>
             Настройка режима платформы
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 sm:gap-3">
           {/* <label className="flex cursor-pointer items-center gap-2 select-none">
-            <span className={`whitespace-nowrap text-xs ${isWpAdmin ? 'text-[#646970]' : 'text-gray-500'}`}>
+            <span className={`whitespace-nowrap text-xs ${isWpAdmin ? 'text-[#57534e]' : 'text-[#a8a29e]'}`}>
               {theme === 'wp-admin' ? 'Светлая' : 'Тёмная'}
             </span>
             <button
@@ -484,7 +482,7 @@ export default function SettingsPage() {
               aria-checked={theme === 'wp-admin'}
               onClick={() => setTheme(theme === 'wp-admin' ? 'default' : 'wp-admin')}
               className={`relative h-6 w-11 flex-shrink-0 rounded-full transition-colors ${
-                theme === 'wp-admin' ? 'bg-[#2271b1]' : isWpAdmin ? 'bg-[#c3c4c7]' : 'bg-[#3c3c3c]'
+                theme === 'wp-admin' ? 'bg-[#94700f]' : isWpAdmin ? 'bg-[#d6d3d1]' : 'bg-[#3c3c3c]'
               }`}
             >
               <span
@@ -500,7 +498,7 @@ export default function SettingsPage() {
             disabled={isSaving || !isDirty}
             className={`flex items-center gap-1.5 rounded-md px-4 py-2 text-sm font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-50 ${
               isWpAdmin
-                ? 'border border-[#2271b1] bg-[#2271b1] text-white shadow-sm hover:bg-[#135e96]'
+                ? 'border border-[#94700f] bg-[#94700f] text-white shadow-sm hover:bg-[#6b4f05]'
                 : 'bg-gradient-to-r from-[#d4af37] to-[#b8941f] text-black hover:shadow-md hover:shadow-[#d4af37]/15'
             }`}
           >
@@ -543,11 +541,11 @@ export default function SettingsPage() {
       {/* Вкладки + контент */}
       <div
         className={`rounded-lg border ${
-          isWpAdmin ? 'border-[#c3c4c7] bg-white shadow-[0_1px_1px_rgba(0,0,0,0.04)]' : 'border-white/[0.06] bg-[#141414]'
+          isWpAdmin ? 'border-[#d6d3d1] bg-white shadow-[0_1px_1px_rgba(0,0,0,0.04)]' : 'border-white/[0.06] bg-[#141414]'
         }`}
       >
         <div
-          className={`flex flex-wrap gap-0 rounded-t-lg border-b ${isWpAdmin ? 'border-[#c3c4c7] bg-[#f6f7f7]' : 'border-white/[0.06] bg-black/25'}`}
+          className={`flex flex-wrap gap-0 rounded-t-lg border-b ${isWpAdmin ? 'border-[#d6d3d1] bg-[#f6f2eb]' : 'border-white/[0.06] bg-black/25'}`}
           role="tablist"
         >
           {tabs.map((tab) => {
@@ -563,11 +561,11 @@ export default function SettingsPage() {
                 className={`flex items-center gap-1.5 border-b-2 px-3 py-2 text-xs font-medium transition-colors ${
                   active
                     ? isWpAdmin
-                      ? '-mb-px border-[#2271b1] text-[#1d2327]'
+                      ? '-mb-px border-[#94700f] text-[#1b1712]'
                       : '-mb-px border-[#d4af37] text-white'
                     : isWpAdmin
-                      ? 'border-transparent text-[#646970] hover:text-[#2271b1]'
-                      : 'border-transparent text-gray-500 hover:text-gray-300'
+                      ? 'border-transparent text-[#57534e] hover:text-[#94700f]'
+                      : 'border-transparent text-[#a8a29e] hover:text-gray-300'
                 }`}
               >
                 <Icon className="h-3.5 w-3.5 opacity-80" />
@@ -583,7 +581,7 @@ export default function SettingsPage() {
           <div className="space-y-4">
             <div>
               <h2 className={sectionTitleClass}>Массажный режим</h2>
-              <p className="mt-0.5 max-w-2xl text-[11px] leading-snug text-gray-500">
+              <p className="mt-0.5 max-w-2xl text-[11px] leading-snug text-[#a8a29e]">
                 Второй набор контента на тех же URL (/, /models, /models/[slug]) — переключение без rebuild/redeploy.
               </p>
             </div>
@@ -591,7 +589,7 @@ export default function SettingsPage() {
             <div className="flex items-center justify-between rounded-lg border border-white/[0.06] bg-[#0a0a0a] p-4">
               <div>
                 <div className="text-sm font-medium text-white">Включить массажный режим</div>
-                <div className="mt-1 text-xs text-gray-500">
+                <div className="mt-1 text-xs text-[#a8a29e]">
                   Показывает контент массажного салона вместо эскорт-каталога на общих страницах сайта.
                 </div>
               </div>
@@ -604,7 +602,7 @@ export default function SettingsPage() {
 
             <div>
               <label className="block text-base font-medium text-white">Режим каталога</label>
-              <p className="mt-1 text-[14px] leading-snug text-gray-500">
+              <p className="mt-1 text-[14px] leading-snug text-[#a8a29e]">
                 Как посетители видят сетку мастеров на общих страницах сайта.
               </p>
               <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
@@ -629,7 +627,7 @@ export default function SettingsPage() {
               <label className="block text-base font-medium text-white">
                 Режим лендинга
               </label>
-              <p className="mt-1 text-[14px] leading-snug text-gray-500">
+              <p className="mt-1 text-[14px] leading-snug text-[#a8a29e]">
                 Независимо от переключателя выше — какую версию рекрутинговой страницы видит мастер/студия, переходя по рекламе.
               </p>
               <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
@@ -681,18 +679,18 @@ export default function SettingsPage() {
                 />
                 <div
                   className={`flex flex-wrap items-stretch gap-3 rounded-md border p-2 ${
-                    isWpAdmin ? 'border-[#c3c4c7] bg-[#fcfcfc]' : 'border-white/[0.06] bg-[#0a0a0a]'
+                    isWpAdmin ? 'border-[#d6d3d1] bg-[#fcfcfc]' : 'border-white/[0.06] bg-[#0a0a0a]'
                   }`}
                 >
                   <div
                     className={`relative flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-md border ${
-                      isWpAdmin ? 'border-[#dcdcde] bg-white' : 'border-white/[0.08] bg-black/40'
+                      isWpAdmin ? 'border-[#e7e5e4] bg-white' : 'border-white/[0.08] bg-black/40'
                     }`}
                   >
                     {settings.logoUrl?.trim() ? (
                       <Image unoptimized width={0} height={0} style={{ width: 'auto', height: 'auto' }} src={settings.logoUrl.trim()} alt="" className="max-h-full max-w-full object-contain" />
                     ) : (
-                      <Upload className={`h-6 w-6 ${isWpAdmin ? 'text-[#a7aaad]' : 'text-gray-600'}`} aria-hidden />
+                      <Upload className={`h-6 w-6 ${isWpAdmin ? 'text-[#c9c4bc]' : 'text-gray-600'}`} aria-hidden />
                     )}
                   </div>
                   <div className="flex min-w-0 flex-1 flex-col justify-center gap-1.5">
@@ -703,7 +701,7 @@ export default function SettingsPage() {
                         onClick={() => logoFileInputRef.current?.click()}
                         className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors disabled:opacity-50 ${
                           isWpAdmin
-                            ? 'border border-[#c3c4c7] bg-white text-[#2c3338] hover:border-[#2271b1] hover:text-[#2271b1]'
+                            ? 'border border-[#d6d3d1] bg-white text-[#292524] hover:border-[#94700f] hover:text-[#94700f]'
                             : 'border border-white/[0.1] bg-white/[0.06] text-gray-200 hover:border-[#d4af37]/50 hover:text-white'
                         }`}
                       >
@@ -725,7 +723,7 @@ export default function SettingsPage() {
                           disabled={isLogoUploading}
                           onClick={() => updateSetting('logoUrl', '')}
                           className={`inline-flex items-center gap-1 rounded-md px-2 py-1.5 text-xs font-medium disabled:opacity-50 ${
-                            isWpAdmin ? 'text-[#b32d2e] hover:bg-[#fcf0f1]' : 'text-red-400 hover:bg-red-500/10'
+                            isWpAdmin ? 'text-[#b32d2e] hover:bg-[#fef2f2]' : 'text-red-400 hover:bg-red-500/10'
                           }`}
                           aria-label="Убрать логотип"
                         >
@@ -735,7 +733,7 @@ export default function SettingsPage() {
                       ) : null}
                     </div>
                     <div>
-                      <label className={`mb-0.5 block text-[10px] font-medium ${isWpAdmin ? 'text-[#646970]' : 'text-gray-500'}`}>
+                      <label className={`mb-0.5 block text-[10px] font-medium ${isWpAdmin ? 'text-[#57534e]' : 'text-[#a8a29e]'}`}>
                         Или URL
                       </label>
                       <input
@@ -744,7 +742,7 @@ export default function SettingsPage() {
                         onChange={(e) => updateSetting('logoUrl', e.target.value)}
                         className={`w-full rounded border px-2 py-1 text-xs outline-none ${
                           isWpAdmin
-                            ? 'border-[#8c8f94] bg-white text-[#2c3338] focus:border-[#2271b1]'
+                            ? 'border-[#a8a29e] bg-white text-[#292524] focus:border-[#94700f]'
                             : 'border-white/[0.08] bg-[#0a0a0a] text-white focus:border-[#d4af37]'
                         }`}
                         placeholder="https://…/logo.svg"
@@ -755,10 +753,10 @@ export default function SettingsPage() {
               </div>
 
               <div className="col-span-1 sm:col-span-2">
-                <label className={`mb-1 block text-xs font-medium ${isWpAdmin ? 'text-[#50575e]' : 'text-gray-400'}`}>
+                <label className={`mb-1 block text-xs font-medium ${isWpAdmin ? 'text-[#44403c]' : 'text-gray-400'}`}>
                   Текстовый логотип
                 </label>
-                <p className={`mb-2 text-[10px] leading-snug ${isWpAdmin ? 'text-[#646970]' : 'text-gray-500'}`}>
+                <p className={`mb-2 text-[10px] leading-snug ${isWpAdmin ? 'text-[#57534e]' : 'text-[#a8a29e]'}`}>
                   Слово в шапке и на сайте; буквы по очереди подсвечиваются. Чтобы применить на сайте, нажмите «Сохранить» вверху страницы.
                 </p>
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -769,7 +767,7 @@ export default function SettingsPage() {
                     maxLength={64}
                     className={`w-full min-w-0 flex-1 rounded-md border px-2.5 py-2 text-sm outline-none transition-all sm:max-w-md ${
                       isWpAdmin
-                        ? 'border-[#8c8f94] bg-white text-[#2c3338] focus:border-[#2271b1] focus:shadow-[0_0_0_1px_#2271b1]'
+                        ? 'border-[#a8a29e] bg-white text-[#292524] focus:border-[#94700f] focus:shadow-[0_0_0_1px_#94700f]'
                         : 'border-white/[0.06] bg-[#0a0a0a] text-white focus:border-[#d4af37] focus:ring-1 focus:ring-[#d4af37]'
                     }`}
                     placeholder="My Muse"
@@ -777,7 +775,7 @@ export default function SettingsPage() {
                   />
                   <label
                     className={`flex cursor-pointer select-none items-center gap-2 shrink-0 text-xs ${
-                      isWpAdmin ? 'text-[#50575e]' : 'text-gray-400'
+                      isWpAdmin ? 'text-[#44403c]' : 'text-gray-400'
                     }`}
                   >
                     <input
@@ -786,7 +784,7 @@ export default function SettingsPage() {
                       onChange={(e) => updateSetting('textLogoBlink', e.target.checked)}
                       className={`h-4 w-4 rounded border ${
                         isWpAdmin
-                          ? 'border-[#8c8f94] text-[#2271b1] focus:ring-[#2271b1]'
+                          ? 'border-[#a8a29e] text-[#94700f] focus:ring-[#94700f]'
                           : 'border-white/20 bg-[#0a0a0a] text-[#d4af37] focus:ring-[#d4af37]'
                       }`}
                     />
@@ -852,7 +850,7 @@ export default function SettingsPage() {
             <div>
               <h2 className={sectionTitleClass}>Брендинг и дизайн</h2>
               <p
-                className={`mt-0.5 max-w-3xl text-[11px] leading-snug ${isWpAdmin ? 'text-[#646970]' : 'text-gray-500'}`}
+                className={`mt-0.5 max-w-3xl text-[11px] leading-snug ${isWpAdmin ? 'text-[#57534e]' : 'text-[#a8a29e]'}`}
               >
                 Светлая/тёмная тема переключается в шапке. Шрифты и акценты сохраняются; остальные токены — в{' '}
                 <code className="rounded px-0.5 text-[10px] opacity-90">dashboard-tone.ts</code>.
@@ -860,10 +858,10 @@ export default function SettingsPage() {
             </div>
 
             <div>
-              <h3 className={`mb-2 text-xs font-semibold uppercase tracking-wide ${isWpAdmin ? 'text-[#1d2327]' : 'text-white/90'}`}>
+              <h3 className={`mb-2 text-xs font-semibold uppercase tracking-wide ${isWpAdmin ? 'text-[#1b1712]' : 'text-white/90'}`}>
                 Публичный сайт
               </h3>
-              <p className={`mb-2 text-[10px] ${isWpAdmin ? 'text-[#646970]' : 'text-gray-500'}`}>
+              <p className={`mb-2 text-[10px] ${isWpAdmin ? 'text-[#57534e]' : 'text-[#a8a29e]'}`}>
                 Логотип — во вкладке «Общие».
               </p>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -914,7 +912,7 @@ export default function SettingsPage() {
               </div>
               <label
                 className={`mt-3 flex cursor-pointer items-start gap-2.5 rounded-md border p-2.5 ${
-                  isWpAdmin ? 'border-[#c3c4c7] bg-white' : 'border-white/[0.08] bg-[#141414]'
+                  isWpAdmin ? 'border-[#d6d3d1] bg-white' : 'border-white/[0.08] bg-[#141414]'
                 }`}
               >
                 <input
@@ -924,10 +922,10 @@ export default function SettingsPage() {
                   onChange={(e) => updateSetting('publicGlassButtons', e.target.checked)}
                 />
                 <span>
-                  <span className={`block text-xs font-semibold ${isWpAdmin ? 'text-[#1d2327]' : 'text-white'}`}>
+                  <span className={`block text-xs font-semibold ${isWpAdmin ? 'text-[#1b1712]' : 'text-white'}`}>
                     Стеклянные кнопки на сайте
                   </span>
-                  <span className={`mt-0.5 block text-[10px] leading-snug ${isWpAdmin ? 'text-[#646970]' : 'text-gray-500'}`}>
+                  <span className={`mt-0.5 block text-[10px] leading-snug ${isWpAdmin ? 'text-[#57534e]' : 'text-[#a8a29e]'}`}>
                     Выкл: основные кнопки — сплошное золото (#d4af37), капсула. Вкл: как на герое — neuromorphic glass и
                     прозрачные вторичные.
                   </span>
@@ -936,30 +934,30 @@ export default function SettingsPage() {
             </div>
 
             <div>
-              <h3 className={`mb-2 text-xs font-semibold uppercase tracking-wide ${isWpAdmin ? 'text-[#1d2327]' : 'text-white/90'}`}>
+              <h3 className={`mb-2 text-xs font-semibold uppercase tracking-wide ${isWpAdmin ? 'text-[#1b1712]' : 'text-white/90'}`}>
                 Админ-панель
               </h3>
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:items-stretch">
                 {/* Светлая тема */}
                 <div
                   className={`flex min-h-0 flex-col rounded-md border p-3 ${
-                    isWpAdmin ? 'border-[#c3c4c7] bg-[#fcfcfc]' : 'border-white/[0.1] bg-[#1a1a1a]'
+                    isWpAdmin ? 'border-[#d6d3d1] bg-[#fcfcfc]' : 'border-white/[0.1] bg-[#1a1a1a]'
                   }`}
                 >
-                  <h4 className={`text-sm font-semibold ${isWpAdmin ? 'text-[#1d2327]' : 'text-white'}`}>Светлая тема</h4>
-                  <p className={`text-[10px] leading-tight ${isWpAdmin ? 'text-[#646970]' : 'text-gray-500'}`}>
+                  <h4 className={`text-sm font-semibold ${isWpAdmin ? 'text-[#1b1712]' : 'text-white'}`}>Светлая тема</h4>
+                  <p className={`text-[10px] leading-tight ${isWpAdmin ? 'text-[#57534e]' : 'text-[#a8a29e]'}`}>
                     Светлая зона контента, тёмная боковая колонка, синий акцент.
                   </p>
                   <div className="mt-2 grid min-w-0 flex-1 grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-3">
                     <div className="min-w-0 space-y-2 sm:pr-2">
                       <div>
-                        <label className={`mb-0.5 block text-[11px] font-medium ${isWpAdmin ? 'text-[#50575e]' : 'text-gray-400'}`}>
+                        <label className={`mb-0.5 block text-[11px] font-medium ${isWpAdmin ? 'text-[#44403c]' : 'text-gray-400'}`}>
                           Шрифт UI / меток
                         </label>
                         <select
                           value={settings.brandingLightFontUi}
                           onChange={(e) => updateSetting('brandingLightFontUi', e.target.value)}
-                          className="w-full rounded border border-[#8c8f94] bg-white px-1.5 py-1 text-xs text-[#2c3338] outline-none focus:border-[#2271b1] focus:shadow-[0_0_0_1px_#2271b1]"
+                          className="w-full rounded border border-[#a8a29e] bg-white px-1.5 py-1 text-xs text-[#292524] outline-none focus:border-[#94700f] focus:shadow-[0_0_0_1px_#94700f]"
                         >
                           {BRANDING_FONT_OPTIONS.map((o) => (
                             <option key={o.value} value={o.value}>
@@ -969,13 +967,13 @@ export default function SettingsPage() {
                         </select>
                       </div>
                       <div>
-                        <label className={`mb-0.5 block text-[11px] font-medium ${isWpAdmin ? 'text-[#50575e]' : 'text-gray-400'}`}>
+                        <label className={`mb-0.5 block text-[11px] font-medium ${isWpAdmin ? 'text-[#44403c]' : 'text-gray-400'}`}>
                           Шрифт body
                         </label>
                         <select
                           value={settings.brandingLightFontBody}
                           onChange={(e) => updateSetting('brandingLightFontBody', e.target.value)}
-                          className="w-full rounded border border-[#8c8f94] bg-white px-1.5 py-1 text-xs text-[#2c3338] outline-none focus:border-[#2271b1] focus:shadow-[0_0_0_1px_#2271b1]"
+                          className="w-full rounded border border-[#a8a29e] bg-white px-1.5 py-1 text-xs text-[#292524] outline-none focus:border-[#94700f] focus:shadow-[0_0_0_1px_#94700f]"
                         >
                           {BRANDING_FONT_OPTIONS.map((o) => (
                             <option key={o.value} value={o.value}>
@@ -985,7 +983,7 @@ export default function SettingsPage() {
                         </select>
                       </div>
                       <div>
-                        <label className={`mb-0.5 block text-[11px] font-medium ${isWpAdmin ? 'text-[#50575e]' : 'text-gray-400'}`}>
+                        <label className={`mb-0.5 block text-[11px] font-medium ${isWpAdmin ? 'text-[#44403c]' : 'text-gray-400'}`}>
                           Акцент
                         </label>
                         <div className="flex gap-1.5">
@@ -993,32 +991,32 @@ export default function SettingsPage() {
                             type="color"
                             value={settings.brandingLightAccent}
                             onChange={(e) => updateSetting('brandingLightAccent', e.target.value)}
-                            className="h-7 w-8 cursor-pointer rounded border border-[#c3c4c7] bg-white"
+                            className="h-7 w-8 cursor-pointer rounded border border-[#d6d3d1] bg-white"
                           />
                           <input
                             type="text"
                             value={settings.brandingLightAccent}
                             onChange={(e) => updateSetting('brandingLightAccent', e.target.value)}
-                            className="min-w-0 flex-1 rounded border border-[#8c8f94] bg-white px-1.5 py-1 font-mono text-[11px] text-[#2c3338]"
+                            className="min-w-0 flex-1 rounded border border-[#a8a29e] bg-white px-1.5 py-1 font-mono text-[11px] text-[#292524]"
                           />
                         </div>
                       </div>
-                      <div className={`border-t pt-2 ${isWpAdmin ? 'border-[#dcdcde]' : 'border-white/10'}`}>
-                        <p className={`mb-1 text-[9px] font-bold uppercase tracking-wide ${isWpAdmin ? 'text-[#646970]' : 'text-gray-500'}`}>
+                      <div className={`border-t pt-2 ${isWpAdmin ? 'border-[#e7e5e4]' : 'border-white/10'}`}>
+                        <p className={`mb-1 text-[9px] font-bold uppercase tracking-wide ${isWpAdmin ? 'text-[#57534e]' : 'text-[#a8a29e]'}`}>
                           Токены в коде
                         </p>
-                        <ul className={`max-h-[5.5rem] space-y-0.5 overflow-y-auto font-mono text-[9px] leading-tight ${isWpAdmin ? 'text-[#50575e]' : 'text-gray-400'}`}>
-                          <li>#f0f0f1 фон области</li>
-                          <li>#fff карточки, #c3c4c7 рамка</li>
-                          <li>#23282d меню / бар</li>
-                          <li>#1d2327 заголовки</li>
-                          <li>#646970 вторичный</li>
-                          <li>#8c8f94 поля</li>
+                        <ul className={`max-h-[5.5rem] space-y-0.5 overflow-y-auto font-mono text-[9px] leading-tight ${isWpAdmin ? 'text-[#44403c]' : 'text-gray-400'}`}>
+                          <li>#faf8f4 фон области</li>
+                          <li>#fff карточки, #d6d3d1 рамка</li>
+                          <li>#1c1917 меню / бар</li>
+                          <li>#1b1712 заголовки</li>
+                          <li>#57534e вторичный</li>
+                          <li>#a8a29e поля</li>
                         </ul>
                       </div>
                     </div>
                     <div
-                      className={`flex min-w-0 flex-col items-center justify-start sm:items-end sm:border-l sm:pt-0 sm:pl-3 ${isWpAdmin ? 'sm:border-[#dcdcde]' : 'sm:border-white/10'}`}
+                      className={`flex min-w-0 flex-col items-center justify-start sm:items-end sm:border-l sm:pt-0 sm:pl-3 ${isWpAdmin ? 'sm:border-[#e7e5e4]' : 'sm:border-white/10'}`}
                     >
                       <LightModelPagePhoneMock
                         accent={settings.brandingLightAccent}
@@ -1032,7 +1030,7 @@ export default function SettingsPage() {
                 {/* Тёмная тема */}
                 <div className="flex min-h-0 flex-col rounded-md border border-white/[0.08] bg-[#141414] p-3 text-gray-300">
                   <h4 className="text-sm font-semibold text-white">Тёмная тема</h4>
-                  <p className="text-[10px] leading-tight text-gray-500">Золото, тёмные карточки, display для крупных заголовков.</p>
+                  <p className="text-[10px] leading-tight text-[#a8a29e]">Золото, тёмные карточки, display для крупных заголовков.</p>
                   <div className="mt-2 grid min-w-0 flex-1 grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-3">
                     <div className="min-w-0 space-y-2 sm:pr-2">
                       <div>
@@ -1098,7 +1096,7 @@ export default function SettingsPage() {
                         </div>
                       </div>
                       <div className="border-t border-white/[0.06] pt-2">
-                        <p className="mb-1 text-[9px] font-bold uppercase tracking-wide text-gray-500">Токены в коде</p>
+                        <p className="mb-1 text-[9px] font-bold uppercase tracking-wide text-[#a8a29e]">Токены в коде</p>
                         <ul className="max-h-[5.5rem] space-y-0.5 overflow-y-auto font-mono text-[9px] leading-tight text-gray-400">
                           <li>#0a0a0a фон</li>
                           <li>#141414 карточки</li>
@@ -1123,9 +1121,9 @@ export default function SettingsPage() {
             </div>
 
             <div
-              className={`flex flex-wrap items-center gap-2 rounded-md border px-2 py-2 ${isWpAdmin ? 'border-[#c3c4c7] bg-[#f6f7f7]' : 'border-white/[0.06] bg-[#0a0a0a]'}`}
+              className={`flex flex-wrap items-center gap-2 rounded-md border px-2 py-2 ${isWpAdmin ? 'border-[#d6d3d1] bg-[#f6f2eb]' : 'border-white/[0.06] bg-[#0a0a0a]'}`}
             >
-              <span className={`text-[10px] font-semibold uppercase tracking-wide ${isWpAdmin ? 'text-[#50575e]' : 'text-gray-500'}`}>
+              <span className={`text-[10px] font-semibold uppercase tracking-wide ${isWpAdmin ? 'text-[#44403c]' : 'text-[#a8a29e]'}`}>
                 Бренд сайта
               </span>
               <div
@@ -1153,7 +1151,7 @@ export default function SettingsPage() {
               <label className="flex items-center justify-between p-4 bg-[#0a0a0a] rounded-lg border border-white/[0.06] cursor-pointer hover:border-[#d4af37]/30 transition-colors">
                 <div>
                   <div className="text-white font-medium text-sm">Регистрация пользователей</div>
-                  <div className="text-gray-500 text-xs mt-1">Разрешить новым пользователям регистрироваться</div>
+                  <div className="text-[#a8a29e] text-xs mt-1">Разрешить новым пользователям регистрироваться</div>
                 </div>
                 <input
                   type="checkbox"
@@ -1166,7 +1164,7 @@ export default function SettingsPage() {
               <label className="flex items-center justify-between p-4 bg-[#0a0a0a] rounded-lg border border-white/[0.06] cursor-pointer hover:border-[#d4af37]/30 transition-colors">
                 <div>
                   <div className="text-white font-medium text-sm">Подтверждение email</div>
-                  <div className="text-gray-500 text-xs mt-1">Требовать подтверждение email при регистрации</div>
+                  <div className="text-[#a8a29e] text-xs mt-1">Требовать подтверждение email при регистрации</div>
                 </div>
                 <input
                   type="checkbox"
@@ -1178,21 +1176,8 @@ export default function SettingsPage() {
 
               <label className="flex items-center justify-between p-4 bg-[#0a0a0a] rounded-lg border border-white/[0.06] cursor-pointer hover:border-[#d4af37]/30 transition-colors">
                 <div>
-                  <div className="text-white font-medium text-sm">Отзывы</div>
-                  <div className="text-gray-500 text-xs mt-1">Разрешить пользователям оставлять отзывы</div>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={settings.enableReviews}
-                  onChange={(e) => updateSetting('enableReviews', e.target.checked)}
-                  className="w-5 h-5 rounded border-white/[0.06] bg-[#0a0a0a] text-[#d4af37] focus:ring-[#d4af37] focus:ring-offset-0"
-                />
-              </label>
-
-              <label className="flex items-center justify-between p-4 bg-[#0a0a0a] rounded-lg border border-white/[0.06] cursor-pointer hover:border-[#d4af37]/30 transition-colors">
-                <div>
                   <div className="text-white font-medium text-sm">Сообщения</div>
-                  <div className="text-gray-500 text-xs mt-1">Включить систему внутренних сообщений</div>
+                  <div className="text-[#a8a29e] text-xs mt-1">Включить систему внутренних сообщений</div>
                 </div>
                 <input
                   type="checkbox"
@@ -1264,7 +1249,7 @@ export default function SettingsPage() {
               <label className="flex items-center justify-between p-4 bg-[#0a0a0a] rounded-lg border border-white/[0.06] cursor-pointer hover:border-[#d4af37]/30 transition-colors">
                 <div>
                   <div className="text-white font-medium text-sm">Email уведомления</div>
-                  <div className="text-gray-500 text-xs mt-1">Отправлять уведомления на email</div>
+                  <div className="text-[#a8a29e] text-xs mt-1">Отправлять уведомления на email</div>
                 </div>
                 <input
                   type="checkbox"
@@ -1277,7 +1262,7 @@ export default function SettingsPage() {
               <label className="flex items-center justify-between p-4 bg-[#0a0a0a] rounded-lg border border-white/[0.06] cursor-pointer hover:border-[#d4af37]/30 transition-colors">
                 <div>
                   <div className="text-white font-medium text-sm">SMS уведомления</div>
-                  <div className="text-gray-500 text-xs mt-1">Отправлять уведомления по SMS</div>
+                  <div className="text-[#a8a29e] text-xs mt-1">Отправлять уведомления по SMS</div>
                 </div>
                 <input
                   type="checkbox"
@@ -1290,7 +1275,7 @@ export default function SettingsPage() {
               <label className="flex items-center justify-between p-4 bg-[#0a0a0a] rounded-lg border border-white/[0.06] cursor-pointer hover:border-[#d4af37]/30 transition-colors">
                 <div>
                   <div className="text-white font-medium text-sm">Push уведомления</div>
-                  <div className="text-gray-500 text-xs mt-1">Отправлять push-уведомления в браузере</div>
+                  <div className="text-[#a8a29e] text-xs mt-1">Отправлять push-уведомления в браузере</div>
                 </div>
                 <input
                   type="checkbox"
@@ -1336,7 +1321,7 @@ export default function SettingsPage() {
               <label className="flex items-center justify-between p-4 bg-[#0a0a0a] rounded-lg border border-white/[0.06] cursor-pointer hover:border-[#d4af37]/30 transition-colors">
                 <div>
                   <div className="text-white font-medium text-sm">Двухфакторная аутентификация</div>
-                  <div className="text-gray-500 text-xs mt-1">Требовать 2FA для всех пользователей</div>
+                  <div className="text-[#a8a29e] text-xs mt-1">Требовать 2FA для всех пользователей</div>
                 </div>
                 <input
                   type="checkbox"

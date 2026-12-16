@@ -18,17 +18,17 @@ export class ContactMessageDto {
   @MaxLength(5000)
   message!: string;
 
-  /** Тема обращения с формы поддержки («Оплата», «Отмена или спор» и т.п.) — попадает в тему письма. */
-  @ApiPropertyOptional({ example: 'Оплата', maxLength: 80 })
+  /** Тема обращения с формы поддержки — попадает в тему письма. */
+  @ApiPropertyOptional({ example: 'Верификация', maxLength: 80 })
   @IsOptional()
   @IsString()
   @MaxLength(80)
   subject?: string;
 
-  /** Необязательный номер бронирования — помогает поддержке найти сделку. */
-  @ApiPropertyOptional({ example: 'B-1042', maxLength: 64 })
+  /** Необязательная ссылка на анкету модели — помогает поддержке быстро найти профиль. */
+  @ApiPropertyOptional({ example: 'https://mymuseclub.com/models/anna', maxLength: 200 })
   @IsOptional()
   @IsString()
-  @MaxLength(64)
-  bookingNumber?: string;
+  @MaxLength(200)
+  modelLink?: string;
 }

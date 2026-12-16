@@ -118,7 +118,7 @@ function TeamInboxPageInner() {
     <div className={`flex-1 font-body ${t.page}`}>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className={`font-display text-2xl font-bold ${L ? 'font-normal text-[#1d2327]' : 'text-white'}`}>
+          <h1 className={`font-display text-2xl font-bold ${L ? 'font-normal text-[#1b1712]' : 'text-white'}`}>
             Модерация
           </h1>
           <p className={`mt-1 text-sm ${t.muted}`}>Обращения клиентов по анкетам вашей команды</p>
@@ -156,14 +156,14 @@ function TeamInboxPageInner() {
             return (
               <div
                 key={item.conversationId}
-                className={`${t.card} flex flex-col gap-3 p-4 transition-colors ${L ? 'hover:border-[#8c8f94]' : 'hover:border-white/[0.12]'}`}
+                className={`${t.card} flex flex-col gap-3 p-4 transition-colors ${L ? 'hover:border-[#a8a29e]' : 'hover:border-white/[0.12]'}`}
               >
                 <button
                   type="button"
                   onClick={() => router.push(`/dashboard/messages?conversation=${item.conversationId}`)}
                   className="flex items-start gap-3 text-left"
                 >
-                  <div className={`flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full ${L ? 'bg-[#f0f0f1]' : 'bg-white/[0.06]'}`}>
+                  <div className={`flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full ${L ? 'bg-[#faf8f4]' : 'bg-white/[0.06]'}`}>
                     {item.model?.avatarUrl ? (
                       <Image unoptimized width={0} height={0} src={item.model.avatarUrl} alt="" className="h-full w-full object-cover" />
                     ) : (
@@ -172,7 +172,7 @@ function TeamInboxPageInner() {
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
-                      <span className={`truncate text-sm font-medium ${L ? 'text-[#1d2327]' : 'text-white'}`}>
+                      <span className={`truncate text-sm font-medium ${L ? 'text-[#1b1712]' : 'text-white'}`}>
                         {item.model?.displayName ?? 'Анкета'}
                       </span>
                       {item.model && (
@@ -199,7 +199,7 @@ function TeamInboxPageInner() {
                       onClick={() => removeConversation(item.conversationId, clientName)}
                       className={`${ACTION_BTN} w-8 border px-0 ${
                         L
-                          ? 'border-[#d63638]/40 bg-[#fcf0f1] text-[#d63638] hover:bg-[#fad7d8]'
+                          ? 'border-[#dc2626]/40 bg-[#fef2f2] text-[#dc2626] hover:bg-[#fad7d8]'
                           : 'border-red-500/30 bg-red-500/10 text-red-400 hover:bg-red-500/20'
                       }`}
                     >
@@ -211,7 +211,7 @@ function TeamInboxPageInner() {
                           type="button"
                           disabled={isBusy}
                           onClick={() => release(item.conversationId)}
-                          className={`${ACTION_BTN} border px-3 ${L ? 'border-[#c3c4c7] bg-[#f6f7f7] text-[#2c3338] hover:bg-white hover:border-[#8c8f94]' : 'border-white/[0.1] bg-[#0a0a0a] text-gray-200 hover:border-white/[0.18] hover:bg-white/[0.04]'}`}
+                          className={`${ACTION_BTN} border px-3 ${L ? 'border-[#d6d3d1] bg-[#f6f2eb] text-[#292524] hover:bg-white hover:border-[#a8a29e]' : 'border-white/[0.1] bg-[#0a0a0a] text-gray-200 hover:border-white/[0.18] hover:bg-white/[0.04]'}`}
                         >
                           Освободить
                         </button>
@@ -221,7 +221,7 @@ function TeamInboxPageInner() {
                         type="button"
                         disabled={isBusy}
                         onClick={() => (isMineClaim ? release(item.conversationId) : claim(item.conversationId))}
-                        className={`${ACTION_BTN} px-3 ${L ? 'bg-[#2271b1] text-white hover:bg-[#135e96]' : 'bg-gradient-to-r from-[#d4af37] to-[#b8941f] text-black hover:shadow-lg'}`}
+                        className={`${ACTION_BTN} px-3 ${L ? 'bg-[#94700f] text-white hover:bg-[#6b4f05]' : 'bg-gradient-to-r from-[#d4af37] to-[#b8941f] text-black hover:shadow-lg'}`}
                       >
                         {isBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
                         {isMineClaim ? 'Отпустить' : 'Взять в работу'}
@@ -256,15 +256,15 @@ function TeamInboxPageInner() {
             return (
               <div
                 key={item.threadId}
-                className={`${t.card} flex flex-col gap-3 p-4 transition-colors ${L ? 'hover:border-[#8c8f94]' : 'hover:border-white/[0.12]'}`}
+                className={`${t.card} flex flex-col gap-3 p-4 transition-colors ${L ? 'hover:border-[#a8a29e]' : 'hover:border-white/[0.12]'}`}
               >
                 <div className="flex items-start gap-3">
-                  <div className={`flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full ${L ? 'bg-[#f0f0f1]' : 'bg-white/[0.06]'}`}>
+                  <div className={`flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full ${L ? 'bg-[#faf8f4]' : 'bg-white/[0.06]'}`}>
                     <Send className={`h-4 w-4 ${t.muted}`} />
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
-                      <span className={`truncate text-sm font-medium ${L ? 'text-[#1d2327]' : 'text-white'}`}>
+                      <span className={`truncate text-sm font-medium ${L ? 'text-[#1b1712]' : 'text-white'}`}>
                         {item.model?.displayName ?? 'Анкета'}
                       </span>
                       {item.model && (
@@ -291,7 +291,7 @@ function TeamInboxPageInner() {
                       onClick={() => removeTelegramThread(item.threadId, clientLabel)}
                       className={`${ACTION_BTN} w-8 border px-0 ${
                         L
-                          ? 'border-[#d63638]/40 bg-[#fcf0f1] text-[#d63638] hover:bg-[#fad7d8]'
+                          ? 'border-[#dc2626]/40 bg-[#fef2f2] text-[#dc2626] hover:bg-[#fad7d8]'
                           : 'border-red-500/30 bg-red-500/10 text-red-400 hover:bg-red-500/20'
                       }`}
                     >
@@ -302,7 +302,7 @@ function TeamInboxPageInner() {
                         type="button"
                         disabled={isTgBusy}
                         onClick={() => claimTelegram(item.threadId)}
-                        className={`${ACTION_BTN} px-3 ${L ? 'bg-[#2271b1] text-white hover:bg-[#135e96]' : 'bg-gradient-to-r from-[#d4af37] to-[#b8941f] text-black hover:shadow-lg'}`}
+                        className={`${ACTION_BTN} px-3 ${L ? 'bg-[#94700f] text-white hover:bg-[#6b4f05]' : 'bg-gradient-to-r from-[#d4af37] to-[#b8941f] text-black hover:shadow-lg'}`}
                       >
                         {isTgBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
                         Взять в работу

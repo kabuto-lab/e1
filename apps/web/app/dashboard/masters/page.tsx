@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Plus, Trash2, ListOrdered, Pencil } from 'lucide-react';
 import { api, type MassageMaster } from '@/lib/api-client';
+import { formatMoneyRu } from '@/lib/format-date';
 
 export default function MastersPage() {
   const [masters, setMasters] = useState<MassageMaster[]>([]);
@@ -36,7 +37,7 @@ export default function MastersPage() {
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
           <h1 className="font-display text-xl font-semibold text-white">Мастера</h1>
-          <p className="mt-0.5 text-xs text-gray-500">Массажный режим — управление карточками мастеров</p>
+          <p className="mt-0.5 text-xs text-[#a8a29e]">Массажный режим — управление карточками мастеров</p>
         </div>
         <Link
           href="/dashboard/masters/create"
@@ -55,11 +56,11 @@ export default function MastersPage() {
           <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#d4af37]/20 border-t-[#d4af37]" />
         </div>
       ) : masters.length === 0 ? (
-        <p className="py-16 text-center text-sm text-gray-500">Мастеров пока нет.</p>
+        <p className="py-16 text-center text-sm text-[#a8a29e]">Мастеров пока нет.</p>
       ) : (
         <div className="overflow-x-auto rounded-lg border border-white/[0.06]">
           <table className="w-full text-left text-sm">
-            <thead className="bg-black/25 text-xs uppercase text-gray-500">
+            <thead className="bg-black/25 text-xs uppercase text-[#a8a29e]">
               <tr>
                 <th className="px-4 py-2.5 min-w-[160px]">Имя</th>
                 <th className="px-4 py-2.5 min-w-[200px]">Slug</th>
@@ -73,8 +74,8 @@ export default function MastersPage() {
               {masters.map((m) => (
                 <tr key={m.id} className="text-white/85 hover:bg-white/[0.02]">
                   <td className="px-4 py-2.5 font-medium">{m.displayName}</td>
-                  <td className="px-4 py-2.5 text-white/40">{m.slug}</td>
-                  <td className="px-4 py-2.5">{m.priceFrom ? `${Math.round(Number(m.priceFrom)).toLocaleString('ru-RU')} ₽` : '—'}</td>
+                  <td className="px-4 py-2.5 text-white/60">{m.slug}</td>
+                  <td className="px-4 py-2.5">{m.priceFrom ? `${formatMoneyRu(m.priceFrom)} ₽` : '—'}</td>
                   <td className="px-4 py-2.5 text-white/50">{m.availabilityStatus}</td>
                   <td className="px-4 py-2.5 flex justify-center">{m.isPublished ? '✓' : '—'}</td>
                   <td className="px-4 py-2.5">

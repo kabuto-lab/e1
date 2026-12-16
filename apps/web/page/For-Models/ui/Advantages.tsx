@@ -1,5 +1,5 @@
 import { FC, ReactElement } from "react";
-import { FilePlus, Percent, ShieldCheck, Users } from "lucide-react";
+import { CalendarClock, MessageCircle, ShieldCheck, Users } from "lucide-react";
 interface AdvantagCardProps {
     icon: ReactElement,
     title: string;
@@ -39,9 +39,9 @@ export const Advantages: FC<IProps> = ({ mode }) => {
 
             <div className="grid grid-cols-4 gap-3 max-[1260px]:grid-cols-2 max-[650px]:grid-cols-1">
                 <AdvantagCard
-                    icon={<FilePlus className="h-10 w-10 shrink-0 transition-transform duration-300 ease-out group-hover:scale-[1.2]" />}
-                    title="Бесплатное размещение"
-                    bio={isMassageMode ? 'Создайте профиль и расскажите о своих направлениях без оплаты за публикацию.' : 'Создание и публикация анкеты без оплаты.'}
+                    icon={<CalendarClock className="h-10 w-10 shrink-0 transition-transform duration-300 ease-out group-hover:scale-[1.2]" />}
+                    title="Гибкие тарифы"
+                    bio="Оплачивайте только те дни или часы, когда анкета должна быть в каталоге."
                 />
                  <AdvantagCard
                     icon={<Users className="h-10 w-10 shrink-0 transition-transform duration-300 ease-out group-hover:scale-[1.2]" />}
@@ -50,13 +50,13 @@ export const Advantages: FC<IProps> = ({ mode }) => {
                 />
                  <AdvantagCard
                     icon={<ShieldCheck className="h-10 w-10 shrink-0 transition-transform duration-300 ease-out group-hover:scale-[1.2]" />}
-                    title="Безопасная сделка"
-                    bio="Клиент оплачивает через платформу, выплата производится после выполнения услуги."
+                    title="Проверенные анкеты"
+                    bio="Модерация фотографий и верификация личности перед показом в каталоге."
                 />
                   <AdvantagCard
-                    icon={<Percent className="h-10 w-10 shrink-0 transition-transform duration-300 ease-out group-hover:scale-[1.2]" />}
-                    title="Комиссия только за результат"
-                    bio="5% с состоявшейся сделки. Без абонентской платы."
+                    icon={<MessageCircle className="h-10 w-10 shrink-0 transition-transform duration-300 ease-out group-hover:scale-[1.2]" />}
+                    title="Без комиссии со встреч"
+                    bio="Клиенты пишут вам напрямую. Комиссии с обращений и встреч нет."
                 />
             </div>
         </div>

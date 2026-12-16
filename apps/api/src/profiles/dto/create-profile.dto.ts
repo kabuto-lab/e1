@@ -40,8 +40,8 @@ export class PhysicalAttributesDto {
   bustType?: 'natural' | 'silicone';
 
   @IsOptional()
-  @IsEnum(['slim', 'curvy', 'bbw', 'pear', 'fit'])
-  bodyType?: 'slim' | 'curvy' | 'bbw' | 'pear' | 'fit';
+  @IsEnum(['slim', 'normal', 'curvy', 'bbw', 'pear', 'fit'])
+  bodyType?: 'slim' | 'normal' | 'curvy' | 'bbw' | 'pear' | 'fit';
 
   @IsOptional()
   @IsEnum(['gentle', 'active', 'adaptable'])

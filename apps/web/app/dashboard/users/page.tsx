@@ -2,15 +2,15 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Loader2, Send, AlertCircle, Trash2, Ban, ShieldCheck, Check, Save, ChevronUp, ChevronDown } from 'lucide-react';
+import { ArrowLeft, Loader2, Send, AlertCircle, Trash2, Ban, ShieldCheck, ChevronUp, ChevronDown } from 'lucide-react';
 import { ProtectedRoute } from '@/components/ProtectedRoute';
 import { useAuth } from '@/components/AuthProvider';
 import { useDashboardTheme } from '@/components/DashboardThemeContext';
 import { dashboardTone } from '@/lib/dashboard-tone';
 import { SelectDropdown } from '@/components/SelectDropdown';
-import { NumberStepperInput } from '@/components/NumberStepperInput';
 import api, { type BlacklistReason } from '@/lib/api-client';
 import { Profile } from '@/types/model';
+import { formatDateRu } from '@/lib/format-date';
 
 const BLOCKABLE_ROLES = new Set(['client', 'model', 'manager']);
 
@@ -78,25 +78,10 @@ const OWNER_ROLE_LABEL: Record<string, string> = {
   client: 'Клиент',
 };
 
-/**
- * Дефолт доли менеджера, когда managerCommissionRate не задана явно (не то же самое, что
- * explicit 0%) — должен совпадать с DEFAULT_MANAGER_COMMISSION_RATE в bookings.service.ts.
- * Применяется только когда владелец модели — реальный manager; для admin-владельца (или без
- * владельца) делить не с кем — см. SplitCells.
- */
-const DEFAULT_MANAGER_COMMISSION_PERCENT = 50;
-
-/**
- * Дефолт комиссии площадки, когда platformCommissionRate не задана явно — должен совпадать
- * с PLATFORM_COMMISSION_RATE в bookings.service.ts. В отличие от доли владельца не зависит
- * от роли — площадке всё равно, кто владеет моделью.
- */
-const PLATFORM_COMMISSION_DEFAULT_PERCENT = 5;
-
 /** Строка нижней таблицы «Модели по владельцам»: заголовок группы либо модель (с долей). */
 type ShareRow =
   | { kind: 'group'; label: string }
-  | { kind: 'model'; model: Profile; user?: UserRow; ownerRole?: string };
+  | { kind: 'model'; model: Profile; user?: UserRow };
 
 export default function DashboardUsersPage() {
   const { isWpAdmin: L } = useDashboardTheme();
@@ -153,26 +138,13 @@ export default function DashboardUsersPage() {
   }, [canManageUsers]);
 
   useEffect(() => {
-    // Ждём, пока AuthProvider не разрешит currentUser — иначе canManageUsers на первом
-    // рендере ошибочно false (currentUser ещё не подгружен), load() пропускает listUsers(),
-    // и все модели на миг попадают в «Без менеджера» (ownerRole=undefined). SplitCells
-    // монтируется именно в этот момент и застревает с managerAbsPercent=0 навсегда — useState
-    // не переинициализируется при последующем приходе корректного ownerRole (см. баг «доля
-    // менеджера всегда 0 после F5, но верно при SPA-навигации туда-обратно», где ремаунт
-    // компонента подхватывает уже готовые данные).
+    // Ждём, пока AuthProvider разрешит currentUser — иначе canManageUsers на первом
+    // рендере ошибочно false (currentUser ещё не подгружен) и load() пропускает listUsers().
     if (authLoading) return;
     load();
   }, [load, authLoading]);
 
   const usersById = useMemo(() => new Map(users.map((u) => [u.id, u])), [users]);
-
-  const handleShareSaved = (modelId: string, rate: string | null) => {
-    setModelProfiles((prev) => prev.map((m) => (m.id === modelId ? { ...m, managerCommissionRate: rate } : m)));
-  };
-
-  const handlePlatformFeeSaved = (modelId: string, rate: string | null) => {
-    setModelProfiles((prev) => prev.map((m) => (m.id === modelId ? { ...m, platformCommissionRate: rate } : m)));
-  };
 
   // Основная таблица — плоский список без role=model (модели показаны отдельно,
   // сгруппированными по владельцу, в таблице «Модели по владельцам» ниже).
@@ -217,7 +189,7 @@ export default function DashboardUsersPage() {
       if (owned.length === 0) continue;
       const roleLabel = OWNER_ROLE_LABEL[u.role] ?? u.role;
       result.push({ kind: 'group', label: `${roleLabel}: ${u.login ?? u.email}` });
-      for (const p of [...owned].sort(byCreatedAt)) result.push({ kind: 'model', model: p, user: usersById.get(p.userId), ownerRole: u.role });
+      for (const p of [...owned].sort(byCreatedAt)) result.push({ kind: 'model', model: p, user: usersById.get(p.userId) });
     }
 
     return result;
@@ -410,11 +382,11 @@ export default function DashboardUsersPage() {
                       </td>
                       <td className={t.td}>
                         <span className={t.muted}>
-                          {u.telegramLinkedAt ? new Date(u.telegramLinkedAt).toLocaleDateString('ru-RU') : '—'}
+                          {u.telegramLinkedAt ? formatDateRu(u.telegramLinkedAt, { day: '2-digit', month: '2-digit', year: 'numeric' }) : '—'}
                         </span>
                       </td>
                       <td className={t.td}>
-                        <span className={t.muted}>{new Date(u.createdAt).toLocaleDateString('ru-RU')}</span>
+                        <span className={t.muted}>{formatDateRu(u.createdAt, { day: '2-digit', month: '2-digit', year: 'numeric' })}</span>
                       </td>
                       <td className={t.td}>
                         <div className="flex items-center gap-1">
@@ -426,7 +398,7 @@ export default function DashboardUsersPage() {
                                 onClick={() => handleUnblock(u)}
                                 title="Разблокировать"
                                 className={`inline-flex items-center justify-center rounded p-1.5 transition-colors disabled:opacity-50 ${
-                                  L ? 'text-[#00a32a] hover:bg-[#edfaef]' : 'text-green-400 hover:bg-green-500/10'
+                                  L ? 'text-[#059669] hover:bg-[#edfaef]' : 'text-green-400 hover:bg-green-500/10'
                                 }`}
                               >
                                 {unblockingId === u.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ShieldCheck className="h-3.5 w-3.5" />}
@@ -437,7 +409,7 @@ export default function DashboardUsersPage() {
                                 onClick={() => openBlockModal(u)}
                                 title="Заблокировать"
                                 className={`inline-flex items-center justify-center rounded p-1.5 transition-colors ${
-                                  L ? 'text-[#d63638] hover:bg-[#fcf0f1]' : 'text-red-400 hover:bg-red-500/10'
+                                  L ? 'text-[#dc2626] hover:bg-[#fef2f2]' : 'text-red-400 hover:bg-red-500/10'
                                 }`}
                               >
                                 <Ban className="h-3.5 w-3.5" />
@@ -450,7 +422,7 @@ export default function DashboardUsersPage() {
                               disabled
                               title="Удаление admin-аккаунта недоступно"
                               className={`inline-flex items-center justify-center rounded p-1.5 opacity-30 ${
-                                L ? 'text-[#d63638]' : 'text-red-400'
+                                L ? 'text-[#dc2626]' : 'text-red-400'
                               } cursor-not-allowed`}
                             >
                               <Trash2 className="h-3.5 w-3.5" />
@@ -462,7 +434,7 @@ export default function DashboardUsersPage() {
                               onClick={() => handleDelete(u)}
                               title="Удалить"
                               className={`inline-flex items-center justify-center rounded p-1.5 transition-colors disabled:opacity-50 ${
-                                L ? 'text-[#d63638] hover:bg-[#fcf0f1]' : 'text-red-400 hover:bg-red-500/10'
+                                L ? 'text-[#dc2626] hover:bg-[#fef2f2]' : 'text-red-400 hover:bg-red-500/10'
                               }`}
                             >
                               {deletingId === u.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
@@ -500,10 +472,7 @@ export default function DashboardUsersPage() {
           <div className="mt-8">
             <h2 className={`mb-1 ${t.h2}`}>Модели по владельцам</h2>
             <p className={`mb-4 text-sm ${t.muted}`}>
-              От суммы брони: N% площадке, остаток делится между менеджером и моделью — все три
-              значения редактируемы. Меняя долю менеджера или модели, вторая пересчитывается
-              автоматически (сумма всегда = 100% − комиссия площадки); меняя комиссию площадки —
-              пересчитываются обе.
+              Анкеты моделей, сгруппированные по менеджеру или администратору, которому они закреплены.
             </p>
             <div className={t.tableWrap}>
               <table className="min-w-full text-sm">
@@ -519,9 +488,6 @@ export default function DashboardUsersPage() {
                       </span>
                     </th>
                     <SortableTh label="Создан" dir={shareSortDir} onToggle={() => setShareSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))} t={t} />
-                    <th className={t.th}>Комиссия площадки</th>
-                    <th className={`${t.th} text-center`}>Доля менеджера</th>
-                    <th className={`${t.th} text-center`}>Доля модели</th>
                     <th className={t.th}></th>
                   </tr>
                 </thead>
@@ -530,14 +496,14 @@ export default function DashboardUsersPage() {
                     if (row.kind === 'group') {
                       return (
                         <tr key={`group-${idx}`}>
-                          <td colSpan={10} className={`${t.td} font-semibold ${L ? 'bg-[#f6f7f7]' : 'bg-white/[0.03]'}`}>
+                          <td colSpan={7} className={`${t.td} font-semibold ${L ? 'bg-[#f6f2eb]' : 'bg-white/[0.03]'}`}>
                             {row.label}
                           </td>
                         </tr>
                       );
                     }
 
-                    const { model, user, ownerRole } = row;
+                    const { model, user } = row;
                     return (
                       <tr key={`model-${model.id}`} className={t.tr}>
                         <td className={t.td}>
@@ -563,15 +529,8 @@ export default function DashboardUsersPage() {
                           )}
                         </td>
                         <td className={t.td}>
-                          <span className={t.muted}>{new Date(model.createdAt).toLocaleDateString('ru-RU')}</span>
+                          <span className={t.muted}>{formatDateRu(model.createdAt, { day: '2-digit', month: '2-digit', year: 'numeric' })}</span>
                         </td>
-                        <SplitCells
-                          model={model}
-                          ownerRole={ownerRole}
-                          onPlatformSaved={handlePlatformFeeSaved}
-                          onShareSaved={handleShareSaved}
-                          light={L}
-                        />
                         <td className={t.td}>
                           {user && canManageUsers ? (
                             <div className="flex items-center gap-1">
@@ -582,7 +541,7 @@ export default function DashboardUsersPage() {
                                   onClick={() => handleUnblock(user)}
                                   title="Разблокировать"
                                   className={`inline-flex items-center justify-center rounded p-1.5 transition-colors disabled:opacity-50 ${
-                                    L ? 'text-[#00a32a] hover:bg-[#edfaef]' : 'text-green-400 hover:bg-green-500/10'
+                                    L ? 'text-[#059669] hover:bg-[#edfaef]' : 'text-green-400 hover:bg-green-500/10'
                                   }`}
                                 >
                                   {unblockingId === user.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ShieldCheck className="h-3.5 w-3.5" />}
@@ -593,7 +552,7 @@ export default function DashboardUsersPage() {
                                   onClick={() => openBlockModal(user)}
                                   title="Заблокировать"
                                   className={`inline-flex items-center justify-center rounded p-1.5 transition-colors ${
-                                    L ? 'text-[#d63638] hover:bg-[#fcf0f1]' : 'text-red-400 hover:bg-red-500/10'
+                                    L ? 'text-[#dc2626] hover:bg-[#fef2f2]' : 'text-red-400 hover:bg-red-500/10'
                                   }`}
                                 >
                                   <Ban className="h-3.5 w-3.5" />
@@ -605,7 +564,7 @@ export default function DashboardUsersPage() {
                                 onClick={() => handleDelete(user)}
                                 title="Удалить"
                                 className={`inline-flex items-center justify-center rounded p-1.5 transition-colors disabled:opacity-50 ${
-                                  L ? 'text-[#d63638] hover:bg-[#fcf0f1]' : 'text-red-400 hover:bg-red-500/10'
+                                  L ? 'text-[#dc2626] hover:bg-[#fef2f2]' : 'text-red-400 hover:bg-red-500/10'
                                 }`}
                               >
                                 {deletingId === user.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
@@ -673,195 +632,6 @@ export default function DashboardUsersPage() {
         </div>
       ) : null}
     </ProtectedRoute>
-  );
-}
-
-/**
- * Три связанные ставки одной модели: N — комиссия площадки (% от всей суммы брони),
- * M = 100% − N — остаток, который делится между менеджером (A) и моделью (B), A + B = M
- * всегда точно (B считается как дополнение к A, а не хранится отдельно). И A, и B — это
- * абсолютные % от ВСЕЙ суммы брони — двигаешь один, второй пересчитывается автоматически,
- * чтобы их сумма не отклонялась от M.
- *
- * Хранится на бэке в тех же единицах, без промежуточного пересчёта: platformCommissionRate
- * и managerCommissionRate — обе доли от ПОЛНОЙ суммы брони (см. BookingsService.
- * computeCommissionSplit — там же зафиксирована единственная асимметрия: если
- * managerCommissionRate не задана явно (NULL), бэк использует дефолт как долю от пула, а
- * не от суммы — только чтобы не трогать модели без явно настроенных ставок; как только
- * тут сохраняешь A явным значением, оно становится долей от полной суммы, как и показано).
- */
-function SplitCells({
-  model,
-  ownerRole,
-  onPlatformSaved,
-  onShareSaved,
-  light,
-}: {
-  model: Profile;
-  ownerRole?: string;
-  onPlatformSaved: (modelId: string, rate: string | null) => void;
-  onShareSaved: (modelId: string, rate: string | null) => void;
-  light: boolean;
-}) {
-  const t = dashboardTone(light);
-  // Делить пул с менеджером есть смысл только когда владелец модели — реальный manager;
-  // если модель числится за admin (или владельца нет) — делить не с кем, весь пул модели
-  // (см. тот же чек в bookings.service.ts computeCommissionSplit).
-  const hasManager = ownerRole === 'manager';
-
-  const initialPlatformPercent =
-    model.platformCommissionRate != null
-      ? Math.round(Number(model.platformCommissionRate) * 100)
-      : PLATFORM_COMMISSION_DEFAULT_PERCENT;
-
-  const poolPercentFor = (platformPct: number) => 100 - platformPct; // M
-
-  // Когда managerCommissionRate не задана явно — бэк применяет дефолт как долю ПУЛА
-  // (см. BookingsService.computeCommissionSplit), поэтому и тут для отображения дефолта
-  // считаем от пула; как только значение сохранено явно, оно уже абсолютное (см. ниже).
-  const initialManagerAbsPercent = !hasManager
-    ? 0
-    : model.managerCommissionRate != null
-      ? Math.round(Number(model.managerCommissionRate) * 100)
-      : Math.round((DEFAULT_MANAGER_COMMISSION_PERCENT / 100) * poolPercentFor(initialPlatformPercent));
-
-  const [platformPercent, setPlatformPercent] = useState(initialPlatformPercent);
-  // Доля менеджера (A) — абсолютный % от ПОЛНОЙ суммы брони, как хранится в БД
-  // (managerCommissionRate, при явном сохранении). Pending-значение: меняется степперами
-  // локально, на бэк уходит только по кнопке «Сохранить».
-  const [managerAbsPercent, setManagerAbsPercent] = useState(initialManagerAbsPercent);
-
-  const [platformSaving, setPlatformSaving] = useState(false);
-  const [platformSaved, setPlatformSaved] = useState(false);
-  const [shareSaving, setShareSaving] = useState(false);
-  const [shareSaved, setShareSaved] = useState(false);
-
-  const poolPercent = poolPercentFor(platformPercent); // M
-  const modelAbsPercent = Math.max(0, poolPercent - managerAbsPercent); // B = M - A, всегда точная сумма
-  const shareDirty = managerAbsPercent !== initialManagerAbsPercent;
-  const platformDirty = platformPercent !== initialPlatformPercent;
-
-  // A хранится независимо от N/M (это абсолютный % от суммы, не отношение к пулу) — если
-  // несохранённое увеличение комиссии площадки схлопывает пул M ниже текущего A, подрезаем A,
-  // чтобы A+B не «убегало» от M на несохранённых правках.
-  useEffect(() => {
-    setManagerAbsPercent((v) => Math.min(v, poolPercent));
-  }, [poolPercent]);
-
-  const handlePlatformChange = (v: number) => {
-    setPlatformPercent(v);
-  };
-
-  const handleSavePlatform = async () => {
-    if (!platformDirty || platformSaving) return;
-    setPlatformSaving(true);
-    setPlatformSaved(false);
-    try {
-      const updated = await api.updateModelPlatformShare(model.id, platformPercent);
-      onPlatformSaved(model.id, updated.platformCommissionRate);
-      setPlatformSaved(true);
-      setTimeout(() => setPlatformSaved(false), 1500);
-    } catch (e) {
-      alert(e instanceof Error ? e.message : 'Не удалось сохранить комиссию площадки');
-    } finally {
-      setPlatformSaving(false);
-    }
-  };
-
-  // Двигаем «Доля менеджера» (A, абс. % от суммы) — «Доля модели» (B) пересчитывается сама,
-  // т.к. B = M − A. Только локальное pending-состояние, без обращения к API.
-  const handleManagerAbsChange = (nextManagerAbs: number) => {
-    setManagerAbsPercent(nextManagerAbs);
-  };
-
-  // Двигаем «Доля модели» (B, абс. % от суммы) — «Доля менеджера» (A) пересчитывается сама,
-  // т.к. A = M − B. Тоже только локально.
-  const handleModelAbsChange = (nextModelAbs: number) => {
-    setManagerAbsPercent(poolPercent - nextModelAbs);
-  };
-
-  const handleSaveShare = async () => {
-    if (!shareDirty || shareSaving) return;
-    setShareSaving(true);
-    setShareSaved(false);
-    try {
-      const updated = await api.updateModelManagerShare(model.id, managerAbsPercent);
-      onShareSaved(model.id, updated.managerCommissionRate);
-      setShareSaved(true);
-      setTimeout(() => setShareSaved(false), 1500);
-    } catch (e) {
-      alert(e instanceof Error ? e.message : 'Не удалось сохранить долю');
-    } finally {
-      setShareSaving(false);
-    }
-  };
-
-  const renderSaveButton = (dirty: boolean, saving: boolean, saved: boolean, onSave: () => void) => (
-    <button
-      type="button"
-      onClick={onSave}
-      disabled={!dirty || saving}
-      title={dirty ? 'Сохранить' : 'Нет несохранённых изменений'}
-      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded transition-colors disabled:cursor-not-allowed disabled:opacity-30 ${
-        light ? 'text-[#2271b1] hover:bg-[#e8f0fc]' : 'text-[#d4af37] hover:bg-[#d4af37]/10'
-      }`}
-    >
-      {saving ? (
-        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-      ) : saved ? (
-        <Check className="h-3.5 w-3.5 text-emerald-400" />
-      ) : (
-        <Save className="h-3.5 w-3.5" />
-      )}
-    </button>
-  );
-
-  const savePlatformButton = renderSaveButton(platformDirty, platformSaving, platformSaved, handleSavePlatform);
-  const saveShareButton = renderSaveButton(shareDirty, shareSaving, shareSaved, handleSaveShare);
-
-  return (
-    <>
-      <td className={t.td}>
-        <div className="flex items-center gap-1.5">
-          <div className="w-24">
-            <NumberStepperInput value={platformPercent} onChange={handlePlatformChange} min={0} max={50} step={1} light={light} />
-          </div>
-          <span className={`text-xs ${t.muted}`}>%</span>
-          {savePlatformButton}
-        </div>
-      </td>
-      <td className={t.td}>
-        {hasManager ? (
-          <div className="flex items-center justify-center gap-1.5">
-            <div className="w-24">
-              <NumberStepperInput value={managerAbsPercent} onChange={handleManagerAbsChange} min={0} max={poolPercent} step={1} light={light} />
-            </div>
-            <span className={`text-xs ${t.muted}`}>%</span>
-            {saveShareButton}
-          </div>
-        ) : (
-          <div className="text-center">
-            <span className={t.muted}>—</span>
-          </div>
-        )}
-      </td>
-      <td className={t.td}>
-        {hasManager ? (
-          <div className="flex items-center justify-center gap-1.5">
-            <div className="w-24">
-              <NumberStepperInput value={modelAbsPercent} onChange={handleModelAbsChange} min={0} max={poolPercent} step={1} light={light} />
-            </div>
-            <span className={`text-xs ${t.muted}`}>%</span>
-            {saveShareButton}
-          </div>
-        ) : (
-          // Нет менеджера — весь пул модели, делить нечего; показываем итог (=M) как текст.
-          <div className="text-center">
-            <span className="text-xs font-semibold">{poolPercent}%</span>
-          </div>
-        )}
-      </td>
-    </>
   );
 }
 
@@ -941,11 +711,11 @@ function RoleBadge({ role, L }: { role: string; L: boolean }) {
     client: 'bg-white/[0.06] text-gray-300 border-white/[0.1]',
   };
   const paletteLight: Record<string, string> = {
-    admin: 'bg-[#fcf0f1] text-[#d63638] border-[#d63638]/30',
+    admin: 'bg-[#fef2f2] text-[#dc2626] border-[#dc2626]/30',
     manager: 'bg-[#fef8ee] text-[#b26200] border-[#b26200]/30',
-    moderator: 'bg-[#e8f0fc] text-[#2271b1] border-[#2271b1]/30',
-    model: 'bg-[#f0f6fc] text-[#135e96] border-[#135e96]/30',
-    client: 'bg-[#f0f0f1] text-[#50575e] border-[#8c8f94]/30',
+    moderator: 'bg-[#f7efd8] text-[#94700f] border-[#94700f]/30',
+    model: 'bg-[#fdfaf2] text-[#6b4f05] border-[#6b4f05]/30',
+    client: 'bg-[#faf8f4] text-[#44403c] border-[#a8a29e]/30',
   };
   const palette = L ? paletteLight : paletteDark;
   const cls = palette[role] ?? palette.client;
@@ -964,12 +734,12 @@ function StatusBadge({ status, L }: { status: string; L: boolean }) {
     blacklisted: 'bg-red-950 text-red-200 border-red-800',
   };
   const paletteLight: Record<string, string> = {
-    active: 'bg-[#edfaef] text-[#00a32a] border-[#00a32a]/30',
+    active: 'bg-[#edfaef] text-[#059669] border-[#059669]/30',
     pending_verification: 'bg-[#fef8ee] text-[#b26200] border-[#b26200]/30',
-    suspended: 'bg-[#fcf0f1] text-[#d63638] border-[#d63638]/30',
-    blacklisted: 'bg-[#d63638] text-white border-transparent',
+    suspended: 'bg-[#fef2f2] text-[#dc2626] border-[#dc2626]/30',
+    blacklisted: 'bg-[#dc2626] text-white border-transparent',
   };
   const palette = L ? paletteLight : paletteDark;
-  const cls = palette[status] ?? (L ? 'bg-[#f0f0f1] text-[#50575e] border-[#8c8f94]/30' : 'bg-white/[0.06] text-gray-300 border-white/[0.1]');
+  const cls = palette[status] ?? (L ? 'bg-[#faf8f4] text-[#44403c] border-[#a8a29e]/30' : 'bg-white/[0.06] text-gray-300 border-white/[0.1]');
   return <span className={`inline-block rounded border px-2 py-0.5 text-[11px] ${cls}`}>{STATUS_LABELS[status] ?? status}</span>;
 }

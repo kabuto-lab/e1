@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { CircleHelp } from 'lucide-react';
 import type { ModelProgram } from '@/types/model';
+import { formatMoneyRu } from '@/lib/format-date';
 
 /**
  * Карточка выбора программы/услуги из общего справочника: чекбокс + «?» с раскрытием
@@ -14,15 +15,17 @@ export function ModelProgramSelectorCard({
   checked,
   onToggle,
   light = false,
+  mc = false,
 }: {
   program: ModelProgram;
   checked: boolean;
   onToggle: () => void;
   light?: boolean;
+  mc?: boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
   const price = program.priceLabel ?? (program.price
-    ? `${program.priceFrom ? 'от ' : ''}${Number(program.price).toLocaleString('ru-RU')} ₽`
+    ? `${program.priceFrom ? 'от ' : ''}${formatMoneyRu(program.price)} ₽`
     : '');
   const meta = [
     program.durationMinutes ? `${program.durationMinutes} минут` : null,
@@ -31,26 +34,34 @@ export function ModelProgramSelectorCard({
   const hasDetails = Boolean(program.description || program.sections?.some((section) => section.items.length > 0));
   const detailsId = `program-details-${program.id}`;
 
-  const box = light
+  const box = mc
     ? checked
-      ? 'border-[#2271b1]/40 bg-[#f0f6fc]'
-      : 'border-[#dcdcde] bg-white hover:border-[#787c82]'
-    : checked
       ? 'border-[#d4af37]/45 bg-[#d4af37]/[0.07]'
-      : 'border-white/[0.07] bg-white/[0.02] hover:border-white/15';
-  const title = light ? 'text-[#1d2327]' : 'text-white';
-  const priceCls = light ? 'text-[#2271b1]' : 'text-[#d4af37]/85';
-  const desc = light ? 'text-[#646970]' : 'text-white/45';
-  const sectionTitle = light ? 'text-[#3c434a]' : 'text-white/65';
-  const item = light ? 'text-[#787c82]' : 'text-white/40';
-  const divider = light ? 'border-[#dcdcde]' : 'border-white/[0.07]';
-  const infoBtn = light
+      : 'mc-border mc-surface-2 mc-hover-border'
+    : light
+      ? checked
+        ? 'border-[#94700f]/40 bg-[#fdfaf2]'
+        : 'border-[#e7e5e4] bg-white hover:border-[#78716c]'
+      : checked
+        ? 'border-[#d4af37]/45 bg-[#d4af37]/[0.07]'
+        : 'border-white/[0.07] bg-white/[0.02] hover:border-white/15';
+  const title = mc ? 'mc-text' : light ? 'text-[#1b1712]' : 'text-white';
+  const priceCls = mc ? 'mc-gold' : light ? 'text-[#94700f]' : 'text-[#d4af37]/85';
+  const desc = mc ? 'mc-text-muted' : light ? 'text-[#57534e]' : 'text-white/45';
+  const sectionTitle = mc ? 'mc-text-2' : light ? 'text-[#3c434a]' : 'text-white/65';
+  const item = mc ? 'mc-text-muted' : light ? 'text-[#78716c]' : 'text-white/60';
+  const divider = mc ? 'mc-border' : light ? 'border-[#e7e5e4]' : 'border-white/[0.07]';
+  const infoBtn = mc
     ? expanded
-      ? 'border-[#2271b1]/50 bg-[#f0f6fc] text-[#2271b1]'
-      : 'border-[#dcdcde] text-[#787c82] hover:border-[#2271b1]/50 hover:text-[#2271b1]'
-    : expanded
-      ? 'border-[#d4af37]/45 bg-[#d4af37]/10 text-[#d4af37]'
-      : 'border-white/10 text-white/35 hover:border-[#d4af37]/35 hover:text-[#d4af37]';
+      ? 'border-[#d4af37]/45 bg-[#d4af37]/10 mc-gold'
+      : 'mc-border mc-text-faint mc-hover-gold mc-hover-gold-text'
+    : light
+      ? expanded
+        ? 'border-[#94700f]/50 bg-[#fdfaf2] text-[#94700f]'
+        : 'border-[#e7e5e4] text-[#78716c] hover:border-[#94700f]/50 hover:text-[#94700f]'
+      : expanded
+        ? 'border-[#d4af37]/45 bg-[#d4af37]/10 text-[#d4af37]'
+        : 'border-white/10 text-white/65 hover:border-[#d4af37]/35 hover:text-[#d4af37]';
 
   return (
     <div className={`rounded-xl border p-3 transition-colors ${box}`}>

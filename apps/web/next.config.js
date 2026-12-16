@@ -22,6 +22,51 @@ try {
   // Некорректный URL в env — просто не добавляем паттерн, остальной конфиг не ломаем.
 }
 
+/**
+ * Dev-прокси /api/* → Nest. Явный API_PROXY_UPSTREAM имеет приоритет; иначе берём PORT
+ * из корневого .env монорепо (Next читает только apps/web/.env*), чтобы локальный
+ * `npm run dev:apps` не проксировал запросы на чужой сервис на :3000.
+ */
+function resolveDevApiUpstream() {
+  if (process.env.API_PROXY_UPSTREAM?.trim()) {
+    return process.env.API_PROXY_UPSTREAM.trim().replace(/\/$/, '');
+  }
+  try {
+    const fs = require('fs');
+    const rootEnv = fs.readFileSync(path.join(__dirname, '../../.env'), 'utf8');
+    const match = rootEnv.match(/^(?:API_PORT|PORT)\s*=\s*["']?(\d+)["']?\s*(?:#.*)?$/m);
+    if (match) return `http://127.0.0.1:${match[1]}`;
+  } catch {
+    // Корневого .env нет — используем стандартный порт Nest по умолчанию.
+  }
+  return 'http://127.0.0.1:3000';
+}
+
+/**
+ * Same-origin прокси `/media/*` → MinIO бакет. В БД cdn_url хранится как
+ * http://127.0.0.1:19004/<bucket>/... — через ngrok/с телефона 127.0.0.1 указывает
+ * на устройство клиента, а HTTPS-страница блокирует http-картинки. Фронт переписывает
+ * такие ссылки на `/media/...`, а Next проксирует их на локальный MinIO.
+ */
+function resolveMediaProxy() {
+  const bucket = (process.env.MINIO_BUCKET || 'escort-media').replace(/^\/+|\/+$/g, '');
+  if (process.env.MINIO_PROXY_UPSTREAM?.trim()) {
+    return `${process.env.MINIO_PROXY_UPSTREAM.trim().replace(/\/$/, '')}/${bucket}`;
+  }
+  try {
+    const fs = require('fs');
+    const rootEnv = fs.readFileSync(path.join(__dirname, '../../.env'), 'utf8');
+    const envBucket = rootEnv.match(/^MINIO_BUCKET\s*=\s*["']?([^"'\r\n]+)["']?\s*(?:#.*)?$/m)?.[1]?.trim();
+    const endpoint =
+      rootEnv.match(/^MINIO_ENDPOINT\s*=\s*["']?([^"'\r\n]+)["']?\s*(?:#.*)?$/m)?.[1]?.trim() ||
+      '127.0.0.1:19004';
+    const base = /^https?:\/\//i.test(endpoint) ? endpoint : `http://${endpoint}`;
+    return `${base.replace(/\/$/, '')}/${(envBucket || bucket).replace(/^\/+|\/+$/g, '')}`;
+  } catch {
+    return `http://127.0.0.1:19004/${bucket}`;
+  }
+}
+
 const nextConfig = {
   reactStrictMode: true,
   // Линт запускается отдельно (npm run lint); сборку/деплой он не блокирует, как и до появления eslint.config.mjs.
@@ -29,6 +74,10 @@ const nextConfig = {
   // Workaround for Next.js monorepo devtools/runtime manifest instability on Windows.
   // Disables dev indicator/devtools launcher that triggers segment-explorer module lookups.
   devIndicators: false,
+  // Dev-only: доступ к dev-серверу через ngrok-туннель (иначе Next 15 блокирует /_next/* и HMR).
+  ...(process.env.NODE_ENV !== 'production'
+    ? { allowedDevOrigins: ['*.ngrok-free.app', '*.ngrok.app'] }
+    : {}),
   /** Чтобы <img crossOrigin> / WebGL могли читать ответы прокси картинок в Chromium. */
   async headers() {
     return [
@@ -38,6 +87,10 @@ const nextConfig = {
       },
       {
         source: '/img-proxy/:path*',
+        headers: [{ key: 'Access-Control-Allow-Origin', value: '*' }],
+      },
+      {
+        source: '/media/:path*',
         headers: [{ key: 'Access-Control-Allow-Origin', value: '*' }],
       },
       /* Юридические документы — читать в браузере, а не скачивать: без download в ссылке
@@ -69,11 +122,18 @@ const nextConfig = {
     : {}),
   // Docker: produce minimal self-contained .next/standalone bundle
   ...(isDocker ? { output: 'standalone' } : {}),
+  async redirects() {
+    return [
+      // Каталог живёт на главной (`/#catalog`); старые ссылки /models?city=... ведут туда же с сохранением query.
+      { source: '/models', destination: '/#catalog', permanent: true },
+    ];
+  },
   async rewrites() {
     /** Same-origin прокси для внешних картинок (WebGL + crossOrigin, старые URL в localStorage). */
     const picProxy = { source: '/pic-proxy/:path*', destination: 'https://picsum.photos/:path*' };
     const unsplashProxy = { source: '/img-proxy/:path*', destination: 'https://images.unsplash.com/:path*' };
-    const imageProxies = [picProxy, unsplashProxy];
+    const mediaProxy = { source: '/media/:path*', destination: `${resolveMediaProxy()}/:path*` };
+    const imageProxies = [picProxy, unsplashProxy, mediaProxy];
 
     // Браузер ходит на API напрямую — прокси не нужен (нужен CORS на Nest).
     if (process.env.NEXT_PUBLIC_API_URL?.trim()) {
@@ -83,7 +143,7 @@ const nextConfig = {
     if (process.env.VERCEL === '1') {
       return imageProxies;
     }
-    const upstream = (process.env.API_PROXY_UPSTREAM || 'http://127.0.0.1:3000').replace(/\/$/, '');
+    const upstream = resolveDevApiUpstream();
     // afterFiles: сначала срабатывают явные Route Handlers (app/api/.../route.ts), остальное /api/* — на Nest.
     // beforeFiles для /api/* перехватывал бы всё до файловой системы и ломал app/api/contact/message.
     return {

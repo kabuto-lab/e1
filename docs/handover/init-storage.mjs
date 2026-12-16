@@ -16,4 +16,27 @@ await s3.send(new PutBucketPolicyCommand({Bucket: 'escort-media', Policy: JSON.s
   {Effect: 'Allow', Principal: '*', Action: ['s3:GetObject'], Resource: ['arn:aws:s3:::escort-media/*']},
 ]})}));
 s3.destroy();
+
+// CORS для прямой загрузки из браузера (presigned PUT). Отправляем явный XML + Content-MD5,
+// чтобы конфигурация принималась и MinIO, и RustFS (который строго проверяет тело PutBucketCors).
+const crypto = req('node:crypto');
+const {SignatureV4} = req('@smithy/signature-v4');
+const {Sha256} = req('@aws-crypto/sha256-js');
+const corsXml = '<CORSConfiguration xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><CORSRule>'
+  + '<AllowedOrigin>*</AllowedOrigin><AllowedMethod>GET</AllowedMethod><AllowedMethod>PUT</AllowedMethod>'
+  + '<AllowedMethod>POST</AllowedMethod><AllowedMethod>DELETE</AllowedMethod><AllowedMethod>HEAD</AllowedMethod>'
+  + '<AllowedHeader>*</AllowedHeader><ExposeHeader>ETag</ExposeHeader></CORSRule></CORSConfiguration>';
+const corsBody = Buffer.from(corsXml);
+const signer = new SignatureV4({
+  service: 's3', region: 'us-east-1', sha256: Sha256,
+  credentials: {accessKeyId: env.MINIO_ACCESS_KEY, secretAccessKey: env.MINIO_SECRET_KEY},
+});
+const signedCors = await signer.sign({
+  method: 'PUT', hostname: env.MINIO_ENDPOINT, path: `/${env.MINIO_BUCKET}`, query: {cors: ''},
+  headers: {host: env.MINIO_ENDPOINT, 'content-type': 'application/xml', 'content-md5': crypto.createHash('md5').update(corsBody).digest('base64')},
+  body: corsBody,
+});
+const corsRes = await fetch(`http://${env.MINIO_ENDPOINT}/${env.MINIO_BUCKET}?cors`, {method: 'PUT', headers: signedCors.headers, body: corsBody});
+if (!corsRes.ok) throw Error(`PutBucketCors failed: HTTP ${corsRes.status}`);
+console.log('Local upload bucket CORS is ready.');
 console.log('Local upload bucket is ready. No production object store was contacted.');

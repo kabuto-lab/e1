@@ -21,10 +21,6 @@ import { AuthModule } from './auth/auth.module';
 import { ModelsModule } from './models/models.module';
 import { ModelStatsModule } from './model-stats/model-stats.module';
 import { ClientsModule } from './clients/clients.module';
-import { BookingsModule } from './bookings/bookings.module';
-import { EscrowModule } from './escrow/escrow.module';
-import { PayoutsModule } from './payouts/payouts.module';
-import { ReviewsModule } from './reviews/reviews.module';
 import { BlacklistModule } from './blacklist/blacklist.module';
 import { MediaModule } from './media/media.module';
 import { ProfilesModule } from './profiles/profiles.module';
@@ -37,6 +33,9 @@ import { MessagesModule } from './messages/messages.module';
 import { MassageModule } from './massage/massage.module';
 import { EmployeesModule } from './employees/employees.module';
 import { SupportChatModule } from './support-chat/support-chat.module';
+import { WalletModule } from './wallet/wallet.module';
+import { PlacementModule } from './placement/placement.module';
+import { BoostsModule } from './boosts/boosts.module';
 
 // Security modules
 import { AuthGuardsModule } from './auth/guards/auth-guards.module';
@@ -68,10 +67,6 @@ function resolveEnvFilePath(): string {
     ModelsModule,
     ModelStatsModule,
     ClientsModule,
-    BookingsModule,
-    EscrowModule,
-    PayoutsModule,
-    ReviewsModule,
     BlacklistModule,
     MediaModule,
     ProfilesModule,
@@ -84,6 +79,9 @@ function resolveEnvFilePath(): string {
     MassageModule,
     EmployeesModule,
     SupportChatModule,
+    WalletModule,
+    PlacementModule,
+    BoostsModule,
   ],
 })
 export class AppModule {}

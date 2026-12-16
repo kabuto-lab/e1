@@ -11,6 +11,7 @@ import { Loader2, Eye, Heart, MessageCircle } from 'lucide-react';
 import { api } from '@/lib/api-client';
 import { StatCard } from '@/components/StatCard';
 import { ModelStats } from '@/types/model';
+import { formatDateRu } from '@/lib/format-date';
 
 const CHANNEL_LABEL: Record<'click' | 'telegram' | 'platform', string> = {
   click: 'Открыли форму связи',
@@ -20,10 +21,10 @@ const CHANNEL_LABEL: Record<'click' | 'telegram' | 'platform', string> = {
 
 function SectionCard({ title, icon, children }: { title: string; icon: React.ReactNode; children: React.ReactNode }) {
   return (
-    <section className="space-y-4 rounded-2xl border border-white/[0.06] bg-[#141414]/80 p-4 sm:p-6">
+    <section className="space-y-4 rounded-2xl mc-card p-4 sm:p-6">
       <div className="flex items-center gap-2">
-        <span className="text-[#d4af37]/80">{icon}</span>
-        <h2 className="font-display text-xs font-bold uppercase tracking-widest text-white/30">{title}</h2>
+        <span className="mc-gold/80">{icon}</span>
+        <h2 className="font-display text-xs font-bold uppercase tracking-widest mc-text-faint">{title}</h2>
       </div>
       {children}
     </section>
@@ -33,14 +34,14 @@ function SectionCard({ title, icon, children }: { title: string; icon: React.Rea
 function ViewsChart({ daily }: { daily: { date: string; count: number }[] }) {
   const data = daily.map((d) => ({
     date: d.date,
-    label: new Date(d.date).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }),
+    label: formatDateRu(d.date, { day: 'numeric', month: 'short' }),
     count: d.count,
   }));
   const hasData = data.some((d) => d.count > 0);
 
   if (!hasData) {
     return (
-      <p className="font-body text-sm text-white/30">Пока нет просмотров за последние 30 дней</p>
+      <p className="font-body text-sm mc-text-faint">Пока нет просмотров за последние 30 дней</p>
     );
   }
 
@@ -106,14 +107,14 @@ function ContactBars({ byChannel }: { byChannel: ModelStats['contacts']['byChann
         const pct = Math.round((value / max) * 100);
         return (
           <div key={key} className="flex items-center gap-2 sm:gap-3">
-            <span className="w-20 shrink-0 font-body text-xs text-white/50 sm:w-[168px]">{CHANNEL_LABEL[key]}</span>
-            <div className="h-2 flex-1 overflow-hidden rounded-full bg-white/[0.05]">
+            <span className="w-20 shrink-0 font-body text-xs mc-text-muted sm:w-[168px]">{CHANNEL_LABEL[key]}</span>
+            <div className="h-2 flex-1 overflow-hidden rounded-full mc-pill">
               <div
                 className="h-full rounded-full bg-gradient-to-r from-[#d4af37]/40 to-[#d4af37]"
                 style={{ width: `${value > 0 ? Math.max(pct, 4) : 0}%` }}
               />
             </div>
-            <span className="w-8 shrink-0 text-right font-body text-xs font-semibold text-white/80">{value}</span>
+            <span className="w-8 shrink-0 text-right font-body text-xs font-semibold mc-text-2">{value}</span>
           </div>
         );
       })}
@@ -150,27 +151,27 @@ export default function ModelStatsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-display text-2xl font-bold text-white">Статистика</h1>
-        <p className="mt-1 font-body text-sm text-white/35">
+        <h1 className="font-display text-2xl font-bold mc-text">Статистика</h1>
+        <p className="mt-1 font-body text-sm mc-text-faint">
           Просмотры анкеты, добавления в избранное и обращения клиентов.
         </p>
       </div>
 
       {loading && (
-        <div className="flex items-center gap-2 font-body text-sm text-white/40">
+        <div className="flex items-center gap-2 font-body text-sm mc-text-muted">
           <Loader2 className="h-4 w-4 animate-spin" />
           Загрузка…
         </div>
       )}
 
       {!loading && notFound && (
-        <div className="rounded-xl border border-white/[0.06] bg-[#141414]/80 px-4 py-6 text-center font-body text-sm text-white/40">
+        <div className="rounded-xl mc-card px-4 py-6 text-center font-body text-sm mc-text-muted">
           Анкета ещё не создана — статистика появится после публикации.
         </div>
       )}
 
       {!loading && error && (
-        <div className="rounded-xl border border-red-500/20 bg-red-500/5 px-4 py-3 font-body text-sm text-red-300">
+        <div className="rounded-xl border border-red-500/20 bg-red-500/5 px-4 py-3 font-body text-sm mc-err">
           {error}
         </div>
       )}

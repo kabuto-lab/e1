@@ -28,7 +28,7 @@ export default function DashboardPage() {
   const router = useRouter();
   const { isWpAdmin: L } = useDashboardTheme();
   const t = dashboardTone(L);
-  const accent = L ? 'text-[#2271b1]' : 'text-[#d4af37]';
+  const accent = L ? 'text-[#94700f]' : 'text-[#d4af37]';
 
   useEffect(() => {
     if (user?.role === 'manager') router.replace('/dashboard/overview');
@@ -40,7 +40,7 @@ export default function DashboardPage() {
       <div className={`flex min-h-0 flex-1 flex-col gap-5 ${t.page}`}>
         <div className="flex shrink-0 flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div className="min-w-0">
-            <h1 className={`font-display text-2xl font-bold ${L ? 'font-normal text-[#1d2327]' : 'text-white'}`}>
+            <h1 className={`font-display text-2xl font-bold ${L ? 'font-normal text-[#1b1712]' : 'text-white'}`}>
               Панель управления
             </h1>
             <p className={`font-body mt-1 max-w-3xl text-sm ${t.muted}`}>
@@ -51,13 +51,13 @@ export default function DashboardPage() {
           {user && (
             <div className="flex flex-wrap items-center gap-3 lg:shrink-0">
               <div className="text-right">
-                <div className={`text-sm font-medium ${L ? 'text-[#1d2327]' : 'text-white'}`}>{user.email}</div>
+                <div className={`text-sm font-medium ${L ? 'text-[#1b1712]' : 'text-white'}`}>{user.email}</div>
                 <div className={`text-xs capitalize ${t.muted}`}>{user.role}</div>
               </div>
               <button
                 type="button"
                 onClick={logout}
-                className={`rounded-md p-2 transition-colors ${L ? 'text-[#646970] hover:text-[#d63638]' : 'text-gray-400 hover:text-red-400'}`}
+                className={`rounded-md p-2 transition-colors ${L ? 'text-[#57534e] hover:text-[#dc2626]' : 'text-gray-400 hover:text-red-400'}`}
                 title="Выйти"
               >
                 <LogOut className="h-5 w-5" />
@@ -67,7 +67,7 @@ export default function DashboardPage() {
         </div>
 
         <div
-          className={`flex shrink-0 flex-wrap gap-2 border-b pb-4 ${L ? 'border-[#dcdcde]' : 'border-white/[0.06]'}`}
+          className={`flex shrink-0 flex-wrap gap-2 border-b pb-4 ${L ? 'border-[#e7e5e4]' : 'border-white/[0.06]'}`}
         >
           <Link
             href="/dashboard/models/create"
