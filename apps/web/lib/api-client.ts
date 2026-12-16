@@ -10,7 +10,8 @@
  */
 
 import { ChatMessage, MessagesConversation, TeamInboxItem } from '@/types/chat';
-import { CreateProfilePayload, ManagerStats, ModelContactChannel, ModelProfile, ModelProgram, ModelProgramSection, ModelStats, Profile } from '@/types/model';
+import { AdminOverview, CreateProfilePayload, ManagerStats, ModelContactChannel, ModelProfile, ModelProgram, ModelProgramSection, ModelStats, Profile } from '@/types/model';
+export type { AdminOverview };
 import { apiUrl } from './api-url';
 import { publicMediaUrl } from './public-media-url';
 
@@ -434,6 +435,7 @@ export const api = {
     search?: string;
     isPublished?: boolean;
     availabilityStatus?: ModelProfile['availabilityStatus'];
+    verificationStatus?: 'pending' | 'verified' | 'rejected';
   }): Promise<{ items: Profile[]; total: number }> {
     const searchParams = new URLSearchParams();
     searchParams.set('limit', params.limit.toString());
@@ -441,6 +443,7 @@ export const api = {
     if (params.search?.trim()) searchParams.set('search', params.search.trim());
     if (params.isPublished != null) searchParams.set('isPublished', String(params.isPublished));
     if (params.availabilityStatus) searchParams.set('availabilityStatus', params.availabilityStatus);
+    if (params.verificationStatus) searchParams.set('verificationStatus', params.verificationStatus);
 
     const response = await authFetch(apiUrl(`/models/my?${searchParams.toString()}`));
     const items = await handleResponse<Profile[]>(response);
@@ -866,6 +869,12 @@ export const api = {
   async getManagerStats(): Promise<ManagerStats> {
     const response = await authFetch(apiUrl('/models/me/manager-stats'));
     return handleResponse<ManagerStats>(response);
+  },
+
+  /** Главная админки: финансы, балансы, банк часов, активный показ и очереди (только admin). */
+  async getAdminOverview(): Promise<AdminOverview> {
+    const response = await authFetch(apiUrl('/admin/overview'));
+    return handleResponse<AdminOverview>(response);
   },
 
   /** Зафиксировать просмотр анкеты — публичный, best-effort (не должен ронять просмотр анкеты). */

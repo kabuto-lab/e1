@@ -319,6 +319,9 @@ export class ModelsController {
       search: query.search ? String(query.search) : undefined,
       availabilityStatus: query.availabilityStatus as 'offline' | 'online' | 'in_shift' | 'busy' | undefined,
       isPublished: query.isPublished === 'true' ? true : query.isPublished === 'false' ? false : undefined,
+      verificationStatus: query.verificationStatus === 'pending' || query.verificationStatus === 'verified' || query.verificationStatus === 'rejected'
+        ? query.verificationStatus
+        : undefined,
     };
 
     if (user.role === 'admin' || user.role === 'moderator') {
@@ -334,12 +337,22 @@ export class ModelsController {
       filters.managerId = user.userId;
     }
 
-    const [profiles, total] = await Promise.all([
+    const [rawProfiles, total] = await Promise.all([
       this.modelsService.getCatalog(filters),
       this.modelsService.countCatalog(filters),
     ]);
     res.setHeader('X-Total-Count', String(total));
-    return profiles;
+    // Подтягиваем главное фото/медиа и для staff-списка, чтобы обложки в админке не были пустыми.
+    const profiles = await this.withMedia(rawProfiles, true);
+    if (user.role === 'admin' || user.role === 'moderator') {
+      const ids = profiles.map((p) => p.id).filter((id): id is string => typeof id === 'string');
+      const enrichment = await this.modelsService.getAdminListEnrichment(ids);
+      for (const profile of profiles as any[]) {
+        const extra = enrichment.get(profile.id);
+        if (extra) Object.assign(profile, extra);
+      }
+    }
+    return profiles as unknown as ModelProfile[];
   }
 
   @Get('me')

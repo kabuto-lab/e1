@@ -5,7 +5,7 @@
 import { Injectable, NotFoundException, ConflictException, ForbiddenException, BadRequestException } from '@nestjs/common';
 import { Inject } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { eq, and, ilike, desc, asc, count, exists, sql, inArray, notInArray, gte, isNull } from 'drizzle-orm';
+import { eq, and, or, ilike, desc, asc, count, exists, sql, inArray, notInArray, gte, isNull } from 'drizzle-orm';
 import { randomUUID } from 'crypto';
 import {
   mediaFiles,
@@ -395,11 +395,33 @@ export class ModelsService {
     }
 
     if (filters?.search?.trim()) {
-      conditions.push(ilike(modelProfiles.displayName, `%${filters.search.trim()}%`));
+      if (filters.includeDrafts) {
+        const pattern = escapeLikePattern(filters.search);
+        conditions.push(
+          or(
+            ilike(modelProfiles.displayName, pattern),
+            ilike(modelProfiles.slug, pattern),
+            exists(
+              this.db
+                .select({ id: users.id })
+                .from(users)
+                .where(and(eq(users.id, modelProfiles.userId), ilike(users.login, pattern))),
+            ),
+          ),
+        );
+      } else {
+        conditions.push(ilike(modelProfiles.displayName, `%${filters.search.trim()}%`));
+      }
     }
 
     if (filters?.isPublished != null) {
       conditions.push(eq(modelProfiles.isPublished, filters.isPublished));
+    }
+
+    if (filters?.verificationStatus === 'pending') {
+      conditions.push(inArray(modelProfiles.verificationStatus, ['pending', 'video_required', 'document_required']));
+    } else if (filters?.verificationStatus) {
+      conditions.push(eq(modelProfiles.verificationStatus, filters.verificationStatus));
     }
 
     if (filters?.city) {
@@ -596,6 +618,59 @@ export class ModelsService {
 
     const [row] = await qb;
     return Number(row?.value ?? 0);
+  }
+
+  /** Обогащение списка анкет для админки: логин аккаунта, активный показ, следующий оплаченный слот и активный буст. */
+  async getAdminListEnrichment(profileIds: string[]): Promise<Map<string, {
+    userLogin: string | null;
+    activeSlotEndsAt: string | null;
+    nextSlotStartsAt: string | null;
+    activeBoostTier: 'home' | 'catalog' | null;
+    activeBoostEndsAt: string | null;
+  }>> {
+    const result = new Map<string, {
+      userLogin: string | null;
+      activeSlotEndsAt: string | null;
+      nextSlotStartsAt: string | null;
+      activeBoostTier: 'home' | 'catalog' | null;
+      activeBoostEndsAt: string | null;
+    }>();
+    if (profileIds.length === 0) return result;
+
+    const toIso = (v: unknown): string | null => {
+      if (!v) return null;
+      const d = v instanceof Date ? v : new Date(String(v));
+      return Number.isNaN(d.getTime()) ? null : d.toISOString();
+    };
+
+    const query = await this.db.execute(sql`
+      SELECT p.id,
+             u.login AS user_login,
+             (SELECT MAX(s.ends_at) FROM model_placement_slots s
+                WHERE s.model_profile_id = p.id AND s.starts_at <= NOW() AND s.ends_at > NOW()) AS active_slot_ends_at,
+             (SELECT MIN(s.starts_at) FROM model_placement_slots s
+                WHERE s.model_profile_id = p.id AND s.starts_at > NOW()) AS next_slot_starts_at,
+             (SELECT b.tier FROM model_boosts b
+                WHERE b.model_profile_id = p.id AND b.ends_at > NOW()
+                ORDER BY (b.tier = 'home') DESC, b.ends_at DESC LIMIT 1) AS active_boost_tier,
+             (SELECT MAX(b.ends_at) FROM model_boosts b
+                WHERE b.model_profile_id = p.id AND b.ends_at > NOW()) AS active_boost_ends_at
+      FROM model_profiles p
+      LEFT JOIN users u ON u.id = p.user_id
+      WHERE p.id IN (${sql.join(profileIds.map((id) => sql`${id}::uuid`), sql`, `)})
+    `);
+    const rows: any[] = Array.isArray(query) ? query : (query?.rows ?? []);
+    for (const row of rows) {
+      const tier = row.active_boost_tier === 'home' || row.active_boost_tier === 'catalog' ? row.active_boost_tier : null;
+      result.set(String(row.id), {
+        userLogin: row.user_login ? String(row.user_login) : null,
+        activeSlotEndsAt: toIso(row.active_slot_ends_at),
+        nextSlotStartsAt: toIso(row.next_slot_starts_at),
+        activeBoostTier: tier,
+        activeBoostEndsAt: toIso(row.active_boost_ends_at),
+      });
+    }
+    return result;
   }
 
   /** Активный общий справочник шаблонов программ и дополнительных услуг (без личных программ моделей). */

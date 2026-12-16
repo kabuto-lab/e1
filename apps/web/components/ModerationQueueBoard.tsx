@@ -27,9 +27,11 @@ export type ModerationQueueBoardVariant = 'page' | 'dashboard';
 export function ModerationQueueBoard({
   variant: _variant = 'page',
   className = '',
+  initialTab = 'verification',
 }: {
   variant?: ModerationQueueBoardVariant;
   className?: string;
+  initialTab?: 'verification' | 'media';
 }) {
   const { isWpAdmin: L } = useDashboardTheme();
   const t = dashboardTone(L);
@@ -38,7 +40,11 @@ export function ModerationQueueBoard({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<'verification' | 'media'>('verification');
+  const [activeTab, setActiveTab] = useState<'verification' | 'media'>(initialTab);
+
+  useEffect(() => {
+    setActiveTab(initialTab);
+  }, [initialTab]);
 
   const loadQueue = useCallback(async () => {
     setError(null);
