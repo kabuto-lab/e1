@@ -1,4 +1,4 @@
-import { pgTable, uuid, varchar, decimal, integer, jsonb, boolean, timestamp, index, uniqueIndex, primaryKey } from 'drizzle-orm/pg-core';
+import { pgTable, uuid, varchar, decimal, integer, jsonb, boolean, timestamp, index, uniqueIndex, primaryKey, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import { modelProfiles } from './model-profiles';
 
 export type ModelProgramKind = 'program' | 'addon';
@@ -18,7 +18,11 @@ export type ModelProgramSection = {
   items: string[];
 };
 
-/** Общий справочник: модель только выбирает позиции, собственные программы не создаёт. */
+/**
+ * Справочник программ и собственные позиции моделей.
+ * ownerModelId IS NULL — общий шаблон (админка); ownerModelId NOT NULL — собственная позиция
+ * модели или её кастомизация шаблона (sourceProgramId), например «Выезд» или «Тёплая встреча».
+ */
 export const modelPrograms = pgTable(
   'model_programs',
   {
@@ -26,6 +30,8 @@ export const modelPrograms = pgTable(
     slug: varchar('slug', { length: 100 }).notNull(),
     kind: varchar('kind', { length: 20 }).$type<ModelProgramKind>().notNull().default('program'),
     category: varchar('category', { length: 40 }).$type<ModelProgramCategory>().notNull(),
+    ownerModelId: uuid('owner_model_id').references(() => modelProfiles.id, { onDelete: 'cascade' }),
+    sourceProgramId: uuid('source_program_id').references((): AnyPgColumn => modelPrograms.id, { onDelete: 'set null' }),
     name: varchar('name', { length: 150 }).notNull(),
     russianName: varchar('russian_name', { length: 150 }),
     description: varchar('description', { length: 2000 }),

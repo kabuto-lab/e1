@@ -31,15 +31,15 @@ describe('applyWatermark', () => {
     expect(Buffer.compare(before, after)).not.toBe(0);
   });
 
-  it('uses a prominent watermark inset from the bottom-right corner so 3:4 crops do not clip it', () => {
+  it('uses a large translucent watermark on the right 2/3 vertical line near center', () => {
     const svg = buildWatermarkSvg(1200, 1600);
     const fontSize = Number(svg.match(/font-size="(\d+)"/)?.[1]);
     const textX = Number(svg.match(/<text x="(\d+)"/)?.[1]);
-    const textY = Number(svg.match(/y="(\d+)" text-anchor="end"/)?.[1]);
-    expect(fontSize).toBeGreaterThanOrEqual(64);
-    expect(svg).toContain('fill-opacity="0.72"');
-    expect(textX).toBeLessThanOrEqual(1200 * 0.94);
-    expect(textY).toBeLessThanOrEqual(1600 * 0.91);
+    const textY = Number(svg.match(/y="(\d+)" text-anchor="middle"/)?.[1]);
+    expect(fontSize).toBeGreaterThanOrEqual(100);
+    expect(svg).toContain('fill-opacity="0.35"');
+    expect(textX).toBe(Math.round(1200 * 0.66));
+    expect(textY).toBe(Math.round(1600 * 0.5));
   });
 
   it('rejects non-image bytes', async () => {

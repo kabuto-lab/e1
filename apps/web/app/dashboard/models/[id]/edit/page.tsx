@@ -247,7 +247,8 @@ export default function EditModelPage() {
       setValue('contactMax', data.contactMax || '');
 
       setMainPhoto(data.mainPhotoUrl || '');
-      setSelectedProgramIds((data.programs ?? []).map((program: ModelProgram) => program.id));
+      // У модели шаблоны хранятся как копии (sourceProgramId = id шаблона) — отмечаем соответствующие шаблоны в справочнике
+      setSelectedProgramIds((data.programs ?? []).map((program: ModelProgram) => program.sourceProgramId ?? program.id));
       await loadMedia(data.mainPhotoUrl != null ? data.mainPhotoUrl : null);
     } catch (err: any) {
       setError(err.message || 'Не удалось загрузить модель');
@@ -1332,7 +1333,7 @@ export default function EditModelPage() {
           <section className={t.formSection} aria-label="Программы и услуги модели">
             <h2 className={`mb-4 text-xs font-bold uppercase tracking-wide ${L ? 'text-[#1b1712]' : 'text-gray-400'}`} style={L ? undefined : { fontFamily: 'Unbounded, sans-serif' }}>Программы и услуги</h2>
             <p className={`mb-3 text-[9px] ${L ? 'text-[#57534e]' : 'text-[#a8a29e]'}`}>
-              Отметьте всё, с чем работает модель. Любые программы и дополнения исключают интим. Нажмите на знак вопроса, чтобы посмотреть состав и условия.
+              Отметьте шаблоны из справочника — они скопируются в анкету модели, и она сможет настроить цену и описание под себя. Любые программы и дополнения исключают интим.
             </p>
             {programCatalog.length === 0 ? (
               <p className={`text-xs ${L ? 'text-[#57534e]' : 'text-[#a8a29e]'}`}>Загрузка списка…</p>

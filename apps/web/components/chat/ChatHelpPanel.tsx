@@ -1,6 +1,7 @@
 'use client';
 
-import { Clock, LifeBuoy, MessageSquare, ShieldCheck, X } from 'lucide-react';
+import { useState } from 'react';
+import { ChevronDown, ChevronUp, Clock, LifeBuoy, MessageSquare, ShieldCheck, X } from 'lucide-react';
 
 const TOPICS = [
   {
@@ -16,8 +17,8 @@ const TOPICS = [
     text: 'Бусты на 3, 6 или 12 часов поднимают анкету в каталоге, а тариф «Главная + частные» дополнительно выводит её в блок «Топ анкеты» на главной.',
   },
   {
-    title: 'Сообщения и контакты',
-    text: 'Клиенты пишут вам прямо здесь, на сайте. Личные Telegram, MAX и WhatsApp из анкеты видны только зарегистрированным пользователям.',
+    title: 'Поддержка и контакты',
+    text: 'Этот диалог — прямая связь с администрацией My Muse. Личные Telegram, MAX и WhatsApp из анкеты видны посетителям сайта.',
   },
 ] as const;
 
@@ -27,14 +28,68 @@ export function ChatHelpPanel({
   adminUserId,
   onContactAdmin,
   th,
+  inline = false,
 }: {
   open: boolean;
   onClose: () => void;
   adminUserId: string | null;
   onContactAdmin: (adminUserId: string) => void;
   th: (dark: string, light: string) => string;
+  /** Встраивание сворачиваемым блоком в начало диалога (без оверлея и кнопки закрытия). */
+  inline?: boolean;
 }) {
+  const [expanded, setExpanded] = useState(false);
   if (!open) return null;
+
+  if (inline) {
+    return (
+      <div
+        data-qa-chat-help-panel
+        data-expanded={expanded}
+        className={`shrink-0 border-b px-4 py-2 ${th('border-white/[0.06] bg-white/[0.02]', 'mc-border mc-surface-2 border-b')}`}
+        aria-label="Справка и поддержка"
+      >
+        <button
+          type="button"
+          data-qa-chat-help-toggle
+          aria-expanded={expanded}
+          onClick={() => setExpanded((v) => !v)}
+          className="flex w-full items-center justify-between gap-2 rounded-lg py-0.5 text-left"
+        >
+          <span className="flex items-center gap-2">
+            <LifeBuoy className="h-4 w-4 shrink-0 text-[#D4AF37]" />
+            <h2 className={`font-display text-xs font-semibold ${th('text-white', 'mc-text')}`}>Помощь по кабинету</h2>
+          </span>
+          <span className="flex shrink-0 items-center gap-2">
+            <span className={`hidden items-center gap-1 font-body text-[10.5px] sm:flex ${th('text-white/50', 'mc-text-muted')}`}>
+              <Clock className="h-3 w-3 text-[#D4AF37]/80" />
+              Ежедневно 10:00–20:00 (МСК)
+            </span>
+            {expanded ? (
+              <ChevronUp className={`h-4 w-4 ${th('text-white/50', 'mc-text-muted')}`} />
+            ) : (
+              <ChevronDown className={`h-4 w-4 ${th('text-white/50', 'mc-text-muted')}`} />
+            )}
+          </span>
+        </button>
+        {expanded ? (
+          <div className="space-y-3 pb-1 pt-2">
+            <p className={`font-body text-[11.5px] leading-relaxed ${th('text-white/65', 'mc-text-2')}`}>
+              Это диалог с администрацией My Muse — напишите сюда, если что-то не работает или нужен совет. Коротко по темам:
+            </p>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {TOPICS.map((topic) => (
+                <section key={topic.title} className={`rounded-lg border p-2.5 ${th('border-white/[0.06] bg-white/[0.02]', 'mc-border mc-pill')}`}>
+                  <h3 className={`font-body text-[11px] font-semibold ${th('text-[#f0dfae]', 'mc-gold')}`}>{topic.title}</h3>
+                  <p className={`mt-0.5 font-body text-[11px] leading-relaxed ${th('text-white/60', 'mc-text-2')}`}>{topic.text}</p>
+                </section>
+              ))}
+            </div>
+          </div>
+        ) : null}
+      </div>
+    );
+  }
 
   return (
     <>

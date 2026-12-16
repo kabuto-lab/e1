@@ -477,6 +477,13 @@
       "when": 1797485600000,
       "tag": "0067_hour_bank",
       "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1797572000000,
+      "tag": "0068_model_custom_programs",
+      "breakpoints": true
     }
   ]
 }

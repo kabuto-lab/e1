@@ -7,7 +7,7 @@ import { ConfigService } from '@nestjs/config';
 import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
-import { IsString, IsOptional, IsNumber, IsEnum, IsArray, IsBoolean, IsUUID, MinLength, MaxLength, Min, ValidateNested, ArrayMaxSize } from 'class-validator';
+import { IsString, IsOptional, IsNumber, IsEnum, IsArray, IsBoolean, IsUUID, MinLength, MaxLength, Min, Max, IsInt, ValidateNested, ArrayMaxSize } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ModelsService } from './models.service';
 import { MediaService } from '../media/media.service';
@@ -20,6 +20,7 @@ import { BoostsService } from '../boosts/boosts.service';
 import { toPublicMediaFile, toPublicModelProfile, type PublicModelProfile } from './public-model.serializer';
 import { signViewToken, verifyViewToken } from './view-token';
 import type { BoostTier, ModelProfile, ModelProgram } from '@escort/db';
+import type { ModelProgramEditorState } from './models.service';
 
 type CatalogMedia = { id: string; url: string; fileType: 'photo' | 'video' };
 type CatalogModelProfile = PublicModelProfile & { media: CatalogMedia[]; activeBoostTier?: BoostTier | null };
@@ -121,6 +122,26 @@ class UpdateModelProfileDto {
   @ValidateNested()
   @Type(() => HeroSliderTypographyDto)
   heroSliderTypography?: HeroSliderTypographyDto;
+}
+
+class CustomProgramUpsertDto {
+  @IsString() @MaxLength(80) clientKey!: string;
+  @IsOptional() @IsUUID() id?: string;
+  @IsOptional() @IsUUID() sourceProgramId?: string;
+  @IsEnum(['program', 'addon']) kind!: 'program' | 'addon';
+  @IsString() @MinLength(1) @MaxLength(150) name!: string;
+  @IsOptional() @IsString() @MaxLength(2000) description?: string | null;
+  @IsOptional() @IsInt() @Min(1) @Max(1440) durationMinutes?: number | null;
+  @IsOptional() @IsString() @MaxLength(20) price?: string | null;
+  @IsOptional() @IsBoolean() priceFrom?: boolean;
+  @IsOptional() @IsString() @MaxLength(255) priceLabel?: string | null;
+  @IsBoolean() selected!: boolean;
+}
+
+class SyncModelProgramsDto {
+  @IsOptional() @IsArray() @ArrayMaxSize(50) @IsUUID(undefined, { each: true }) selectedIds?: string[];
+  @IsOptional() @IsArray() @ArrayMaxSize(50) @ValidateNested({ each: true }) @Type(() => CustomProgramUpsertDto) upserts?: CustomProgramUpsertDto[];
+  @IsOptional() @IsArray() @ArrayMaxSize(50) @IsUUID(undefined, { each: true }) deleteIds?: string[];
 }
 
 @ApiTags('Models')
@@ -333,6 +354,43 @@ export class ModelsController {
       throw new NotFoundException('Model profile not linked to this account');
     }
     return this.withPrograms(profile);
+  }
+
+  @Get('me/programs')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.MODEL, Role.MANAGER, Role.ADMIN, Role.MODERATOR, Role.EMPLOYEE)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Шаблоны справочника, собственные программы/настройки модели и выбранные позиции' })
+  async getMyPrograms(@Request() req: RequestWithUser): Promise<ModelProgramEditorState> {
+    const profile = await this.modelsService.findByUserId(req.user!.userId);
+    if (!profile) throw new NotFoundException('Model profile not linked to this account');
+    return this.modelsService.getModelProgramEditorState(profile.id);
+  }
+
+  @Put(':id/programs')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN, Role.MANAGER, Role.MODEL, Role.MODERATOR, Role.EMPLOYEE)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Сохранить собственные программы модели и выбранные позиции анкеты' })
+  async syncPrograms(
+    @Request() req: RequestWithUser,
+    @Param('id') id: string,
+    @Body() body: SyncModelProgramsDto,
+  ): Promise<ModelProgramEditorState> {
+    const role = req.user!.role;
+    const current = await this.modelsService.findById(id);
+    if (!current) throw new NotFoundException('Profile not found');
+    if (role === Role.EMPLOYEE) {
+      const access = await this.employeesService.getAccess(req.user!.userId);
+      if (!access?.canEditModels || current.managerId !== access.managerId) {
+        throw new ForbiddenException('Not allowed to edit this profile');
+      }
+    } else if (role === Role.MODEL && current.userId !== req.user!.userId) {
+      throw new ForbiddenException('Not your profile');
+    } else if (role === Role.MANAGER && current.managerId !== req.user!.userId) {
+      throw new ForbiddenException('Not your model');
+    }
+    return this.modelsService.syncModelPrograms(id, body);
   }
 
   @Get('stats')

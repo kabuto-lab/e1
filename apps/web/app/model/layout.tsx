@@ -22,7 +22,6 @@ import {
   CalendarClock,
   Megaphone,
   Clock3,
-  ExternalLink,
 } from 'lucide-react';
 import { formatMoneyRu } from '@/lib/format-date';
 
@@ -168,7 +167,7 @@ function ModelShell({ children }: { children: ReactNode }) {
             onClick={() => setSidebarOpen(false)}
           >
             <MessageSquare className="h-4.5 w-4.5 flex-shrink-0" />
-            <span className="flex-1">Сообщения</span>
+            <span className="flex-1">Поддержка</span>
             {unreadMessagesCount > 0 && (
               <span className="flex h-5 min-w-[1.25rem] flex-shrink-0 items-center justify-center rounded-full bg-[#d4af37] px-1 text-[10px] font-bold text-black">
                 {unreadMessagesCount}
@@ -201,10 +200,8 @@ function ModelShell({ children }: { children: ReactNode }) {
             <Link href="/model" className="flex items-baseline gap-2.5 lg:hidden">
               <span className="text-lg"><Logo /></span>
             </Link>
-            <Link href="/model" className="hidden items-baseline gap-2.5 lg:flex">
-              <span className="text-lg"><Logo /></span>
-              <span className="mc-text-faint font-body text-xs">Кабинет модели</span>
-            </Link>
+            {/* На десктопе логотип уже в левом сайдбаре (и ведёт на сайт) — не дублируем его в шапке */}
+            <span className="mc-text hidden font-display text-sm font-semibold lg:inline">Кабинет модели</span>
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">
@@ -222,16 +219,6 @@ function ModelShell({ children }: { children: ReactNode }) {
                 <Clock3 className="h-3 w-3 mc-gold" />
                 {walletSummary ? `${walletSummary.hourBalance} ч` : '…'}
               </span>
-            </Link>
-            <Link
-              href="/"
-              target="_blank"
-              rel="noopener noreferrer"
-              title="Открыть сайт в новой вкладке"
-              className="mc-text-muted mc-hover-gold-text hidden items-center gap-1.5 rounded-lg px-2 py-1.5 font-body text-xs transition-colors sm:inline-flex"
-            >
-              На сайт
-              <ExternalLink className="h-3.5 w-3.5" />
             </Link>
           </div>
         </header>

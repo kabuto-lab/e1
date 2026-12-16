@@ -71,6 +71,8 @@ interface ModelProgram {
   slug: string;
   kind: 'program' | 'addon';
   category: 'hourly' | '90_minutes' | '120_minutes' | 'vip' | 'consumption' | 'all_inclusive' | 'additional' | 'travel';
+  ownerModelId?: string | null;
+  sourceProgramId?: string | null;
   name: string;
   russianName: string | null;
   description: string | null;

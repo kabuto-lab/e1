@@ -21,6 +21,30 @@ export interface ApiError {
   error: string;
 }
 
+export interface ModelProgramEditorState {
+  catalog: ModelProgram[];
+  own: ModelProgram[];
+  selectedProgramIds: string[];
+}
+
+export interface SyncModelProgramsInput {
+  selectedIds?: string[];
+  upserts?: Array<{
+    clientKey: string;
+    id?: string;
+    sourceProgramId?: string;
+    kind: 'program' | 'addon';
+    name: string;
+    description?: string | null;
+    durationMinutes?: number | null;
+    price?: string | null;
+    priceFrom?: boolean;
+    priceLabel?: string | null;
+    selected: boolean;
+  }>;
+  deleteIds?: string[];
+}
+
 export interface PresignedUrlData {
   fileName: string;
   mimeType:
@@ -503,6 +527,22 @@ export const api = {
   async deleteAdminModelProgram(id: string): Promise<void> {
     const response = await authFetch(apiUrl(`/admin/model-programs/${id}`), { method: 'DELETE' });
     return handleResponse(response);
+  },
+
+  /** Шаблоны справочника, собственные программы/настройки модели и выбранные позиции анкеты. */
+  async getMyModelPrograms(): Promise<ModelProgramEditorState> {
+    const response = await authFetch(apiUrl('/models/me/programs'));
+    return handleResponse<ModelProgramEditorState>(response);
+  },
+
+  /** Атомарно сохранить собственные программы/настройки модели и выбранные позиции анкеты. */
+  async syncModelPrograms(id: string, data: SyncModelProgramsInput): Promise<ModelProgramEditorState> {
+    const response = await authFetch(apiUrl(`/models/${id}/programs`), {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    return handleResponse<ModelProgramEditorState>(response);
   },
 
   /** Анкета текущей модели (role=model). 404 → null (анкета не привязана). */

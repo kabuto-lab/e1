@@ -88,6 +88,7 @@ function updateScreen(screen, initial = {}) {
       contactMax: stored.contactMax ?? '',
     },
     selectedProgramIds: [], programCatalog: [],
+    programsDirty: false, programsController: { buildPayload() { return {}; } }, resetProgramsFromState() {},
     setSaving() {}, setIsSaving() {}, setError(value) { if (value) errors.push(value); }, setSuccess() {},
     setProfile(value) { scope.profile = value; }, setModel() {}, setGallery() {}, setTagsDirty() {}, setProgramsDirty() {},
     setLanguagesDirty() {}, setContacts() {}, setContactsDirty() {},

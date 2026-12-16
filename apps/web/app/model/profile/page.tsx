@@ -1,18 +1,21 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo, Suspense } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { createProfileSchema, type CreateProfileInput } from '@/lib/validations';
-import { api } from '@/lib/api-client';
+import { api, type ModelProgramEditorState } from '@/lib/api-client';
 import { SelectDropdown } from '@/components/SelectDropdown';
 import { buildCityOptions } from '@/lib/cities';
 import { NumberStepperInput } from '@/components/NumberStepperInput';
 import Link from 'next/link';
 import { Check, AlertCircle, ChevronLeft, ChevronRight, Loader2, X, Plus, Mail, Phone, Send, MessageCircle, AtSign } from 'lucide-react';
-import { ModelProfile, ModelProgram } from '@/types/model';
-import { ModelProgramSelectorCard } from '@/components/ModelProgramSelectorCard';
+import { ModelProfile } from '@/types/model';
 import { ModelMediaManager } from '@/components/model/ModelMediaManager';
+import { ModelProgramsEditor, type ModelProgramsEditorController } from '@/components/model/ModelProgramsEditor';
+import { ModelVerificationCard } from '@/components/model/ModelVerificationCard';
+import { buildEditorPrograms, buildSyncPayload, createCustomProgram, type EditorProgram } from '@/lib/model-programs-editor';
 
 const LABEL = 'mc-label mb-1.5 block font-body text-[11px] font-medium uppercase tracking-wide';
 const INPUT = 'mc-input w-full rounded-lg px-3 py-2.5 font-body text-sm transition-colors';
@@ -46,6 +49,7 @@ const STEPS = [
   { id: 'params', label: 'Параметры', title: 'Параметры и город' },
   { id: 'rates', label: 'Расценки', title: 'Расценки' },
   { id: 'programs', label: 'Программы', title: 'Программы и услуги' },
+  { id: 'verification', label: 'Верификация', title: 'Верификация личности' },
 ] as const;
 
 type ContactField = 'contactPhone' | 'contactEmail' | 'contactTelegram' | 'contactWhatsapp' | 'contactMax';
@@ -145,11 +149,25 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 export default function ModelProfilePage() {
+  return (
+    <Suspense fallback={<div className="mc-text-muted font-body text-sm">Загрузка…</div>}>
+      <ModelProfileWizard />
+    </Suspense>
+  );
+}
+
+function ModelProfileWizard() {
+  const searchParams = useSearchParams();
   const [profile, setProfile] = useState<ModelProfile | null>(null);
   const [login, setLogin] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [step, setStep] = useState(0);
+  useEffect(() => {
+    if (searchParams.get('step') === 'verification') {
+      setStep(STEPS.length - 1);
+    }
+  }, [searchParams]);
   const [error, setError] = useState<string | null>(null);
   const [languages, setLanguages] = useState<string[]>([]);
   const [languagesDirty, setLanguagesDirty] = useState(false);
@@ -161,9 +179,39 @@ export default function ModelProfilePage() {
     contactMax: '',
   });
   const [contactsDirty, setContactsDirty] = useState(false);
-  const [programCatalog, setProgramCatalog] = useState<ModelProgram[]>([]);
-  const [selectedProgramIds, setSelectedProgramIds] = useState<string[]>([]);
-  const [programsDirty, setProgramsDirty] = useState(false);
+  const [programItems, setProgramItems] = useState<EditorProgram[]>([]);
+  const [programDeletedIds, setProgramDeletedIds] = useState<string[]>([]);
+  const [programsLoaded, setProgramsLoaded] = useState(false);
+
+  const resetProgramsFromState = (state: ModelProgramEditorState) => {
+    setProgramItems(buildEditorPrograms(state));
+    setProgramDeletedIds([]);
+  };
+
+  const programsDirty = useMemo(
+    () => programDeletedIds.length > 0 || programItems.some((item) => item.dirty),
+    [programItems, programDeletedIds],
+  );
+
+  const programsController: ModelProgramsEditorController = {
+    items: programItems,
+    deletedIds: programDeletedIds,
+    dirty: programsDirty,
+    addItem: (kind) => {
+      const key = `new:${Date.now().toString(36)}:${Math.random().toString(36).slice(2, 7)}`;
+      setProgramItems((prev) => [...prev, createCustomProgram(kind, key)]);
+    },
+    updateItem: (key, patch) => {
+      setProgramItems((prev) => prev.map((it) => (it.key === key ? { ...it, ...patch, dirty: true, isTemplate: false } : it)));
+    },
+    removeItem: (item) => {
+      if (item.isTravel) return;
+      if (item.id) setProgramDeletedIds((prev) => [...prev, item.id!]);
+      setProgramItems((prev) => prev.filter((it) => it.key !== item.key));
+    },
+    resetFromState: resetProgramsFromState,
+    buildPayload: () => buildSyncPayload(programItems, programDeletedIds),
+  };
 
   const { register, handleSubmit, watch, setValue, reset, formState: { isDirty } } = useForm<CreateProfileInput>({
     mode: 'onSubmit',
@@ -175,8 +223,11 @@ export default function ModelProfilePage() {
 
   useEffect(() => {
     api.getMe().then((me) => setLogin(me?.login ?? '')).catch(() => {});
-    api.getModelProgramCatalog()
-      .then(setProgramCatalog)
+    api.getMyModelPrograms()
+      .then((state) => {
+        resetProgramsFromState(state);
+        setProgramsLoaded(true);
+      })
       .catch(() => setError('Не удалось загрузить список программ'));
   }, []);
 
@@ -210,7 +261,6 @@ export default function ModelProfilePage() {
         contactWhatsapp: p.contactWhatsapp ?? '',
         contactMax: p.contactMax ?? '',
       });
-      setSelectedProgramIds((p.programs ?? []).map((program) => program.id));
     }).finally(() => setLoading(false));
   }, [setValue]);
 
@@ -248,11 +298,14 @@ export default function ModelProfilePage() {
         contactTelegram: contacts.contactTelegram.trim() || null,
         contactWhatsapp: contacts.contactWhatsapp.trim() || null,
         contactMax: contacts.contactMax.trim() || null,
-        programIds: selectedProgramIds,
       });
+      if (programsDirty) {
+        const syncResult = await api.syncModelPrograms(profile.id, programsController.buildPayload());
+        resetProgramsFromState(syncResult);
+      }
       setProfile({
         ...updated,
-        programs: programCatalog.filter((program) => selectedProgramIds.includes(program.id)),
+        programs: updated.programs ?? profile.programs,
       });
       reset(data);
       setContacts({
@@ -264,19 +317,11 @@ export default function ModelProfilePage() {
       });
       setContactsDirty(false);
       setLanguagesDirty(false);
-      setProgramsDirty(false);
     } catch (err: any) {
       setError(err.message ?? 'Не удалось сохранить');
     } finally {
       setSaving(false);
     }
-  };
-
-  const toggleProgram = (programId: string) => {
-    setSelectedProgramIds((current) =>
-      current.includes(programId) ? current.filter((id) => id !== programId) : [...current, programId],
-    );
-    setProgramsDirty(true);
   };
 
   if (loading) {
@@ -383,13 +428,14 @@ export default function ModelProfilePage() {
           <p className="mc-text-muted mt-1 font-body text-sm">Заполняйте профиль по шагам — кнопка «Сохранить» всегда сверху справа.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Link
-            href="/model#verification"
+          <button
+            type="button"
+            onClick={() => setStep(STEPS.length - 1)}
             title="Перейти к верификации анкеты"
             className={`rounded-full border px-3 py-1 font-body text-xs font-medium transition-opacity hover:opacity-80 ${VERIFICATION_COLOR[profile.verificationStatus] ?? VERIFICATION_COLOR.pending}`}
           >
             {VERIFICATION_LABEL[profile.verificationStatus] ?? profile.verificationStatus} →
-          </Link>
+          </button>
           <span className={`rounded-full border px-3 py-1 font-body text-xs font-medium ${profile.isPublished ? 'mc-ok-badge' : 'mc-border mc-pill mc-text-muted'}`}>
             {profile.isPublished ? 'Опубликована' : 'Черновик'}
           </span>
@@ -556,12 +602,22 @@ export default function ModelProfilePage() {
               Загрузите фото и видео для анкеты — первое фото станет главным на карточке в каталоге (соотношение 3:4, как в каталоге). Можно загрузить сразу: в публичном каталоге материалы появятся после проверки модератором и верификации анкеты.
             </p>
             <ModelMediaManager compactHeader />
-            <Link
-              href="/model#verification"
+            <button
+              type="button"
+              onClick={() => setStep(STEPS.length - 1)}
               className="mc-gold mc-hover-gold-text inline-flex items-center gap-1.5 font-body text-sm font-medium transition-colors"
             >
-              Перейти к верификации личности (на главной кабинета) →
-            </Link>
+              Перейти к верификации личности (последний шаг анкеты) →
+            </button>
+          </Section>
+        ) : null}
+
+        {step === STEPS.length - 1 ? (
+          <Section title="Верификация личности">
+            <p className="mc-text-muted -mt-2 font-body text-xs leading-relaxed">
+              Последний шаг заполнения анкеты: подтвердите личность фото с листом «My Muse» и коротким видео с жестом. Без верификации размещение и продвижение недоступны.
+            </p>
+            <ModelVerificationCard profile={profile} />
           </Section>
         ) : null}
 
@@ -718,29 +774,12 @@ export default function ModelProfilePage() {
           <>
             <Section title="Программы и услуги">
               <p className="mc-text-muted -mt-2 font-body text-xs leading-relaxed">
-                Отметьте всё, с чем работаете. Любые программы и дополнения исключают интим. Нажмите на знак вопроса, чтобы посмотреть состав и условия.
+                Отметьте позиции справочника или создайте свои программы и допуслуги под себя.
               </p>
-              {programCatalog.length === 0 ? (
+              {!programsLoaded ? (
                 <p className="mc-text-faint font-body text-sm">Загрузка списка…</p>
               ) : (
-                (['program', 'addon'] as const).map((kind) => (
-                  <div key={kind} className="space-y-2.5">
-                    <h3 className="mc-text-muted font-display text-[11px] font-semibold uppercase tracking-wide">
-                      {kind === 'program' ? 'Программы' : 'Дополнительные услуги'}
-                    </h3>
-                    <div className="grid grid-cols-1 items-start gap-2">
-                      {programCatalog.filter((program) => program.kind === kind).map((program) => (
-                        <ModelProgramSelectorCard
-                          key={program.id}
-                          mc
-                          program={program}
-                          checked={selectedProgramIds.includes(program.id)}
-                          onToggle={() => toggleProgram(program.id)}
-                        />
-                      ))}
-                    </div>
-                  </div>
-                ))
+                <ModelProgramsEditor controller={programsController} />
               )}
             </Section>
             {profile.slug ? (

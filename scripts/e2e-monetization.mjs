@@ -151,6 +151,36 @@ async function main() {
   });
   ok(upd.status === 200, 'модель заполнила параметры, район/метро и подключила программу', `got ${upd.status}: ${JSON.stringify(upd.data)}`);
 
+  // Собственные программы модели: своя программа + своя допуслуга + настройка well-known «Выезд»
+  const progState = await req('GET', '/models/me/programs', { token: model });
+  const travelTpl = progState.data?.catalog?.find((p) => p.category === 'travel');
+  ok(progState.status === 200 && !!travelTpl, 'GET /models/me/programs отдаёт шаблоны и well-known «Выезд»');
+
+  const syncOwn = await req('PUT', `/models/${profileId}/programs`, {
+    token: model,
+    body: {
+      selectedIds: [programId],
+      upserts: [
+        { clientKey: 'own-p', kind: 'program', name: `QA Авторская программа ${ts}`, description: 'Состав программы', durationMinutes: 90, price: '12000', selected: true },
+        { clientKey: 'own-a', kind: 'addon', name: `QA Своя допуслуга ${ts}`, description: 'Описание допа', price: '2500', selected: true },
+        { clientKey: 'own-t', sourceProgramId: travelTpl?.id, kind: 'addon', name: 'Выезд', description: 'По Сочи', price: '8000', selected: true },
+      ],
+    },
+  });
+  ok(syncOwn.status === 200 && syncOwn.data?.own?.length === 4 && syncOwn.data?.selectedProgramIds?.length === 4,
+    'модель сохранила свою программу, допуслугу и настроила «Выезд» (копия шаблона + 3 позиции)', `got ${syncOwn.status}`);
+
+  const travelOwn = syncOwn.data?.own?.find((p) => p.category === 'travel');
+  const delTravel = await req('PUT', `/models/${profileId}/programs`, {
+    token: model,
+    body: { selectedIds: [programId, travelOwn?.id], deleteIds: [travelOwn?.id] },
+  });
+  ok(delTravel.status === 400, 'удаление well-known «Выезд» запрещено (400)', `got ${delTravel.status}`);
+
+  const pubCatalog = await req('GET', '/models/program-catalog');
+  ok(!pubCatalog.data?.some((p) => p.name === `QA Авторская программа ${ts}`),
+    'личные программы модели не попадают в общий справочник');
+
   const selfVerify = await req('PATCH', `/models/moderation/profiles/${profileId}/verification`, {
     token: model,
     body: { verificationStatus: 'verified' },
@@ -280,9 +310,15 @@ async function main() {
   const catalogOverHome = await req('POST', '/model/boosts/purchase', { token: model, body: { tier: 'catalog', hours: 3 } });
   ok(catalogOverHome.status === 400, 'покупка catalog поверх активного home → 400', `got ${catalogOverHome.status}`);
 
+  const myBoosts = await req('GET', '/model/boosts', { token: model });
+  ok(myBoosts.data?.activeBoosts?.some((b) => b.tier === 'home'),
+    'в /model/boosts активен тариф home после покупки');
+
   const promoted = await req('GET', `/models/promoted?city=${encodeURIComponent('Сочи')}`);
-  ok(promoted.status === 200 && promoted.data.some((m) => m.id === profileId && m.activeBoostTier === 'home'),
-    'анкета появилась в GET /models/promoted с tier=home');
+  ok(promoted.status === 200 && (promoted.data.length < 24
+    ? promoted.data.some((m) => m.id === profileId && m.activeBoostTier === 'home')
+    : promoted.data.every((m) => m.activeBoostTier === 'home')),
+  'GET /models/promoted отдаёт FIFO-очередь home-бустов (в чистой базе новая анкета в списке)');
 
   const wallet = await req('GET', '/model/wallet', { token: model });
   const types = (wallet.data?.transactions ?? []).map((t) => `${t.type}:${t.amountKopecks}`);
@@ -296,6 +332,10 @@ async function main() {
   const profilePage = await req('GET', `/models/${encodeURIComponent(upd.data.slug)}`);
   ok(profilePage.status === 200 && !('contactPhone' in (profilePage.data ?? {})) && !('reviews' in (profilePage.data ?? {})),
     'публичная анкета 200, без открытого телефона и отзывов');
+
+  const pubProgs = profilePage.data?.programs ?? [];
+  ok(pubProgs.some((p) => p.name === `QA Авторская программа ${ts}`) && pubProgs.some((p) => p.name === 'Выезд' && Number(p.price) === 8000),
+    'публичная анкета показывает свою программу и настроенный «Выезд»', JSON.stringify(pubProgs.map((p) => [p.name, p.price])));
 
   const batch = await req('GET', `/models/public/batch?slugs=${encodeURIComponent(`${upd.data.slug},${upd.data.slug},missing-slug`)}`);
   ok(batch.status === 200 && batch.data?.length === 1 && batch.data[0]?.id === profileId && !('contactPhone' in batch.data[0]),

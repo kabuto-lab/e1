@@ -179,9 +179,11 @@ interface IProps {
   currentUserId: string;
   /** Тема кабинетов модели/клиента (.mc-*); по умолчанию — исходная тёмная (дашборд). */
   mc?: boolean;
+  /** Режим «Поддержка»: показывать только диалог с администрацией и справку в начале диалога. */
+  adminOnly?: boolean;
 }
 
-export default function ChatPanel({ currentUserId, mc = false }: IProps) {
+export default function ChatPanel({ currentUserId, mc = false, adminOnly = false }: IProps) {
   const th = (dark: string, mcCls: string) => (mc ? mcCls : dark);
   const { user: authUser, logout } = useAuth();
   const [conversations, setConversations] = useState<MessagesConversation[]>([]);
@@ -515,6 +517,16 @@ export default function ChatPanel({ currentUserId, mc = false }: IProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams]);
 
+  // В режиме «Поддержка» сразу открываем диалог с администрацией, если он ещё не выбран.
+  useEffect(() => {
+    if (!adminOnly || activeConvId || !supportContacts?.adminUserId) return;
+    startConversation(supportContacts.adminUserId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [adminOnly, supportContacts?.adminUserId, activeConvId]);
+
+  const displayedConversations = adminOnly
+    ? conversations.filter((c) => c.interlocutor?.role === 'admin' || c.interlocutor?.role === 'moderator')
+    : conversations;
   const activeConv = conversations.find((c) => c.conversationId === activeConvId);
   // Диалог из общего инбокса команды может отсутствовать в личном списке — тогда
   // берём имя/аватар/слаг анкеты из teamInbox, чтобы шапка чата не была пустой.
@@ -533,20 +545,23 @@ export default function ChatPanel({ currentUserId, mc = false }: IProps) {
     <>
       <div className={`relative flex overflow-hidden rounded-2xl ${mc ? 'h-[calc(100dvh-180px)] min-h-[440px]' : 'h-[calc(100dvh-120px)] sm:h-[calc(100dvh-96px)]'} ${th('border border-white/[0.06] bg-[#111111]', 'mc-card')}`}>
 
-        {/* ── Sidebar (always visible on sm+; list-only on mobile) ── */}
-        <div className={`flex-col ${th('border-r border-white/[0.06]', 'mc-border border-r')} ${mobileView === 'chat' ? 'hidden sm:flex' : 'flex'} w-full sm:w-64 flex-shrink-0`}>
+        {/* ── Sidebar (always visible on sm+; list-only on mobile). В режиме «Поддержка» список не нужен — сразу диалог с администрацией. ── */}
+        {!adminOnly ? (
+        <div data-qa-chat-sidebar className={`flex-col ${th('border-r border-white/[0.06]', 'mc-border border-r')} ${mobileView === 'chat' ? 'hidden sm:flex' : 'flex'} w-full sm:w-64 flex-shrink-0`}>
           <div className={`flex items-center justify-between ${th('border-b border-white/[0.06]', 'mc-border border-b')} px-4 py-3`}>
             <span className={`${th('font-display text-sm font-semibold text-white', 'mc-text font-display text-sm font-semibold')}`}>Диалоги</span>
-            <button
-              onClick={openNewDialog}
-              className={`rounded-lg p-1.5 ${th('text-white/40 transition-colors hover:bg-white/[0.06] hover:text-[#D4AF37]', 'mc-text-muted mc-hover-row mc-hover-gold-text transition-colors')}`}
-              title="Новый диалог"
-            >
-              <IconPlus />
-            </button>
+            {!adminOnly ? (
+              <button
+                onClick={openNewDialog}
+                className={`rounded-lg p-1.5 ${th('text-white/40 transition-colors hover:bg-white/[0.06] hover:text-[#D4AF37]', 'mc-text-muted mc-hover-row mc-hover-gold-text transition-colors')}`}
+                title="Новый диалог"
+              >
+                <IconPlus />
+              </button>
+            ) : null}
           </div>
 
-          {authUser && authUser.role !== 'admin' && authUser.role !== 'moderator' && authUser.role !== 'employee' && (
+          {authUser && !adminOnly && authUser.role !== 'admin' && authUser.role !== 'moderator' && authUser.role !== 'employee' && (
             <div className={`flex flex-col gap-0.5 ${th('border-b border-white/[0.06]', 'mc-border border-b')} px-2 py-2`}>
               <button
                 type="button"
@@ -582,14 +597,12 @@ export default function ChatPanel({ currentUserId, mc = false }: IProps) {
           )}
 
           <div className="flex-1 overflow-y-auto">
-            {conversations.length === 0 && (
+            {displayedConversations.length === 0 && (
               <div className={`px-4 py-8 text-center font-body text-xs ${th('text-white/30', 'mc-text-faint')}`}>
-                Нет активных диалогов.
-                <br />
-                Нажмите + чтобы начать.
+                {adminOnly ? 'Загружаем диалог с администрацией…' : <>Нет активных диалогов.<br />Нажмите + чтобы начать.</>}
               </div>
             )}
-            {conversations.map((c) => {
+            {displayedConversations.map((c) => {
               const name = userDisplayName(c.interlocutor?.modelDisplayName, c.interlocutor?.fullName, c.interlocutor?.login, c.interlocutor?.email, c.interlocutor?.telegramUsername, c.interlocutor?.role ?? '', c.interlocutor?.userId);
               const isActive = c.conversationId === activeConvId;
               return (
@@ -625,13 +638,20 @@ export default function ChatPanel({ currentUserId, mc = false }: IProps) {
             })}
           </div>
         </div>
+        ) : null}
 
         {/* ── Chat area (always visible on sm+; chat-only on mobile) ── */}
         <div className={`flex-col flex-1 ${mobileView === 'list' ? 'hidden sm:flex' : 'flex'}`}>
           {!activeConvId ? (
-            <div className="flex flex-1 items-center justify-center">
-              <p className={`font-body text-sm ${th('text-white/20', 'mc-text-faint')}`}>Выберите диалог или начните новый</p>
-            </div>
+            adminOnly ? (
+              <div className="flex-1 overflow-y-auto">
+                <ChatHelpPanel inline open onClose={() => {}} adminUserId={supportContacts?.adminUserId ?? null} onContactAdmin={(id) => void startConversation(id)} th={th} />
+              </div>
+            ) : (
+              <div className="flex flex-1 items-center justify-center">
+                <p className={`font-body text-sm ${th('text-white/20', 'mc-text-faint')}`}>Выберите диалог или начните новый</p>
+              </div>
+            )
           ) : (
             <>
               {/* Chat header */}
@@ -666,7 +686,7 @@ export default function ChatPanel({ currentUserId, mc = false }: IProps) {
                     {headerRoleLabel}
                   </div>
                 </div>
-                {activeConv && (
+                {activeConv && !adminOnly && (
                   <button
                     onClick={() => activeConvId && deleteConversation(activeConvId)}
                     className={`ml-auto rounded-lg p-1.5 ${th('text-white/30 transition-colors hover:bg-red-500/10 hover:text-red-400', 'mc-text-faint transition-colors hover:bg-red-500/10 hover:text-red-400')}`}
@@ -677,6 +697,11 @@ export default function ChatPanel({ currentUserId, mc = false }: IProps) {
                   </button>
                 )}
               </div>
+
+              {/* В режиме «Поддержка» справка закреплена блоком в начале диалога */}
+              {adminOnly ? (
+                <ChatHelpPanel inline open onClose={() => {}} adminUserId={supportContacts?.adminUserId ?? null} onContactAdmin={(id) => void startConversation(id)} th={th} />
+              ) : null}
 
               {/* Messages */}
               <div className="flex-1 overflow-y-auto space-y-3 px-4 py-4">
