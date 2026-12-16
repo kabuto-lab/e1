@@ -1,6 +1,7 @@
 import { BadRequestException, ForbiddenException, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { SQL } from 'drizzle-orm';
+import { PgDialect } from 'drizzle-orm/pg-core';
 import { walletAccounts, walletTopups, walletTransactions } from '@escort/db';
 import { createTbankToken } from './tbank-token';
 import { WalletService } from './wallet.service';
@@ -13,28 +14,25 @@ function tableName(table: any): string {
   return table[Symbol.for('drizzle:Name')] ?? '';
 }
 
-/** Достаёт имя колонки и значение из Drizzle `eq(col, val)`. */
-function readEqCondition(condition: any): { column: string; value: unknown } | null {
-  if (!(condition instanceof SQL)) return null;
-  let column = '';
-  let value: unknown;
-  const visit = (node: any) => {
-    if (!node) return;
-    if (typeof node === 'object' && typeof node.name === 'string' && !column) column = node.name;
-    if (typeof node === 'object' && 'value' in node && !Array.isArray(node.value)) value = node.value;
-    if (Array.isArray(node.queryChunks)) node.queryChunks.forEach(visit);
-  };
-  visit(condition);
-  return column ? { column, value } : null;
-}
-
 function createFakeDb() {
   let seq = 0;
+  let transactionTail = Promise.resolve();
+  const locks: string[] = [];
   const state: Record<string, any[]> = {
     wallet_accounts: [],
     wallet_topups: [],
     wallet_transactions: [],
     model_profiles: [{ id: 'prof-1', userId: USER_ID }],
+  };
+
+  const matches = (table: any, row: any, cond: SQL): boolean => {
+    const query = new PgDialect().sqlToQuery(cond);
+    const checks = [...query.sql.matchAll(/"[^"]+"\."([^"]+)"\s*(=|>=)\s*\$(\d+)/g)];
+    return checks.every(([, name, operator, parameter]) => {
+      const property = Object.keys(table).find((key) => table[key]?.name === name) ?? name;
+      const value = query.params[Number(parameter) - 1];
+      return operator === '=' ? row[property] === value : row[property] >= Number(value);
+    });
   };
 
   /** Ленивый thenable: выполняет запрос ровно один раз, поддерживает .returning()/.orderBy()/.limit(). */
@@ -60,43 +58,45 @@ function createFakeDb() {
   const makeApi = () => ({
     select: () => ({
       from: (table: any) => ({
-        where: (cond: any) =>
-          lazyQuery(() => {
+        where: (cond: any) => {
+          const query = lazyQuery(() => {
             const all = state[tableName(table)] ?? [];
-            const eq = readEqCondition(cond);
-            if (!eq) return [...all];
-            const drizzleCol = Object.entries(table).find(([k]) => k === eq.column || (table as any)[k]?.name === eq.column)?.[0] ?? eq.column;
-            return all.filter((row) => row[drizzleCol] === eq.value);
-          }),
+            return all.filter((row) => matches(table, row, cond)).map((row) => ({ ...row }));
+          });
+          query.for = (mode: string) => { locks.push(`${tableName(table)}:${mode}`); return query; };
+          return query;
+        },
       }),
     }),
     insert: (table: any) => ({
-      values: (values: any) =>
-        lazyQuery(() => {
+      values: (values: any) => {
+        let ignoreConflict = false;
+        const query = lazyQuery(() => {
           const key = tableName(table);
           const row = { id: `id_${++seq}`, createdAt: new Date(), updatedAt: new Date(), confirmedAt: null, ...values };
           if (key === 'wallet_topups') {
             row.status = row.status ?? 'pending';
             row.bonusKopecks = row.bonusKopecks ?? 0;
           }
-          if (key === 'wallet_accounts' && state.wallet_accounts.some((a) => a.userId === row.userId)) {
-            return [];
+          if ((key === 'wallet_accounts' && state[key].some((a) => a.userId === row.userId)) ||
+              (key === 'wallet_transactions' && state[key].some((a) => a.idempotencyKey === row.idempotencyKey))) {
+            if (ignoreConflict) return [];
+            throw new Error('unique constraint');
           }
           state[key].push(row);
           return [row];
-        }),
+        });
+        query.onConflictDoNothing = () => { ignoreConflict = true; return query; };
+        return query;
+      },
     }),
     update: (table: any) => ({
       set: (patch: any) => ({
         where: (cond: any) =>
           lazyQuery(() => {
-            const eq = readEqCondition(cond);
-            const drizzleCol = eq
-              ? Object.entries(table).find(([k]) => k === eq.column || (table as any)[k]?.name === eq.column)?.[0] ?? eq.column
-              : '';
             const updated: any[] = [];
             for (const row of state[tableName(table)]) {
-              if (eq && row[drizzleCol] !== eq.value) continue;
+              if (!matches(table, row, cond)) continue;
               const rest: Record<string, unknown> = { ...patch };
               const sqlDelta = (expr: SQL): number => {
                 const chunks = expr.queryChunks as any[];
@@ -120,10 +120,22 @@ function createFakeDb() {
           }),
       }),
     }),
-    transaction: async (fn: (tx: any) => Promise<any>) => fn(makeApi()),
+    transaction: (fn: (tx: any) => Promise<any>) => {
+      // Deterministic serialized transactional model, with rollback and unique constraints.
+      // Real PostgreSQL row-lock concurrency is additionally covered by the optional integration suite.
+      const result = transactionTail.then(async () => {
+        const snapshot = structuredClone(state);
+        try { return await fn(makeApi()); } catch (error) {
+          for (const key of Object.keys(state)) state[key] = snapshot[key];
+          throw error;
+        }
+      });
+      transactionTail = result.then(() => undefined, () => undefined);
+      return result;
+    },
   });
 
-  return { db: makeApi(), state };
+  return { db: makeApi(), state, locks };
 }
 
 function makeService(env: Record<string, string> = {}) {
@@ -137,7 +149,19 @@ function signedNotification(orderId: string, overrides: Record<string, unknown> 
   return { ...base, Token: createTbankToken(base, PASSWORD) };
 }
 
+function initResponse(request: any, overrides: Record<string, unknown> = {}) {
+  return { ok: true, json: async () => ({
+    Success: true, PaymentURL: 'https://pay.tbank.ru/pay/555', PaymentId: 555,
+    TerminalKey: request.TerminalKey, Amount: request.Amount, OrderId: request.OrderId, ...overrides,
+  }) } as Response;
+}
+
+function mockInit() {
+  return jest.spyOn(global, 'fetch').mockImplementation(async (_url, init) => initResponse(JSON.parse(String(init?.body))));
+}
+
 describe('WalletService', () => {
+  afterEach(() => jest.restoreAllMocks());
   it('returns zero balance, bonus grid and simulation flag for a new model', async () => {
     const { service } = makeService({ WALLET_SIMULATION_ENABLED: 'true' });
     const wallet = await service.getWallet(USER_ID);
@@ -187,10 +211,7 @@ describe('WalletService', () => {
   });
 
   it('calls T-Bank Init with signed payload when terminal keys are configured', async () => {
-    const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue({
-      ok: true,
-      json: async () => ({ Success: true, PaymentURL: 'https://pay.tbank.ru/pay/555', PaymentId: 555 }),
-    } as Response);
+    const fetchSpy = mockInit();
     const { service, state } = makeService({
       TBANK_PASSWORD: PASSWORD,
       TBANK_TERMINAL_KEY: 'term1',
@@ -205,18 +226,18 @@ describe('WalletService', () => {
     expect(body).toMatchObject({
       TerminalKey: 'term1',
       Amount: 100000,
+      PayType: 'O',
       NotificationURL: 'https://api.example.com/wallet/tbank/webhook',
     });
     expect(createTbankToken(body, PASSWORD)).toBe(body.Token);
+    expect(body.SuccessURL).toBe(`http://localhost:3001/model/wallet?payment=success&topup=${created.topupId}`);
+    expect(body.FailURL).toBe(`http://localhost:3001/model/wallet?payment=fail&topup=${created.topupId}`);
     expect(state.wallet_topups[0].paymentUrl).toBe('https://pay.tbank.ru/pay/555');
     fetchSpy.mockRestore();
   });
 
   it('processes signed T-Bank CONFIRMED webhook idempotently and rejects invalid signatures', async () => {
-    jest.spyOn(global, 'fetch').mockResolvedValue({
-      ok: true,
-      json: async () => ({ Success: true, PaymentURL: 'https://pay.tbank.ru/pay/555', PaymentId: 555 }),
-    } as Response);
+    mockInit();
     const { service, state } = makeService({ TBANK_PASSWORD: PASSWORD, TBANK_TERMINAL_KEY: 'term1', WALLET_SIMULATION_ENABLED: 'true' });
     const created = await service.createTopup(USER_ID, 500000); // 5 000 ₽ → +500 ₽
     const topup = state.wallet_topups.find((t) => t.id === created.topupId);
@@ -234,10 +255,7 @@ describe('WalletService', () => {
   });
 
   it('reverses a CONFIRMED topup on REFUNDED notification idempotently without going negative', async () => {
-    jest.spyOn(global, 'fetch').mockResolvedValue({
-      ok: true,
-      json: async () => ({ Success: true, PaymentURL: 'https://pay.tbank.ru/pay/555', PaymentId: 555 }),
-    } as Response);
+    mockInit();
     const { service, state } = makeService({ TBANK_PASSWORD: PASSWORD, TBANK_TERMINAL_KEY: 'term1', WALLET_SIMULATION_ENABLED: 'true' });
     const created = await service.createTopup(USER_ID, 100000); // +50 ₽ бонус = 105 000
     const topup = state.wallet_topups.find((t) => t.id === created.topupId);
@@ -257,17 +275,14 @@ describe('WalletService', () => {
   });
 
   it('marks REJECTED notifications as failed without crediting balance', async () => {
-    jest.spyOn(global, 'fetch').mockResolvedValue({
-      ok: true,
-      json: async () => ({ Success: true, PaymentURL: 'https://pay.tbank.ru/pay/555', PaymentId: 555 }),
-    } as Response);
+    mockInit();
     const { service, state } = makeService({ TBANK_PASSWORD: PASSWORD, TBANK_TERMINAL_KEY: 'term1', WALLET_SIMULATION_ENABLED: 'true' });
     const created = await service.createTopup(USER_ID, 100000);
     const topup = state.wallet_topups.find((t) => t.id === created.topupId);
 
     await expect(service.handleTbankNotification(signedNotification(topup.orderId, { Success: false, Status: 'REJECTED' }))).resolves.toBe('OK');
     expect(topup.status).toBe('failed');
-    expect(state.wallet_accounts).toHaveLength(0);
+    expect(state.wallet_accounts[0].balanceKopecks).toBe(0);
     expect(state.wallet_transactions).toHaveLength(0);
   });
 
