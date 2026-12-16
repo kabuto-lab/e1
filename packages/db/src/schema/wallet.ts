@@ -7,7 +7,7 @@ import { sql } from 'drizzle-orm';
 import { check, index, integer, pgTable, text, timestamp, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
 import { users } from './users';
 
-export type WalletTopupStatus = 'pending' | 'succeeded' | 'failed' | 'refunded';
+export type WalletTopupStatus = 'pending' | 'succeeded' | 'failed' | 'refunded' | 'refund_pending';
 export type WalletTransactionType =
   | 'topup'
   | 'bonus'
