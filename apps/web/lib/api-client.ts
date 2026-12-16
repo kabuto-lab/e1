@@ -449,6 +449,12 @@ export const api = {
     return { items, total: Number.isFinite(total) ? total : items.length };
   },
 
+  /** Профиль модели по ID для владельца или staff (включая черновики и программы). */
+  async getModelById<T = any>(id: string): Promise<T> {
+    const response = await authFetch(apiUrl(`/models/id/${encodeURIComponent(id)}`));
+    return handleResponse<T>(response);
+  },
+
   /** Все менеджеры — для группировки моделей на «Пользователи → Доли» (admin/moderator). */
   async listManagers(): Promise<Array<{ id: string; login: string | null; email: string | null }>> {
     const response = await authFetch(apiUrl('/users/managers'));

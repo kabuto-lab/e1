@@ -1,7 +1,7 @@
 /**
  * Сценарии админа / модератора A-01–A-09.
  */
-import { waitFor } from '../api';
+import { findButtonByText, waitFor } from '../api';
 import {
   ensureAdmin,
   ensureModelA,
@@ -367,6 +367,70 @@ export const adminSteps: QaStep[] = [
       ctx.action('Проверяем запрет изменения настроек');
       const settings = await ctx.request('POST', '/settings', { token: mod.accessToken, body: { textLogo: 'HACK' } });
       ctx.expectStatus(settings, 403);
+    },
+  },
+  {
+    id: 'A-10',
+    group: 'admin',
+    title: 'Единые «Диалоги» (/dashboard/dialogs): пользователи и гости в одном списке, контекст анкеты, светлая/тёмная темы',
+    expected: 'Один пункт «Диалоги» в меню; фильтры «Все/Пользователи/Гости сайта» работают; при выборе модели видна карточка анкеты; в светлой теме заголовок тёмный на белом.',
+    actions: [
+      'Открыть /dashboard/dialogs под админом и проверить отсутствие пунктов «Сообщения» и «Поддержка» в меню',
+      'Переключить фильтр «Гости сайта» и открыть диалог гостя',
+      'Переключить фильтр «Пользователи», открыть диалог с моделью A и проверить карточку контекста анкеты',
+      'Проверить читаемость заголовка в светлой (wp-admin) и тёмной (default) теме',
+    ],
+    async run(ctx) {
+      const admin = await ensureAdmin(ctx);
+      const model = await ensureModelA(ctx);
+      const adminUser = (await ctx.request('GET', '/users?role=admin', { token: admin.accessToken })).data.find((u: any) => u.login === 'admin');
+      const started = await ctx.request('POST', '/messages/conversations', {
+        token: model.accessToken,
+        body: { targetUserId: adminUser.id },
+      });
+      ctx.expectStatus(started, [200, 201]);
+      const conversationId = started.data.conversationId;
+
+      ctx.action('Открываем единые «Диалоги» под админом');
+      ctx.setSession(admin);
+      const doc = await ctx.navigate('/dashboard/dialogs');
+      await waitFor(() => doc.querySelector('[data-qa-dashboard-dialogs]'), { timeoutMs: 15_000, label: 'раздел «Диалоги»' });
+      const menuText = doc.querySelector('aside')?.textContent ?? '';
+      ctx.assert(menuText.includes('Диалоги'), 'В меню нет пункта «Диалоги»');
+      ctx.assert(!menuText.includes('Поддержка') && !/\bСообщения\b/.test(menuText), 'В меню остались дубли «Сообщения»/«Поддержка»');
+
+      ctx.action('Проверяем фильтр «Гости сайта»');
+      await ctx.click(findButtonByText(doc, 'Гости сайта')!);
+      await waitFor(
+        () => Array.from(doc.querySelectorAll('[data-qa-dialog-item="guest"]')).length > 0
+          && doc.querySelectorAll('[data-qa-dialog-item="user"]').length === 0,
+        { label: 'в списке только гости сайта' },
+      );
+
+      ctx.action('Открываем диалог с моделью и проверяем карточку контекста');
+      await ctx.click(findButtonByText(doc, 'Пользователи')!);
+      const modelItem = await waitFor(
+        () => Array.from(doc.querySelectorAll<HTMLButtonElement>('[data-qa-dialog-item="user"]')).find((b) => b.textContent?.includes('QA Модель А')),
+        { timeoutMs: 10_000, label: 'диалог с моделью A' },
+      );
+      await ctx.click(modelItem);
+      await waitFor(() => doc.querySelector('[data-qa-dialog-context]'), { timeoutMs: 10_000, label: 'карточка контекста анкеты модели' });
+      void conversationId;
+
+      ctx.action('Проверяем контраст заголовка в светлой и тёмной темах');
+      for (const [theme, minLum] of [['wp-admin', 0], ['default', 200]] as const) {
+        await ctx.frameWin().localStorage.setItem('dashboard-ui-theme', theme);
+        const d = await ctx.navigate('/dashboard/dialogs');
+        const h1 = await waitFor(() => d.querySelector('h1'), { label: 'заголовок «Диалоги»' });
+        const color = ctx.frameWin().getComputedStyle(h1).color;
+        const m = color.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+        ctx.assert(!!m, `Не удалось прочитать цвет заголовка: ${color}`);
+        const r = Number(m![1]);
+        if (theme === 'wp-admin') ctx.assert(r < 60, `В светлой теме заголовок слишком светлый: ${color}`);
+        else ctx.assert(r > 200, `В тёмной теме заголовок слишком тёмный: ${color}`);
+        void minLum;
+      }
+      await ctx.frameWin().localStorage.setItem('dashboard-ui-theme', 'wp-admin');
     },
   },
 ];

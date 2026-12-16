@@ -206,7 +206,7 @@ export const smokeSteps: QaStep[] = [
     ],
     async run(ctx) {
       ctx.action('Открываем продвижение модели');
-      const { session, slug } = await ensurePublishedModelA(ctx);
+      const { session } = await ensurePublishedModelA(ctx);
       const wallet = await ctx.request('GET', '/model/wallet', { token: session.accessToken });
       if ((wallet.data.balanceKopecks as number) < 60_000) {
         ctx.log('Пополняем баланс для покупки буста в подготовке');
@@ -300,7 +300,7 @@ export const smokeSteps: QaStep[] = [
     expected: 'Переписка идёт целиком через виджет на сайте и инбокс админа, без Telegram.',
     actions: [
       'Гость открывает виджет «Поддержка», вводит имя и отправляет сообщение',
-      'Админ открывает «/dashboard/support» и находит диалог гостя',
+      'Админ открывает «/dashboard/dialogs?tab=guests» и находит диалог гостя',
       'Админ отправляет ответ через форму инбокса',
       'Гость снова открывает виджет «Поддержка» и видит ответ оператора',
     ],
@@ -328,13 +328,13 @@ export const smokeSteps: QaStep[] = [
       const admin = await ensureAdmin(ctx);
       ctx.setSession(admin);
       const supportDoc = await ctx.navigate('/dashboard/support');
-      const search = await waitFor(() => supportDoc.querySelector<HTMLInputElement>('input[placeholder="Поиск по имени гостя"]'), { label: 'поиск диалогов поддержки' });
+      await waitFor(() => supportDoc.querySelector('[data-qa-dashboard-dialogs]'), { timeoutMs: 15_000, label: 'единый раздел «Диалоги»' });
+      const search = await waitFor(() => supportDoc.querySelector<HTMLInputElement>('[data-qa-dialogs-search]'), { label: 'поиск диалогов поддержки' });
       await ctx.fill(search, visitorName);
-      await ctx.click(findButtonByText(supportDoc, 'Обновить')!);
 
       ctx.action('Админ отвечает гостю');
       const threadBtn = await waitFor(
-        () => Array.from(supportDoc.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.includes(visitorName) && b.textContent?.includes(guestMsg)),
+        () => Array.from(supportDoc.querySelectorAll<HTMLButtonElement>('[data-qa-dialog-item="guest"]')).find((b) => b.textContent?.includes(visitorName) && b.textContent?.includes(guestMsg)),
         { timeoutMs: 15_000, label: 'диалог гостя в инбоксе' },
       );
       await ctx.click(threadBtn);

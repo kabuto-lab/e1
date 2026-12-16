@@ -35,7 +35,6 @@ import {
   BarChart3,
   Send,
   ListChecks,
-  LifeBuoy,
 } from 'lucide-react';
 import { supportStaffApi } from '@/lib/support-staff-api';
 import { formatTimeRu } from '@/lib/format-date';
@@ -84,8 +83,7 @@ function DashboardShell({ children }: { children: ReactNode }) {
     { name: 'Сотрудники',   href: '/dashboard/employees',  icon: UserCheck,       managerOnly: true  },
     { name: 'Telegram-аккаунты', href: '/dashboard/telegram-accounts', icon: Send, managerOnly: true, employeeVisible: true },
     { name: 'Модерация',    href: '/dashboard/team-inbox', icon: Shield,          managerOnly: true, employeeVisible: true },
-    { name: 'Сообщения',   href: '/dashboard/messages',   icon: MessageSquare,   shared: true,      employeeVisible: true },
-    { name: 'Поддержка',    href: '/dashboard/support',    icon: LifeBuoy,        shared: true    },
+    { name: 'Диалоги',      href: '/dashboard/dialogs',    icon: MessageSquare,   shared: true,      employeeVisible: true },
     { name: 'Модерация',    href: '/dashboard/moderation', icon: Shield,          adminOnly: true    },
     { name: 'Пользователи', href: '/dashboard/users',      icon: UserCheck,       adminOnly: true    },
     { name: 'Чёрный список', href: '/dashboard/blacklist', icon: Ban,             adminOnly: true    },
@@ -196,11 +194,17 @@ function DashboardShell({ children }: { children: ReactNode }) {
   }, [user, pathname]);
 
   const navBadgeCount = (href: string): number => {
-    if (href === '/dashboard/messages') return unreadMessagesCount;
-    if (href === '/dashboard/support') return supportUnreadCount;
+    if (href === '/dashboard/dialogs') return unreadMessagesCount + supportUnreadCount;
     if (href === '/dashboard/team-inbox') return newModerationCount;
     if (href === '/dashboard/moderation') return adminModerationCount;
     return 0;
+  };
+
+  const isNavItemActive = (href: string): boolean => {
+    if (href === '/dashboard/dialogs') {
+      return ['/dashboard/dialogs', '/dashboard/messages', '/dashboard/support'].some((p) => (pathname ?? '').startsWith(p));
+    }
+    return href === '/dashboard' ? pathname === '/dashboard' : (pathname ?? '').startsWith(href);
   };
 
   const fetchProfileCount = async () => {
@@ -377,10 +381,7 @@ function DashboardShell({ children }: { children: ReactNode }) {
         {isManager ? (
           <nav className="flex-1 space-y-1 overflow-y-auto px-4 py-6">
             {navigation.map((item) => {
-              const isActive =
-                item.href === '/dashboard'
-                  ? pathname === '/dashboard'
-                  : (pathname ?? '').startsWith(item.href);
+              const isActive = isNavItemActive(item.href);
               const badgeCount = navBadgeCount(item.href);
               return (
                 <Link
@@ -413,10 +414,7 @@ function DashboardShell({ children }: { children: ReactNode }) {
                 : 'overflow-y-auto space-y-2 px-4 py-6'
           }`}>
             {navigation.map((item) => {
-              const isActive =
-                item.href === '/dashboard'
-                  ? pathname === '/dashboard'
-                  : (pathname ?? '').startsWith(item.href);
+              const isActive = isNavItemActive(item.href);
               const badgeCount = navBadgeCount(item.href);
               return (
                 <Link

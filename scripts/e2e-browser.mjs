@@ -8,6 +8,7 @@
  * Запуск (при поднятых Web :3001 и API :3100):
  *   node scripts/e2e-browser.mjs [WEB_BASE_URL]
  *   QA_GROUP=guest node scripts/e2e-browser.mjs   # только одна группа (smoke|guest|model|admin|negative)
+ *   QA_STEPS=S8,A-10 node scripts/e2e-browser.mjs # только перечисленные шаги
  */
 import { createRequire } from 'node:module';
 import { existsSync, readdirSync, mkdirSync } from 'node:fs';
@@ -19,6 +20,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const WEB = (process.argv[2] || process.env.E2E_WEB_URL || 'http://localhost:3001').replace(/\/+$/, '');
 const GROUP = process.env.QA_GROUP || '';
+const STEPS = process.env.QA_STEPS || '';
 const TIMEOUT_MS = Number(process.env.QA_TIMEOUT_MS || 300_000);
 
 async function loadPlaywright() {
@@ -47,7 +49,7 @@ async function loadPlaywright() {
 
 async function main() {
   const { chromium } = await loadPlaywright();
-  const url = `${WEB}/qa?autorun=1${GROUP ? `&group=${encodeURIComponent(GROUP)}` : ''}`;
+  const url = `${WEB}/qa?autorun=1${GROUP ? `&group=${encodeURIComponent(GROUP)}` : ''}${STEPS ? `&steps=${encodeURIComponent(STEPS)}` : ''}`;
   console.log(`E2E Browser QA Runner → ${url}`);
 
   let browser;
