@@ -180,6 +180,7 @@ export class ModelsService {
       userId,
       displayName,
       slug,
+      physicalAttributes: { city: 'Москва' },
     }).returning();
 
     return newProfiles[0];
@@ -247,7 +248,12 @@ export class ModelsService {
       displayName: data.displayName,
       slug,
       biography: data.biography,
-      physicalAttributes: data.physicalAttributes,
+      physicalAttributes: {
+        ...(data.physicalAttributes ?? {}),
+        city: typeof data.physicalAttributes?.city === 'string' && data.physicalAttributes.city.trim()
+          ? data.physicalAttributes.city.trim()
+          : 'Москва',
+      },
       languages: data.languages,
       psychotypeTags: data.psychotypeTags,
       rateHourly: data.rateHourly?.toString(),

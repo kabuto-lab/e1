@@ -498,6 +498,13 @@
       "when": 1797659000000,
       "tag": "0070_model_featured_and_placement_backfill",
       "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1797660000000,
+      "tag": "0071_default_city_moscow",
+      "breakpoints": true
     }
   ]
 }
