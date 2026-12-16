@@ -39,8 +39,18 @@ export const modelProfiles = pgTable(
       .$type<'pending' | 'video_required' | 'document_required' | 'verified' | 'rejected'>()
       .default('pending'),
     verificationCompletedAt: timestamp('verification_completed_at'),
+    /** Причина последнего отказа верификации — показывается модели на шаге верификации; очищается при повторной загрузке и одобрении. */
+    verificationRejectionReason: varchar('verification_rejection_reason', { length: 500 }),
     lastVideoVerification: timestamp('last_video_verification'),
     eliteStatus: boolean('elite_status').default(false),
+    /** Ручное закрепление админом в блоке «Топ анкеты» на главной (наряду с платными home-бустами, общая FIFO-очередь по featuredTopAt/startsAt). */
+    isFeaturedTop: boolean('is_featured_top').notNull().default(false),
+    featuredTopAt: timestamp('featured_top_at', { withTimezone: true }),
+    /** Ручное закрепление админом в блоке «Новые» на главной (идёт первой, даже если регистрация старше 7 дней). */
+    isFeaturedNew: boolean('is_featured_new').notNull().default(false),
+    featuredNewAt: timestamp('featured_new_at', { withTimezone: true }),
+    /** Бессрочное размещение от администрации: анкета видна в каталоге и на главной без активных слотов оплаты. */
+    permanentPlacement: boolean('permanent_placement').notNull().default(false),
 
     // Pricing
     rateHourly: decimal('rate_hourly', { precision: 10, scale: 2 }),

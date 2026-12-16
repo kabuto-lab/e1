@@ -1,30 +1,49 @@
 /**
- * Model View Page (Admin)
- * Shows model profile similar to public catalog view
+ * Просмотр анкеты модели в админке: галерея публичных медиа, параметры, ставки,
+ * программы/допуслуги и контакты. Все запросы идут с JWT через api-client.
  */
 
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import Link from 'next/link';
-import { apiUrl } from '@/lib/api-url';
-import { parsePgTextArray } from '@/lib/parse-pg-text-array';
-import { ArrowLeft, MapPin, Star, Ruler, Weight, Heart, Edit, Trash2, Eye } from 'lucide-react';
+import Image from 'next/image';
 import { useDashboardTheme } from '@/components/DashboardThemeContext';
 import { dashboardTone } from '@/lib/dashboard-tone';
+import { useAuth } from '@/components/AuthProvider';
+import { api } from '@/lib/api-client';
+import { ShowcaseToggles, type ShowcaseFlag } from '@/components/dashboard/ShowcaseToggles';
+import { publicMediaUrl } from '@/lib/public-media-url';
 import { AVAILABILITY_CLIENT_LABEL, AVAILABILITY_DOT_COLOR, type AvailabilityStatus } from '@/lib/availability';
-
-import Image from 'next/image';
+import {
+  ArrowLeft,
+  MapPin,
+  Edit,
+  Trash2,
+  Eye,
+  Loader2,
+  CheckCircle2,
+  Clock3,
+  MessageSquare,
+  Phone,
+  Send,
+  Play,
+  User,
+} from 'lucide-react';
 import { formatDateRu, formatMoneyRu } from '@/lib/format-date';
-interface ModelProfile {
+
+interface ViewModel {
   id: string;
+  userId?: string;
   displayName: string;
   slug: string;
-  biography?: string;
+  biography?: string | null;
   verificationStatus: string;
-  eliteStatus: boolean;
   isPublished: boolean;
+  isFeaturedTop?: boolean;
+  isFeaturedNew?: boolean;
+  permanentPlacement?: boolean;
   availabilityStatus: string;
   physicalAttributes?: {
     age?: number;
@@ -32,332 +51,384 @@ interface ModelProfile {
     weight?: number;
     bustSize?: number;
     bustType?: string;
-    bodyType?: string;
-    temperament?: string;
-    sexuality?: string;
-    hairColor?: string;
-    eyeColor?: string;
-  };
-  rateHourly?: number;
-  rateOvernight?: number;
-  ratingReliability: string;
-  totalMeetings: number;
-  photoCount: number;
-  mainPhotoUrl?: string;
-  psychotypeTags?: string[];
-  languages?: string[];
+    city?: string;
+    district?: string;
+    metro?: string;
+  } | null;
+  rateHourly?: string | number | null;
+  rateOvernight?: string | number | null;
+  mainPhotoUrl?: string | null;
+  contactPhone?: string | null;
+  contactWhatsapp?: string | null;
+  contactTelegram?: string | null;
+  contactMax?: string | null;
+  contactEmail?: string | null;
   createdAt: string;
   updatedAt: string;
+  programs?: Array<{
+    id: string;
+    kind: 'program' | 'addon';
+    name: string;
+    russianName?: string | null;
+    price?: string | null;
+    priceFrom?: boolean;
+    priceLabel?: string | null;
+    durationMinutes?: number | null;
+    category?: string;
+  }>;
+}
+
+interface ViewMedia {
+  id: string;
+  url?: string | null;
+  publicUrl?: string | null;
+  fileUrl?: string | null;
+  fileType?: string;
+  albumCategory?: string | null;
+  moderationStatus?: string;
+  isPublicVisible?: boolean;
+  isMain?: boolean;
+}
+
+function mediaUrl(m: ViewMedia): string | null {
+  const raw = m.url || m.publicUrl || m.fileUrl || '';
+  return raw ? publicMediaUrl(raw) : null;
 }
 
 export default function AdminModelViewPage() {
   const router = useRouter();
   const params = useParams();
   const modelId = params?.id as string;
+  const { user } = useAuth();
   const { isWpAdmin: L } = useDashboardTheme();
   const t = dashboardTone(L);
   const accent = L ? 'text-[#94700f]' : 'text-[#d4af37]';
-  const cardBox = `${t.card} overflow-hidden rounded-2xl`;
 
-  const [model, setModel] = useState<ModelProfile | null>(null);
+  const [model, setModel] = useState<ViewModel | null>(null);
+  const [media, setMedia] = useState<ViewMedia[]>([]);
+  const [activeMedia, setActiveMedia] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [toggling, setToggling] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [featuringFlag, setFeaturingFlag] = useState<ShowcaseFlag | null>(null);
 
-  const loadModel = useCallback(async () => {
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
     try {
-      const response = await fetch(apiUrl(`/models/id/${modelId}`));
-      if (response.ok) {
-        const data = await response.json();
-        setModel({
-          ...data,
-          psychotypeTags: parsePgTextArray(data.psychotypeTags),
-          languages: parsePgTextArray(data.languages),
-        });
-      }
-    } catch (err) {
-      console.error('Failed to load model:', err);
+      const [profileData, mediaData] = await Promise.all([
+        api.getModelById<ViewModel>(modelId),
+        api.getProfileMedia(modelId).catch(() => []),
+      ]);
+      setModel(profileData);
+      const list = (Array.isArray(mediaData) ? mediaData : []) as ViewMedia[];
+      setMedia(list);
+      const approvedPhotos = list.filter((m) =>
+        m.fileType === 'photo' &&
+        m.moderationStatus === 'approved' &&
+        m.isPublicVisible !== false &&
+        m.albumCategory !== 'verified',
+      );
+      const main = approvedPhotos.find((m) => m.isMain) || approvedPhotos[0];
+      setActiveMedia(main ? mediaUrl(main) : (profileData.mainPhotoUrl ? publicMediaUrl(profileData.mainPhotoUrl) : null));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Не удалось загрузить анкету');
     } finally {
       setLoading(false);
     }
   }, [modelId]);
 
   useEffect(() => {
-    loadModel();
-  }, [loadModel]);
+    void load();
+  }, [load]);
+
+  const gallery = useMemo(() => {
+    const photos = media.filter((m) =>
+      m.fileType === 'photo' &&
+      m.moderationStatus === 'approved' &&
+      m.isPublicVisible !== false &&
+      m.albumCategory !== 'verified',
+    );
+    if (photos.length > 0) return photos;
+    return model?.mainPhotoUrl ? [{ id: 'main', url: model.mainPhotoUrl, fileType: 'photo' } as ViewMedia] : [];
+  }, [media, model]);
+
+  const handleTogglePublish = async () => {
+    if (!model) return;
+    setToggling(true);
+    try {
+      const updated = await api.publishProfile(model.id, !model.isPublished);
+      setModel((prev) => (prev ? { ...prev, isPublished: updated.isPublished } : prev));
+    } catch (e) {
+      alert(e instanceof Error ? e.message : 'Не удалось изменить публикацию');
+    } finally {
+      setToggling(false);
+    }
+  };
+
+  const handleToggleShowcase = async (flag: ShowcaseFlag) => {
+    if (!model) return;
+    const patch =
+      flag === 'top'
+        ? { top: !model.isFeaturedTop }
+        : flag === 'fresh'
+          ? { fresh: !model.isFeaturedNew }
+          : { permanent: !model.permanentPlacement };
+    setFeaturingFlag(flag);
+    try {
+      const updated = await api.setModelFeatured(model.id, patch);
+      setModel((prev) =>
+        prev
+          ? { ...prev, isFeaturedTop: updated.isFeaturedTop, isFeaturedNew: updated.isFeaturedNew, permanentPlacement: updated.permanentPlacement }
+          : prev,
+      );
+    } catch (e) {
+      alert(e instanceof Error ? e.message : 'Не удалось изменить настройки витрины');
+    } finally {
+      setFeaturingFlag(null);
+    }
+  };
 
   const handleDelete = async () => {
-    if (!confirm('Удалить эту модель?')) return;
-    
+    if (!model || !confirm(`Удалить анкету «${model.displayName}»? Это действие необратимо.`)) return;
+    setDeleting(true);
     try {
-      const response = await fetch(apiUrl(`/models/${modelId}`), {
-        method: 'DELETE',
-      });
-      
-      if (response.ok) {
-        router.push('/dashboard/models');
-      } else {
-        alert('Не удалось удалить');
-      }
-    } catch {
-      alert('Ошибка при удалении');
+      await api.deleteModel(model.id);
+      router.push('/dashboard/models/list');
+    } catch (e) {
+      alert(e instanceof Error ? e.message : 'Не удалось удалить');
+      setDeleting(false);
     }
   };
 
   if (loading) {
     return (
-      <div className={`flex min-h-[50vh] items-center justify-center ${L ? '' : 'min-h-screen bg-gradient-to-br from-[#0a0a0a] via-[#1a1a1a] to-[#0f0f0f]'}`}>
-        <div className="text-center">
-          <div
-            className={`mx-auto mb-4 h-12 w-12 animate-spin rounded-full border-4 border-t-transparent ${
-              L ? 'border-[#94700f]/25 border-t-[#94700f]' : 'border-[#d4af37]/20 border-t-[#d4af37]'
-            }`}
-          />
-          <p className={t.muted}>Загрузка...</p>
-        </div>
+      <div className="flex min-h-[50vh] items-center justify-center">
+        <Loader2 className={`h-7 w-7 animate-spin ${accent}`} />
       </div>
     );
   }
 
-  if (!model) {
+  if (error || !model) {
     return (
-      <div className={`flex min-h-[50vh] items-center justify-center ${L ? '' : 'min-h-screen bg-gradient-to-br from-[#0a0a0a] via-[#1a1a1a] to-[#0f0f0f]'}`}>
-        <div className="text-center">
-          <p className={`mb-4 ${t.muted}`}>Модель не найдена</p>
-          <Link href="/dashboard/models" className={t.link}>
-            ← Вернуться к списку
-          </Link>
-        </div>
+      <div className="flex min-h-[50vh] flex-col items-center justify-center gap-3">
+        <p className={L ? 'text-sm text-[#b32d2e]' : 'text-sm text-red-400'}>{error || 'Модель не найдена'}</p>
+        <Link href="/dashboard/models/list" className={t.link}>← Вернуться к списку моделей</Link>
       </div>
     );
   }
 
   const physical = model.physicalAttributes || {};
-  const reliability = parseFloat(model.ratingReliability || '0');
+  const isPremium = Number(model.rateHourly ?? 0) >= 15000;
+  const programs = (model.programs ?? []).filter((p) => p.kind === 'program');
+  const addons = (model.programs ?? []).filter((p) => p.kind === 'addon');
+  const statusKey = model.availabilityStatus as AvailabilityStatus;
+  const canEdit = user?.role !== 'employee';
+
+  const badge = (tone: 'green' | 'amber' | 'gray' | 'red') => {
+    const map = {
+      green: L ? 'border-[#059669]/30 bg-[#edfaef] text-[#047857]' : 'border-emerald-500/25 bg-emerald-500/10 text-emerald-400',
+      amber: L ? 'border-[#d97706]/30 bg-[#fdf3d7] text-[#b45309]' : 'border-amber-500/25 bg-amber-500/10 text-amber-300',
+      gray: L ? 'border-[#d6d3d1] bg-[#f6f2eb] text-[#57534e]' : 'border-white/10 bg-white/[0.05] text-gray-400',
+      red: L ? 'border-[#dc2626]/30 bg-[#fef2f2] text-[#b91c1c]' : 'border-red-500/25 bg-red-500/10 text-red-400',
+    };
+    return `inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium ${map[tone]}`;
+  };
 
   return (
-    <div className={`min-h-full pb-8 ${L ? t.page : 'min-h-screen bg-gradient-to-br from-[#0a0a0a] via-[#1a1a1a] to-[#0f0f0f]'}`}>
-      <header className={`sticky top-0 z-50 border-b ${L ? 'border-[#d6d3d1] bg-white' : 'border-white/[0.06] bg-[#141414]/95 backdrop-blur'}`}>
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
-          <div className="flex items-center gap-4">
-            <Link href="/dashboard/models" className={`rounded-lg p-2 transition-colors ${L ? 'hover:bg-[#faf8f4]' : 'hover:bg-[#262626]'}`}>
-              <ArrowLeft className={`h-5 w-5 ${t.muted}`} />
-            </Link>
-            <div>
-              <h1 className={`text-lg font-bold ${L ? 'text-[#1b1712]' : 'text-white'}`} style={L ? undefined : { fontFamily: 'Unbounded, sans-serif' }}>{model.displayName}</h1>
-              <p className={`text-xs ${t.muted}`}>Просмотр модели</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-3">
-            <Link
-              href={`/models/${model.slug}`}
-              target="_blank"
-              className={L ? `${t.btnSecondary} px-4 py-2 text-sm` : 'flex items-center gap-2 rounded-lg bg-[#262626] px-4 py-2 text-sm text-gray-300 transition-all hover:bg-[#333]'}
-            >
-              <Eye className="w-4 h-4" />
-              На сайте
-            </Link>
-            <Link
-              href={`/dashboard/models/${model.id}/edit`}
-              className={
-                L
-                  ? `${t.btnPrimary} gap-2 px-4 py-2 text-sm`
-                  : 'flex items-center gap-2 rounded-lg border border-[#d4af37]/30 bg-[#d4af37]/10 px-4 py-2 text-sm font-medium text-[#d4af37] transition-all hover:bg-[#d4af37]/20'
-              }
-            >
-              <Edit className="h-4 w-4" />
-              Редактировать
-            </Link>
-            <button
-              type="button"
-              onClick={handleDelete}
-              className={L ? `${t.btnDanger} gap-2 px-4 py-2 text-sm` : 'flex items-center gap-2 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-2 text-sm text-red-400 transition-all hover:bg-red-500/20'}
-            >
-              <Trash2 className="w-4 h-4" />
-              Удалить
-            </button>
+    <div className={`pb-8 ${t.page}`} data-qa-admin-model-view>
+      <div className="mb-5 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex items-center gap-3">
+          <Link href="/dashboard/models/list" className={`rounded-lg border p-2 transition-colors ${L ? 'border-[#e7e5e4] hover:bg-white' : 'border-white/[0.08] hover:bg-white/[0.05]'}`} title="К списку моделей">
+            <ArrowLeft className={`h-4 w-4 ${t.muted}`} />
+          </Link>
+          <div>
+            <h1 className={`text-xl font-bold ${L ? 'font-body font-semibold text-[#1b1712]' : 'font-display text-white'}`}>
+              {model.displayName}{physical.age ? `, ${physical.age}` : ''}
+            </h1>
+            <p className={`text-xs ${t.muted}`}>@{model.slug} · просмотр анкеты в админке</p>
           </div>
         </div>
-      </header>
+        <div className="flex flex-wrap items-center gap-2">
+          {model.slug ? (
+            <a href={`/models/${model.slug}`} target="_blank" rel="noopener noreferrer" className={`${t.btnSecondary} px-3 py-1.5 text-xs`}>
+              <Eye className="h-3.5 w-3.5" /> На сайте
+            </a>
+          ) : null}
+          <Link href={`/dashboard/dialogs?with=${encodeURIComponent(model.userId ?? '')}`} className={`${t.btnSecondary} px-3 py-1.5 text-xs`}>
+            <MessageSquare className="h-3.5 w-3.5" /> Написать
+          </Link>
+          {(user?.role === 'admin' || user?.role === 'moderator') ? (
+            <ShowcaseToggles model={model} busy={featuringFlag} onToggle={(flag) => void handleToggleShowcase(flag)} />
+          ) : null}
+          {canEdit ? (
+            <>
+              <button type="button" disabled={toggling} onClick={() => void handleTogglePublish()} className={`${t.btnSecondary} px-3 py-1.5 text-xs`}>
+                {toggling ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Eye className="h-3.5 w-3.5" />}
+                {model.isPublished ? 'Снять с публикации' : 'Опубликовать'}
+              </button>
+              <Link href={`/dashboard/models/${model.id}/edit`} className={`${t.btnPrimary} px-3 py-1.5 text-xs`}>
+                <Edit className="h-3.5 w-3.5" /> Редактировать
+              </Link>
+              <button type="button" disabled={deleting} onClick={() => void handleDelete()} className={`${t.btnDanger} px-3 py-1.5 text-xs`}>
+                {deleting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />} Удалить
+              </button>
+            </>
+          ) : null}
+        </div>
+      </div>
 
-      {/* Main Content */}
-      <main className="max-w-7xl mx-auto px-6 py-8">
-        <div className="grid grid-cols-12 gap-8">
-          {/* Left Column - Photo */}
-          <div className="col-span-5">
-            <div className={`${cardBox} sticky top-24`}>
-              <div className="relative aspect-[3/4]">
-                {model.mainPhotoUrl ? (
-                  <Image unoptimized width={0} height={0} src={model.mainPhotoUrl} alt={model.displayName} className="h-full w-full object-cover" />
-                ) : (
-                  <div className={`flex h-full w-full items-center justify-center ${L ? 'bg-[#f6f2eb]' : 'bg-[#0a0a0a]'}`}>
-                    <div className="text-gray-700 text-6xl">👤</div>
-                  </div>
-                )}
-                
-                {/* Elite Badge */}
-                {model.eliteStatus && (
-                  <div className="absolute top-4 right-4 px-4 py-2 bg-gradient-to-r from-[#d4af37] to-[#f4d03f] text-black text-xs font-bold rounded-full shadow-lg">
-                    👑 Элитная
-                  </div>
-                )}
-                
-                {/* Status Badge */}
-                <div className="absolute bottom-4 left-4 flex items-center gap-2 px-3 py-1.5 bg-black/80 backdrop-blur rounded-full">
-                  <div className={`w-2 h-2 rounded-full ${AVAILABILITY_DOT_COLOR[model.availabilityStatus as AvailabilityStatus] ?? AVAILABILITY_DOT_COLOR.offline}`} />
-                  <span className="text-white text-xs font-medium">
-                    {AVAILABILITY_CLIENT_LABEL[model.availabilityStatus as AvailabilityStatus] ?? AVAILABILITY_CLIENT_LABEL.offline}
-                  </span>
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        {/* Галерея */}
+        <div className="lg:col-span-5">
+          <div className={`${t.card} sticky top-20 overflow-hidden rounded-xl`}>
+            <div className={`relative aspect-[3/4] ${L ? 'bg-[#f6f2eb]' : 'bg-[#0a0a0a]'}`}>
+              {activeMedia ? (
+                <Image unoptimized src={activeMedia} alt={model.displayName} fill className="object-cover" sizes="(max-width: 1024px) 100vw, 420px" />
+              ) : (
+                <div className="flex h-full w-full items-center justify-center">
+                  <User className={`h-16 w-16 ${L ? 'text-[#c9c4bc]' : 'text-gray-700'}`} />
                 </div>
-                
-                {/* Verification Badge */}
-                {model.verificationStatus === 'verified' && (
-                  <div className="absolute bottom-4 right-4 px-3 py-1.5 bg-green-500/90 text-white text-xs font-semibold rounded-full">
-                    ✓ Проверена
-                  </div>
-                )}
-              </div>
-              
-              {/* Photo Count */}
-              <div className={`flex justify-center gap-6 border-t p-4 ${L ? 'border-[#e7e5e4]' : 'border-white/[0.06]'}`}>
-                <div className="text-center">
-                  <div className={`text-xl font-bold ${accent}`}>{model.photoCount || 0}</div>
-                  <div className={`text-xs ${t.muted}`}>Фото</div>
-                </div>
-                <div className="text-center">
-                  <div className={`text-xl font-bold ${accent}`}>{model.totalMeetings}</div>
-                  <div className={`text-xs ${t.muted}`}>Встреч</div>
-                </div>
-                <div className="text-center">
-                  <div className={`text-xl font-bold ${accent}`}>{Math.round(reliability)}%</div>
-                  <div className={`text-xs ${t.muted}`}>Рейтинг</div>
-                </div>
+              )}
+              <div className="absolute bottom-3 left-3 inline-flex items-center gap-2 rounded-full bg-black/75 px-3 py-1 backdrop-blur">
+                <span className={`h-2 w-2 rounded-full ${AVAILABILITY_DOT_COLOR[statusKey] ?? AVAILABILITY_DOT_COLOR.offline}`} />
+                <span className="text-xs font-medium text-white">
+                  {AVAILABILITY_CLIENT_LABEL[statusKey] ?? AVAILABILITY_CLIENT_LABEL.offline}
+                </span>
               </div>
             </div>
-          </div>
-
-          {/* Right Column - Info */}
-          <div className="col-span-7 space-y-6">
-            {/* Header */}
-            <div className={`${cardBox} p-6`}>
-              <div className="mb-4 flex items-start justify-between">
-                <div>
-                  <h2 className={`mb-2 text-3xl font-bold ${L ? 'text-[#1b1712]' : 'text-white'}`} style={L ? undefined : { fontFamily: 'Unbounded, sans-serif' }}>{model.displayName}</h2>
-                  <div className={`flex items-center gap-4 text-sm ${t.muted}`}>
-                    <span className="flex items-center gap-1">
-                      <MapPin className="h-4 w-4" />
-                      {physical.age ? `Возраст: ${physical.age}` : ''}
-                    </span>
-                    <span className={`flex items-center gap-1 ${accent}`}>
-                      <Star className="h-4 w-4 fill-current" />
-                      {reliability.toFixed(1)}
-                    </span>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  {model.eliteStatus && (
-                    <span className="px-3 py-1 bg-gradient-to-r from-[#d4af37] to-[#f4d03f] text-black text-xs font-bold rounded-full">
-                      Элитная
-                    </span>
-                  )}
-                  {model.verificationStatus === 'verified' && (
-                    <span className="px-3 py-1 bg-green-500/20 text-green-400 text-xs font-semibold rounded-full border border-green-500/30">
-                      ✓ Проверена
-                    </span>
-                  )}
-                </div>
-              </div>
-              
-              {/* Physical Stats */}
-              <div className={`grid grid-cols-3 gap-4 border-t pt-4 ${L ? 'border-[#e7e5e4]' : 'border-white/[0.06]'}`}>
-                <div className="flex items-center gap-2 text-sm">
-                  <Ruler className={`h-4 w-4 ${t.muted}`} />
-                  <span className={L ? 'text-[#292524]' : 'text-gray-300'}>{physical.height || '---'} см</span>
-                </div>
-                <div className="flex items-center gap-2 text-sm">
-                  <Weight className={`h-4 w-4 ${t.muted}`} />
-                  <span className={L ? 'text-[#292524]' : 'text-gray-300'}>{physical.weight || '---'} кг</span>
-                </div>
-                <div className="flex items-center gap-2 text-sm">
-                  <Heart className={`h-4 w-4 ${t.muted}`} />
-                  <span className={L ? 'text-[#292524]' : 'text-gray-300'}>{physical.bustSize ? `${physical.bustSize} (${physical.bustType === 'natural' ? 'нат' : 'сил'})` : '---'}</span>
-                </div>
-              </div>
-            </div>
-
-            {model.biography && (
-              <div className={`${cardBox} p-6`}>
-                <h3 className={`mb-3 text-sm font-bold uppercase ${L ? 'text-[#1b1712]' : 'text-gray-400'}`} style={L ? undefined : { fontFamily: 'Unbounded, sans-serif' }}>Обо мне</h3>
-                <p className={`text-sm leading-relaxed ${L ? 'text-[#292524]' : 'text-gray-300'}`} style={L ? undefined : { fontFamily: 'Inter, sans-serif' }}>{model.biography}</p>
-              </div>
-            )}
-
-            {model.psychotypeTags && model.psychotypeTags.length > 0 && (
-              <div className={`${cardBox} p-6`}>
-                <h3 className={`mb-3 text-sm font-bold uppercase ${L ? 'text-[#1b1712]' : 'text-gray-400'}`} style={L ? undefined : { fontFamily: 'Unbounded, sans-serif' }}>Психотипы</h3>
-                <div className="flex flex-wrap gap-2">
-                  {model.psychotypeTags.map((tag: string, i: number) => (
-                    <span
-                      key={i}
-                      className={`rounded-lg border px-3 py-1.5 text-xs font-medium ${L ? 'border-[#d6d3d1] bg-[#fdfaf2] text-[#94700f]' : 'border-[#d4af37]/20 bg-[#d4af37]/10 text-[#d4af37]'}`}
-                      style={L ? undefined : { fontFamily: 'Inter, sans-serif' }}
+            {gallery.length > 1 ? (
+              <div className={`flex gap-2 overflow-x-auto border-t p-2.5 ${L ? 'border-[#e7e5e4]' : 'border-white/[0.06]'}`}>
+                {gallery.map((m) => {
+                  const url = mediaUrl(m);
+                  if (!url) return null;
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => setActiveMedia(url)}
+                      className={`relative h-16 w-12 shrink-0 overflow-hidden rounded border-2 transition-colors ${activeMedia === url ? 'border-[#d4af37]' : 'border-transparent opacity-70 hover:opacity-100'}`}
                     >
-                      {tag}
-                    </span>
-                  ))}
+                      <Image unoptimized src={url} alt="" fill className="object-cover" sizes="48px" />
+                    </button>
+                  );
+                })}
+              </div>
+            ) : null}
+            <div className={`border-t px-4 py-2.5 text-center text-xs ${L ? 'border-[#e7e5e4]' : 'border-white/[0.06]'} ${t.muted}`}>
+              {gallery.length} {gallery.length === 1 ? 'фото' : 'фото'} в публичной галерее
+            </div>
+          </div>
+        </div>
+
+        {/* Детали */}
+        <div className="space-y-4 lg:col-span-7">
+          <div className={`${t.card} rounded-xl p-5`}>
+            <div className="flex flex-wrap gap-2">
+              {model.verificationStatus === 'verified'
+                ? <span className={badge('green')}><CheckCircle2 className="h-3.5 w-3.5" /> Проверена</span>
+                : model.verificationStatus === 'rejected'
+                  ? <span className={badge('red')}>Верификация отклонена</span>
+                  : <span className={badge('amber')}><Clock3 className="h-3.5 w-3.5" /> На верификации</span>}
+              <span className={badge(model.isPublished ? 'green' : 'gray')}>{model.isPublished ? 'Опубликована' : 'Черновик'}</span>
+              {isPremium ? <span className={badge('amber')}>Премиум-ставка</span> : null}
+            </div>
+
+            <div className={`mt-4 grid grid-cols-2 gap-3 border-t pt-4 sm:grid-cols-4 ${L ? 'border-[#e7e5e4]' : 'border-white/[0.06]'}`}>
+              <div>
+                <div className={`text-[11px] ${t.muted}`}>Ставка / час</div>
+                <div className={`mt-0.5 text-lg font-bold tabular-nums ${accent}`}>
+                  {model.rateHourly ? `${formatMoneyRu(model.rateHourly)} ₽` : '—'}
                 </div>
               </div>
-            )}
-
-            {/* Rates */}
-            {(model.rateHourly || model.rateOvernight) && (
-              <div className={`${cardBox} p-6`}>
-                <h3 className={`mb-4 text-sm font-bold uppercase ${L ? 'text-[#1b1712]' : 'text-gray-400'}`} style={L ? undefined : { fontFamily: 'Unbounded, sans-serif' }}>Расценки</h3>
-                <div className="space-y-3">
-                  {model.rateHourly && (
-                    <div className={`flex items-center justify-between border-b py-2 ${L ? 'border-[#e7e5e4]' : 'border-white/[0.06]'}`}>
-                      <span className={`text-sm ${t.muted}`} style={L ? undefined : { fontFamily: 'Inter, sans-serif' }}>1 час</span>
-                      <span className={`text-lg font-bold ${accent}`} style={L ? undefined : { fontFamily: 'Inter, sans-serif' }}>{formatMoneyRu(model.rateHourly)} ₽</span>
-                    </div>
-                  )}
-                  {model.rateOvernight && (
-                    <div className="flex items-center justify-between py-2">
-                      <span className={`text-sm ${t.muted}`} style={L ? undefined : { fontFamily: 'Inter, sans-serif' }}>Вся ночь</span>
-                      <span className={`text-lg font-bold ${accent}`} style={L ? undefined : { fontFamily: 'Inter, sans-serif' }}>{formatMoneyRu(model.rateOvernight)} ₽</span>
-                    </div>
-                  )}
+              <div>
+                <div className={`text-[11px] ${t.muted}`}>Рост / вес</div>
+                <div className={`mt-0.5 text-sm font-medium ${L ? 'text-[#1b1712]' : 'text-white'}`}>
+                  {physical.height || '—'} см / {physical.weight || '—'} кг
                 </div>
               </div>
-            )}
-
-            <div className={`${cardBox} p-6`}>
-              <h3 className={`mb-4 text-sm font-bold uppercase ${L ? 'text-[#1b1712]' : 'text-gray-400'}`} style={L ? undefined : { fontFamily: 'Unbounded, sans-serif' }}>Дополнительно</h3>
-              <div className="grid grid-cols-2 gap-4 text-sm">
-                <div className={`flex justify-between border-b py-2 ${L ? 'border-[#e7e5e4]' : 'border-white/[0.06]'}`}>
-                  <span className={t.muted} style={L ? undefined : { fontFamily: 'Inter, sans-serif' }}>Статус</span>
-                  <span className={`px-2 py-0.5 rounded text-xs ${
-                    model.isPublished ? 'bg-green-500/20 text-green-400' : 'bg-yellow-500/20 text-yellow-400'
-                  }`}>
-                    {model.isPublished ? 'Опубликована' : 'Черновик'}
-                  </span>
+              <div>
+                <div className={`text-[11px] ${t.muted}`}>Грудь</div>
+                <div className={`mt-0.5 text-sm font-medium ${L ? 'text-[#1b1712]' : 'text-white'}`}>
+                  {physical.bustSize ? `${physical.bustSize} (${physical.bustType === 'silicone' ? 'сил.' : 'нат.'})` : '—'}
                 </div>
-                <div className={`flex justify-between border-b py-2 ${L ? 'border-[#e7e5e4]' : 'border-white/[0.06]'}`}>
-                  <span className={t.muted} style={L ? undefined : { fontFamily: 'Inter, sans-serif' }}>Создана</span>
-                  <span className={L ? 'text-[#292524]' : 'text-gray-300'} style={L ? undefined : { fontFamily: 'Inter, sans-serif' }}>{formatDateRu(model.createdAt, { day: '2-digit', month: '2-digit', year: 'numeric' })}</span>
-                </div>
-                <div className="flex justify-between py-2">
-                  <span className={t.muted} style={L ? undefined : { fontFamily: 'Inter, sans-serif' }}>Обновлена</span>
-                  <span className={L ? 'text-[#292524]' : 'text-gray-300'} style={L ? undefined : { fontFamily: 'Inter, sans-serif' }}>{formatDateRu(model.updatedAt, { day: '2-digit', month: '2-digit', year: 'numeric' })}</span>
-                </div>
-                <div className="flex justify-between py-2">
-                  <span className={t.muted} style={L ? undefined : { fontFamily: 'Inter, sans-serif' }}>URL</span>
-                  <Link href={`/models/${model.slug}`} target="_blank" className={`${t.link} max-w-[150px] truncate`}>
-                    /models/{model.slug}
-                  </Link>
+              </div>
+              <div>
+                <div className={`text-[11px] ${t.muted}`}>Город</div>
+                <div className={`mt-0.5 flex items-center gap-1 text-sm font-medium ${L ? 'text-[#1b1712]' : 'text-white'}`}>
+                  <MapPin className={`h-3.5 w-3.5 ${t.muted}`} />
+                  {[physical.city, physical.district].filter(Boolean).join(', ') || '—'}
                 </div>
               </div>
             </div>
           </div>
+
+          {model.biography ? (
+            <div className={`${t.card} rounded-xl p-5`}>
+              <h3 className={`mb-2 text-xs font-semibold uppercase tracking-wide ${t.muted}`}>О модели</h3>
+              <p className={`whitespace-pre-line text-sm leading-relaxed ${L ? 'text-[#292524]' : 'text-gray-200'}`}>{model.biography}</p>
+            </div>
+          ) : null}
+
+          <div className={`${t.card} rounded-xl p-5`}>
+            <div className="mb-3 flex items-center justify-between">
+              <h3 className={`text-xs font-semibold uppercase tracking-wide ${t.muted}`}>Программы и дополнительные услуги</h3>
+              {canEdit ? <Link href={`/dashboard/models/${model.id}/edit`} className={`text-xs ${t.link}`}>Изменить →</Link> : null}
+            </div>
+            {programs.length === 0 && addons.length === 0 ? (
+              <p className={`text-sm ${t.muted}`}>Позиции пока не добавлены.</p>
+            ) : (
+              <div className="space-y-3">
+                {[['Программы', programs], ['Дополнительные услуги', addons]].map(([title, list]) =>
+                  (list as ViewModel['programs'] & {})?.length ? (
+                    <div key={title as string}>
+                      <div className={`mb-1.5 text-[11px] font-medium uppercase ${t.muted}`}>{title as string}</div>
+                      <div className="space-y-1.5">
+                        {(list as NonNullable<ViewModel['programs']>).map((p) => (
+                          <div key={p.id} className={`flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-xs ${L ? 'border-[#f0ede8] bg-[#fcfcfc]' : 'border-white/[0.05] bg-black/20'}`}>
+                            <div className="min-w-0">
+                              <span className={`font-medium ${L ? 'text-[#1b1712]' : 'text-white'}`}>{p.russianName || p.name}</span>
+                              {p.durationMinutes ? <span className={`ml-1.5 ${t.muted}`}>· {p.durationMinutes} мин</span> : null}
+                            </div>
+                            <span className={`shrink-0 font-medium tabular-nums ${accent}`}>
+                              {p.priceLabel || (p.price ? `${p.priceFrom ? 'от ' : ''}${formatMoneyRu(p.price)} ₽` : 'По договорённости')}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null,
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className={`${t.card} rounded-xl p-5`}>
+            <h3 className={`mb-3 text-xs font-semibold uppercase tracking-wide ${t.muted}`}>Контакты модели</h3>
+            <div className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
+              {[
+                { icon: Phone, label: 'Телефон', value: model.contactPhone },
+                { icon: Send, label: 'Telegram', value: model.contactTelegram },
+                { icon: MessageSquare, label: 'WhatsApp', value: model.contactWhatsapp },
+                { icon: Send, label: 'MAX', value: model.contactMax },
+              ].map(({ icon: Icon, label, value }) => (
+                <div key={label} className={`flex items-center justify-between rounded-lg border px-3 py-2 ${L ? 'border-[#f0ede8]' : 'border-white/[0.05]'}`}>
+                  <span className={`inline-flex items-center gap-1.5 ${t.muted}`}><Icon className="h-3.5 w-3.5" /> {label}</span>
+                  <span className={`max-w-[160px] truncate font-medium ${value ? (L ? 'text-[#1b1712]' : 'text-white') : t.muted}`}>{value || 'не задан'}</span>
+                </div>
+              ))}
+            </div>
+            <div className={`mt-3 flex flex-wrap gap-x-4 gap-y-1 border-t pt-3 text-[11px] ${L ? 'border-[#e7e5e4]' : 'border-white/[0.06]'} ${t.muted}`}>
+              <span>Создана: {formatDateRu(model.createdAt, { day: '2-digit', month: '2-digit', year: 'numeric' })}</span>
+              <span>Обновлена: {formatDateRu(model.updatedAt, { day: '2-digit', month: '2-digit', year: 'numeric' })}</span>
+              {media.some((m) => m.fileType === 'video') ? (
+                <span className="inline-flex items-center gap-1"><Play className="h-3 w-3" /> {media.filter((m) => m.fileType === 'video').length} видео</span>
+              ) : null}
+            </div>
+          </div>
         </div>
-      </main>
+      </div>
     </div>
   );
 }

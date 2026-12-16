@@ -49,6 +49,12 @@ function QaRunnerClient() {
   const [previewKey, setPreviewKey] = useState(0);
   const [autorunDone, setAutorunDone] = useState(false);
   const [subSteps, setSubSteps] = useState<{ stepId: string; total: number; current: number; failedIndex: number | null } | null>(null);
+  const [onlySteps, setOnlySteps] = useState<string[] | null>(null);
+
+  useEffect(() => {
+    const raw = new URLSearchParams(window.location.search).get('steps');
+    if (raw) setOnlySteps(raw.split(',').map((s) => s.trim()).filter(Boolean));
+  }, []);
 
   const iframeRef = useRef<HTMLIFrameElement>(null);
   // SSR-совместимый начальный runId; случайный генерируется в useEffect на клиенте.
@@ -82,8 +88,10 @@ function QaRunnerClient() {
   }, [sidebarOpen, mobile, previewKey]);
 
   const visibleSteps = useMemo(
-    () => (selectedGroup === 'all' ? QA_STEPS : QA_STEPS.filter((s) => s.group === selectedGroup)),
-    [selectedGroup],
+    () => (onlySteps
+      ? QA_STEPS.filter((s) => onlySteps.includes(s.id))
+      : selectedGroup === 'all' ? QA_STEPS : QA_STEPS.filter((s) => s.group === selectedGroup)),
+    [selectedGroup, onlySteps],
   );
 
   const counts = useMemo(() => {
@@ -374,7 +382,7 @@ function QaRunnerClient() {
     log(`Новый прогон QA-${stateRef.current.runId}`);
   }, [log, pauseRun]);
 
-  // Автозапуск для headless-прогона: /qa?autorun=1[&group=guest]
+  // Автозапуск для headless-прогона: /qa?autorun=1[&group=guest][&steps=S8,A-10]
   // Важно: без guard-флага — в StrictMode cleanup первого прохода отменяет таймер,
   // а повторный setup должен поставить его заново.
   const runAllRef = useRef(runAll);
@@ -384,6 +392,8 @@ function QaRunnerClient() {
     if (params.get('autorun') !== '1') return;
     const group = params.get('group') as QaGroupId | null;
     if (group && QA_GROUPS.some((g) => g.id === group)) setSelectedGroup(group);
+    const steps = params.get('steps');
+    if (steps) setOnlySteps(steps.split(',').map((s) => s.trim()).filter(Boolean));
     const timer = window.setTimeout(async () => {
       // Прогрев same-origin прокси /api в dev-режиме Next.js перед первым шагом.
       await fetch('/api/health', { cache: 'no-store' }).catch(() => {});

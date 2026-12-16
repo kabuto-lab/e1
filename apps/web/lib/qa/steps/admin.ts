@@ -1,7 +1,7 @@
 /**
  * Сценарии админа / модератора A-01–A-09.
  */
-import { waitFor } from '../api';
+import { findButtonByText, waitFor } from '../api';
 import {
   ensureAdmin,
   ensureModelA,
@@ -367,6 +367,173 @@ export const adminSteps: QaStep[] = [
       ctx.action('Проверяем запрет изменения настроек');
       const settings = await ctx.request('POST', '/settings', { token: mod.accessToken, body: { textLogo: 'HACK' } });
       ctx.expectStatus(settings, 403);
+    },
+  },
+  {
+    id: 'A-10',
+    group: 'admin',
+    title: 'Единые «Диалоги» (/dashboard/dialogs): пользователи и гости в одном списке, контекст анкеты, светлая/тёмная темы',
+    expected: 'Один пункт «Диалоги» в меню; фильтры «Все/Пользователи/Гости сайта» работают; при выборе модели видна карточка анкеты; в светлой теме заголовок тёмный на белом.',
+    actions: [
+      'Открыть /dashboard/dialogs под админом и проверить отсутствие пунктов «Сообщения» и «Поддержка» в меню',
+      'Переключить фильтр «Гости сайта» и открыть диалог гостя',
+      'Переключить фильтр «Пользователи», открыть диалог с моделью A и проверить карточку контекста анкеты',
+      'Проверить читаемость заголовка в светлой (wp-admin) и тёмной (default) теме',
+    ],
+    async run(ctx) {
+      const admin = await ensureAdmin(ctx);
+      const model = await ensureModelA(ctx);
+      const adminUser = (await ctx.request('GET', '/users?role=admin', { token: admin.accessToken })).data.find((u: any) => u.login === 'admin');
+      const started = await ctx.request('POST', '/messages/conversations', {
+        token: model.accessToken,
+        body: { targetUserId: adminUser.id },
+      });
+      ctx.expectStatus(started, [200, 201]);
+      const conversationId = started.data.conversationId;
+
+      ctx.action('Открываем единые «Диалоги» под админом');
+      ctx.setSession(admin);
+      const doc = await ctx.navigate('/dashboard/dialogs');
+      await waitFor(() => doc.querySelector('[data-qa-dashboard-dialogs]'), { timeoutMs: 15_000, label: 'раздел «Диалоги»' });
+      const menuText = doc.querySelector('aside')?.textContent ?? '';
+      ctx.assert(menuText.includes('Диалоги'), 'В меню нет пункта «Диалоги»');
+      ctx.assert(!menuText.includes('Поддержка') && !/\bСообщения\b/.test(menuText), 'В меню остались дубли «Сообщения»/«Поддержка»');
+
+      ctx.action('Проверяем фильтр «Гости сайта»');
+      await ctx.click(findButtonByText(doc, 'Гости сайта')!);
+      await waitFor(
+        () => Array.from(doc.querySelectorAll('[data-qa-dialog-item="guest"]')).length > 0
+          && doc.querySelectorAll('[data-qa-dialog-item="user"]').length === 0,
+        { label: 'в списке только гости сайта' },
+      );
+
+      ctx.action('Открываем диалог с моделью и проверяем карточку контекста');
+      await ctx.click(findButtonByText(doc, 'Пользователи')!);
+      const modelItem = await waitFor(
+        () => Array.from(doc.querySelectorAll<HTMLButtonElement>('[data-qa-dialog-item="user"]')).find((b) => b.textContent?.includes('QA Модель А')),
+        { timeoutMs: 10_000, label: 'диалог с моделью A' },
+      );
+      await ctx.click(modelItem);
+      await waitFor(() => doc.querySelector('[data-qa-dialog-context]'), { timeoutMs: 10_000, label: 'карточка контекста анкеты модели' });
+      void conversationId;
+
+      ctx.action('Проверяем контраст заголовка в светлой и тёмной темах');
+      for (const [theme, minLum] of [['wp-admin', 0], ['default', 200]] as const) {
+        await ctx.frameWin().localStorage.setItem('dashboard-ui-theme', theme);
+        const d = await ctx.navigate('/dashboard/dialogs');
+        const h1 = await waitFor(() => d.querySelector('h1'), { label: 'заголовок «Диалоги»' });
+        const color = ctx.frameWin().getComputedStyle(h1).color;
+        const m = color.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+        ctx.assert(!!m, `Не удалось прочитать цвет заголовка: ${color}`);
+        const r = Number(m![1]);
+        if (theme === 'wp-admin') ctx.assert(r < 60, `В светлой теме заголовок слишком светлый: ${color}`);
+        else ctx.assert(r > 200, `В тёмной теме заголовок слишком тёмный: ${color}`);
+        void minLum;
+      }
+      await ctx.frameWin().localStorage.setItem('dashboard-ui-theme', 'wp-admin');
+    },
+  },
+  {
+    id: 'A-11',
+    group: 'admin',
+    title: 'Оболочка админки: группы меню, переключатель темы в шапке, финансовая главная и таблица моделей',
+    expected: 'В меню есть секции «Обзор», «Анкеты», «Коммуникации», «Люди», «Система»; кнопка в шапке переключает тему; /dashboard показывает выручку; /dashboard/models/list — таблица со строками.',
+    actions: [
+      'Открыть /dashboard под админом и проверить секции меню',
+      'Проверить KPI-карточки финансовой главной и GET /admin/overview',
+      'Переключить тему через кнопку в верхней шапке (wp-admin ↔ default) и проверить сохранение в localStorage',
+      'Открыть /dashboard/models/list и проверить таблицу анкет',
+    ],
+    async run(ctx) {
+      const admin = await ensureAdmin(ctx);
+      ctx.setSession(admin);
+      ctx.action('Открываем главную админки и проверяем группы меню');
+      const doc = await ctx.navigate('/dashboard');
+      await waitFor(() => doc.querySelector('[data-qa="dashboard-topbar"]'), { timeoutMs: 15_000, label: 'верхняя шапка админки' });
+      const menuText = doc.querySelector('aside')?.textContent ?? '';
+      for (const section of ['Обзор', 'Анкеты', 'Коммуникации', 'Люди', 'Система']) {
+        ctx.assert(menuText.includes(section), `В меню админки нет секции «${section}»`);
+      }
+
+      ctx.action('Проверяем финансовые KPI на главной');
+      await waitFor(() => doc.body.textContent?.includes('Выручка за 30 дней'), { timeoutMs: 15_000, label: 'KPI выручки за 30 дней' });
+      for (const label of ['На балансах моделей', 'Банк часов', 'В эфире сейчас', 'Последние операции']) {
+        ctx.assert(doc.body.textContent?.includes(label), `На главной нет блока «${label}»`);
+      }
+      const overview = await ctx.request('GET', '/admin/overview', { token: admin.accessToken });
+      ctx.expectStatus(overview, 200);
+
+      ctx.action('Проверяем переключатель темы в шапке');
+      const before = ctx.frameDoc().querySelector('[data-dashboard-theme]')?.getAttribute('data-dashboard-theme');
+      await ctx.click(ctx.frameDoc().querySelector('[data-qa="dashboard-theme-toggle"]')!);
+      await waitFor(() => {
+        const now = ctx.frameDoc().querySelector('[data-dashboard-theme]')?.getAttribute('data-dashboard-theme');
+        return now && now !== before ? now : null;
+      }, { label: 'смена data-dashboard-theme по клику в шапке' });
+      const stored = ctx.frameWin().localStorage.getItem('dashboard-ui-theme');
+      ctx.assert(stored !== before && (stored === 'wp-admin' || stored === 'default'), 'Тема не сохранилась в localStorage');
+
+      ctx.action('Открываем таблицу моделей');
+      const modelsDoc = await ctx.navigate('/dashboard/models/list');
+      await waitFor(() => modelsDoc.querySelector('table tbody tr'), { timeoutMs: 15_000, label: 'строки таблицы моделей' });
+      ctx.assert(modelsDoc.body.textContent?.includes('Оплаченный показ'), 'В таблице моделей нет колонки оплаченного показа');
+    },
+  },
+  {
+    id: 'A-12',
+    group: 'admin',
+    title: 'Витрина анкеты из админки: «Топ», «Новая», «Бессрочно» и открытие редактирования модели',
+    expected: 'В таблице моделей переключатели «Топ»/«Новая»/«Бессрочно» меняют флаги через PUT /models/:id/featured; страница /dashboard/models/:id/edit загружается с JWT и не показывает «Модель не найдена».',
+    actions: [
+      'Открыть /dashboard/models/list под админом',
+      'Переключить «Топ», «Новая» и «Бессрочно» на первой анкете и проверить aria-pressed',
+      'Открыть /dashboard/models/:id/edit и проверить загрузку формы редактирования',
+      'Вернуть исходные флаги витрины',
+    ],
+    async run(ctx) {
+      const admin = await ensureAdmin(ctx);
+      ctx.setSession(admin);
+      ctx.action('Открываем список моделей и переключаем флаги витрины');
+      const doc = await ctx.navigate('/dashboard/models/list?from=qa-showcase');
+      await waitFor(() => doc.querySelector('[data-qa-showcase-toggles] button[aria-label*="Топ"]'), { timeoutMs: 15_000, label: 'переключатели витрины' });
+      await ctx.sleep(300);
+      const row = ctx.frameDoc().querySelector('table tbody tr')!;
+      const editHref = row.querySelector('a[href*="/edit"]')?.getAttribute('href');
+      ctx.assert(Boolean(editHref), 'В строке модели нет ссылки на редактирование');
+
+      const getRowButtons = () => Array.from(
+        ctx.frameDoc().querySelectorAll('table tbody tr')[0]?.querySelectorAll('[data-qa-showcase-toggles] button') ?? [],
+      ) as HTMLElement[];
+      const initial = getRowButtons().map((b) => b.getAttribute('aria-pressed') === 'true');
+      for (let i = 0; i < 3; i += 1) {
+        const target = !initial[i];
+        if (getRowButtons()[i]?.getAttribute('aria-pressed') !== String(target)) {
+          await ctx.click(getRowButtons()[i]);
+        }
+        await waitFor(() => getRowButtons()[i]?.getAttribute('aria-pressed') === String(target), { label: `переключение флага витрины #${i}` });
+        await ctx.sleep(300);
+      }
+
+      ctx.action('Открываем редактирование модели из админки (JWT на GET /models/id/:id)');
+      const editDoc = await ctx.navigate(editHref!);
+      await waitFor(() => editDoc.querySelector('form, input[name="displayName"], [data-qa-edit-model]') || editDoc.body.textContent?.includes('Модель не найдена'), {
+        timeoutMs: 20_000,
+        label: 'форма редактирования анкеты',
+      });
+      ctx.assert(!editDoc.body.textContent?.includes('Модель не найдена'), 'Страница редактирования показала «Модель не найдена»');
+
+      ctx.action('Возвращаем исходные флаги витрины');
+      await ctx.navigate('/dashboard/models/list?from=qa-showcase-restore');
+      await waitFor(() => getRowButtons().length === 3, { timeoutMs: 15_000, label: 'таблица моделей' });
+      await ctx.sleep(300);
+      for (let i = 0; i < 3; i += 1) {
+        const now = getRowButtons()[i]?.getAttribute('aria-pressed') === 'true';
+        if (now !== initial[i]) {
+          await ctx.click(getRowButtons()[i]);
+          await waitFor(() => getRowButtons()[i]?.getAttribute('aria-pressed') === String(initial[i]), { label: `возврат флага #${i}` });
+          await ctx.sleep(250);
+        }
+      }
     },
   },
 ];

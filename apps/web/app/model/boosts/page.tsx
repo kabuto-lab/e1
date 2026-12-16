@@ -158,9 +158,11 @@ export default function ModelBoostsPage() {
                 {placementActive ? 'Размещение активно' : 'Нет активного размещения'}
               </p>
               <p className="mt-0.5 font-body text-xs mc-text-muted">
-                {placementActive && overview?.placementEndsAt
-                  ? `Оплаченный показ до ${formatMsk(overview.placementEndsAt)} МСК — буст не будет работать дольше этого времени`
-                  : 'Сначала оплатите размещение анкеты — продвижение доступно только при активном показе'}
+                {overview?.permanentPlacement
+                  ? 'Размещение без ограничения срока (от администрации) — длительность буста не ограничена'
+                  : placementActive && overview?.placementEndsAt
+                    ? `Оплаченный показ до ${formatMsk(overview.placementEndsAt)} МСК — буст не будет работать дольше этого времени`
+                    : 'Сначала оплатите размещение анкеты — продвижение доступно только при активном показе'}
               </p>
             </div>
           </div>

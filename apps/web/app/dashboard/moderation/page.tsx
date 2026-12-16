@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
-import { useRouter } from 'next/navigation';
+import { Suspense, useState, useEffect, useCallback } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowLeft, Check, X, UserCheck, Phone, Send, Building2, RefreshCw, ChevronDown, ChevronUp, UserPlus, Loader2 } from 'lucide-react';
 import { ProtectedRoute } from '@/components/ProtectedRoute';
@@ -37,11 +37,12 @@ function ManagerApplicationsSection({ L, t }: { L: boolean; t: ReturnType<typeof
     const startedAt = Date.now();
     try {
       const data = await api.getManagerApplications();
-      setManagers(
-        Array.isArray(data)
-          ? (data as ManagerApplication[]).filter(m => m.status === 'pending_verification')
-          : [],
-      );
+      const pendingList = Array.isArray(data)
+        ? (data as ManagerApplication[]).filter(m => m.status === 'pending_verification')
+        : [];
+      setManagers(pendingList);
+      // Если заявок нет, блок не занимает место над очередью верификации.
+      setCollapsed(pendingList.length === 0);
     } catch {
       setManagers([]);
     } finally {
@@ -399,8 +400,18 @@ function ModeratorsSection({ L, t }: { L: boolean; t: ReturnType<typeof dashboar
 }
 
 export default function ModerationPage() {
+  return (
+    <Suspense fallback={null}>
+      <ModerationPageInner />
+    </Suspense>
+  );
+}
+
+function ModerationPageInner() {
   const { user } = useAuth();
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const initialTab = searchParams.get('tab') === 'media' ? 'media' : 'verification';
   const { isWpAdmin: L } = useDashboardTheme();
   const t = dashboardTone(L);
 
@@ -413,10 +424,10 @@ export default function ModerationPage() {
       <div className={`flex min-h-0 flex-1 flex-col ${t.page}`}>
         <div className="mb-5 flex shrink-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <h1 className={`font-display text-2xl font-bold ${L ? 'font-normal text-[#1b1712]' : 'text-white'}`}>
-              Модерация
+            <h1 className={`font-display text-2xl font-bold ${L ? 'font-semibold text-[#1b1712]' : 'text-white'}`}>
+              Модерация и верификация
             </h1>
-            <p className={`mt-1 text-sm ${t.muted}`}>Верификация анкет, медиа, отзывы и заявки менеджеров.</p>
+            <p className={`mt-1 text-sm ${t.muted}`}>Проверка личности моделей, медиа и заявки менеджеров — без переключения вкладок браузера.</p>
           </div>
           <Link
             href="/dashboard"
@@ -430,7 +441,7 @@ export default function ModerationPage() {
         <ManagerApplicationsSection L={L} t={t} />
         {user?.role === 'admin' ? <ModeratorsSection L={L} t={t} /> : null}
 
-        <ModerationQueueBoard variant="page" className="min-h-0 flex-1" />
+        <ModerationQueueBoard key={initialTab} initialTab={initialTab} variant="page" className="min-h-0 flex-1" />
       </div>
     </ProtectedRoute>
   );

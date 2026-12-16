@@ -12,6 +12,8 @@ interface PhysicalAttributes {
   hairColor?: string;
   eyeColor?: string;
   city?: string;
+  district?: string;
+  metro?: string;
 }
 
 interface CatalogPreviewRow {
@@ -45,6 +47,19 @@ interface Profile {
   operatorUserId?: string | null;
   /** Конкретный доп. TG-слот оператора (см. user_telegram_accounts) — null = его основной Telegram. */
   operatorTelegramAccountId?: string | null;
+  /** Логин аккаунта модели (обогащение списка для admin/moderator). */
+  userLogin?: string | null;
+  /** Конец текущего активного оплаченного окна показа (ISO), если анкета сейчас в эфире. */
+  activeSlotEndsAt?: string | null;
+  /** Начало ближайшего оплаченного слота в будущем (ISO), если сейчас не в эфире. */
+  nextSlotStartsAt?: string | null;
+  activeBoostTier?: 'home' | 'catalog' | null;
+  isFeaturedTop?: boolean;
+  featuredTopAt?: string | null;
+  isFeaturedNew?: boolean;
+  featuredNewAt?: string | null;
+  permanentPlacement?: boolean;
+  activeBoostEndsAt?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -98,6 +113,7 @@ interface ModelProfile {
   slug: string | null;
   biography: string | null;
   verificationStatus: 'pending' | 'video_required' | 'document_required' | 'verified' | 'rejected';
+  verificationRejectionReason?: string | null;
   eliteStatus: boolean;
   isPublished: boolean;
   mainPhotoUrl: string | null;
@@ -179,6 +195,59 @@ interface ManagerStats {
   models: ManagerModelStat[];
 }
 
+interface AdminOverview {
+  generatedAt: string;
+  balances: {
+    cashTotalKopecks: number;
+    bonusTotalKopecks: number;
+    depositedTotalKopecks: number;
+    spentTotalKopecks: number;
+    hourBankTotal: number;
+  };
+  revenue: {
+    todayKopecks: number;
+    last7dKopecks: number;
+    last30dKopecks: number;
+    placementKopecks: number;
+    hourPackagesKopecks: number;
+    boostsKopecks: number;
+  };
+  topups: { succeededCount: number; pendingCount: number };
+  models: {
+    total: number;
+    verified: number;
+    pendingVerification: number;
+    published: number;
+    liveNow: number;
+    paidAhead: number;
+    expiredPublished: number;
+    homeBoosts: number;
+    catalogBoosts: number;
+  };
+  pendingMedia: number;
+  supportUnreadThreads: number;
+  recentTransactions: Array<{
+    id: string;
+    type: string;
+    amountKopecks: number;
+    hourDelta: number;
+    balanceAfterKopecks: number;
+    description: string;
+    createdAt: string;
+    login: string | null;
+    displayName: string | null;
+  }>;
+  attention: Array<{
+    id: string;
+    displayName: string;
+    slug: string | null;
+    verificationStatus: string;
+    isPublished: boolean;
+    mainPhotoUrl: string | null;
+    reason: 'verification' | 'expired';
+  }>;
+}
+
 export type {
   CatalogPreviewRow,
   Profile,
@@ -190,4 +259,5 @@ export type {
   ModelStats,
   ManagerModelStat,
   ManagerStats,
+  AdminOverview,
 };

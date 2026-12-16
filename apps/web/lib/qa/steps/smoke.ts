@@ -83,7 +83,8 @@ export const smokeSteps: QaStep[] = [
       await waitFor(() => ctx.frameWin().location.pathname === `/models/${slug}`, { label: `переход на /models/${slug}` });
       const profileDoc = ctx.frameDoc();
       await waitFor(() => profileDoc.body.textContent?.includes('QA Модель А') ?? false, { label: 'имя модели в анкете' });
-      ctx.assert(!!findButtonByText(profileDoc, 'Чат на сайте'), 'В анкете нет плитки «Чат на сайте»');
+      ctx.assert(!!findButtonByText(profileDoc, 'Показать телефон'), 'В анкете нет кнопки «Показать телефон»');
+      ctx.assert(!findButtonByText(profileDoc, 'Чат на сайте'), 'Плитка «Чат на сайте» должна быть убрана из анкеты');
     },
   },
   {
@@ -206,7 +207,7 @@ export const smokeSteps: QaStep[] = [
     ],
     async run(ctx) {
       ctx.action('Открываем продвижение модели');
-      const { session, slug } = await ensurePublishedModelA(ctx);
+      const { session } = await ensurePublishedModelA(ctx);
       const wallet = await ctx.request('GET', '/model/wallet', { token: session.accessToken });
       if ((wallet.data.balanceKopecks as number) < 60_000) {
         ctx.log('Пополняем баланс для покупки буста в подготовке');
@@ -257,8 +258,8 @@ export const smokeSteps: QaStep[] = [
     expected: 'Фото модели появляется в очереди модерации админа и исчезает после «Одобрить».',
     actions: [
       'Открыть «/model/photos» под моделью и загрузить фото через UI',
-      'Войти под админом и открыть «/dashboard» (очередь модерации)',
-      'Найти фото модели в колонке «Фото» и нажать «Одобрить»',
+      'Войти под админом и открыть «/dashboard/moderation?tab=media»',
+      'Найти фото модели в сетке медиа и нажать «Одобрить»',
       'Проверить, что фото исчезло из очереди на модерации',
     ],
     async run(ctx) {
@@ -275,21 +276,21 @@ export const smokeSteps: QaStep[] = [
       fileInput.dispatchEvent(new win.Event('change', { bubbles: true }));
       await waitFor(() => photosDoc.querySelectorAll('.grid img').length > beforeImgs && (photosDoc.body.textContent?.includes('Главное') ?? false), { timeoutMs: 15_000, label: 'фото появилось в сетке модели' });
 
-      ctx.action('Открываем очередь модерации под админом');
+      ctx.action('Открываем вкладку «Медиа на проверке» под админом');
       const admin = await ensureAdmin(ctx);
       ctx.setSession(admin);
-      const dashDoc = await ctx.navigate('/dashboard');
-      const photoSection = await waitFor(() => dashDoc.querySelector('section[aria-label="Фото на модерации"]'), { timeoutMs: 15_000, label: 'колонка «Фото на модерации»' });
+      const dashDoc = await ctx.navigate('/dashboard/moderation?tab=media');
+      const grid = await waitFor(() => dashDoc.querySelector('[data-qa="media-moderation-grid"]'), { timeoutMs: 15_000, label: 'сетка медиа на модерации' });
 
       ctx.action('Одобряем фото модели в очереди');
       const card = await waitFor(() => {
-        const cards = Array.from(photoSection.querySelectorAll('div.rounded-lg.border'));
-        return cards.find((c) => c.textContent?.includes('QA Модель А') && !c.textContent?.includes('Верификационное фото')) ?? null;
+        const cards = Array.from(grid.querySelectorAll<HTMLElement>('div.relative.group, article, div.rounded-xl, div.rounded-lg'));
+        return cards.find((c) => c.textContent?.includes('QA Модель А') && !!findButtonByText(c, 'Одобрить')) ?? null;
       }, { timeoutMs: 15_000, label: 'карточка фото модели в очереди' });
-      const approveBtn = findButtonByText(card as HTMLElement, 'Одобрить') as HTMLButtonElement;
+      const approveBtn = findButtonByText(card, 'Одобрить') as HTMLButtonElement;
       if (!approveBtn) throw new QaAssertionError('Кнопка «Одобрить» не найдена');
       await ctx.click(approveBtn);
-      await waitFor(() => !photoSection.contains(card), { timeoutMs: 15_000, label: 'карточка исчезла из очереди' });
+      await waitFor(() => !dashDoc.contains(card), { timeoutMs: 15_000, label: 'карточка исчезла из очереди' });
       void profileId;
     },
   },
@@ -300,7 +301,7 @@ export const smokeSteps: QaStep[] = [
     expected: 'Переписка идёт целиком через виджет на сайте и инбокс админа, без Telegram.',
     actions: [
       'Гость открывает виджет «Поддержка», вводит имя и отправляет сообщение',
-      'Админ открывает «/dashboard/support» и находит диалог гостя',
+      'Админ открывает «/dashboard/dialogs?tab=guests» и находит диалог гостя',
       'Админ отправляет ответ через форму инбокса',
       'Гость снова открывает виджет «Поддержка» и видит ответ оператора',
     ],
@@ -328,13 +329,13 @@ export const smokeSteps: QaStep[] = [
       const admin = await ensureAdmin(ctx);
       ctx.setSession(admin);
       const supportDoc = await ctx.navigate('/dashboard/support');
-      const search = await waitFor(() => supportDoc.querySelector<HTMLInputElement>('input[placeholder="Поиск по имени гостя"]'), { label: 'поиск диалогов поддержки' });
+      await waitFor(() => supportDoc.querySelector('[data-qa-dashboard-dialogs]'), { timeoutMs: 15_000, label: 'единый раздел «Диалоги»' });
+      const search = await waitFor(() => supportDoc.querySelector<HTMLInputElement>('[data-qa-dialogs-search]'), { label: 'поиск диалогов поддержки' });
       await ctx.fill(search, visitorName);
-      await ctx.click(findButtonByText(supportDoc, 'Обновить')!);
 
       ctx.action('Админ отвечает гостю');
       const threadBtn = await waitFor(
-        () => Array.from(supportDoc.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.includes(visitorName) && b.textContent?.includes(guestMsg)),
+        () => Array.from(supportDoc.querySelectorAll<HTMLButtonElement>('[data-qa-dialog-item="guest"]')).find((b) => b.textContent?.includes(visitorName) && b.textContent?.includes(guestMsg)),
         { timeoutMs: 15_000, label: 'диалог гостя в инбоксе' },
       );
       await ctx.click(threadBtn);

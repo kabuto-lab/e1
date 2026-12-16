@@ -182,6 +182,7 @@ export class MessagesService {
         telegramUsername: users.telegramUsername,
         role: users.role,
         avatarUrl: modelProfiles.mainPhotoUrl,
+        modelId: modelProfiles.id,
         modelSlug: modelProfiles.slug,
         modelDisplayName: modelProfiles.displayName,
       })
@@ -243,6 +244,7 @@ export class MessagesService {
                 telegramUsername: interlocutor.telegramUsername ?? null,
                 role: interlocutor.role,
                 avatarUrl: interlocutor.avatarUrl ?? null,
+                modelId: interlocutor.modelId ?? null,
                 modelSlug: interlocutor.modelSlug ?? null,
                 modelDisplayName: interlocutor.modelDisplayName ?? null,
               }

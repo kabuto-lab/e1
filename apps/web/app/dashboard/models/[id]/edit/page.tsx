@@ -215,9 +215,7 @@ export default function EditModelPage() {
     setIsLoading(true);
     setError(null);
     try {
-      const response = await fetch(apiUrl(`/models/id/${modelId}`));
-      if (!response.ok) throw new Error('Модель не найдена');
-      const data = await response.json();
+      const data = await api.getModelById(modelId);
       if (!data) throw new Error('Модель не найдена');
       setModel(data);
 
@@ -498,12 +496,9 @@ export default function EditModelPage() {
       }
       await api.deleteMedia(mediaId);
       await loadMedia();
-      const resp = await fetch(apiUrl(`/models/id/${modelId}`));
-      if (resp.ok) {
-        const fresh = await resp.json();
-        setMainPhoto(fresh?.mainPhotoUrl || '');
-        await loadMedia(fresh?.mainPhotoUrl != null ? fresh.mainPhotoUrl : null);
-      }
+      const fresh = await api.getModelById(modelId);
+      setMainPhoto(fresh?.mainPhotoUrl || '');
+      await loadMedia(fresh?.mainPhotoUrl != null ? fresh.mainPhotoUrl : null);
     } catch (err: any) {
       setError(err.message || 'Ошибка удаления');
     }

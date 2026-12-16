@@ -97,8 +97,14 @@ export function ModelVerificationCard({
         <div className="mc-err-badge flex items-start gap-3 rounded-xl border p-4">
           <XCircle className="mc-err mt-0.5 h-5 w-5 shrink-0" />
           <div className="font-body text-sm">
-            <p className="mc-err font-medium">Анкета отклонена</p>
-            <p className="mc-text-2 mt-0.5">Напишите в поддержку для уточнения причины, затем загрузите материалы повторно.</p>
+            <p className="mc-err font-medium">Верификация отклонена</p>
+            {profile.verificationRejectionReason ? (
+              <p className="mc-text mt-1">
+                <span className="mc-text-2">Причина: </span>
+                {profile.verificationRejectionReason}
+              </p>
+            ) : null}
+            <p className="mc-text-2 mt-0.5">Исправьте материалы и загрузите их повторно ниже — анкета снова попадёт на проверку.</p>
           </div>
         </div>
       ) : null}

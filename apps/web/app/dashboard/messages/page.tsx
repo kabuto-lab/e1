@@ -1,17 +1,15 @@
-'use client';
+import { redirect } from 'next/navigation';
 
-import { useAuth } from '@/components/AuthProvider';
-import ChatPanel from '@/components/ChatPanel';
-
-export default function DashboardMessagesPage() {
-  const { user } = useAuth();
-
-  if (!user) return null;
-
-  return (
-    <div className="space-y-4">
-      <h1 className="font-display text-2xl font-bold text-white">Сообщения</h1>
-      <ChatPanel currentUserId={user.id} />
-    </div>
-  );
+export default async function DashboardMessagesRedirect({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const params = await searchParams;
+  const qs = new URLSearchParams({ tab: 'users' });
+  for (const key of ['with', 'conversation', 'modelId', 'support']) {
+    const value = params[key];
+    if (typeof value === 'string' && value) qs.set(key, value);
+  }
+  redirect(`/dashboard/dialogs?${qs.toString()}`);
 }

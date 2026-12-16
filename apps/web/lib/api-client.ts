@@ -10,7 +10,8 @@
  */
 
 import { ChatMessage, MessagesConversation, TeamInboxItem } from '@/types/chat';
-import { CreateProfilePayload, ManagerStats, ModelContactChannel, ModelProfile, ModelProgram, ModelProgramSection, ModelStats, Profile } from '@/types/model';
+import { AdminOverview, CreateProfilePayload, ManagerStats, ModelContactChannel, ModelProfile, ModelProgram, ModelProgramSection, ModelStats, Profile } from '@/types/model';
+export type { AdminOverview };
 import { apiUrl } from './api-url';
 import { publicMediaUrl } from './public-media-url';
 
@@ -434,6 +435,7 @@ export const api = {
     search?: string;
     isPublished?: boolean;
     availabilityStatus?: ModelProfile['availabilityStatus'];
+    verificationStatus?: 'pending' | 'verified' | 'rejected';
   }): Promise<{ items: Profile[]; total: number }> {
     const searchParams = new URLSearchParams();
     searchParams.set('limit', params.limit.toString());
@@ -441,12 +443,19 @@ export const api = {
     if (params.search?.trim()) searchParams.set('search', params.search.trim());
     if (params.isPublished != null) searchParams.set('isPublished', String(params.isPublished));
     if (params.availabilityStatus) searchParams.set('availabilityStatus', params.availabilityStatus);
+    if (params.verificationStatus) searchParams.set('verificationStatus', params.verificationStatus);
 
     const response = await authFetch(apiUrl(`/models/my?${searchParams.toString()}`));
     const items = await handleResponse<Profile[]>(response);
     const totalHeader = response.headers.get('X-Total-Count');
     const total = totalHeader ? parseInt(totalHeader, 10) : items.length;
     return { items, total: Number.isFinite(total) ? total : items.length };
+  },
+
+  /** Профиль модели по ID для владельца или staff (включая черновики и программы). */
+  async getModelById<T = any>(id: string): Promise<T> {
+    const response = await authFetch(apiUrl(`/models/id/${encodeURIComponent(id)}`));
+    return handleResponse<T>(response);
   },
 
   /** Все менеджеры — для группировки моделей на «Пользователи → Доли» (admin/moderator). */
@@ -634,6 +643,16 @@ export const api = {
     return handleResponse<Profile>(response);
   },
 
+  /** Админ/модератор: закрепить в «Топ анкеты» / «Новые» или включить бессрочный показ. */
+  async setModelFeatured(id: string, patch: { top?: boolean; fresh?: boolean; permanent?: boolean }): Promise<Profile> {
+    const response = await authFetch(apiUrl(`/models/${id}/featured`), {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(patch),
+    });
+    return handleResponse<Profile>(response);
+  },
+
   // ============================================
   // MEDIA
   // ============================================
@@ -817,11 +836,12 @@ export const api = {
   async moderateProfileVerification(
     profileId: string,
     verificationStatus: 'verified' | 'rejected',
+    reason?: string,
   ): Promise<unknown> {
     const response = await authFetch(apiUrl(`/models/moderation/profiles/${profileId}/verification`), {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ verificationStatus }),
+      body: JSON.stringify({ verificationStatus, ...(reason ? { reason } : {}) }),
     });
     return handleResponse(response);
   },
@@ -859,6 +879,12 @@ export const api = {
   async getManagerStats(): Promise<ManagerStats> {
     const response = await authFetch(apiUrl('/models/me/manager-stats'));
     return handleResponse<ManagerStats>(response);
+  },
+
+  /** Главная админки: финансы, балансы, банк часов, активный показ и очереди (только admin). */
+  async getAdminOverview(): Promise<AdminOverview> {
+    const response = await authFetch(apiUrl('/admin/overview'));
+    return handleResponse<AdminOverview>(response);
   },
 
   /** Зафиксировать просмотр анкеты — публичный, best-effort (не должен ронять просмотр анкеты). */
@@ -1618,6 +1644,7 @@ export interface PlacementOverview extends PlacementQuote {
   maxDaysPerPurchase: number;
   maxHoursPerPurchase: number;
   isActiveNow: boolean;
+  permanentPlacement?: boolean;
   activeSlotEndsAt: string | null;
   paidThroughAt: string | null;
   upcomingSlots: PlacementSlotItem[];
@@ -1641,6 +1668,7 @@ export interface BoostOverview {
   balanceKopecks: number;
   placementActive: boolean;
   placementEndsAt: string | null;
+  permanentPlacement?: boolean;
   priceGrid: Record<BoostTier, Record<BoostDurationHours, number>>;
   activeBoosts: BoostItem[];
   historyBoosts: BoostItem[];

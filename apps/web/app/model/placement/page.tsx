@@ -285,9 +285,11 @@ export default function ModelPlacementPage() {
                 {overview?.isActiveNow ? 'Анкета в каталоге' : 'Анкета скрыта из каталога'}
               </p>
               <p className="mt-0.5 font-body text-xs mc-text-muted">
-                {overview?.isActiveNow
-                  ? `Текущий слот до ${formatDateTime(overview.activeSlotEndsAt!)} МСК`
-                  : 'Оплатите дни или часы, чтобы анкета появилась в выдаче'}
+                {overview?.permanentPlacement
+                  ? 'Бессрочное размещение от администрации — срок показа не ограничен'
+                  : overview?.isActiveNow && overview.activeSlotEndsAt
+                    ? `Текущий слот до ${formatDateTime(overview.activeSlotEndsAt)} МСК`
+                    : 'Оплатите дни или часы, чтобы анкета появилась в выдаче'}
               </p>
             </div>
           </div>

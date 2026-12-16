@@ -2,7 +2,7 @@
  * Models Controller - endpoints для каталога моделей
  */
 
-import { Controller, Get, Post, Put, Delete, Body, Param, Query, Res, UseGuards, Request, BadRequestException, NotFoundException, ForbiddenException, Optional } from '@nestjs/common';
+import { Controller, Get, Post, Put, Delete, Body, Param, Query, Res, UseGuards, Request, BadRequestException, NotFoundException, ForbiddenException, Optional, ParseUUIDPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
@@ -286,6 +286,7 @@ export class ModelsController {
       hasVideoOnly: query.hasVideoOnly === 'true',
       programIds: programIds.length > 0 ? programIds : undefined,
       createdAfter: Number.isFinite(createdAfterTs) ? new Date(createdAfterTs).toISOString() : undefined,
+      featuredNewFirst: query.featuredNewFirst === 'true',
       excludeIds: excludeIds.length > 0 ? excludeIds : undefined,
       limit: Math.min(100, Math.max(1, parseInt(query.limit) || 50)),
       offset: Math.max(0, parseInt(query.offset) || 0),
@@ -319,6 +320,9 @@ export class ModelsController {
       search: query.search ? String(query.search) : undefined,
       availabilityStatus: query.availabilityStatus as 'offline' | 'online' | 'in_shift' | 'busy' | undefined,
       isPublished: query.isPublished === 'true' ? true : query.isPublished === 'false' ? false : undefined,
+      verificationStatus: query.verificationStatus === 'pending' || query.verificationStatus === 'verified' || query.verificationStatus === 'rejected'
+        ? query.verificationStatus
+        : undefined,
     };
 
     if (user.role === 'admin' || user.role === 'moderator') {
@@ -334,12 +338,22 @@ export class ModelsController {
       filters.managerId = user.userId;
     }
 
-    const [profiles, total] = await Promise.all([
+    const [rawProfiles, total] = await Promise.all([
       this.modelsService.getCatalog(filters),
       this.modelsService.countCatalog(filters),
     ]);
     res.setHeader('X-Total-Count', String(total));
-    return profiles;
+    // Подтягиваем главное фото/медиа и для staff-списка, чтобы обложки в админке не были пустыми.
+    const profiles = await this.withMedia(rawProfiles, true);
+    if (user.role === 'admin' || user.role === 'moderator') {
+      const ids = profiles.map((p) => p.id).filter((id): id is string => typeof id === 'string');
+      const enrichment = await this.modelsService.getAdminListEnrichment(ids);
+      for (const profile of profiles as any[]) {
+        const extra = enrichment.get(profile.id);
+        if (extra) Object.assign(profile, extra);
+      }
+    }
+    return profiles as unknown as ModelProfile[];
   }
 
   @Get('me')
@@ -579,6 +593,21 @@ export class ModelsController {
       return this.modelsService.updateProfileWithPrograms(id, updates, programIds);
     }
     return this.modelsService.updateProfile(id, patch);
+  }
+
+  @Put(':id/featured')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN, Role.MODERATOR)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Флаги витрины анкеты: закрепление в «Топ анкеты», «Новые» и бессрочный показ' })
+  async setFeatured(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: { top?: boolean; fresh?: boolean; permanent?: boolean },
+  ): Promise<ModelProfile> {
+    if (body.top === undefined && body.fresh === undefined && body.permanent === undefined) {
+      throw new BadRequestException('Укажите top, fresh или permanent');
+    }
+    return this.modelsService.setFeatured(id, { top: body.top, fresh: body.fresh, permanent: body.permanent });
   }
 
   @Put(':id/set-main-photo')

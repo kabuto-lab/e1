@@ -71,6 +71,13 @@ export function formatMoneyRu(amount: number | string | null | undefined): strin
   return new Intl.NumberFormat('ru-RU').format(Math.round(n));
 }
 
+/** Форматирование копеек (integer × 100) в рубли с локалью ru-RU. */
+export function formatKopecksRu(kopecks: number | string | null | undefined): string {
+  const n = typeof kopecks === 'string' ? Number(kopecks) : kopecks;
+  if (n === null || n === undefined || Number.isNaN(n)) return '0';
+  return formatMoneyRu(n / 100);
+}
+
 /** Год по Москве (для копирайта в футере). */
 export function mskCurrentYear(): number {
   return Number(new Intl.DateTimeFormat('en-US', { timeZone: PLATFORM_TIME_ZONE, year: 'numeric' }).format(new Date()));

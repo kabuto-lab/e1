@@ -179,12 +179,31 @@ interface IProps {
   currentUserId: string;
   /** Тема кабинетов модели/клиента (.mc-*); по умолчанию — исходная тёмная (дашборд). */
   mc?: boolean;
+  /** Светлая тема дашборда (используется, когда mc=false). */
+  light?: boolean;
   /** Режим «Поддержка»: показывать только диалог с администрацией и справку в начале диалога. */
   adminOnly?: boolean;
+  /** Скрыть встроенный список диалогов (когда список общий в DashboardDialogsPanel). */
+  hideSidebar?: boolean;
+  /** Выбор диалога снаружи (для общего списка диалогов). */
+  controlledConvId?: string | null;
+  /** Уведомление родителя об изменении списка диалогов (для счётчиков и общего списка). */
+  onConversationsChange?: (conversations: MessagesConversation[]) => void;
+  /** Уведомление родителя об активном собеседнике (для карточки контекста анкеты). */
+  onActiveInterlocutorChange?: (interlocutor: MessagesConversation['interlocutor'] | null) => void;
 }
 
-export default function ChatPanel({ currentUserId, mc = false, adminOnly = false }: IProps) {
-  const th = (dark: string, mcCls: string) => (mc ? mcCls : dark);
+export default function ChatPanel({
+  currentUserId,
+  mc = false,
+  light = false,
+  adminOnly = false,
+  hideSidebar = false,
+  controlledConvId,
+  onConversationsChange,
+  onActiveInterlocutorChange,
+}: IProps) {
+  const th = (dark: string, mcCls: string, lightCls?: string) => (mc ? mcCls : light ? (lightCls ?? dark) : dark);
   const { user: authUser, logout } = useAuth();
   const [conversations, setConversations] = useState<MessagesConversation[]>([]);
   const [activeConvId, setActiveConvId] = useState<string | null>(null);
@@ -220,6 +239,7 @@ export default function ChatPanel({ currentUserId, mc = false, adminOnly = false
   const activeConvIdRef = useRef(activeConvId);
   useEffect(() => { activeConvIdRef.current = activeConvId; }, [activeConvId]);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const messagesScrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
@@ -272,6 +292,10 @@ export default function ChatPanel({ currentUserId, mc = false, adminOnly = false
 
     return () => { disposeSession(); socket.disconnect(); socketRef.current = null; };
   }, [currentUserId, logout]);
+
+  useEffect(() => {
+    onConversationsChange?.(conversations);
+  }, [conversations, onConversationsChange]);
 
   useEffect(() => {
     api.getConversations().then(setConversations).catch(() => {});
@@ -347,7 +371,8 @@ export default function ChatPanel({ currentUserId, mc = false, adminOnly = false
   );
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    const el = messagesScrollRef.current;
+    if (el) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
   }, [messages]);
 
   const sendMessage = useCallback(async () => {
@@ -524,10 +549,29 @@ export default function ChatPanel({ currentUserId, mc = false, adminOnly = false
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [adminOnly, supportContacts?.adminUserId, activeConvId]);
 
+  const lastControlledRef = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (controlledConvId === undefined || controlledConvId === lastControlledRef.current) return;
+    lastControlledRef.current = controlledConvId;
+    if (controlledConvId && controlledConvId !== activeConvId) {
+      void openConversation(controlledConvId);
+    } else if (!controlledConvId && activeConvId) {
+      setActiveConvId(null);
+      setMessages([]);
+      setMobileView('list');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [controlledConvId]);
+
   const displayedConversations = adminOnly
     ? conversations.filter((c) => c.interlocutor?.role === 'admin' || c.interlocutor?.role === 'moderator')
     : conversations;
   const activeConv = conversations.find((c) => c.conversationId === activeConvId);
+  const activeInterlocutor = activeConv?.interlocutor ?? null;
+  useEffect(() => {
+    onActiveInterlocutorChange?.(activeInterlocutor);
+  }, [activeInterlocutor, onActiveInterlocutorChange]);
+
   // Диалог из общего инбокса команды может отсутствовать в личном списке — тогда
   // берём имя/аватар/слаг анкеты из teamInbox, чтобы шапка чата не была пустой.
   const activeTeamItem = teamInbox.find((t) => t.conversationId === activeConvId);
@@ -543,13 +587,13 @@ export default function ChatPanel({ currentUserId, mc = false, adminOnly = false
 
   return (
     <>
-      <div className={`relative flex overflow-hidden rounded-2xl ${mc ? 'h-[calc(100dvh-180px)] min-h-[440px]' : 'h-[calc(100dvh-120px)] sm:h-[calc(100dvh-96px)]'} ${th('border border-white/[0.06] bg-[#111111]', 'mc-card')}`}>
+      <div className={`relative flex overflow-hidden rounded-2xl ${mc ? 'h-[calc(100dvh-180px)] min-h-[440px]' : hideSidebar ? 'h-full min-h-0' : 'h-[calc(100dvh-120px)] sm:h-[calc(100dvh-96px)]'} ${th('border border-white/[0.06] bg-[#111111]', 'mc-card', 'border border-[rgba(28,22,14,0.1)] bg-white')}`}>
 
         {/* ── Sidebar (always visible on sm+; list-only on mobile). В режиме «Поддержка» список не нужен — сразу диалог с администрацией. ── */}
-        {!adminOnly ? (
-        <div data-qa-chat-sidebar className={`flex-col ${th('border-r border-white/[0.06]', 'mc-border border-r')} ${mobileView === 'chat' ? 'hidden sm:flex' : 'flex'} w-full sm:w-64 flex-shrink-0`}>
-          <div className={`flex items-center justify-between ${th('border-b border-white/[0.06]', 'mc-border border-b')} px-4 py-3`}>
-            <span className={`${th('font-display text-sm font-semibold text-white', 'mc-text font-display text-sm font-semibold')}`}>Диалоги</span>
+        {!adminOnly && !hideSidebar ? (
+        <div data-qa-chat-sidebar className={`flex-col ${th('border-r border-white/[0.06]', 'mc-border border-r', 'border-r border-[rgba(28,22,14,0.08)]')} ${mobileView === 'chat' ? 'hidden sm:flex' : 'flex'} w-full sm:w-64 flex-shrink-0`}>
+          <div className={`flex items-center justify-between ${th('border-b border-white/[0.06]', 'mc-border border-b', 'border-b border-[rgba(28,22,14,0.08)]')} px-4 py-3`}>
+            <span className={`${th('font-display text-sm font-semibold text-white', 'mc-text font-display text-sm font-semibold', 'font-display text-sm font-semibold text-[#1b1712]')}`}>Диалоги</span>
             {!adminOnly ? (
               <button
                 onClick={openNewDialog}
@@ -641,7 +685,7 @@ export default function ChatPanel({ currentUserId, mc = false, adminOnly = false
         ) : null}
 
         {/* ── Chat area (always visible on sm+; chat-only on mobile) ── */}
-        <div className={`flex-col flex-1 ${mobileView === 'list' ? 'hidden sm:flex' : 'flex'}`}>
+        <div className={`flex-col flex-1 min-w-0 ${mobileView === 'list' && !hideSidebar ? 'hidden sm:flex' : 'flex'}`}>
           {!activeConvId ? (
             adminOnly ? (
               <div className="flex-1 overflow-y-auto">
@@ -649,17 +693,17 @@ export default function ChatPanel({ currentUserId, mc = false, adminOnly = false
               </div>
             ) : (
               <div className="flex flex-1 items-center justify-center">
-                <p className={`font-body text-sm ${th('text-white/20', 'mc-text-faint')}`}>Выберите диалог или начните новый</p>
+                <p className={`font-body text-sm ${th('text-white/20', 'mc-text-faint', 'text-[#a8a29e]')}`}>Выберите диалог или начните новый</p>
               </div>
             )
           ) : (
             <>
               {/* Chat header */}
-              <div data-qa-chat-header className={`flex items-center gap-3 ${th('border-b border-white/[0.06]', 'mc-border border-b')} px-4 py-3`}>
+              <div data-qa-chat-header className={`flex items-center gap-3 ${th('border-b border-white/[0.06]', 'mc-border border-b', 'border-b border-[rgba(28,22,14,0.08)]')} px-4 py-3`}>
                 {/* Back button — mobile only */}
                 <button
                   onClick={() => setMobileView('list')}
-                  className={`mr-1 rounded-lg p-1 ${th('text-white/40 transition-colors hover:text-white', 'mc-text-muted hover:mc-text transition-colors')} sm:hidden`}
+                  className={`mr-1 rounded-lg p-1 ${th('text-white/40 transition-colors hover:text-white', 'mc-text-muted hover:mc-text transition-colors', 'text-[#78716c] transition-colors hover:text-[#1b1712]')} ${hideSidebar ? 'hidden' : 'sm:hidden'}`}
                   aria-label="Назад"
                 >
                   <IconBack />
@@ -673,7 +717,7 @@ export default function ChatPanel({ currentUserId, mc = false, adminOnly = false
                 />
                 <div>
                   <div
-                    className={`th('font-body text-sm font-semibold text-white', 'mc-text font-body text-sm font-semibold') ${goToModelProfile ? 'cursor-pointer transition-colors hover:text-[#D4AF37]' : ''}`}
+                    className={`${th('font-body text-sm font-semibold text-white', 'mc-text font-body text-sm font-semibold', 'font-body text-sm font-semibold text-[#1b1712]')} ${goToModelProfile ? 'cursor-pointer transition-colors hover:text-[#94700f]' : ''}`}
                     title={goToModelProfile ? 'Открыть анкету' : undefined}
                     role={goToModelProfile ? 'button' : undefined}
                     tabIndex={goToModelProfile ? 0 : undefined}
@@ -682,14 +726,14 @@ export default function ChatPanel({ currentUserId, mc = false, adminOnly = false
                   >
                     {headerName}
                   </div>
-                  <div className={`font-body text-xs ${th('text-white/30', 'mc-text-faint')}`}>
+                  <div className={`font-body text-xs ${th('text-white/30', 'mc-text-faint', 'text-[#78716c]')}`}>
                     {headerRoleLabel}
                   </div>
                 </div>
                 {activeConv && !adminOnly && (
                   <button
                     onClick={() => activeConvId && deleteConversation(activeConvId)}
-                    className={`ml-auto rounded-lg p-1.5 ${th('text-white/30 transition-colors hover:bg-red-500/10 hover:text-red-400', 'mc-text-faint transition-colors hover:bg-red-500/10 hover:text-red-400')}`}
+                    className={`ml-auto rounded-lg p-1.5 ${th('text-white/30 transition-colors hover:bg-red-500/10 hover:text-red-400', 'mc-text-faint transition-colors hover:bg-red-500/10 hover:text-red-400', 'text-[#a8a29e] transition-colors hover:bg-red-500/10 hover:text-red-600')}`}
                     title="Удалить диалог"
                     aria-label="Удалить диалог"
                   >
@@ -704,12 +748,12 @@ export default function ChatPanel({ currentUserId, mc = false, adminOnly = false
               ) : null}
 
               {/* Messages */}
-              <div className="flex-1 overflow-y-auto space-y-3 px-4 py-4">
+              <div ref={messagesScrollRef} className="flex-1 overflow-y-auto space-y-3 px-4 py-4">
                 {loadingMsgs && (
-                  <div className={`py-8 text-center font-body text-xs ${th('text-white/20', 'mc-text-faint')}`}>Загрузка…</div>
+                  <div className={`py-8 text-center font-body text-xs ${th('text-white/20', 'mc-text-faint', 'text-[#a8a29e]')}`}>Загрузка…</div>
                 )}
                 {!loadingMsgs && messages.length === 0 && (
-                  <div className={`py-8 text-center font-body text-xs ${th('text-white/20', 'mc-text-faint')}`}>Начните переписку</div>
+                  <div className={`py-8 text-center font-body text-xs ${th('text-white/20', 'mc-text-faint', 'text-[#a8a29e]')}`}>Начните переписку</div>
                 )}
                 {messages.map((msg, i) => {
                   const isMine = msg.senderId === currentUserId;
@@ -721,17 +765,17 @@ export default function ChatPanel({ currentUserId, mc = false, adminOnly = false
                     <div key={msg.id}>
                       {showDaySeparator && (
                         <div className="my-3 flex items-center justify-center">
-                          <span className={`${th('rounded-full bg-white/[0.06]', 'mc-pill rounded-full')} px-3 py-1 font-body text-[10px] font-medium ${th('text-white/40', 'mc-text-muted')}`}>
+                          <span className={`${th('rounded-full bg-white/[0.06]', 'mc-pill rounded-full', 'rounded-full bg-[#f6f2eb]')} px-3 py-1 font-body text-[10px] font-medium ${th('text-white/40', 'mc-text-muted', 'text-[#78716c]')}`}>
                             {formatDaySeparator(msg.createdAt)}
                           </span>
                         </div>
                       )}
                     <div className={`flex ${isMine ? 'justify-end' : 'justify-start'}`}>
-                      <div className={`w-fit max-w-[300px] sm:max-w-[400px] rounded-2xl px-4 py-2.5 ${isMine ? 'rounded-br-sm bg-[#D4AF37]/[0.12] ' + th('text-white', 'mc-text') : 'rounded-bl-sm ' + th('bg-white/[0.06] text-white', 'mc-pill mc-text')}`}>
+                      <div className={`w-fit max-w-[300px] sm:max-w-[400px] rounded-2xl px-4 py-2.5 ${isMine ? 'rounded-br-sm ' + th('bg-[#D4AF37]/[0.12] text-white', 'mc-text bg-[#D4AF37]/[0.12]', 'bg-[#d4af37]/20 text-[#1b1712]') : 'rounded-bl-sm ' + th('bg-white/[0.06] text-white', 'mc-pill mc-text', 'bg-[#f6f2eb] text-[#1b1712]')}`}>
                         {!isMine && (
-                          <div className="mb-0.5 font-body text-[10px] font-medium text-[#D4AF37]/70">
+                          <div className={`mb-0.5 font-body text-[10px] font-medium ${th('text-[#D4AF37]/70', 'text-[#D4AF37]/70', 'text-[#8a6808]')}`}>
                             {msg.senderName?.trim() || msg.senderLogin?.trim() || roleLabel(msg.senderRole)}
-                            <span className={`ml-1 ${th('text-white/30', 'mc-text-faint')}`}>· {roleLabel(msg.senderRole)}</span>
+                            <span className={`ml-1 ${th('text-white/30', 'mc-text-faint', 'text-[#a8a29e]')}`}>· {roleLabel(msg.senderRole)}</span>
                           </div>
                         )}
                         {msg.attachmentUrl && (
@@ -753,7 +797,7 @@ export default function ChatPanel({ currentUserId, mc = false, adminOnly = false
                         {msg.content && (
                           <p className="font-body text-sm leading-relaxed break-words whitespace-pre-wrap">{msg.content}</p>
                         )}
-                        <div className={`mt-0.5 font-body text-[10px] ${isMine ? 'text-right ' + th('text-white/30', 'mc-text-faint') : th('text-white/25', 'mc-text-faint')}`}>
+                        <div className={`mt-0.5 font-body text-[10px] ${isMine ? 'text-right ' + th('text-white/30', 'mc-text-faint', 'text-[#78716c]') : th('text-white/25', 'mc-text-faint', 'text-[#a8a29e]')}`}>
                           {formatTime(msg.createdAt)}
                         </div>
                       </div>
@@ -765,9 +809,9 @@ export default function ChatPanel({ currentUserId, mc = false, adminOnly = false
               </div>
 
               {/* Input */}
-              <div className={`${th('border-t border-white/[0.06]', 'mc-border border-t')} px-4 py-3`}>
+              <div className={`${th('border-t border-white/[0.06]', 'mc-border border-t', 'border-t border-[rgba(28,22,14,0.08)]')} px-4 py-3`}>
                 {sendWarning && (
-                  <div className={`mb-2 rounded-lg border border-rose-400/20 bg-rose-400/10 px-3 py-2 font-body text-xs ${th('text-rose-300', 'mc-err')}`}>
+                  <div className={`mb-2 rounded-lg border border-rose-400/20 bg-rose-400/10 px-3 py-2 font-body text-xs ${th('text-rose-300', 'mc-err', 'text-rose-700')}`}>
                     {sendWarning}
                   </div>
                 )}
@@ -790,7 +834,7 @@ export default function ChatPanel({ currentUserId, mc = false, adminOnly = false
                         onClick={() => photoInputRef.current?.click()}
                         disabled={uploadingPhoto}
                         title="Отправить фото"
-                        className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl ${th('border border-white/[0.08]', 'mc-border border')} ${th('text-white/50 transition-colors hover:bg-white/[0.04] hover:text-white', 'mc-text-muted mc-hover-row hover:mc-text transition-colors')} disabled:opacity-40`}
+                        className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl ${th('border border-white/[0.08]', 'mc-border border', 'border border-[rgba(28,22,14,0.12)]')} ${th('text-white/50 transition-colors hover:bg-white/[0.04] hover:text-white', 'mc-text-muted mc-hover-row hover:mc-text transition-colors', 'text-[#78716c] transition-colors hover:bg-[#faf8f4] hover:text-[#1b1712]')} disabled:opacity-40`}
                       >
                         {uploadingPhoto ? <Loader2 className="h-4 w-4 animate-spin" /> : <Paperclip className="h-4 w-4" />}
                       </button>
@@ -808,10 +852,10 @@ export default function ChatPanel({ currentUserId, mc = false, adminOnly = false
                         if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); sendMessage(); }
                       }}
                       placeholder="Написать сообщение…"
-                      className={`block max-h-40 min-h-10 w-full resize-y rounded-xl px-4 py-2.5 font-body text-sm outline-none transition-colors focus:border-[#D4AF37]/30 ${th('border border-white/[0.08] bg-white/[0.04] text-white placeholder:text-white/20', 'mc-input')}`}
+                      className={`block max-h-40 min-h-10 w-full resize-y rounded-xl px-4 py-2.5 font-body text-sm outline-none transition-colors focus:border-[#b8941f]/60 ${th('border border-white/[0.08] bg-white/[0.04] text-white placeholder:text-white/20', 'mc-input', 'border border-[rgba(28,22,14,0.14)] bg-[#faf8f4] text-[#1b1712] placeholder:text-[#a8a29e] focus:bg-white')}`}
                     />
                     {input.length > 400 && (
-                      <span className={`absolute right-3 top-1/2 -translate-y-1/2 font-body text-[10px] ${input.length >= 500 ? 'text-rose-400' : th('text-white/30', 'mc-text-faint')}`}>
+                      <span className={`absolute right-3 top-1/2 -translate-y-1/2 font-body text-[10px] ${input.length >= 500 ? 'text-rose-500' : th('text-white/30', 'mc-text-faint', 'text-[#a8a29e]')}`}>
                         {500 - input.length}
                       </span>
                     )}
@@ -825,7 +869,7 @@ export default function ChatPanel({ currentUserId, mc = false, adminOnly = false
                     <IconSend />
                   </button>
                 </div>
-                <p className={`mt-1.5 font-body text-[10px] ${th('text-white/30', 'mc-text-faint')}`}>
+                <p className={`mt-1.5 font-body text-[10px] ${th('text-white/30', 'mc-text-faint', 'text-[#a8a29e]')}`}>
                   Enter — отправить · Shift+Enter — новая строка
                 </p>
               </div>
