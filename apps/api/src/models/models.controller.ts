@@ -74,6 +74,13 @@ class CreateModelProfileDto {
 
   @IsOptional() @IsNumber() @Min(0)
   rateOvernight?: number;
+
+  @IsOptional() @IsBoolean()
+  isPublished?: boolean;
+
+  /** Шаблоны справочника, которые сразу копируются в анкету при создании. */
+  @IsOptional() @IsArray() @ArrayMaxSize(50) @IsUUID(undefined, { each: true })
+  programIds?: string[];
 }
 
 class HeroSliderTypographyDto {

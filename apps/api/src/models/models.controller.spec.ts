@@ -79,6 +79,24 @@ describe('ModelsController.update — ownership check', () => {
     );
   });
 
+  it('passes programIds and isPublished on admin create to createFullProfile', async () => {
+    const createFullProfile = jest.fn().mockResolvedValue(baseProfile());
+    (modelsService as any).createFullProfile = createFullProfile;
+    await controller.create(makeReq(MANAGER_ID, 'admin'), {
+      displayName: 'New model',
+      programIds: [PROGRAM_ID],
+      isPublished: false,
+    });
+    expect(createFullProfile).toHaveBeenCalledWith(
+      expect.objectContaining({
+        displayName: 'New model',
+        programIds: [PROGRAM_ID],
+        isPublished: false,
+        managerId: MANAGER_ID,
+      }),
+    );
+  });
+
   it('throws Forbidden when a manager tries to edit a model they do not manage (IDOR check)', async () => {
     await expect(
       controller.update(makeReq(OTHER_USER_ID, 'manager'), MODEL_PROFILE_ID, { rateHourly: '1.00' }),

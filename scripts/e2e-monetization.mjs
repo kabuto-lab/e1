@@ -181,6 +181,22 @@ async function main() {
   ok(!pubCatalog.data?.some((p) => p.name === `QA Авторская программа ${ts}`),
     'личные программы модели не попадают в общий справочник');
 
+  // Создание модели админом сразу с выбранными программами справочника
+  const adminCreated = await req('POST', '/models', {
+    token: admin,
+    body: {
+      displayName: `QA Админ Программы ${ts}`,
+      programIds: [programId],
+      isPublished: true,
+      physicalAttributes: { age: 25, city: 'Москва' },
+    },
+  });
+  ok((adminCreated.status === 200 || adminCreated.status === 201) && !!adminCreated.data?.id,
+    'админ создал модель через POST /models с programIds', `got ${adminCreated.status}`);
+  const byProgram = await req('GET', `/models/my?programIds=${programId}&search=${encodeURIComponent(`QA Админ Программы ${ts}`)}`, { token: admin });
+  ok(byProgram.status === 200 && byProgram.data?.some((m) => m.id === adminCreated.data.id),
+    'новая модель сразу находится по programIds в каталоге (шаблон скопирован в анкету)');
+
   const selfVerify = await req('PATCH', `/models/moderation/profiles/${profileId}/verification`, {
     token: model,
     body: { verificationStatus: 'verified' },
@@ -457,10 +473,10 @@ async function main() {
     'GET /models?featuredNewFirst=true включает закреплённую модель в «Новые» даже при createdAfter=now (незакреплённые отсекаются)');
 
   const promotedB = await req('GET', `/models/promoted?city=${encodeURIComponent('Сочи')}&limit=24`);
-  ok(promotedB.status === 200 && (promotedB.data.length < 24
-    ? promotedB.data.some((m) => m.id === bProfileId)
-    : promotedB.data.every((m) => m.activeBoostTier === 'home')),
-  'закреплённая в «Топ» модель попадает в GET /models/promoted');
+  ok(promotedB.status === 200
+    && promotedB.data?.every((m) => m.activeBoostTier === 'home' || m.isFeaturedTop === true)
+    && (promotedB.data.length < 24 ? promotedB.data.some((m) => m.id === bProfileId) : true),
+  'закреплённая в «Топ» модель попадает в GET /models/promoted (при свободных слотах до 24; FIFO-лимит соблюдён)');
 
   const unpinB = await req('PUT', `/models/${bProfileId}/featured`, { token: admin, body: { top: false, fresh: false, permanent: false } });
   ok(unpinB.status === 200 && unpinB.data?.isFeaturedTop === false && unpinB.data?.isFeaturedNew === false && unpinB.data?.permanentPlacement === false,

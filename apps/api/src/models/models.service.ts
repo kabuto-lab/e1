@@ -201,6 +201,7 @@ export class ModelsService {
     managerId?: string;
     userId?: string | null;
     isPublished?: boolean;
+    programIds?: string[];
     contactMethod?: 'phone' | 'telegram' | 'email' | 'whatsapp' | 'max';
     contactValue?: string;
   }): Promise<ModelProfile> {
@@ -264,6 +265,10 @@ export class ModelsService {
       verificationStatus: 'pending',
       ...contactFields,
     }).returning();
+
+    if (data.programIds && data.programIds.length > 0) {
+      await this.updateProfileWithPrograms(newProfiles[0].id, {}, data.programIds);
+    }
 
     return newProfiles[0];
   }

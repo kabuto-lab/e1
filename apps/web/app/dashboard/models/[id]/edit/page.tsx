@@ -43,7 +43,7 @@ import { ModelProfileMediaModal } from '@/components/ModelProfileMediaModal';
 import { SelectDropdown } from '@/components/SelectDropdown';
 import { buildCityOptions } from '@/lib/cities';
 import { NumberStepperInput } from '@/components/NumberStepperInput';
-import { ModelProgramSelectorCard } from '@/components/ModelProgramSelectorCard';
+import { AdminModelProgramsSection } from '@/components/dashboard/AdminModelProgramsSection';
 import { resolveHeroSliderTypography, type HeroSliderTypography } from '@/lib/hero-slider-typography';
 import { AVAILABILITY_LABEL, AVAILABILITY_DOT_COLOR, type AvailabilityStatus } from '@/lib/availability';
 import {
@@ -1324,42 +1324,16 @@ export default function EditModelPage() {
             </div>
           </form>
 
-          {/* Блок программ — в широкой колонке, под отзывами; чекбоксы не часть формы (form="edit-model-form" на кнопке) */}
-          <section className={t.formSection} aria-label="Программы и услуги модели">
-            <h2 className={`mb-4 text-xs font-bold uppercase tracking-wide ${L ? 'text-[#1b1712]' : 'text-gray-400'}`} style={L ? undefined : { fontFamily: 'Unbounded, sans-serif' }}>Программы и услуги</h2>
-            <p className={`mb-3 text-[9px] ${L ? 'text-[#57534e]' : 'text-[#a8a29e]'}`}>
-              Отметьте шаблоны из справочника — они скопируются в анкету модели, и она сможет настроить цену и описание под себя. Любые программы и дополнения исключают интим.
-            </p>
-            {programCatalog.length === 0 ? (
-              <p className={`text-xs ${L ? 'text-[#57534e]' : 'text-[#a8a29e]'}`}>Загрузка списка…</p>
-            ) : (
-              (['program', 'addon'] as const).map((kind) => (
-                <div key={kind} className="mb-4 last:mb-0">
-                  <h3 className={`mb-2 text-[9px] font-semibold uppercase tracking-wide ${L ? 'text-[#3c434a]' : 'text-gray-400'}`}>
-                    {kind === 'program' ? 'Программы' : 'Дополнительные услуги'}
-                  </h3>
-                  <div className="grid grid-cols-1 items-start gap-2">
-                    {programCatalog.filter((program) => program.kind === kind).map((program) => (
-                      <ModelProgramSelectorCard
-                        key={program.id}
-                        program={program}
-                        light={L}
-                        checked={selectedProgramIds.includes(program.id)}
-                        onToggle={() => {
-                          setSelectedProgramIds((current) =>
-                            current.includes(program.id)
-                              ? current.filter((id) => id !== program.id)
-                              : [...current, program.id],
-                          );
-                          setProgramsDirty(true);
-                        }}
-                      />
-                    ))}
-                  </div>
-                </div>
-              ))
-            )}
-          </section>
+          <AdminModelProgramsSection
+            catalog={programCatalog}
+            selectedIds={selectedProgramIds}
+            onChange={(next) => {
+              setSelectedProgramIds(next);
+              setProgramsDirty(true);
+            }}
+            light={L}
+            className={t.formSection}
+          />
         </div>
 
         <div className="order-3 flex w-full shrink-0 flex-col gap-4 xl:order-3 xl:min-w-0 xl:max-h-[calc(100dvh-4rem)] xl:overflow-y-auto">
