@@ -129,6 +129,10 @@ postgresDescribe('WalletService with PostgreSQL row locks', () => {
   });
 
   it('keeps both package orders pending and serializes repeated late confirmations per order', async () => {
+    let paymentId = 555;
+    jest.mocked(global.fetch).mockImplementation(async (_url, init) =>
+      initResponse(JSON.parse(String(init?.body)), { PaymentId: String(paymentId++) }),
+    );
     const fulfilled: string[] = [];
     service.registerPlacementPackageHandler(async (tx, row) => {
       fulfilled.push(row.id);
@@ -140,7 +144,7 @@ postgresDescribe('WalletService with PostgreSQL row locks', () => {
     const rows = await Promise.all([currentTopup(first.orderId), currentTopup(second.orderId)]);
     expect(rows.map((row) => row.status)).toEqual(['pending', 'pending']);
     await Promise.all(rows.flatMap((row) => Array.from({ length: 6 }, () =>
-      service.handleTbankNotification(notification(row.orderId, { Amount: 22500 })),
+      service.handleTbankNotification(notification(row.orderId, { Amount: 22500, PaymentId: row.tbankPaymentId })),
     )));
     expect(fulfilled.sort()).toEqual([first.orderId, second.orderId].sort());
     expect(await balance()).toBe(0);

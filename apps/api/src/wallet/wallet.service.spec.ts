@@ -256,7 +256,10 @@ describe('WalletService', () => {
   });
 
   it('keeps earlier package links payable and fulfills each confirmed order only once', async () => {
-    mockInit();
+    let paymentId = 555;
+    mockInit().mockImplementation(async (_url, init) =>
+      initResponse(JSON.parse(String(init?.body)), { PaymentId: paymentId++ }),
+    );
     const { service, state } = makeService({ TBANK_PASSWORD: PASSWORD, TBANK_TERMINAL_KEY: 'term1' });
     const fulfilled: string[] = [];
     service.registerPlacementPackageHandler(async (tx, order) => {
@@ -275,11 +278,11 @@ describe('WalletService', () => {
     const firstRow = state.wallet_topups.find((order) => order.id === first.orderId);
     const secondRow = state.wallet_topups.find((order) => order.id === second.orderId);
     await Promise.all(Array.from({ length: 3 }, () => service.handleTbankNotification(
-      signedNotification(firstRow.orderId, { Amount: 22500 }),
+      signedNotification(firstRow.orderId, { Amount: 22500, PaymentId: firstRow.tbankPaymentId }),
     )));
     expect(fulfilled).toEqual([first.orderId]);
     expect(secondRow.status).toBe('pending');
-    await service.handleTbankNotification(signedNotification(secondRow.orderId, { Amount: 22500 }));
+    await service.handleTbankNotification(signedNotification(secondRow.orderId, { Amount: 22500, PaymentId: secondRow.tbankPaymentId }));
     expect(fulfilled).toEqual([first.orderId, second.orderId]);
     expect(state.wallet_accounts[0].balanceKopecks).toBe(0);
   });
@@ -297,7 +300,7 @@ describe('WalletService', () => {
       await tx.update(walletTopups).set({ status: 'succeeded' }).where(eq(walletTopups.id, order.id));
     });
     service.registerPlacementPackageHandler(handler);
-    await service.handleTbankNotification(signedNotification(original.orderId, { Amount: 22500 }));
+    await service.handleTbankNotification(signedNotification(original.orderId, { Amount: 22500, PaymentId: 556 }));
     expect(handler).toHaveBeenCalledTimes(1);
     expect(original.status).toBe('succeeded');
   });
