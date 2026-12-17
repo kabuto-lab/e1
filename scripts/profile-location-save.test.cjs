@@ -51,6 +51,8 @@ function createScreen(initial = null) {
   const errors = [];
   const scope = {
     createdId: initial?.id ?? null, mainPhoto: '', gallery: [], videos: [], mediaBaselineRef: { current: null },
+    selectedProgramIds: [], savedProgramIds: [],
+    setSavedProgramIds(value) { scope.savedProgramIds = value; },
     setIsSaving() {}, setError(value) { if (value) errors.push(value); }, setSuccess() {}, setValue() {}, setModel() {},
     reset() {}, setTimeout() {}, setMainPhoto() {}, mediaSnapshotOf() { return ''; }, profileToModel(value) { return value; },
     async refreshModel() { return plain(stored); },
@@ -70,8 +72,9 @@ function createScreen(initial = null) {
       return plain(stored);
     },
   };
-  scope.buildCreatePayload = realFunction('create', 'buildCreatePayload');
-  scope.buildUpdateBody = realFunction('create', 'buildUpdateBody');
+  scope.buildCreatePayload = (data) => realFunction('create', 'buildCreatePayload', scope)(data);
+  scope.buildUpdateBody = (data, publishMode) => realFunction('create', 'buildUpdateBody', scope)(data, publishMode);
+  scope.sameStringArray = realFunction('create', 'sameStringArray');
   const submit = realFunction('create', 'saveModel', scope);
   return { submit, requests, errors, stored: () => plain(stored) };
 }
