@@ -1,52 +1,33 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import {
   AlertCircle,
   CalendarClock,
   CheckCircle2,
   Clock3,
   Crown,
+  ExternalLink,
   Loader2,
-  Wallet,
 } from 'lucide-react';
-import { api, type PlacementKind, type PlacementOverview } from '@/lib/api-client';
+import { api, type PlacementOverview } from '@/lib/api-client';
 import { formatMoneyRu } from '@/lib/format-date';
 import { PlacementCalendar } from '@/components/model/PlacementCalendar';
 import { TariffSpoiler } from '@/components/model/TariffSpoiler';
 
 const HOUR_MS = 3_600_000;
 const DAY_MS = 24 * HOUR_MS;
-/** До конца суток осталось меньше 4 часов — сутки не продаём, предлагаем почасовой показ. */
-const MIN_DAY_REMAINING_MS = 4 * HOUR_MS;
+const HORIZON_DAYS = 30;
 
 interface PaidSlot {
   start: number;
   end: number;
-  priceKopecks: number;
 }
 
 function isSlotCovered(paidSlots: PaidSlot[], start: number, end: number): boolean {
   return paidSlots.some((s) => s.start <= start && s.end >= end);
-}
-
-/** Зачёт уже оплаченных часов внутри суток (фактическая стоимость, не больше цены суток). */
-function dayCreditKopecks(paidSlots: PaidSlot[], start: number, end: number, dayPriceKopecks: number): number {
-  const overlapping = paidSlots
-    .filter((s) => s.start < end && s.end > start)
-    .map((s) => ({ start: Math.max(start, s.start), end: Math.min(end, s.end), unitPerMs: s.priceKopecks / (s.end - s.start) }))
-    .sort((a, b) => a.start - b.start);
-  let credit = 0;
-  let cursor = start;
-  for (const s of overlapping) {
-    const from = Math.max(cursor, s.start);
-    if (s.end > from) {
-      credit += (s.end - from) * s.unitPerMs;
-      cursor = s.end;
-    }
-  }
-  return Math.min(dayPriceKopecks, Math.round(credit));
 }
 
 function formatRubles(kopecks: number): string {
@@ -72,25 +53,81 @@ function mskDateStr(ms: number): string {
   }).format(new Date(ms));
 }
 
+function pickFreeDays(paidSlots: PaidSlot[], count: number, todayMs: number): string[] {
+  const pickable: string[] = [];
+  for (let i = 0; i < HORIZON_DAYS && pickable.length < count; i++) {
+    const start = todayMs + i * DAY_MS;
+    if (!isSlotCovered(paidSlots, start, start + DAY_MS)) {
+      pickable.push(mskDateStr(start));
+    }
+  }
+  return pickable;
+}
+
 export default function ModelPlacementPage() {
+  return (
+    <Suspense fallback={
+      <div className="flex min-h-[50vh] items-center justify-center mc-text-muted">
+        <Loader2 className="h-6 w-6 animate-spin" />
+      </div>
+    }>
+      <ModelPlacementContent />
+    </Suspense>
+  );
+}
+
+function ModelPlacementContent() {
+  const searchParams = useSearchParams();
+  const paymentStatus = searchParams.get('payment');
+  const returnedOrderId = searchParams.get('order');
+
   const [overview, setOverview] = useState<PlacementOverview | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const [kind, setKind] = useState<PlacementKind>('day');
+  const [packageDays, setPackageDays] = useState<3 | 7 | 30>(3);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [paying, setPaying] = useState(false);
+  const [pendingOrderId, setPendingOrderId] = useState<string | null>(null);
+  const [simulating, setSimulating] = useState(false);
+  const [rescheduleSlotId, setRescheduleSlotId] = useState<string | null>(null);
+  const [rescheduling, setRescheduling] = useState(false);
+
+  // Остаток старого банка часов (если остался после перехода на пакеты)
+  const [hourMode, setHourMode] = useState(false);
+  const [selectedHours, setSelectedHours] = useState<Set<string>>(new Set());
   const [hourDate, setHourDate] = useState(() => mskDateStr(Date.now()));
-  const [buying, setBuying] = useState(false);
-  const [buyingPackage, setBuyingPackage] = useState(false);
+  const [spendingHours, setSpendingHours] = useState(false);
+
+  const paidSlots = useMemo<PaidSlot[]>(
+    () => (overview?.upcomingSlots ?? []).map((s) => ({
+      start: new Date(s.startsAt).getTime(),
+      end: new Date(s.endsAt).getTime(),
+    })),
+    [overview],
+  );
+
+  const nowMs = Date.now();
+  const todayMs = Date.parse(`${mskDateStr(nowMs)}T00:00:00+03:00`);
+
+  const packages = overview?.packages ?? [
+    { days: 3 as const, priceKopecks: 22_500 },
+    { days: 7 as const, priceKopecks: 45_000 },
+    { days: 30 as const, priceKopecks: 165_000 },
+  ];
+  const activePackage = packages.find((p) => p.days === packageDays) ?? packages[0];
+  const profileReady = Boolean(overview && overview.verificationStatus === 'verified' && overview.isPublished);
 
   const load = useCallback(async () => {
     try {
       const data = await api.getMyPlacement();
       setOverview(data);
       setError(null);
+      return data;
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Не удалось загрузить размещение');
+      return null;
     } finally {
       setLoading(false);
     }
@@ -100,121 +137,160 @@ export default function ModelPlacementPage() {
     void load();
   }, [load]);
 
-  const nowMs = Date.now();
-  const todayMs = Date.parse(`${mskDateStr(nowMs)}T00:00:00+03:00`);
-  const tooLateToday = todayMs + DAY_MS > nowMs && todayMs + DAY_MS - nowMs < MIN_DAY_REMAINING_MS;
+  // Автовыбор ровно N свободных дней при смене пакета или после оплаты
+  useEffect(() => {
+    if (!overview) return;
+    setSelected((prev) => {
+      const valid = [...prev].filter((d) => {
+        const start = Date.parse(`${d}T00:00:00+03:00`);
+        return start >= todayMs && start < todayMs + HORIZON_DAYS * DAY_MS && !isSlotCovered(paidSlots, start, start + DAY_MS);
+      });
+      if (valid.length === packageDays) return new Set(valid);
+      return new Set(pickFreeDays(paidSlots, packageDays, todayMs));
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [packageDays, paidSlots, overview?.profileId]);
 
-  const paidSlots = useMemo<PaidSlot[]>(
-    () => (overview?.upcomingSlots ?? []).map((s) => ({
-      start: new Date(s.startsAt).getTime(),
-      end: new Date(s.endsAt).getTime(),
-      priceKopecks: s.priceKopecks,
-    })),
-    [overview],
-  );
-
-  const dayPrice = overview?.dayPriceKopecks ?? 30_000;
-  const hoursPerSlot = overview?.isPremium ? 2 : 1;
-
-  const { newSelection, creditKopecks, totalKopecks, totalHours } = useMemo(() => {
-    let credit = 0;
-    let total = 0;
-    const fresh: string[] = [];
-    for (const value of selected) {
-      const start = kind === 'day' ? Date.parse(`${value}T00:00:00+03:00`) : Date.parse(value);
-      const end = start + (kind === 'day' ? DAY_MS : HOUR_MS);
-      if (isSlotCovered(paidSlots, start, end)) continue;
-      fresh.push(value);
-      if (kind === 'day') {
-        const c = dayCreditKopecks(paidSlots, start, end, dayPrice);
-        credit += c;
-        total += dayPrice - c;
+  // Возврат с платёжной формы T-Bank: проверяем статус заказа и опрашиваем при pending
+  const pollCountRef = useRef(0);
+  useEffect(() => {
+    if (!returnedOrderId || !overview) return;
+    const order = overview.recentPackageOrders.find((o) => o.id === returnedOrderId);
+    if (order?.status === 'succeeded') {
+      setNotice(`Оплата прошла — ${order.packageDays} дн. размещения открыты в календаре.`);
+      return;
+    }
+    if (order?.status === 'refund_pending') {
+      setNotice('Оплата получена, часть дней уже занята — поддержка вернёт стоимость занятых дней на карту.');
+      return;
+    }
+    if (paymentStatus === 'fail' || order?.status === 'failed') {
+      setError('Оплата не прошла или была отменена. Выберите пакет и попробуйте ещё раз.');
+      return;
+    }
+    if (pollCountRef.current >= 6) return;
+    const timer = setTimeout(async () => {
+      pollCountRef.current += 1;
+      const updated = await load();
+      const settled = updated?.recentPackageOrders.find((o) => o.id === returnedOrderId);
+      if (settled && settled.status !== 'pending') {
+        setNotice(
+          settled.status === 'succeeded'
+            ? `Оплата прошла — ${settled.packageDays} дн. размещения открыты.`
+            : 'Оплата получена, часть дней уже занята — поддержка вернёт стоимость занятых дней.',
+        );
       }
-    }
-    return {
-      newSelection: fresh,
-      creditKopecks: credit,
-      totalKopecks: total,
-      totalHours: kind === 'hour' ? fresh.length * hoursPerSlot : 0,
-    };
-  }, [kind, selected, paidSlots, dayPrice, hoursPerSlot]);
+    }, 2000);
+    return () => clearTimeout(timer);
+  }, [returnedOrderId, paymentStatus, overview, load]);
 
-  const balanceKopecks = overview?.balanceKopecks ?? 0;
-  const hourBalance = overview?.hourBalance ?? 0;
-  const enoughBalance = balanceKopecks >= totalKopecks;
-  const enoughHours = hourBalance >= totalHours;
-  const packagePriceKopecks = overview?.hourPackagePriceKopecks ?? 50_000;
-  const packageHours = overview?.hourPackageHours ?? 24;
-  const canAffordPackage = balanceKopecks >= packagePriceKopecks;
-  const profileReady = Boolean(overview && overview.verificationStatus === 'verified' && overview.isPublished);
-
-  const handleBuyPackage = async () => {
-    if (!canAffordPackage || buyingPackage) return;
-    setError(null);
+  const selectPackage = (days: 3 | 7 | 30) => {
+    setPackageDays(days);
     setNotice(null);
-    setBuyingPackage(true);
-    try {
-      const updated = await api.purchaseHourPackage();
-      setOverview(updated);
-      setNotice(`Пакет ${packageHours} часов куплен за ${formatRubles(packagePriceKopecks)} ₽. Теперь выберите часы в календаре — они спишутся из банка.`);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Не удалось купить пакет часов');
-    } finally {
-      setBuyingPackage(false);
-    }
+    setError(null);
+    setSelected(new Set(pickFreeDays(paidSlots, days, todayMs)));
   };
 
-  const toggle = (value: string) => {
+  const toggleDay = (dateStr: string) => {
+    if (rescheduleSlotId) {
+      void handleReschedule(dateStr);
+      return;
+    }
     setNotice(null);
     setSelected((prev) => {
       const next = new Set(prev);
-      if (next.has(value)) next.delete(value);
-      else next.add(value);
+      if (next.has(dateStr)) {
+        next.delete(dateStr);
+      } else if (next.size < packageDays) {
+        next.add(dateStr);
+      }
       return next;
     });
   };
 
-  const selectDayRange = (count: number) => {
-    setNotice(null);
-    const pickable: string[] = [];
-    for (let i = 0; i < 31 && pickable.length < count; i++) {
-      const start = todayMs + i * DAY_MS;
-      const tooLate = i === 0 && tooLateToday;
-      if (!tooLate && !isSlotCovered(paidSlots, start, start + DAY_MS)) {
-        pickable.push(mskDateStr(start));
-      }
-    }
-    setSelected(new Set(pickable));
-  };
+  const futureDaySlots = useMemo(
+    () => (overview?.upcomingSlots ?? []).filter((s) => s.kind === 'day' && new Date(s.startsAt).getTime() > Date.now()),
+    [overview],
+  );
 
-  const switchKind = (next: PlacementKind) => {
-    setKind(next);
-    setSelected(new Set());
-    setNotice(null);
-  };
-
-  const handleBuy = async () => {
-    if (!newSelection.length || buying) return;
-    if (kind === 'day' && !enoughBalance) return;
-    if (kind === 'hour' && !enoughHours) return;
+  const handleReschedule = async (dateStr: string) => {
+    if (!rescheduleSlotId || rescheduling) return;
+    setRescheduling(true);
     setError(null);
     setNotice(null);
-    setBuying(true);
     try {
-      const updated = await api.purchasePlacement(
-        kind === 'day' ? { kind, dates: newSelection } : { kind, hours: newSelection },
-      );
+      const updated = await api.reschedulePlacementSlot(rescheduleSlotId, dateStr);
       setOverview(updated);
-      setSelected(new Set());
-      setNotice(
-        kind === 'day'
-          ? `Оплачено ${newSelection.length} сут. на ${formatRubles(totalKopecks)} ₽. Анкета появится в каталоге в выбранное время.`
-          : `Из банка списано ${totalHours} ч. Анкета появится в каталоге в выбранное время.`,
-      );
+      setRescheduleSlotId(null);
+      setNotice(`Дата перенесена на ${new Date(`${dateStr}T12:00:00+03:00`).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', timeZone: 'Europe/Moscow' })}.`);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Не удалось оплатить размещение');
+      setError(e instanceof Error ? e.message : 'Не удалось перенести дату');
     } finally {
-      setBuying(false);
+      setRescheduling(false);
+    }
+  };
+
+  const sortedDates = useMemo(() => [...selected].sort(), [selected]);
+  const canCheckout = profileReady && !overview?.permanentPlacement && sortedDates.length === packageDays;
+
+  const handleCheckout = async () => {
+    if (!canCheckout || paying) return;
+    setError(null);
+    setNotice(null);
+    setPaying(true);
+    try {
+      const res = await api.checkoutPlacementPackage(packageDays, sortedDates);
+      if (res.paymentUrl) {
+        window.location.href = res.paymentUrl;
+        return;
+      }
+      if (res.simulationAvailable) {
+        setPendingOrderId(res.orderId);
+        setNotice(`Заявка на ${packageDays} дн. за ${formatRubles(res.amountKopecks)} ₽ создана. Подтвердите оплату (dev-режим без Т-Банка).`);
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Не удалось создать платёж');
+    } finally {
+      setPaying(false);
+    }
+  };
+
+  const handleSimulate = async () => {
+    if (!pendingOrderId || simulating) return;
+    setSimulating(true);
+    setError(null);
+    try {
+      const updated = await api.simulatePlacementPackageOrder(pendingOrderId);
+      setOverview(updated);
+      setPendingOrderId(null);
+      setNotice(`Оплата ${packageDays} дн. подтверждена — дни открыты в календаре.`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Не удалось подтвердить оплату');
+    } finally {
+      setSimulating(false);
+    }
+  };
+
+  const freshHours = useMemo(
+    () => [...selectedHours].filter((iso) => !isSlotCovered(paidSlots, Date.parse(iso), Date.parse(iso) + HOUR_MS)),
+    [selectedHours, paidSlots],
+  );
+  const hourBalance = overview?.hourBalance ?? 0;
+
+  const handleSpendHours = async () => {
+    if (!freshHours.length || freshHours.length > hourBalance || spendingHours) return;
+    setSpendingHours(true);
+    setError(null);
+    try {
+      const updated = await api.purchasePlacement({ kind: 'hour', hours: freshHours });
+      setOverview(updated);
+      setSelectedHours(new Set());
+      setHourMode(false);
+      setNotice(`Списано ${freshHours.length} ч из банка часов.`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Не удалось списать часы');
+    } finally {
+      setSpendingHours(false);
     }
   };
 
@@ -232,13 +308,13 @@ export default function ModelPlacementPage() {
         <div>
           <h1 className="font-display text-2xl font-bold mc-text">Размещение анкеты</h1>
           <p className="mt-1 font-body text-sm mc-text-faint">
-            Анкета видна в каталоге только в оплаченные дни или часы (время московское).
+            Выберите пакет и дни показа (00:00–24:00 по Москве). Оплата напрямую через Т-Банк, без пополнения баланса.
           </p>
         </div>
         {overview?.isPremium ? (
           <span className="inline-flex items-center gap-1.5 rounded-full border border-[#d4af37]/30 bg-[#d4af37]/10 px-3 py-1 font-body text-xs font-semibold mc-gold">
             <Crown className="h-3.5 w-3.5" />
-            Премиум ×2
+            Премиум
           </span>
         ) : null}
       </div>
@@ -251,21 +327,35 @@ export default function ModelPlacementPage() {
       ) : null}
 
       {notice ? (
-        <div className="flex items-start gap-2 rounded-xl border mc-ok-badge px-4 py-3">
-          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 mc-ok" />
-          <p className="flex-1 font-body text-sm mc-ok">{notice}</p>
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border mc-ok-badge px-4 py-3">
+          <div className="flex items-start gap-2">
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 mc-ok" />
+            <p className="font-body text-sm mc-ok">{notice}</p>
+          </div>
+          {pendingOrderId ? (
+            <button
+              type="button"
+              data-qa-simulate-placement-order
+              onClick={() => void handleSimulate()}
+              disabled={simulating}
+              className="inline-flex items-center gap-2 rounded-lg bg-[#d4af37] px-3 py-1.5 font-body text-xs font-semibold text-black disabled:opacity-50"
+            >
+              {simulating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+              Эмулировать оплату (dev)
+            </button>
+          ) : null}
         </div>
       ) : null}
 
-      {overview && (overview.verificationStatus !== 'verified' || !overview.isPublished) ? (
+      {overview && !profileReady ? (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border mc-warn-badge px-4 py-3 font-body text-sm mc-warn">
           <span>
             {overview.verificationStatus !== 'verified'
-              ? 'Платное размещение доступно после верификации анкеты. Пополнить баланс можно уже сейчас.'
-              : 'Перед покупкой размещения опубликуйте анкету в разделе «Профиль», чтобы она появилась в каталоге.'}
+              ? 'Оплатить размещение можно после верификации анкеты.'
+              : 'Перед оплатой размещения опубликуйте анкету в разделе «Профиль», чтобы она появилась в каталоге.'}
           </span>
           <Link
-            href={overview.verificationStatus !== 'verified' ? '/model#verification' : '/model/profile'}
+            href={overview.verificationStatus !== 'verified' ? '/model/profile?step=verification' : '/model/profile'}
             className="font-semibold underline underline-offset-4"
           >
             {overview.verificationStatus !== 'verified' ? 'Пройти верификацию →' : 'Открыть профиль →'}
@@ -282,200 +372,238 @@ export default function ModelPlacementPage() {
             </span>
             <div>
               <p className="font-display text-base font-semibold mc-text">
-                {overview?.isActiveNow ? 'Анкета в каталоге' : 'Анкета скрыта из каталога'}
+                {overview?.isActiveNow ? 'В смене — контакты открыты' : 'Не в смене — анкета в обычной выдаче'}
               </p>
               <p className="mt-0.5 font-body text-xs mc-text-muted">
                 {overview?.permanentPlacement
-                  ? 'Бессрочное размещение от администрации — срок показа не ограничен'
+                  ? 'Бессрочное размещение от администрации — оплачивать пакеты не нужно'
                   : overview?.isActiveNow && overview.activeSlotEndsAt
-                    ? `Текущий слот до ${formatDateTime(overview.activeSlotEndsAt)} МСК`
-                    : 'Оплатите дни или часы, чтобы анкета появилась в выдаче'}
+                    ? `Анкета вверху каталога, контакты открыты до ${formatDateTime(overview.activeSlotEndsAt)} МСК`
+                    : 'В оплаченный день анкета поднимется вверх каталога и откроет контакты'}
               </p>
             </div>
           </div>
-          <Link
-            href="/model/wallet"
-            className="inline-flex items-center gap-1.5 rounded-lg border mc-border px-3 py-2 font-body text-xs font-medium mc-text-2 transition-colors mc-hover-gold mc-hover-gold-text"
-          >
-            <Wallet className="h-3.5 w-3.5" />
-            Баланс: {formatRubles(balanceKopecks)} ₽
-          </Link>
         </div>
         {overview?.paidThroughAt ? (
           <p className="mt-3 border-t mc-border pt-3 font-body text-xs mc-text-muted">
-            Всего оплачено до <span className="font-medium mc-text-2">{formatDateTime(overview.paidThroughAt)} МСК</span>
+            Оплачено до <span className="font-medium mc-text-2">{formatDateTime(overview.paidThroughAt)} МСК</span>
           </p>
         ) : null}
       </section>
 
-      {/* Переключатель режима */}
-      <div className="grid grid-cols-2 gap-2 rounded-xl border mc-border mc-surface p-1.5">
-        {(['day', 'hour'] as const).map((mode) => (
-          <button
-            key={mode}
-            type="button"
-            onClick={() => switchKind(mode)}
-            className={`rounded-lg px-3 py-2.5 font-body text-sm font-medium transition-colors ${
-              kind === mode ? 'bg-[#d4af37] text-black' : 'mc-text-muted hover:mc-text'
-            }`}
-          >
-            {mode === 'day' ? `По дням · ${formatRubles(overview?.dayPriceKopecks ?? 30000)} ₽/сут.` : 'По часам · из банка часов'}
-          </button>
-        ))}
-      </div>
+      {/* Пакеты прямой оплаты */}
+      <section>
+        <h2 className="mb-2.5 font-display text-sm font-semibold uppercase tracking-wide mc-text-muted">
+          1. Выберите пакет дней
+        </h2>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          {packages.map((pkg) => {
+            const active = packageDays === pkg.days;
+            const perDay = Math.round(pkg.priceKopecks / pkg.days);
+            return (
+              <button
+                key={pkg.days}
+                type="button"
+                data-qa-package-option={pkg.days}
+                aria-pressed={active}
+                onClick={() => selectPackage(pkg.days)}
+                className={`relative rounded-2xl border p-4 text-left transition-all ${
+                  active
+                    ? 'border-[#d4af37] bg-[#d4af37]/[0.08] shadow-[0_0_0_1px_#d4af37]'
+                    : 'mc-card mc-border mc-hover-gold'
+                }`}
+              >
+                {pkg.days === 30 ? (
+                  <span className="absolute right-3 top-3 rounded-full bg-[#d4af37]/15 px-2 py-0.5 font-body text-[10px] font-semibold mc-gold">
+                    Выгоднее всего
+                  </span>
+                ) : null}
+                <p className="font-display text-lg font-bold mc-text">{pkg.days} {pkg.days === 3 ? 'дня' : 'дней'}</p>
+                <p className="mt-1 font-display text-2xl font-bold tabular-nums mc-gold">{formatRubles(pkg.priceKopecks)} ₽</p>
+                <p className="mt-1 font-body text-xs mc-text-muted">{formatRubles(perDay)} ₽ за день показа</p>
+              </button>
+            );
+          })}
+        </div>
+      </section>
 
-      {kind === 'hour' ? (
-        <section data-qa-hour-bank className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#d4af37]/20 mc-hero p-4 sm:p-5">
-          <div className="flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#d4af37]/15 mc-gold">
-              <Clock3 className="h-5 w-5" />
-            </span>
-            <div>
-              <p className="font-display text-base font-semibold mc-text">
-                В банке: <span data-qa-hour-balance={hourBalance} className="tabular-nums">{hourBalance} ч</span>
-              </p>
-              <p className="mt-0.5 font-body text-xs mc-text-muted">
-                Пакет {packageHours} ч за {formatRubles(packagePriceKopecks)} ₽ — часы не сгорают, распределяйте их по любым датам.
-                {overview?.isPremium ? ' Для Премиум 1 ч показа = 2 ч банка.' : ''}
-              </p>
-            </div>
-          </div>
-          <div className="flex flex-col items-stretch gap-1">
-            <button
-              type="button"
-              data-qa-buy-hour-package
-              onClick={() => void handleBuyPackage()}
-              disabled={!profileReady || !canAffordPackage || buyingPackage}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#d4af37] to-[#b8941f] px-4 py-2.5 font-body text-xs font-semibold text-black transition-all hover:shadow-lg disabled:opacity-50"
-            >
-              {buyingPackage ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
-              Купить {packageHours} ч за {formatRubles(packagePriceKopecks)} ₽
-            </button>
-            {!canAffordPackage ? (
-              <p className="text-center font-body text-[11px] mc-warn">
-                Не хватает {formatRubles(packagePriceKopecks - balanceKopecks)} ₽ —{' '}
-                <Link href="/model/wallet" className="font-semibold underline underline-offset-4">пополнить</Link>
-              </p>
-            ) : null}
-          </div>
-        </section>
-      ) : null}
-
+      {/* Календарь дней */}
       <section className="rounded-2xl mc-card p-4 sm:p-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-display text-sm font-semibold uppercase tracking-wide mc-text-muted">
-            {kind === 'day' ? 'Выберите дни' : 'Выберите день и часы (МСК)'}
+            2. Дни показа — выбрано {sortedDates.length} из {packageDays}
           </h2>
-          {kind === 'day' ? (
-            <div className="flex flex-wrap gap-1.5">
-              {[{ n: 1, label: 'Сегодня' }, { n: 2, label: '+ Завтра' }, { n: 7, label: '7 дней' }, { n: 30, label: '30 дней' }].map((p) => (
-                <button
-                  key={p.n}
-                  type="button"
-                  onClick={() => selectDayRange(p.n)}
-                  className="rounded-lg border mc-border px-2.5 py-1 font-body text-[11px] mc-text-muted mc-hover-gold mc-hover-gold-text"
-                >
-                  {p.label}
-                </button>
-              ))}
-              <button
-                type="button"
-                onClick={() => setSelected(new Set())}
-                className="rounded-lg px-2 py-1 font-body text-[11px] mc-text-faint hover:mc-text-2"
-              >
-                Сбросить
-              </button>
-            </div>
-          ) : null}
+          <button
+            type="button"
+            onClick={() => setSelected(new Set(pickFreeDays(paidSlots, packageDays, todayMs)))}
+            className="rounded-lg border mc-border px-2.5 py-1 font-body text-[11px] mc-text-muted mc-hover-gold mc-hover-gold-text"
+          >
+            Автовыбор {packageDays} свободных дней
+          </button>
         </div>
         <PlacementCalendar
-          mode={kind}
+          mode="day"
           selected={selected}
-          onToggle={toggle}
+          onToggle={toggleDay}
           hourDate={hourDate}
           onSelectHourDate={setHourDate}
           paidSlots={paidSlots}
-          dayPriceKopecks={dayPrice}
+          dayPriceKopecks={overview?.dayPriceKopecks ?? 7500}
           formatPrice={formatRubles}
         />
+        <p className="mt-3 font-body text-xs mc-text-faint">
+          Доступны сегодня (даже вечером) и любые свободные дни на {HORIZON_DAYS} дней вперёд. Уже оплаченные дни отмечены ✓ и не требуют повторной оплаты.
+        </p>
       </section>
 
-      <TariffSpoiler title="Тарифы размещения и правила показа">
+      <TariffSpoiler title="Правила размещения и возвратов">
         <p>
-          <span className="font-semibold mc-text-2">Сутки — {formatRubles(dayPrice)} ₽</span> (с 00:00 до 00:00 по Москве).
-          Если до конца суток осталось меньше 4 часов, полные сутки не продаются — доступен только показ по часам.
+          <span className="font-semibold mc-text-2">Оплата напрямую:</span> пакет 3 дня — 225 ₽, 7 дней — 450 ₽, 30 дней — 1 650 ₽.
+          Деньги списываются картой или через СБП на платёжной форме Т-Банка; рублёвый баланс для этого пополнять не нужно.
         </p>
         <p>
-          <span className="font-semibold mc-text-2">Пакет 24 часа — {formatRubles(packagePriceKopecks)} ₽</span>.
-          Покупаете один раз, часы не сгорают и лежат в банке. Затем в режиме «По часам» отмечаете любые часы на любых датах — они списываются из банка.
+          <span className="font-semibold mc-text-2">Как открываются дни:</span> после подтверждения оплаты Т-Банком выбранные дни отмечаются галочкой ✓
+          и анкета показывается в каталоге с 00:00 до 24:00 по Москве.
         </p>
         <p>
-          <span className="font-semibold mc-text-2">Премиум ×2</span> (ставка от 15 000 ₽/час): сутки стоят 600 ₽, а 1 час показа расходует 2 часа банка.
+          <span className="font-semibold mc-text-2">Премиум:</span> бейдж сохраняется при ставке от 15 000 ₽/час, но наценки на размещение нет — цена пакетов единая для всех анкет.
         </p>
         <p>
-          <span className="font-semibold mc-text-2">Повторная оплата не списывается:</span> уже оплаченные часы и сутки отмечены галочкой ✓ и недоступны для повторного списания.
-          Если купить сутки поверх уже оплаченных часов, стоимость этих часов вычитается из цены суток.
+          <span className="font-semibold mc-text-2">Если день уже занят:</span> при оформлении занятые дни заблокированы. Если день успели оплатить параллельно,
+          остальные дни откроются сразу, а стоимость занятых дней будет возвращена на карту через поддержку.
         </p>
       </TariffSpoiler>
 
-      {/* Итог и оплата */}
-      <section className="rounded-2xl border border-[#d4af37]/20 mc-hero p-4 sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className="font-body text-xs uppercase tracking-wide mc-text-muted">
-              {kind === 'day' ? 'К оплате' : 'К списанию из банка'}
-            </p>
-            <p className="mt-1 font-display text-2xl font-bold tabular-nums mc-text">
-              {kind === 'day' ? (
-                <>{formatRubles(totalKopecks)} <span className="mc-gold">₽</span></>
-              ) : (
-                <>{totalHours} <span className="mc-gold">ч</span></>
-              )}
-            </p>
-            <p className="mt-1 font-body text-xs mc-text-muted">
-              {kind === 'day' ? (
-                <>
-                  {newSelection.length} сут. × {formatRubles(dayPrice)} ₽
-                  {overview?.isPremium ? ' (Премиум ×2 — ставка от 15 000 ₽/час)' : ''}
-                </>
-              ) : (
-                <>
-                  {newSelection.length} ч показа × {hoursPerSlot} ч банка
-                  {overview?.isPremium ? ' (Премиум ×2)' : ''}
-                  {totalHours > 0 ? ` · останется ${Math.max(0, hourBalance - totalHours)} ч` : ''}
-                </>
-              )}
-            </p>
-            {creditKopecks > 0 ? (
-              <p className="mt-1 font-body text-xs mc-ok">
-                Учтены уже оплаченные часы: −{formatRubles(creditKopecks)} ₽
+      {/* Перенос будущих оплаченных дней */}
+      {futureDaySlots.length > 0 ? (
+        <section className="rounded-2xl border mc-border mc-card p-4 sm:p-5" data-qa-future-slots>
+          <h2 className="font-display text-sm font-semibold uppercase tracking-wide mc-text-muted">
+            Перенос оплаченных дат
+          </h2>
+          <p className="mt-1 font-body text-xs mc-text-muted">
+            Если планы изменились, будущую дату можно бесплатно перенести на другой свободный день до её начала (00:00 МСК).
+          </p>
+          {rescheduleSlotId ? (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#d4af37]/30 bg-[#d4af37]/[0.07] px-3 py-2.5">
+              <p className="font-body text-xs mc-gold">
+                {rescheduling ? 'Переносим…' : 'Выберите новую свободную дату в календаре выше'}
               </p>
-            ) : null}
+              <button
+                type="button"
+                onClick={() => setRescheduleSlotId(null)}
+                disabled={rescheduling}
+                className="font-body text-xs font-semibold mc-text-2 underline underline-offset-4"
+              >
+                Отмена
+              </button>
+            </div>
+          ) : null}
+          <ul className="mt-3 divide-y mc-border">
+            {futureDaySlots.map((slot) => (
+              <li key={slot.id} className="flex items-center justify-between gap-3 py-2">
+                <span className="font-body text-sm mc-text">
+                  {new Date(slot.startsAt).toLocaleDateString('ru-RU', { weekday: 'short', day: 'numeric', month: 'long', timeZone: 'Europe/Moscow' })}
+                </span>
+                <button
+                  type="button"
+                  data-qa-reschedule-slot={slot.id}
+                  onClick={() => {
+                    setRescheduleSlotId(slot.id);
+                    setNotice(null);
+                    setError(null);
+                  }}
+                  disabled={rescheduling}
+                  className="rounded-lg border mc-border px-2.5 py-1 font-body text-xs mc-text-2 mc-hover-gold mc-hover-gold-text disabled:opacity-50"
+                >
+                  Перенести
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {/* Остаток банка часов (только если часы уже есть) */}
+      {hourBalance > 0 || hourMode ? (
+        <section data-qa-hour-bank className="rounded-2xl border mc-border mc-surface p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#d4af37]/10 mc-gold">
+                <Clock3 className="h-4 w-4" />
+              </span>
+              <div>
+                <p className="font-display text-sm font-semibold mc-text">
+                  Остаток банка часов: <span data-qa-hour-balance={hourBalance} className="tabular-nums">{hourBalance} ч</span>
+                </p>
+                <p className="font-body text-xs mc-text-muted">Ранее купленные часы можно дорасходовать на отдельные часы показа.</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setHourMode((v) => !v)}
+              className="rounded-lg border mc-border px-3 py-1.5 font-body text-xs mc-text-2 mc-hover-gold mc-hover-gold-text"
+            >
+              {hourMode ? 'Скрыть' : 'Расходовать часы'}
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={() => void handleBuy()}
-            disabled={!profileReady || !newSelection.length || (kind === 'day' ? !enoughBalance : !enoughHours) || buying}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#d4af37] to-[#b8941f] px-6 py-3 font-body text-sm font-semibold text-black transition-all hover:shadow-lg disabled:opacity-50"
-          >
-            {buying ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-            {kind === 'day' ? 'Оплатить с баланса' : 'Списать часы из банка'}
-          </button>
-        </div>
-        {kind === 'day' && !enoughBalance ? (
-          <p className="mt-3 font-body text-xs mc-warn">
-            Недостаточно средств: на балансе {formatRubles(balanceKopecks)} ₽.{' '}
-            <Link href="/model/wallet" className="font-semibold mc-gold underline underline-offset-4">
-              Пополнить баланс
-            </Link>
-          </p>
-        ) : null}
-        {kind === 'hour' && !enoughHours ? (
-          <p className="mt-3 font-body text-xs mc-warn">
-            В банке {hourBalance} ч, а нужно {totalHours} ч — купите пакет {packageHours} ч за {formatRubles(packagePriceKopecks)} ₽ выше.
-          </p>
-        ) : null}
-      </section>
+          {hourMode ? (
+            <div className="mt-4 border-t mc-border pt-4">
+              <PlacementCalendar
+                mode="hour"
+                selected={selectedHours}
+                onToggle={(iso) => setSelectedHours((prev) => {
+                  const next = new Set(prev);
+                  if (next.has(iso)) next.delete(iso); else next.add(iso);
+                  return next;
+                })}
+                hourDate={hourDate}
+                onSelectHourDate={setHourDate}
+                paidSlots={paidSlots}
+                dayPriceKopecks={overview?.dayPriceKopecks ?? 7500}
+                formatPrice={formatRubles}
+              />
+              <div className="mt-3 flex items-center justify-between gap-3">
+                <p className="font-body text-xs mc-text-muted">Выбрано {freshHours.length} ч · 1 ч показа = 1 ч банка</p>
+                <button
+                  type="button"
+                  onClick={() => void handleSpendHours()}
+                  disabled={!profileReady || !freshHours.length || freshHours.length > hourBalance || spendingHours}
+                  className="rounded-xl bg-gradient-to-r from-[#d4af37] to-[#b8941f] px-4 py-2 font-body text-xs font-semibold text-black disabled:opacity-50"
+                >
+                  Списать часы из банка
+                </button>
+              </div>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
+
+      {/* Итог и оплата */}
+      {!overview?.permanentPlacement ? (
+        <section className="rounded-2xl border border-[#d4af37]/20 mc-hero p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="font-body text-xs uppercase tracking-wide mc-text-muted">К оплате напрямую</p>
+              <p className="mt-1 font-display text-2xl font-bold tabular-nums mc-text">
+                {formatRubles(activePackage.priceKopecks)} <span className="mc-gold">₽</span>
+              </p>
+              <p className="mt-1 font-body text-xs mc-text-muted">
+                Пакет {packageDays} {packageDays === 3 ? 'дня' : 'дней'} · выбрано {sortedDates.length} из {packageDays} дн.
+              </p>
+            </div>
+            <button
+              type="button"
+              data-qa-pay-package
+              onClick={() => void handleCheckout()}
+              disabled={!canCheckout || paying}
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#d4af37] to-[#b8941f] px-6 py-3 font-body text-sm font-semibold text-black transition-all hover:shadow-lg disabled:opacity-50"
+            >
+              {paying ? <Loader2 className="h-4 w-4 animate-spin" /> : <ExternalLink className="h-4 w-4" />}
+              Оплатить {packageDays} {packageDays === 3 ? 'дня' : 'дней'} за {formatRubles(activePackage.priceKopecks)} ₽
+            </button>
+          </div>
+        </section>
+      ) : null}
     </div>
   );
 }

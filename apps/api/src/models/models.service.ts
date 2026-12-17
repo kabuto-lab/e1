@@ -65,6 +65,8 @@ type CatalogFilters = {
   premiumOnly?: boolean;
   /** Только анкеты с одобренным публичным видео. */
   hasVideoOnly?: boolean;
+  /** Только анкеты с открытыми контактами прямо сейчас (активный оплаченный показ и contactsHidden = false). */
+  activeContactsOnly?: boolean;
   /** Анкеты, где подключена хотя бы одна из выбранных активных программ. */
   programIds?: string[];
   /** Только анкеты, созданные после указанной даты (ISO) — для блока «Свежачок». */
@@ -324,7 +326,12 @@ export class ModelsService {
       ))
       .limit(1);
     const [withTg] = await this.withTelegramFallback([found[0]]);
-    return { ...withTg, isPlacementActive: found[0].permanentPlacement || active.length > 0 };
+    const isPlacementActive = Boolean(found[0].permanentPlacement) || active.length > 0;
+    return {
+      ...withTg,
+      isPlacementActive,
+      availabilityStatus: isPlacementActive ? 'in_shift' : 'offline',
+    };
   }
 
   /** Пакетная выдача анкет по slug для избранного: анкеты без показа остаются с isPlacementActive=false. */
@@ -345,7 +352,14 @@ export class ModelsService {
       ));
     const activeIds = new Set(activeRows.map((r: { modelProfileId: string }) => r.modelProfileId));
     const withTg = await this.withTelegramFallback(rows);
-    return withTg.map((r) => ({ ...r, isPlacementActive: Boolean(r.permanentPlacement) || activeIds.has(r.id) }));
+    return withTg.map((r) => {
+      const active = Boolean(r.permanentPlacement) || activeIds.has(r.id);
+      return {
+        ...r,
+        isPlacementActive: active,
+        availabilityStatus: active ? ('in_shift' as const) : ('offline' as const),
+      };
+    });
   }
 
   /** Анкета видна публично только при наличии оплаченного окна, включающего текущий момент (E2). */
@@ -380,9 +394,35 @@ export class ModelsService {
     ];
   }
 
-  /** Каталог и «Топ анкеты»: дополнительно требуется оплаченное окно показа (E2). */
+  /**
+   * Каталог и «Топ анкеты»: все верифицированные опубликованные анкеты остаются в обычной выдаче.
+   * Оплаченный показ открывает контакты (isPlacementActive), а фильтр «С контактами» — activeContactsOnly.
+   */
   private publicVisibilityConditions() {
-    return [...this.basePublicProfileConditions(), this.activePlacementCondition()];
+    return [...this.basePublicProfileConditions()];
+  }
+
+  /** Проставляет isPlacementActive по активному окну показа или бессрочному размещению. */
+  private async withPlacementActiveFlag<T extends ModelProfile>(rows: T[]): Promise<Array<T & { isPlacementActive: boolean }>> {
+    if (rows.length === 0) return [];
+    const activeRows = await this.db
+      .select({ modelProfileId: modelPlacementSlots.modelProfileId })
+      .from(modelPlacementSlots)
+      .where(and(
+        inArray(modelPlacementSlots.modelProfileId, rows.map((r) => r.id)),
+        sql`${modelPlacementSlots.startsAt} <= now()`,
+        sql`${modelPlacementSlots.endsAt} > now()`,
+      ));
+    const activeIds = new Set(activeRows.map((r: { modelProfileId: string }) => r.modelProfileId));
+    return rows.map((r) => {
+      const active = Boolean(r.permanentPlacement) || activeIds.has(r.id);
+      return {
+        ...r,
+        isPlacementActive: active,
+        // В оплаченный день модель автоматически «В смене», вне показа — «Не в смене».
+        availabilityStatus: active ? ('in_shift' as const) : ('offline' as const),
+      };
+    });
   }
 
   /**
@@ -402,7 +442,12 @@ export class ModelsService {
     }
 
     if (filters?.availabilityStatus) {
-      conditions.push(eq(modelProfiles.availabilityStatus, filters.availabilityStatus));
+      if (filters.availabilityStatus === 'online' && !filters.includeDrafts) {
+        // Публичный фильтр «Только онлайн» = модели «В смене» прямо сейчас (активный оплаченный день и открытые контакты).
+        conditions.push(this.activePlacementCondition(), eq(modelProfiles.contactsHidden, false));
+      } else {
+        conditions.push(eq(modelProfiles.availabilityStatus, filters.availabilityStatus));
+      }
     }
 
     if (filters?.verificationStatus) {
@@ -521,9 +566,13 @@ export class ModelsService {
       );
     }
 
+    if (filters?.activeContactsOnly) {
+      conditions.push(eq(modelProfiles.contactsHidden, false), this.activePlacementCondition());
+    }
+
     const publicCatalogOnly = !filters?.managerId && !filters?.includeDrafts;
     if (publicCatalogOnly) {
-      // Гости не должны видеть черновики, неверифицированные, заблокированные анкеты и анкеты без оплаченного показа.
+      // Гости видят верифицированные опубликованные анкеты (в т.ч. без активного показа, но с закрытыми контактами).
       conditions.push(...this.publicVisibilityConditions());
     }
 
@@ -588,6 +637,7 @@ export class ModelsService {
       filters?.premiumOnly ||
       filters?.hasVideoOnly ||
       filters?.programIds?.length ||
+      filters?.activeContactsOnly ||
       filters?.createdAfter,
     );
     const boostFirst = isPublicCatalog && (hasSearchOrFilters || !filters?.orderBy || filters.orderBy === 'rating');
@@ -600,10 +650,13 @@ export class ModelsService {
 
     const secondaryOrder = rawOrder ?? orderFunc(orderByColumn);
     // FIFO-очередь продвижения: внутри бустнутых первым идёт тот, кто раньше оплатил буст.
+    // Модели «В смене» (активный оплаченный день) всегда поднимаются вверх каталога и поиска.
+    const onShiftFirst = isPublicCatalog ? [desc(sql`(${this.activePlacementCondition()})`)] : [];
     const orderings = filters?.featuredNewFirst && isPublicCatalog
       ? [
           desc(modelProfiles.isFeaturedNew),
           sql`${modelProfiles.featuredNewAt} ASC NULLS LAST`,
+          ...onShiftFirst,
           ...(boostFirst
             ? [desc(this.activeBoostCondition()), sql`${this.minActiveBoostStartsAt()} ASC NULLS LAST`]
             : []),
@@ -612,18 +665,19 @@ export class ModelsService {
         ]
       : boostFirst
       ? [
+          ...onShiftFirst,
           desc(this.activeBoostCondition()),
           sql`${this.minActiveBoostStartsAt()} ASC NULLS LAST`,
           secondaryOrder,
           desc(modelProfiles.createdAt),
         ]
-      : [secondaryOrder];
+      : [...onShiftFirst, secondaryOrder];
 
     const rows = await qb
       .orderBy(...orderings)
       .limit(limit)
       .offset(offset);
-    return this.withTelegramFallback(rows);
+    return this.withPlacementActiveFlag(await this.withTelegramFallback(rows));
   }
 
   /**
@@ -667,7 +721,7 @@ export class ModelsService {
         asc(modelProfiles.createdAt),
       )
       .limit(Math.min(24, Math.max(1, limit)));
-    return this.withTelegramFallback(rows);
+    return this.withPlacementActiveFlag(await this.withTelegramFallback(rows));
   }
 
   /** Ручные флаги витрины от администрации: закрепление в «Топ анкеты» / «Новые» и бессрочный показ. */

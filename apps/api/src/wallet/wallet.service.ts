@@ -74,7 +74,7 @@ export class WalletService {
     const recentTopups = await this.db
       .select()
       .from(walletTopups)
-      .where(eq(walletTopups.userId, userId))
+      .where(and(eq(walletTopups.userId, userId), eq(walletTopups.kind, 'topup')))
       .orderBy(desc(walletTopups.createdAt))
       .limit(5);
     const transactions = await this.db
@@ -84,7 +84,7 @@ export class WalletService {
       .orderBy(desc(walletTransactions.createdAt))
       .limit(50);
     const [refundPending] = await this.db.select().from(walletTopups).where(and(
-      eq(walletTopups.userId, userId), eq(walletTopups.status, 'refund_pending'),
+      eq(walletTopups.userId, userId), eq(walletTopups.status, 'refund_pending'), eq(walletTopups.kind, 'topup'),
     )).limit(1);
 
     return {
@@ -106,15 +106,80 @@ export class WalletService {
     const preset = findTopupPreset(amountKopecks);
     if (!preset) throw new BadRequestException('Выберите сумму пополнения из предложенных вариантов');
 
+    const frontendUrl = (this.config.get<string>('FRONTEND_URL') || 'http://localhost:3001').replace(/\/+$/, '');
+    return this.initDirectPayment({
+      userId,
+      kind: 'topup',
+      amountKopecks: preset.amountKopecks,
+      bonusKopecks: preset.bonusKopecks,
+      description: () => `Пополнение баланса My Muse на ${formatRubles(preset.amountKopecks)} ₽`,
+      successUrl: (id) => `${frontendUrl}/model/wallet?payment=success&topup=${id}`,
+      failUrl: (id) => `${frontendUrl}/model/wallet?payment=fail&topup=${id}`,
+    });
+  }
+
+  /**
+   * Прямая оплата пакета размещения (3/7/30 дней) без зачисления рублёвого баланса.
+   * Предыдущие неоплаченные заявки на размещение помечаются failed, чтобы не было параллельных оплат одних дат.
+   */
+  async createPlacementOrder(params: {
+    userId: string;
+    amountKopecks: number;
+    metadata: Record<string, unknown>;
+  }): Promise<{ orderId: string; paymentUrl?: string; simulationAvailable: boolean }> {
+    const frontendUrl = (this.config.get<string>('FRONTEND_URL') || 'http://localhost:3001').replace(/\/+$/, '');
+    await this.db
+      .update(walletTopups)
+      .set({ status: 'failed', updatedAt: new Date() })
+      .where(and(
+        eq(walletTopups.userId, params.userId),
+        eq(walletTopups.kind, 'placement_package'),
+        eq(walletTopups.status, 'pending'),
+      ));
+
+    const days = Number(params.metadata.packageDays ?? 0);
+    const result = await this.initDirectPayment({
+      userId: params.userId,
+      kind: 'placement_package',
+      amountKopecks: params.amountKopecks,
+      bonusKopecks: 0,
+      metadata: params.metadata,
+      description: () => `Размещение анкеты My Muse на ${days} дн.`,
+      successUrl: (id) => `${frontendUrl}/model/placement?payment=success&order=${id}`,
+      failUrl: (id) => `${frontendUrl}/model/placement?payment=fail&order=${id}`,
+    });
+    return { orderId: result.topupId, paymentUrl: result.paymentUrl, simulationAvailable: result.simulationAvailable };
+  }
+
+  private placementPackageHandler?: (tx: any, topup: WalletTopup, paymentId: string) => Promise<void>;
+
+  /** Регистрируется PlacementService при старте модуля, чтобы избежать циклической зависимости модулей. */
+  registerPlacementPackageHandler(handler: (tx: any, topup: WalletTopup, paymentId: string) => Promise<void>): void {
+    this.placementPackageHandler = handler;
+  }
+
+  private async initDirectPayment(params: {
+    userId: string;
+    kind: 'topup' | 'placement_package';
+    amountKopecks: number;
+    bonusKopecks: number;
+    metadata?: Record<string, unknown>;
+    description: (id: string) => string;
+    successUrl: (id: string) => string;
+    failUrl: (id: string) => string;
+  }): Promise<{ topupId: string; paymentUrl?: string; simulationAvailable: boolean }> {
+    const { userId, kind, amountKopecks, bonusKopecks, metadata } = params;
     const orderId = `mm_${randomUUID().replace(/-/g, '')}`;
     const topup = await this.db.transaction(async (tx: any) => {
       await this.lockAccount(tx, userId);
-      await this.assertNoRefundReview(tx, userId);
+      if (kind === 'topup') await this.assertNoRefundReview(tx, userId);
       const [created] = await tx.insert(walletTopups).values({
         userId,
         orderId,
-        amountKopecks: preset.amountKopecks,
-        bonusKopecks: preset.bonusKopecks,
+        kind,
+        amountKopecks,
+        bonusKopecks,
+        metadata: metadata ?? null,
         status: 'pending',
       })
       .returning();
@@ -133,17 +198,16 @@ export class WalletService {
     }
 
     const apiBase = (this.config.get<string>('TBANK_API_BASE_URL') || 'https://securepay.tbank.ru/v2').replace(/\/+$/, '');
-    const frontendUrl = (this.config.get<string>('FRONTEND_URL') || 'http://localhost:3001').replace(/\/+$/, '');
     const notificationUrl = this.config.get<string>('TBANK_NOTIFICATION_URL');
 
     const payload: Record<string, string | number> = {
       TerminalKey: terminalKey,
-      Amount: preset.amountKopecks,
+      Amount: amountKopecks,
       OrderId: orderId,
       PayType: 'O',
-      Description: `Пополнение баланса My Muse на ${formatRubles(preset.amountKopecks)} ₽`,
-      SuccessURL: `${frontendUrl}/model/wallet?payment=success&topup=${topup.id}`,
-      FailURL: `${frontendUrl}/model/wallet?payment=fail&topup=${topup.id}`,
+      Description: params.description(topup.id),
+      SuccessURL: params.successUrl(topup.id),
+      FailURL: params.failUrl(topup.id),
     };
     if (notificationUrl) payload.NotificationURL = notificationUrl;
     const token = createTbankToken(payload, password);
@@ -173,7 +237,7 @@ export class WalletService {
       }
 
       const paymentId = tbankPaymentId(data.PaymentId);
-      if (!paymentId || data.TerminalKey !== terminalKey || data.OrderId !== orderId || data.Amount !== preset.amountKopecks) {
+      if (!paymentId || data.TerminalKey !== terminalKey || data.OrderId !== orderId || data.Amount !== amountKopecks) {
         this.logger.error(`T-Bank Init identity mismatch for order ${orderId}; reconciliation required`);
         throw new ServiceUnavailableException('Не удалось проверить платёж T-Bank');
       }
@@ -244,22 +308,36 @@ export class WalletService {
         // The public notification/GetState contracts only call Amount "sum in kopecks".
         // They do not establish original vs per-refund vs remaining/cumulative amount.
         // Preserve the signed event durably without guessing a monetary debit, and ask for retries.
-        await tx.insert(walletTransactions).values({
-          userId: current.userId,
-          type: 'adjustment',
-          amountKopecks: 0,
-          balanceAfterKopecks: account.balanceKopecks,
-          topupId: current.id,
-          idempotencyKey: `refund-review:${current.id}:${body.Token!.slice(0, 40).toLowerCase()}`,
-          description: `Частичный возврат T-Bank требует сверки: PaymentId=${paymentId}, Amount=${body.Amount} коп. (поле банка)`,
-        }).onConflictDoNothing();
+        if (current.kind !== 'placement_package') {
+          await tx.insert(walletTransactions).values({
+            userId: current.userId,
+            type: 'adjustment',
+            amountKopecks: 0,
+            balanceAfterKopecks: account.balanceKopecks,
+            topupId: current.id,
+            idempotencyKey: `refund-review:${current.id}:${body.Token!.slice(0, 40).toLowerCase()}`,
+            description: `Частичный возврат T-Bank требует сверки: PaymentId=${paymentId}, Amount=${body.Amount} коп. (поле банка)`,
+          }).onConflictDoNothing();
+        }
         await tx.update(walletTopups).set({ status: 'refund_pending', updatedAt: new Date() }).where(eq(walletTopups.id, current.id));
-        return true;
+        return current.kind !== 'placement_package';
       }
       if (body.Status === 'REFUNDED') {
-        await this.reverseLockedTopup(tx, current, account);
+        if (current.kind === 'placement_package') {
+          if (current.status !== 'refunded') {
+            this.logger.warn(`Placement package order ${orderId} refunded in T-Bank — review granted slots manually`);
+            await tx.update(walletTopups).set({ status: 'refunded', updatedAt: new Date() }).where(eq(walletTopups.id, current.id));
+          }
+        } else {
+          await this.reverseLockedTopup(tx, current, account);
+        }
       } else if (body.Status === 'CONFIRMED' && current.status === 'pending') {
-        await this.creditLockedTopup(tx, current, paymentId);
+        if (current.kind === 'placement_package') {
+          if (!this.placementPackageHandler) throw new ServiceUnavailableException('Обработчик размещения не инициализирован');
+          await this.placementPackageHandler(tx, current, paymentId);
+        } else {
+          await this.creditLockedTopup(tx, current, paymentId);
+        }
       } else if (FAILED_TBANK_STATUSES.has(body.Status!) && current.status === 'pending') {
         await tx.update(walletTopups).set({ status: 'failed', updatedAt: new Date() }).where(eq(walletTopups.id, current.id));
       }
@@ -280,6 +358,14 @@ export class WalletService {
     if (!topup || topup.userId !== userId) throw new NotFoundException('Заявка не найдена');
     await this.confirmTopup(topup.id, `dev_${randomUUID()}`);
     return this.getWallet(userId);
+  }
+
+  /** Dev-эмуляция успешной оплаты пакета размещения (только при WALLET_SIMULATION_ENABLED=true). */
+  async simulatePlacementOrder(userId: string, orderId: string): Promise<void> {
+    if (!this.isSimulationEnabled()) throw new NotFoundException();
+    const [order] = await this.db.select().from(walletTopups).where(eq(walletTopups.id, orderId));
+    if (!order || order.userId !== userId || order.kind !== 'placement_package') throw new NotFoundException('Заявка не найдена');
+    await this.confirmTopup(order.id, `dev_${randomUUID()}`);
   }
 
   /**
@@ -405,7 +491,12 @@ export class WalletService {
       if (!topup) throw new NotFoundException('Заявка не найдена');
       if (topup.status === 'succeeded') return;
       if (topup.status !== 'pending') throw new BadRequestException('Заявка уже отменена');
-      await this.creditLockedTopup(tx, topup, paymentId);
+      if (topup.kind === 'placement_package') {
+        if (!this.placementPackageHandler) throw new ServiceUnavailableException('Обработчик размещения не инициализирован');
+        await this.placementPackageHandler(tx, topup, paymentId);
+      } else {
+        await this.creditLockedTopup(tx, topup, paymentId);
+      }
     });
   }
 
@@ -417,7 +508,7 @@ export class WalletService {
 
   private async assertNoRefundReview(tx: any, userId: string): Promise<void> {
     const [refundPending] = await tx.select().from(walletTopups).where(and(
-      eq(walletTopups.userId, userId), eq(walletTopups.status, 'refund_pending'),
+      eq(walletTopups.userId, userId), eq(walletTopups.status, 'refund_pending'), eq(walletTopups.kind, 'topup'),
     )).limit(1);
     if (refundPending) {
       throw new HttpException('Пополнение и расходование баланса приостановлены до сверки возврата T-Bank.', HttpStatus.CONFLICT);

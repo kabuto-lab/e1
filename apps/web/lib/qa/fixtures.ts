@@ -237,31 +237,32 @@ export async function ensurePublishedModelA(ctx: QaRunnerContext): Promise<{
   const placement = await ctx.request('GET', '/model/placement', { token: session.accessToken });
   if (!placement.data?.isActiveNow) {
     const today = mskDateString(0);
-    await topupWallet(ctx, session.accessToken, 500_000);
-    let buy = await ctx.request('POST', '/model/placement/purchase', {
-      token: session.accessToken,
-      body: { kind: 'day', dates: [today] },
-    });
-    if (buy.status === 400) {
-      // До конца суток < 4 часов: покупаем пакет часов, списываем текущий час + завтрашние сутки (окно > 24 ч для бустов).
-      await ctx.request('POST', '/model/placement/hour-package', { token: session.accessToken });
-      buy = await ctx.request('POST', '/model/placement/purchase', {
-        token: session.accessToken,
-        body: { kind: 'hour', hours: [new Date().toISOString()] },
-      });
-      if (buy.status === 200 || buy.status === 201) {
-        await ctx.request('POST', '/model/placement/purchase', {
-          token: session.accessToken,
-          body: { kind: 'day', dates: [mskDateString(1)] },
-        });
-      }
-    }
-    if (buy.status !== 200 && buy.status !== 201) {
-      throw new QaAssertionError(`Покупка размещения A: HTTP ${buy.status}`);
-    }
+    await buyPlacementPackage(ctx, session.accessToken, 3, [today, mskDateString(1), mskDateString(2)]);
     ctx.state.placementSlotDate = today;
   }
   ctx.state.placementHourIso = nextHourIso(1);
 
   return { session, profileId: ctx.state.modelAProfileId!, slug: ctx.state.modelASlug! };
+}
+
+/** Прямая оплата пакета размещения (3/7/30 дней) через dev-эмуляцию Т-Банка. */
+export async function buyPlacementPackage(
+  ctx: QaRunnerContext,
+  token: string,
+  days: 3 | 7 | 30,
+  dates?: string[],
+): Promise<any> {
+  const picked = dates ?? Array.from({ length: days }, (_, i) => mskDateString(8 + i));
+  const checkout = await ctx.request('POST', '/model/placement/packages/checkout', {
+    token,
+    body: { days, dates: picked },
+  });
+  if (checkout.status !== 200 && checkout.status !== 201) {
+    throw new QaAssertionError(`Checkout пакета ${days} дн.: HTTP ${checkout.status} ${JSON.stringify(checkout.data)}`);
+  }
+  const sim = await ctx.request('POST', `/model/placement/packages/${checkout.data.orderId}/simulate`, { token });
+  if (sim.status !== 200 && sim.status !== 201) {
+    throw new QaAssertionError(`Simulate пакета ${days} дн.: HTTP ${sim.status} ${JSON.stringify(sim.data)}`);
+  }
+  return sim.data;
 }

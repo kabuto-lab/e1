@@ -3,30 +3,21 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
-  User, CalendarClock, Images, Radio, Settings, AlertCircle, Loader2,
-  XCircle, MessageSquare, Wallet, Megaphone,
+  User, CalendarClock, Images, Settings, AlertCircle, Loader2,
+  XCircle, MessageSquare,
   BadgeCheck, ChevronRight, HelpCircle, ChevronDown, ChevronUp,
   EyeOff,
 } from 'lucide-react';
-import { api, type BoostOverview, type ModelWallet, type PlacementOverview } from '@/lib/api-client';
+import { api, type PlacementOverview } from '@/lib/api-client';
 import { ModelProfile } from '@/types/model';
-import { AVAILABILITY_LABEL } from '@/lib/availability';
-import { formatMoneyRu } from '@/lib/format-date';
 
 const SECTIONS = [
   { href: '/model/profile', icon: User, title: 'Профиль', desc: 'Контакты, параметры, языки, ставки и программы' },
   { href: '/model/photos', icon: Images, title: 'Фото и видео', desc: 'Портфолио и главное фото анкеты' },
-  { href: '/model/status', icon: Radio, title: 'Статус', desc: 'Доступность: онлайн / занята / офлайн' },
+  { href: '/model/placement', icon: CalendarClock, title: 'Размещение', desc: 'Пакеты дней показа и перенос дат' },
   { href: '/model/messages', icon: MessageSquare, title: 'Поддержка', desc: 'Чат с администрацией и справка по кабинету' },
   { href: '/model/settings', icon: Settings, title: 'Настройки', desc: 'Сессии и безопасность' },
 ];
-
-const AVAILABILITY_COLOR: Record<ModelProfile['availabilityStatus'], string> = {
-  offline: 'mc-text-muted mc-pill mc-border',
-  online: 'mc-ok-badge',
-  in_shift: 'mc-info-badge',
-  busy: 'mc-warn-badge',
-};
 
 const VERIFICATION_LABEL: Record<ModelProfile['verificationStatus'], string> = {
   verified: 'Проверена',
@@ -35,10 +26,6 @@ const VERIFICATION_LABEL: Record<ModelProfile['verificationStatus'], string> = {
   document_required: 'Нужны документы',
   rejected: 'Отклонена',
 };
-
-function formatRubles(kopecks: number): string {
-  return formatMoneyRu(kopecks / 100);
-}
 
 function formatShortDate(iso: string): string {
   return new Date(iso).toLocaleString('ru-RU', {
@@ -52,22 +39,17 @@ function formatShortDate(iso: string): string {
 
 export default function ModelDashboardPage() {
   const [profile, setProfile] = useState<ModelProfile | null>(null);
-  const [wallet, setWallet] = useState<ModelWallet | null>(null);
   const [placement, setPlacement] = useState<PlacementOverview | null>(null);
-  const [boosts, setBoosts] = useState<BoostOverview | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     api.getMyModelProfile()
       .then(setProfile)
       .finally(() => setLoading(false));
-    // Сводка по счету, показу и продвижению — независимо от статуса верификации.
-    api.getMyWallet().then(setWallet).catch(() => {});
     api.getMyPlacement().then(setPlacement).catch(() => {});
-    api.getMyBoosts().then(setBoosts).catch(() => {});
   }, []);
 
-  const activeBoost = boosts?.activeBoosts[0] ?? null;
+  const onShift = Boolean(placement?.isActiveNow);
 
   return (
     <div className="space-y-6">
@@ -77,13 +59,13 @@ export default function ModelDashboardPage() {
             {loading ? 'Кабинет модели' : (profile?.displayName ?? 'Кабинет модели')}
           </h1>
           <p className="mc-text-muted mt-2 font-body text-sm">
-            Баланс, размещение в каталоге, продвижение и верификация анкеты.
+            Размещение в каталоге и верификация анкеты.
           </p>
         </div>
 
         {!loading && profile && (
-          <span className={`inline-flex flex-shrink-0 self-start rounded-full border px-3 py-1 font-body text-xs font-medium ${AVAILABILITY_COLOR[profile.availabilityStatus]}`}>
-            {AVAILABILITY_LABEL[profile.availabilityStatus]}
+          <span className={`inline-flex flex-shrink-0 self-start rounded-full border px-3 py-1 font-body text-xs font-medium ${onShift ? 'mc-info-badge' : 'mc-text-muted mc-pill mc-border'}`}>
+            {onShift ? 'В смене' : 'Не в смене'}
           </span>
         )}
       </div>
@@ -107,37 +89,23 @@ export default function ModelDashboardPage() {
         </div>
       )}
 
-      {/* Сводка: баланс, размещение, продвижение, верификация */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <SummaryCard
-          href="/model/wallet"
-          icon={Wallet}
-          label="Баланс"
-          value={wallet ? `${formatRubles(wallet.balanceKopecks)} ₽` : '…'}
-          hint={wallet && wallet.balanceKopecks < 30000 ? 'Меньше 300 ₽ — пополните счёт' : 'Пополнение с бонусом'}
-          tone={wallet && wallet.balanceKopecks < 30000 ? 'warn' : 'default'}
-        />
+      {/* Сводка: размещение и верификация */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <SummaryCard
           href="/model/placement"
           icon={CalendarClock}
           label="Размещение"
-          value={placement?.isActiveNow ? 'Активно' : 'Не оплачено'}
+          value={onShift ? 'В смене' : 'Не в смене'}
           hint={
-            placement?.isActiveNow && placement.activeSlotEndsAt
-              ? `До ${formatShortDate(placement.activeSlotEndsAt)} МСК`
-              : placement?.paidThroughAt
-                ? `Оплачено до ${formatShortDate(placement.paidThroughAt)} МСК`
-                : placement?.isPremium ? 'Премиум-тариф ×2' : '300 ₽/сутки или 500 ₽ за 24 ч'
+            placement?.permanentPlacement
+              ? 'Бессрочный показ'
+              : placement?.isActiveNow && placement.activeSlotEndsAt
+                ? `Контакты открыты до ${formatShortDate(placement.activeSlotEndsAt)} МСК`
+                : placement?.paidThroughAt
+                  ? `Оплачено до ${formatShortDate(placement.paidThroughAt)} МСК`
+                  : 'Пакеты 3, 7 или 30 дней'
           }
-          tone={placement?.isActiveNow ? 'ok' : 'warn'}
-        />
-        <SummaryCard
-          href="/model/boosts"
-          icon={Megaphone}
-          label="Продвижение"
-          value={activeBoost ? (activeBoost.tier === 'home' ? 'Главная + частные' : 'Частные') : 'Не подключено'}
-          hint={activeBoost ? `До ${formatShortDate(activeBoost.endsAt)} МСК` : 'Бусты на 3, 6 или 12 часов'}
-          tone={activeBoost ? 'ok' : 'default'}
+          tone={onShift ? 'ok' : 'warn'}
         />
         <SummaryCard
           href="/model/profile?step=verification"
@@ -223,16 +191,16 @@ const HELP_STEPS: { title: string; text: string; href?: string; linkLabel?: stri
     linkLabel: 'Пройти верификацию',
   },
   {
-    title: '3. Пополните баланс и оплатите размещение',
-    text: 'Сутки показа стоят 300 ₽, либо купите пакет 24 часа за 500 ₽ и распределяйте часы по любым датам. Для Премиум (ставка от 15 000 ₽/час) размещение ×2. Без активного окна анкета скрыта из каталога.',
+    title: '3. Оплатите размещение',
+    text: 'Выберите пакет 3 дня (225 ₽), 7 дней (450 ₽) или 30 дней (1 650 ₽) и оплатите напрямую через Т-Банк. В оплаченные дни анкета становится «В смене», поднимается вверх каталога и открывает контакты. В конце дня она остаётся в обычной выдаче с закрытыми контактами.',
     href: '/model/placement',
     linkLabel: 'Оплатить размещение',
   },
   {
-    title: '4. Продвигайте анкету',
-    text: 'Бусты на 3, 6 или 12 часов поднимают анкету в каталоге и выводят в «Топ анкеты» на главной. По любым вопросам пишите в раздел «Поддержка».',
-    href: '/model/boosts',
-    linkLabel: 'Продвинуть анкету',
+    title: '4. Перенос дат и поддержка',
+    text: 'Если планы изменились, будущую оплаченную дату можно бесплатно перенести на другой свободный день до её начала (00:00 МСК) в разделе «Размещение». По любым вопросам пишите в «Поддержку».',
+    href: '/model/placement',
+    linkLabel: 'Открыть размещение',
   },
 ];
 

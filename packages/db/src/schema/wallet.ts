@@ -4,14 +4,16 @@
  */
 
 import { sql } from 'drizzle-orm';
-import { check, index, integer, pgTable, text, timestamp, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
+import { check, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
 import { users } from './users';
 
+export type WalletTopupKind = 'topup' | 'placement_package';
 export type WalletTopupStatus = 'pending' | 'succeeded' | 'failed' | 'refunded' | 'refund_pending';
 export type WalletTransactionType =
   | 'topup'
   | 'bonus'
   | 'placement_charge'
+  | 'placement_package_charge'
   | 'hour_package_purchase'
   | 'hour_allocation'
   | 'boost_charge'
@@ -42,8 +44,12 @@ export const walletTopups = pgTable(
     userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }).notNull(),
     /** Уникальный OrderId, передаваемый в T-Bank Init и webhook. */
     orderId: varchar('order_id', { length: 64 }).notNull(),
+    /** 'topup' — пополнение рублёвого баланса; 'placement_package' — прямая оплата пакета дней размещения (3/7/30 дней). */
+    kind: varchar('kind', { length: 20 }).$type<WalletTopupKind>().notNull().default('topup'),
     amountKopecks: integer('amount_kopecks').notNull(),
     bonusKopecks: integer('bonus_kopecks').notNull().default(0),
+    /** Для placement_package: { packageDays: 3 | 7 | 30, dates: string[], conflictDates?: string[] }. */
+    metadata: jsonb('metadata').$type<Record<string, unknown>>(),
     status: varchar('status', { length: 20 }).$type<WalletTopupStatus>().notNull().default('pending'),
     tbankPaymentId: varchar('tbank_payment_id', { length: 64 }),
     paymentUrl: text('payment_url'),

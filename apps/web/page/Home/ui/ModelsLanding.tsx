@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Crown, Play, RotateCcw, SlidersHorizontal, Sparkles } from 'lucide-react';
-import { CatalogModelCard, TopModelCard, type CatalogCardModel } from '@/components/CatalogModelCard';
+import { CatalogModelCard, type CatalogCardModel } from '@/components/CatalogModelCard';
 import { CatalogFiltersPanel } from '@/components/CatalogFiltersPanel';
 import { useAuth } from '@/components/AuthProvider';
 import { useCatalogCity } from '@/hooks/useCatalogCity';
@@ -36,14 +36,13 @@ interface ModelsLandingProps {
  * Каталог на главной:
  * - на десктопе сверху компактные кнопки городов и быстрые чипы фильтров + кнопка боковой панели;
  * - первым блоком «Свежачок» (новые анкеты за 7 дней, один горизонтальный ряд со стрелками);
- * - затем «Топ анкеты» (продвигаемые, без дублей в общей выдаче) и «Все анкеты» с пагинацией.
+ * - затем «Все анкеты» с пагинацией (модели «В смене» автоматически идут первыми).
  * На мобиле шапка, выбор города и фильтры остаются как были.
  */
 export function ModelsLanding({
   initialModels,
   initialTotal,
   initialCity,
-  initialPromoted,
   initialFresh,
 }: ModelsLandingProps) {
   const { user } = useAuth();
@@ -55,8 +54,6 @@ export function ModelsLanding({
   const [total, setTotal] = useState(initialTotal);
   const [offset, setOffset] = useState(0);
   const [programs, setPrograms] = useState<ModelProgram[]>([]);
-  const [promoted, setPromoted] = useState<CatalogCardModel[]>(initialPromoted ?? []);
-  const [promotedReady, setPromotedReady] = useState(Boolean(initialPromoted));
   const [fresh, setFresh] = useState<CatalogCardModel[]>(initialFresh ?? []);
   const [loading, setLoading] = useState(!initialModels);
   const [error, setError] = useState<string | null>(null);
@@ -76,15 +73,12 @@ export function ModelsLanding({
     nextCity: string,
     nextOffset: number,
     activeFilters: CatalogFilterState = DEFAULT_CATALOG_FILTERS,
-    excludeIds: string[] = [],
   ) => {
     const id = ++requestId.current;
     setLoading(true);
     setError(null);
     try {
-      const params = buildCatalogParams(activeFilters, nextCity, nextOffset, PAGE_SIZE, {
-        excludeIds: excludeIds.length > 0 ? excludeIds : undefined,
-      });
+      const params = buildCatalogParams(activeFilters, nextCity, nextOffset, PAGE_SIZE);
       const res = await fetch(apiUrl(`/models?${params.toString()}`));
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const items = (await res.json()) as CatalogCardModel[];
@@ -105,7 +99,6 @@ export function ModelsLanding({
   const [prevCity, setPrevCity] = useState(city);
   if (prevCity !== city) {
     setPrevCity(city);
-    setPromotedReady(false);
     if (offset !== 0) setOffset(0);
   }
 
@@ -116,58 +109,48 @@ export function ModelsLanding({
     if (offset !== 0) setOffset(0);
   }
 
-  // Блоки «Свежачок» и «Топ анкеты» показываются только на чистой выдаче первой страницы без фильтров.
+  // Блок «Свежачок» показывается только на чистой выдаче первой страницы без фильтров.
   const isCleanCatalog = offset === 0 && !hasActiveFilters(debouncedFilters);
 
   useEffect(() => {
     if (!isCleanCatalog) {
-      setPromoted([]);
       setFresh([]);
-      setPromotedReady(true);
       return;
     }
     let cancelled = false;
-    setPromotedReady(false);
-    Promise.all([
-      api.getPromotedModels(city || undefined, 24).catch(() => []),
-      fetch(
-        apiUrl(
-          `/models?${buildCatalogParams(
-            { ...DEFAULT_CATALOG_FILTERS, sort: 'createdAt' },
-            city,
-            0,
-            FRESH_LIMIT,
-            { createdAfter: new Date(Date.now() - FRESH_WINDOW_MS).toISOString(), featuredNewFirst: true },
-          ).toString()}`,
-        ),
-      )
-        .then((res) => (res.ok ? res.json() : []))
-        .catch(() => []),
-    ]).then(([promotedItems, freshItems]) => {
-      if (cancelled) return;
-      setPromoted(promotedItems as unknown as CatalogCardModel[]);
-      setFresh(Array.isArray(freshItems) ? (freshItems as CatalogCardModel[]) : []);
-      setPromotedReady(true);
-    });
+    fetch(
+      apiUrl(
+        `/models?${buildCatalogParams(
+          { ...DEFAULT_CATALOG_FILTERS, sort: 'createdAt' },
+          city,
+          0,
+          FRESH_LIMIT,
+          { createdAfter: new Date(Date.now() - FRESH_WINDOW_MS).toISOString(), featuredNewFirst: true },
+        ).toString()}`,
+      ),
+    )
+      .then((res) => (res.ok ? res.json() : []))
+      .then((freshItems) => {
+        if (!cancelled) setFresh(Array.isArray(freshItems) ? (freshItems as CatalogCardModel[]) : []);
+      })
+      .catch(() => { if (!cancelled) setFresh([]); });
     return () => { cancelled = true; };
   }, [city, isCleanCatalog]);
 
-  // Ждём загрузки «Топ анкеты», чтобы исключить эти анкеты из блока «Все анкеты» (без дублей).
   useEffect(() => {
-    if (!promotedReady) return;
     if (skipFirst.current) {
       skipFirst.current = false;
       // Если на клиенте в localStorage сохранён другой город или применены фильтры — подгружаем.
       try {
         const stored = window.localStorage.getItem(CATALOG_CITY_STORAGE_KEY);
         if ((stored === city && city !== initialCity) || filtersKey !== JSON.stringify(DEFAULT_CATALOG_FILTERS)) {
-          void loadCatalog(city, offset, debouncedFilters, promoted.map((p) => p.id));
+          void loadCatalog(city, offset, debouncedFilters);
         }
       } catch { /* ignore */ }
       return;
     }
-    void loadCatalog(city, offset, debouncedFilters, isCleanCatalog ? promoted.map((p) => p.id) : []);
-  }, [city, offset, initialCity, loadCatalog, debouncedFilters, filtersKey, promotedReady, promoted, isCleanCatalog]);
+    void loadCatalog(city, offset, debouncedFilters);
+  }, [city, offset, initialCity, loadCatalog, debouncedFilters, filtersKey]);
 
   useEffect(() => {
     if (!filtersOpen) return;
@@ -350,29 +333,7 @@ export function ModelsLanding({
             </section>
           ) : null}
 
-          {/* 2. Топ анкеты (продвигаемые): плоская золотая полоса во всю ширину без рамки */}
-          {isCleanCatalog && promoted.length > 0 ? (
-            <section
-              className="relative left-1/2 mb-8 w-screen -translate-x-1/2 bg-[#d4af37] py-5 md:py-6"
-              aria-label="Топ анкеты"
-            >
-              <div className="mx-auto max-w-[1080px] md:px-8">
-                <div className="mb-3 flex items-center gap-3 px-4 md:px-0">
-                  <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-[#1b1712] md:text-xl">
-                    <Crown className="h-5 w-5" strokeWidth={2} aria-hidden />
-                    Топ анкеты
-                  </h2>
-                </div>
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4">
-                  {promoted.map((model) => (
-                    <TopModelCard key={`promoted-${model.id}`} model={model} />
-                  ))}
-                </div>
-              </div>
-            </section>
-          ) : null}
-
-          {/* 3. Все анкеты (без дублей из «Топ анкеты») */}
+          {/* Все анкеты: модели «В смене» идут первыми */}
           <div className="mb-4 flex items-baseline justify-between gap-3">
             <h2 className="pub-text font-display text-lg font-semibold md:text-xl">
               {activeFilterCount > 0 ? 'Результаты поиска' : 'Все анкеты'}

@@ -161,7 +161,7 @@ export default function ModelWalletPage() {
         <div>
           <h1 className="font-display text-2xl font-bold mc-text">Баланс</h1>
           <p className="mt-1 font-body text-sm mc-text-faint">
-            С баланса оплачивается размещение: 300 ₽/сутки или пакет 24 часа за 500 ₽ (Премиум ×2).
+            С баланса оплачивается продвижение анкет (бусты). Размещение оплачивается отдельными пакетами напрямую через Т-Банк.
           </p>
         </div>
         <Link
@@ -223,7 +223,7 @@ export default function ModelWalletPage() {
         </div>
         {wallet && wallet.balanceKopecks < 30000 ? (
           <p className="mt-2 font-body text-xs mc-warn">
-            Баланса меньше 300 ₽ — при нуле анкета автоматически скрывается из каталога.
+            Для покупки бустов продвижения на балансе должно быть не меньше 300 ₽.
           </p>
         ) : null}
       </section>

@@ -8,7 +8,7 @@ const WEEKDAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 const MONTHS_NOM = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
 const HOUR_MS = 3_600_000;
 const DAY_MS = 24 * HOUR_MS;
-const MIN_DAY_REMAINING_MS = 4 * HOUR_MS;
+const HORIZON_DAYS = 30;
 
 export interface CalendarPaidSlot {
   start: number;
@@ -71,7 +71,7 @@ export function PlacementCalendar({
   const [view, setView] = useState(() => ({ year: todayParts.year, month: todayParts.month }));
 
   const todayMs = dayStartMs(todayStr);
-  const tooLateToday = todayMs + DAY_MS > nowMs && todayMs + DAY_MS - nowMs < MIN_DAY_REMAINING_MS;
+  const maxStartMs = todayMs + HORIZON_DAYS * DAY_MS;
 
   const cells = useMemo(() => {
     // 1-е число месяца в 12:00 МСК — чтобы getDay() не зависел от перехода через полночь UTC.
@@ -145,11 +145,11 @@ export function PlacementCalendar({
           const { dateStr, dayNum, ms } = cell;
           const isPast = ms + DAY_MS <= nowMs;
           const isToday = dateStr === todayStr;
-          const isTooLate = isToday && tooLateToday;
+          const isBeyondHorizon = ms >= maxStartMs;
           const dayCovered = paidSlots.some((s) => s.start <= ms && s.end >= ms + DAY_MS);
           const partiallyCovered = !dayCovered && paidSlots.some((s) => s.start < ms + DAY_MS && s.end > ms);
           const isActive = mode === 'day' ? selected.has(dateStr) : hourDate === dateStr && !isPast;
-          const disabled = isPast || (mode === 'day' && (dayCovered || isTooLate));
+          const disabled = isPast || (mode === 'day' && (dayCovered || isBeyondHorizon));
 
           return (
             <button
@@ -160,8 +160,8 @@ export function PlacementCalendar({
               title={
                 isPast
                   ? 'Дата уже прошла'
-                  : isTooLate && mode === 'day'
-                    ? 'До конца суток осталось меньше 4 часов — выберите показ по часам'
+                  : isBeyondHorizon && mode === 'day'
+                    ? `Доступен показ на ${HORIZON_DAYS} дней вперёд`
                     : dayCovered
                       ? 'Сутки уже оплачены'
                       : partiallyCovered
@@ -182,14 +182,12 @@ export function PlacementCalendar({
             >
               <span className={`font-body text-xs font-semibold tabular-nums ${isToday ? 'mc-gold' : ''}`}>{dayNum}</span>
               <span className="mt-0.5 font-body text-[9px] tabular-nums opacity-75">
-                {isPast
+                {isPast || isBeyondHorizon
                   ? '—'
                   : dayCovered
                     ? '✓'
                     : mode === 'day'
-                      ? isTooLate
-                        ? 'по часам'
-                        : `${formatPrice(dayPriceKopecks)} ₽`
+                      ? `${formatPrice(dayPriceKopecks)} ₽`
                       : partiallyCovered
                         ? 'частично'
                         : 'часы'}

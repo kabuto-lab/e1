@@ -19,10 +19,10 @@ export const MainTerms = () => (
             <div className="pub-card rounded-[24px] p-6 sm:p-8 md:p-10">
                 <div className="flex flex-wrap gap-2.5">
                     <span className="pub-note inline-flex items-center gap-2 rounded-full px-4 py-1.5 font-display text-sm font-bold">
-                        Размещение 300 ₽ / сутки
+                        Пакеты от 225 ₽ / 3 дня
                     </span>
                     <span className="pub-note inline-flex items-center gap-2 rounded-full px-4 py-1.5 font-display text-sm font-bold">
-                        Пакет 24 часа — 500 ₽
+                        30 дней — 1 650 ₽
                     </span>
                 </div>
 

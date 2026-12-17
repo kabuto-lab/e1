@@ -76,6 +76,7 @@ function createFakeDb() {
           const row = { id: `id_${++seq}`, createdAt: new Date(), updatedAt: new Date(), confirmedAt: null, ...values };
           if (key === 'wallet_topups') {
             row.status = row.status ?? 'pending';
+            row.kind = row.kind ?? 'topup';
             row.bonusKopecks = row.bonusKopecks ?? 0;
           }
           if ((key === 'wallet_accounts' && state[key].some((a) => a.userId === row.userId)) ||

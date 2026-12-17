@@ -184,7 +184,7 @@ export default function DashboardPage() {
                 </div>
                 <div className={`mt-2 space-y-0.5 text-xs ${t.muted}`}>
                   <div>Неизрасходованные часы на всех аккаунтах.</div>
-                  <div>1 ч банка = 1 ч показа (Премиум ×2 = 2 ч).</div>
+                  <div>1 ч банка = 1 ч показа · прямые пакеты 3/7/30 дней учтены в выручке.</div>
                 </div>
               </div>
 

@@ -241,6 +241,7 @@ export class ModelsController {
   @ApiQuery({ name: 'districtOrMetro', required: false, type: String, description: 'Подстрока в районе или метро' })
   @ApiQuery({ name: 'premiumOnly', required: false, type: Boolean, description: 'Только Премиум (ставка от 15 000 ₽/час)' })
   @ApiQuery({ name: 'hasVideoOnly', required: false, type: Boolean, description: 'Только анкеты с одобренным видео' })
+  @ApiQuery({ name: 'activeContactsOnly', required: false, type: Boolean, description: 'Только анкеты с открытыми контактами прямо сейчас' })
   @ApiQuery({ name: 'programIds', required: false, type: String, description: 'UUID программ через запятую или повторяющийся параметр' })
   @ApiQuery({ name: 'createdAfter', required: false, type: String, description: 'ISO-дата: только анкеты, созданные после неё («Свежачок»)' })
   @ApiQuery({ name: 'excludeIds', required: false, type: String, description: 'UUID анкет через запятую — исключить из выдачи (дедупликация с «Топ анкеты»)' })
@@ -293,6 +294,7 @@ export class ModelsController {
       districtOrMetro: query.districtOrMetro ? String(query.districtOrMetro).slice(0, 80) : undefined,
       premiumOnly: query.premiumOnly === 'true',
       hasVideoOnly: query.hasVideoOnly === 'true',
+      activeContactsOnly: query.activeContactsOnly === 'true',
       programIds: programIds.length > 0 ? programIds : undefined,
       createdAfter: Number.isFinite(createdAfterTs) ? new Date(createdAfterTs).toISOString() : undefined,
       featuredNewFirst: query.featuredNewFirst === 'true',

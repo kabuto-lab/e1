@@ -39,6 +39,7 @@ describe('Catalog filters — controller parsing and service SQL', () => {
       districtOrMetro: 'Арбат',
       premiumOnly: 'true',
       hasVideoOnly: 'true',
+      activeContactsOnly: 'true',
       programIds: ['66666666-6666-4666-8666-666666666666, 77777777-7777-4777-8777-777777777777', 'not-a-uuid'],
       orderBy: 'price',
       order: 'asc',
@@ -60,6 +61,7 @@ describe('Catalog filters — controller parsing and service SQL', () => {
       districtOrMetro: 'Арбат',
       premiumOnly: true,
       hasVideoOnly: true,
+      activeContactsOnly: true,
       programIds: ['66666666-6666-4666-8666-666666666666', '77777777-7777-4777-8777-777777777777'],
       orderBy: 'price',
       order: 'asc',
@@ -141,7 +143,7 @@ describe('Catalog filters — controller parsing and service SQL', () => {
     expect(sqlText(capturedOrder)).toContain('DESC NULLS LAST');
   });
 
-  it('public catalog requires an active paid placement slot; direct slug lookup returns inactive profiles with isPlacementActive=false', async () => {
+  it('public catalog keeps inactive profiles in regular listing and flags isPlacementActive; activeContactsOnly filters by active slot', async () => {
     let capturedWhere: unknown;
     let rows: unknown[] = [];
     let activeSlotRows: unknown[] = [];
@@ -150,7 +152,7 @@ describe('Catalog filters — controller parsing and service SQL', () => {
         chain.isSlots = table?.[Symbol.for('drizzle:Name')] === 'model_placement_slots';
         return chain;
       },
-      where: (w: unknown) => { capturedWhere = w; return chain; },
+      where: (w: unknown) => { if (!chain.isSlots) capturedWhere = w; return chain; },
       orderBy: () => chain,
       limit: () => chain,
       offset: () => Promise.resolve(rows),
@@ -160,6 +162,19 @@ describe('Catalog filters — controller parsing and service SQL', () => {
     const service = new ModelsService(db as any, {} as any, {} as any);
 
     await service.getCatalog();
+    expect(sqlText(capturedWhere)).toContain('is_published');
+    expect(sqlText(capturedWhere)).not.toContain('model_placement_slots');
+
+    rows = [{ id: 'm1', slug: 'anna', userId: 'u1', contactTelegram: '@anna', contactsHidden: false }];
+    activeSlotRows = [{ modelProfileId: 'm1' }];
+    const catalogRows = await service.getCatalog();
+    expect(catalogRows[0]).toMatchObject({ id: 'm1', isPlacementActive: true });
+    activeSlotRows = [];
+    const inactiveCatalog = await service.getCatalog();
+    expect(inactiveCatalog[0]).toMatchObject({ id: 'm1', isPlacementActive: false });
+
+    await service.getCatalog({ activeContactsOnly: true });
+    expect(sqlText(capturedWhere)).toContain('contacts_hidden');
     expect(sqlText(capturedWhere)).toContain('model_placement_slots');
 
     capturedWhere = undefined;
@@ -173,7 +188,6 @@ describe('Catalog filters — controller parsing and service SQL', () => {
     activeSlotRows = [{ id: 'slot-1' }];
     const active = await service.findBySlugPublic('anna');
     expect(active).toMatchObject({ slug: 'anna', isPlacementActive: true });
-    expect(sqlText(capturedWhere)).toContain('model_profile_id =');
 
     // Бессрочный показ от администрации не требует активного слота
     activeSlotRows = [];
@@ -185,8 +199,9 @@ describe('Catalog filters — controller parsing and service SQL', () => {
     let capturedOrders: unknown[] = [];
     chain.orderBy = (...o: unknown[]) => { capturedOrders = o; return chain; };
     await service.getCatalog({ search: 'Анна', orderBy: 'price', order: 'asc' });
-    expect(capturedOrders.length).toBeGreaterThanOrEqual(2);
-    expect(sqlText(capturedOrders[0])).toContain('model_boosts');
+    expect(capturedOrders.length).toBeGreaterThanOrEqual(3);
+    expect(sqlText(capturedOrders[0])).toContain('model_placement_slots');
+    expect(sqlText(capturedOrders[1])).toContain('model_boosts');
   });
 
   it('service emits metro/district, premium, video and program filters and boost-first default order', async () => {
@@ -215,16 +230,17 @@ describe('Catalog filters — controller parsing and service SQL', () => {
     expect(whereSql).toContain('rate_hourly >=');
     expect(whereSql).toContain('media_files');
     expect(whereSql).toContain('exists');
-    expect(capturedOrders.length).toBeGreaterThanOrEqual(2);
-    expect(sqlText(capturedOrders[0])).toContain('model_boosts');
+    expect(capturedOrders.length).toBeGreaterThanOrEqual(3);
+    expect(sqlText(capturedOrders[0])).toContain('model_placement_slots');
+    expect(sqlText(capturedOrders[1])).toContain('model_boosts');
 
     capturedOrders = [];
     await service.getCatalog({ orderBy: 'price', order: 'asc' });
-    expect(capturedOrders).toHaveLength(1);
-    expect(sqlText(capturedOrders[0])).toContain('ASC NULLS LAST');
+    expect(capturedOrders).toHaveLength(2);
+    expect(sqlText(capturedOrders[1])).toContain('ASC NULLS LAST');
   });
 
-  it('findPromotedPublic filters by active home boost and paid placement', async () => {
+  it('findPromotedPublic filters by active home boost without hiding unpaid regular profiles', async () => {
     let capturedWhere: unknown;
     const chain: any = {
       from: () => chain,
@@ -239,7 +255,6 @@ describe('Catalog filters — controller parsing and service SQL', () => {
     const whereSql = sqlText(capturedWhere);
     expect(whereSql).toContain('model_boosts');
     expect(whereSql).toContain('tier =');
-    expect(whereSql).toContain('model_placement_slots');
     expect(whereSql).toContain('city');
     const collectParams = (node: unknown, seen = new Set<unknown>()): string[] => {
       if (typeof node === 'string' || typeof node === 'number') return [String(node)];
@@ -279,8 +294,10 @@ describe('Catalog filters — controller parsing and service SQL', () => {
     expect(whereSql).toContain('verification_video');
     expect(whereSql).toContain('verified');
     expect(catalogOrders[0]).toBeDefined();
-    expect(sqlText(catalogOrders[1])).toContain('min(');
-    expect(sqlText(catalogOrders[1])).toContain('ASC NULLS LAST');
+    expect(sqlText(catalogOrders[0])).toContain('model_placement_slots');
+    expect(sqlText(catalogOrders[1])).toContain('model_boosts');
+    expect(sqlText(catalogOrders[2])).toContain('min(');
+    expect(sqlText(catalogOrders[2])).toContain('ASC NULLS LAST');
 
     chain.limit = () => Promise.resolve([]);
     chain.orderBy = (...o: unknown[]) => { promotedOrders = o; return chain; };

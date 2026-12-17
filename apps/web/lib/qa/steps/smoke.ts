@@ -1,15 +1,15 @@
 /**
  * Быстрый смоук S1–S8: сквозная проверка ключевых путей перед релизом — через реальный UI.
  */
-import { findButtonByText, PNG_1PX, QaAssertionError, waitFor } from '../api';
-import { ensureAdmin, ensurePublishedModelA, topupWallet } from '../fixtures';
+import { findButtonByText, mskDateString, PNG_1PX, QaAssertionError, waitFor } from '../api';
+import { ensureAdmin, ensurePublishedModelA } from '../fixtures';
 import type { QaStep } from '../types';
 
 export const smokeSteps: QaStep[] = [
   {
     id: 'S1',
     group: 'smoke',
-    title: 'Главная: города, фильтры, карточки и блок «Топ анкеты»',
+    title: 'Главная: города, фильтры и карточки (без блока «Топ анкеты»)',
     expected: 'Главная открывается, карточки видны, селектор города и дравер фильтров работают.',
     actions: [
       'Подготовить тестовую анкету с активным показом',
@@ -44,12 +44,8 @@ export const smokeSteps: QaStep[] = [
       await waitFor(() => doc.querySelector('[role="dialog"][aria-label="Фильтры каталога"] #catalog-search'), { label: 'дравер фильтров' });
       await ctx.click(doc.querySelector('button[aria-label="Закрыть фильтры"]')!);
 
-      ctx.action('Проверяем блок «Топ анкеты» на главной');
-      const promoted = await ctx.request('GET', '/models/promoted?city=' + encodeURIComponent('Москва'));
-      ctx.expectStatus(promoted, 200);
-      if ((promoted.data as unknown[]).length > 0) {
-        await waitFor(() => doc.querySelector('section[aria-label="Топ анкеты"]'), { label: 'блок «Топ анкеты»' });
-      }
+      ctx.action('Проверяем, что блок «Топ анкеты» скрыт вместе с продвижением');
+      ctx.assert(!doc.querySelector('section[aria-label="Топ анкеты"]'), 'Блок «Топ анкеты» должен быть скрыт, пока продвижение отключено');
     },
   },
   {
@@ -200,58 +196,52 @@ export const smokeSteps: QaStep[] = [
   {
     id: 'S6',
     group: 'smoke',
-    title: 'Покупка буста «Главная + частные» через UI и вывод в «Топ анкеты»',
-    expected: 'Буст активируется с баланса, анкета появляется в блоке «Топ анкеты» на главной.',
+    title: 'Покупка пакета размещения через UI и статус «В смене» в каталоге',
+    expected: 'Модель выбирает 3 свободных дня и оплачивает пакет напрямую; кнопки оплаты с баланса и пунктов «Продвижение»/«Баланс»/«Статус» в меню нет; в оплаченные дни анкета «В смене» и идёт первой в каталоге.',
     actions: [
-      'Открыть «/model/boosts» под моделью',
-      'Выбрать тариф «Главная + частные» и длительность «3 ч»',
-      'Нажать «Оплатить с баланса» и дождаться подтверждения',
-      'Открыть главную Сочи и проверить анкету в блоке «Топ анкеты»',
+      'Открыть «/model/placement» под моделью и проверить отсутствие скрытых пунктов меню',
+      'Выбрать пакет «3 дня» и три свободные даты в календаре',
+      'Нажать «Оплатить 3 дня» и подтвердить dev-эмуляцию',
+      'Проверить, что анкета стала «В смене» и поднялась вверх в поиске каталога',
     ],
     async run(ctx) {
-      ctx.action('Открываем продвижение модели');
-      const { session } = await ensurePublishedModelA(ctx);
-      const wallet = await ctx.request('GET', '/model/wallet', { token: session.accessToken });
-      if ((wallet.data.balanceKopecks as number) < 60_000) {
-        ctx.log('Пополняем баланс для покупки буста в подготовке');
-        await topupWallet(ctx, session.accessToken, 100_000);
-      }
+      ctx.action('Открываем размещение модели');
+      const { session, slug } = await ensurePublishedModelA(ctx);
       ctx.setSession(session);
-      const doc = await ctx.navigate('/model/boosts');
-      await waitFor(() => doc.body.textContent?.includes('Продвижение анкеты') ?? false, { label: 'страница продвижения' });
+      const doc = await ctx.navigate('/model/placement');
+      await waitFor(() => doc.body.textContent?.includes('Размещение анкеты') ?? false, { label: 'страница размещения' });
 
-      ctx.action('Выбираем «Главная + частные» на 3 часа');
-      const tierBtn = await waitFor(() => findButtonByText(doc, 'Главная + частные') as HTMLButtonElement, { label: 'тариф «Главная + частные»' });
-      await ctx.click(tierBtn);
-      const hoursBtn = await waitFor(
-        () => Array.from(doc.querySelectorAll<HTMLButtonElement>('button[aria-pressed]')).find((b) => b.textContent?.includes('3 ч') && b.textContent?.includes('600')),
-        { label: 'пакет 3 ч за 600 ₽' },
-      );
-      await ctx.click(hoursBtn);
-
-      ctx.action('Оплачиваем буст с баланса');
-      const buyBtn = await waitFor(() => findButtonByText(doc, 'Оплатить с баланса') as HTMLButtonElement, { label: 'кнопка оплаты буста' });
-      ctx.assert(!buyBtn.disabled, 'Кнопка оплаты буста неактивна');
-      await ctx.click(buyBtn);
-      await waitFor(() => doc.body.textContent?.includes('Продвижение «Главная + частные» на 3 ч активно') ?? false, { timeoutMs: 15_000, label: 'подтверждение активации буста' });
-
-      ctx.action('Проверяем блок «Топ анкеты» на главной, FIFO-порядок и отсутствие дубля в «Все анкеты»');
-      const boostsState = await ctx.request('GET', '/model/boosts', { token: session.accessToken });
-      ctx.assert((boostsState.data?.activeBoosts ?? []).some((b: { tier: string }) => b.tier === 'home'),
-        'Активный home-буст не найден в /model/boosts после покупки');
-      const promotedApi = await ctx.request('GET', `/models/promoted?city=${encodeURIComponent('Сочи')}`);
-
-      const homeDoc = await ctx.navigate('/?city=' + encodeURIComponent('Сочи'));
-      const promotedSection = await waitFor(() => homeDoc.querySelector('section[aria-label="Топ анкеты"]'), { timeoutMs: 15_000, label: 'блок «Топ анкеты»' });
-      const expectedVisible = (promotedApi.data ?? []).slice(0, 24);
-      for (const m of expectedVisible) {
-        await waitFor(() => promotedSection.querySelector(`a[href="/models/${m.slug}"]`), { label: `анкета ${m.slug} в блоке «Топ анкеты» (FIFO)` });
+      ctx.action('Проверяем меню кабинета без «Баланс», «Продвижение» и «Статус»');
+      const navText = doc.querySelector('aside')?.textContent ?? '';
+      for (const hidden of ['Баланс', 'Продвижение', 'Статус']) {
+        ctx.assert(!navText.includes(hidden), `Пункт меню «${hidden}» должен быть скрыт`);
       }
-      await ctx.sleep(400);
-      const allLinks = Array.from(homeDoc.querySelectorAll<HTMLAnchorElement>('[data-qa-catalog-grid] a[href^="/models/"]'));
-      const promotedSlugs = new Set((promotedApi.data ?? []).map((m: { slug: string }) => m.slug));
-      const gridDup = allLinks.some((a) => promotedSlugs.has((a.getAttribute('href') ?? '').replace('/models/', '')) && !promotedSection.contains(a));
-      ctx.assert(!gridDup, 'Продвигаемая анкета дублируется в блоке «Все анкеты»');
+      ctx.assert(!findButtonByText(doc, 'Оплатить с баланса'), 'Кнопка «Оплатить с баланса» должна быть удалена');
+
+      ctx.action('Выбираем пакет «3 дня» и три свободные даты');
+      await ctx.click(await waitFor(() => doc.querySelector<HTMLButtonElement>('[data-qa-package-option="3"]'), { label: 'пакет 3 дня' }));
+      const dates = [mskDateString(10), mskDateString(11), mskDateString(12)];
+      for (const d of dates) {
+        const cell = await waitFor(() => doc.querySelector<HTMLButtonElement>(`[data-qa-calendar-day="${d}"]`), { label: `день ${d}` });
+        if (cell.getAttribute('aria-pressed') !== 'true' && !(cell.className.includes('border-[#d4af37]') && cell.className.includes('shadow-'))) {
+          await ctx.click(cell);
+        }
+      }
+
+      ctx.action('Оплачиваем пакет напрямую (dev-эмуляция Т-Банка)');
+      const payBtn = await waitFor(() => doc.querySelector<HTMLButtonElement>('[data-qa-pay-package]'), { label: 'кнопка оплаты пакета' });
+      ctx.assert(!payBtn.disabled, 'Кнопка оплаты пакета неактивна при выбранных 3 днях');
+      await ctx.click(payBtn);
+      await ctx.click(await waitFor(() => doc.querySelector<HTMLButtonElement>('[data-qa-simulate-placement-order]'), { label: 'dev-эмуляция оплаты пакета' }));
+      await waitFor(() => doc.body.textContent?.includes('дни открыты в календаре') ?? false, { timeoutMs: 15_000, label: 'подтверждение оплаты пакета' });
+
+      ctx.action('Проверяем приоритет анкеты «В смене» в поиске каталога');
+      const pub = await ctx.request('GET', `/models/${slug}`);
+      ctx.expectStatus(pub, 200);
+      ctx.assert(pub.data.isPlacementActive === true && pub.data.availabilityStatus === 'in_shift', 'Анкета должна быть активна и иметь статус in_shift («В смене»)');
+      const search = await ctx.request('GET', `/models?search=${encodeURIComponent(`QA Модель А ${ctx.state.runId}`)}`);
+      ctx.expectStatus(search, 200);
+      ctx.assert(search.data[0]?.id === pub.data.id && search.data[0]?.availabilityStatus === 'in_shift', 'Анкета «В смене» должна быть первой в поиске');
     },
   },
   {
