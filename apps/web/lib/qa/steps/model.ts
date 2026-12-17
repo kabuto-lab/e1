@@ -232,7 +232,7 @@ export const modelSteps: QaStep[] = [
   {
     id: 'M-06',
     group: 'model',
-    title: 'Видимость по публикации: черновик скрыт, после публикации — 7 бесплатных суток и будущие часы',
+    title: 'Видимость анкеты: до верификации скрыта, при верификации публикуется без контактов, стартовые сутки и будущие часы',
     expected: 'Неверифицированный черновик скрыт из каталога; после верификации и публикации анкета получает 7 бесплатных суток, будущий час на 9-е сутки добавляется в расписание.',
     actions: [
       'Создать черновик модели C и проверить, что в каталоге её нет',
@@ -255,11 +255,15 @@ export const modelSteps: QaStep[] = [
       });
       await uploadFixtureMedia(ctx, session.accessToken, profileId, 'verified');
       await uploadFixtureMedia(ctx, session.accessToken, profileId, 'verification_video');
-      await ctx.request('PATCH', `/models/moderation/profiles/${profileId}/verification`, {
+      const draftCatalog = await ctx.request('GET', `/models?search=${encodeURIComponent('QA Будущее ' + ctx.state.runId)}`);
+      ctx.assert(draftCatalog.data.length === 0, 'Черновик без верификации не должен быть в каталоге');
+
+      const verC = await ctx.request('PATCH', `/models/moderation/profiles/${profileId}/verification`, {
         token: admin.accessToken, body: { verificationStatus: 'verified' },
       });
-      const draftCatalog = await ctx.request('GET', `/models?search=${encodeURIComponent('QA Будущее ' + ctx.state.runId)}`);
-      ctx.assert(draftCatalog.data.length === 0, 'Черновик без публикации не должен быть в каталоге');
+      ctx.expectStatus(verC, 200);
+      ctx.assert(verC.data?.isPublished === true && verC.data?.contactsHidden === true, 'Верификация сразу публикует анкету без контактов');
+      await ctx.request('PUT', `/models/${profileId}`, { token: admin.accessToken, body: { contactsHidden: false } });
 
       ctx.action('Публикуем анкету — выдаются 7 стартовых суток, затем покупаем будущий час на 9-е сутки');
       await ctx.request('PUT', `/models/${profileId}`, { token: session.accessToken, body: { isPublished: true } });
@@ -337,6 +341,9 @@ export const modelSteps: QaStep[] = [
       }
       const b1 = await ctx.request('POST', '/model/boosts/purchase', { token: session.accessToken, body: { tier: 'catalog', hours: 3 } });
       ctx.expectStatus(b1, [200, 201]);
+      const promotedCatalogOnly = await ctx.request('GET', `/models/promoted?city=${encodeURIComponent('Сочи')}`);
+      ctx.assert(!promotedCatalogOnly.data.some((m: any) => m.id === profileId), 'Буст «Частные» без «Главной» не должен попадать в promoted');
+
       const b2 = await ctx.request('POST', '/model/boosts/purchase', { token: session.accessToken, body: { tier: 'home', hours: 12 } });
       ctx.expectStatus(b2, [200, 201]);
       ctx.assert(b2.data.boost.endsAt, 'Нет времени окончания буста');
@@ -347,7 +354,7 @@ export const modelSteps: QaStep[] = [
 
       const promoted = await ctx.request('GET', `/models/promoted?city=${encodeURIComponent('Сочи')}`);
       ctx.expectStatus(promoted, 200);
-      ctx.assert(promoted.data.every((m: any) => m.activeBoostTier === 'home'), 'В promoted только home-бусты');
+      ctx.assert(promoted.data.every((m: any) => m.activeBoostTier === 'home' || m.activeBoostTier === null), 'В promoted не должно быть анкет только с catalog-бустом');
       if (promoted.data.length < 24) {
         ctx.assert(promoted.data.some((m: any) => m.id === profileId), 'Анкета не попала в promoted');
       } else {

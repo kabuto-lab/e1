@@ -632,7 +632,7 @@ export class ModelsService {
    */
   private async withTelegramFallback<T extends ModelProfile>(rows: T[]): Promise<T[]> {
     const missingUserIds = [...new Set(
-      rows.filter((r) => !r.contactTelegram?.trim()).map((r) => r.userId),
+      rows.filter((r) => !r.contactsHidden && !r.contactTelegram?.trim()).map((r) => r.userId),
     )];
     if (missingUserIds.length === 0) return rows;
     const tgRows = await this.db
@@ -643,7 +643,7 @@ export class ModelsService {
       tgRows.filter((u: any) => u.telegramUsername).map((u: any) => [u.id, `@${String(u.telegramUsername).replace(/^@+/, '')}`]),
     );
     return rows.map((r) => {
-      const fallback = !r.contactTelegram?.trim() ? byId.get(r.userId) : null;
+      const fallback = !r.contactsHidden && !r.contactTelegram?.trim() ? byId.get(r.userId) : null;
       return fallback ? { ...r, contactTelegram: fallback } : r;
     });
   }
@@ -1216,6 +1216,12 @@ export class ModelsService {
     const patch: Record<string, unknown> = { ...updates };
     if (Object.prototype.hasOwnProperty.call(patch, 'mainPhotoUrl') && patch.mainPhotoUrl === '') {
       patch.mainPhotoUrl = null;
+    }
+    if (!Object.values(patch).some((v) => v !== undefined)) {
+      // Контроллер мог вырезать все поля по правам (например, contactsHidden у модели) — не вызываем Drizzle .set({}).
+      const current = await this.findById(id);
+      if (!current) throw new NotFoundException('Profile not found');
+      return current;
     }
     const updated = await this.db.update(modelProfiles).set(patch as Partial<NewModelProfile>).where(eq(modelProfiles.id, id)).returning();
 

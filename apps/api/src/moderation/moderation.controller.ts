@@ -4,7 +4,7 @@
 
 import { Controller, Get, Patch, Body, Param, UseGuards, Request } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
-import { IsEnum, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsBoolean, IsEnum, IsOptional, IsString, MaxLength } from 'class-validator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard, Roles, Role } from '../auth/guards/roles.guard';
 import { ModerationService } from './moderation.service';
@@ -17,6 +17,11 @@ class PatchVerificationDto {
   @IsString()
   @MaxLength(500)
   reason?: string;
+
+  /** Открыть контакты сразу при верификации; если не передано — берётся режим hideContactsOnVerify из настроек. */
+  @IsOptional()
+  @IsBoolean()
+  hideContacts?: boolean;
 }
 
 @ApiTags('Moderation')
@@ -44,6 +49,6 @@ export class ModerationController {
     @Request() req: { user: { userId: string; role: string } },
   ) {
     const u = req.user;
-    return this.moderationService.setProfileVerification(id, body.verificationStatus, u.role, u.userId, body.reason);
+    return this.moderationService.setProfileVerification(id, body.verificationStatus, u.role, u.userId, body.reason, body.hideContacts);
   }
 }

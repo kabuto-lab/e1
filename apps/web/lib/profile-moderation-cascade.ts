@@ -22,14 +22,20 @@ export async function cascadeProfileDecision(
   decision: ProfileDecision,
   mediaIds: string[],
   deps: {
-    setProfile: (profileId: string, d: ProfileDecision, reason?: string) => Promise<unknown>;
+    setProfile: (profileId: string, d: ProfileDecision, reason?: string, hideContacts?: boolean) => Promise<unknown>;
     approveMedia: (mediaId: string) => Promise<unknown>;
     rejectMedia: (mediaId: string, reason: string) => Promise<unknown>;
   },
   reason?: string,
+  hideContacts?: boolean,
 ): Promise<{ failedMediaIds: string[] }> {
   const rejectionReason = reason?.trim() || CASCADE_REJECT_REASON;
-  await deps.setProfile(profileId, decision, decision === 'rejected' ? rejectionReason : undefined);
+  await deps.setProfile(
+    profileId,
+    decision,
+    decision === 'rejected' ? rejectionReason : undefined,
+    decision === 'verified' ? hideContacts : undefined,
+  );
 
   const failedMediaIds: string[] = [];
   for (const id of mediaIds) {

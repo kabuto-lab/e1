@@ -126,6 +126,8 @@ export const modelProfiles = pgTable(
     // Publication
     isPublished: boolean('is_published').default(false),
     publishedAt: timestamp('published_at'),
+    /** Анкета на сайте, но без контактов: видна в каталоге и по ссылке, кнопки связи скрыты до ручного открытия админом. */
+    contactsHidden: boolean('contacts_hidden').notNull().default(false),
 
     // Timestamps
     createdAt: timestamp('created_at').defaultNow().notNull(),

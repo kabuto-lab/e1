@@ -97,18 +97,19 @@ export function ModerationQueueBoard({
     }
   };
 
-  const decideProfile = (p: ModProfile, decision: ProfileDecision, reason?: string) =>
+  const decideProfile = (p: ModProfile, decision: ProfileDecision, reason?: string, hideContacts?: boolean) =>
     run(`p-${p.id}`, async () => {
       const { failedMediaIds } = await cascadeProfileDecision(
         p.id,
         decision,
         pendingMediaIdsForProfile(p.id, media),
         {
-          setProfile: (id, d, r) => api.moderateProfileVerification(id, d, r),
+          setProfile: (id, d, r, hc) => api.moderateProfileVerification(id, d, r, hc),
           approveMedia: (id) => api.approveProfileMedia(id),
           rejectMedia: (id, r) => api.rejectProfileMedia(id, r),
         },
         reason,
+        hideContacts,
       );
       if (failedMediaIds.length > 0) {
         throw new Error(`Не удалось обработать ${failedMediaIds.length} файлов`);

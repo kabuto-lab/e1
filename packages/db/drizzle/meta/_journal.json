@@ -505,6 +505,13 @@
       "when": 1797660000000,
       "tag": "0071_default_city_moscow",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1797661000000,
+      "tag": "0072_contacts_hidden_and_default_contacts",
+      "breakpoints": true
     }
   ]
 }

@@ -120,6 +120,8 @@ class UpdateModelProfileDto {
   @IsOptional() @IsString() @MaxLength(40) contactWhatsapp?: string;
   @IsOptional() @IsString() @MaxLength(120) contactMax?: string;
   @IsOptional() @IsString() @MaxLength(255) contactEmail?: string;
+  /** Скрыть кнопки мессенджеров в публичной анкете (только ADMIN/MODERATOR). */
+  @IsOptional() @IsBoolean() contactsHidden?: boolean;
   /** Доля менеджера (0..1) от 95%-пула; только ADMIN может её менять (см. update() ниже). */
   @IsOptional() @IsString() managerCommissionRate?: string;
   /** Комиссия площадки (0..1) для этой модели; только ADMIN/MODERATOR может её менять (см. update() ниже). */
@@ -482,6 +484,9 @@ export class ModelsController {
     if (!profile || !profile.isPlacementActive) {
       throw new NotFoundException('Model profile not found');
     }
+    if (profile.contactsHidden) {
+      return { phone: null };
+    }
     return { phone: profile.contactPhone?.trim() || null };
   }
 
@@ -502,11 +507,16 @@ export class ModelsController {
       throw new NotFoundException('Model profile not found');
     }
     const secret = this.getViewTokenSecret();
+    const withPublicContacts = async () => {
+      const data = await this.withPrograms(profile);
+      if (!profile.contactsHidden) return data;
+      return { ...data, contactTelegram: null, contactWhatsapp: null, contactMax: null };
+    };
 
     if (profile.isPlacementActive) {
       // Анкета в каталоге: выдаём подписанный токен на 1 час для шаринга ссылки с контактами.
       return {
-        ...(await this.withPrograms(profile)),
+        ...(await withPublicContacts()),
         isPlacementActive: true,
         hasViewGrant: true,
         viewToken: signViewToken(profile.id, secret),
@@ -515,7 +525,7 @@ export class ModelsController {
 
     if (verifyViewToken(token, profile.id, secret)) {
       // Показ завершён, но ссылка с валидным токеном была выдана меньше часа назад во время показа.
-      return { ...(await this.withPrograms(profile)), isPlacementActive: false, hasViewGrant: true };
+      return { ...(await withPublicContacts()), isPlacementActive: false, hasViewGrant: true };
     }
 
     // Прямая ссылка без активного показа и валидного токена: визитка без мессенджеров, программ и галереи.
@@ -594,6 +604,10 @@ export class ModelsController {
     // сотрудник публиковать/скрывать не может даже с canEditModels — решение остаётся за менеджером.
     if (patch.isPublished !== undefined && role === Role.EMPLOYEE) {
       delete patch.isPublished;
+    }
+    // Скрытие/открытие контактов в публичной анкете — только ADMIN/MODERATOR.
+    if (patch.contactsHidden !== undefined && !canSetShare) {
+      delete patch.contactsHidden;
     }
     if (patch.programIds !== undefined) {
       const { programIds, ...updates } = patch;

@@ -73,6 +73,36 @@ describe('ModerationService', () => {
     expect(modelsService.updateProfile).not.toHaveBeenCalled();
   });
 
+  it('режим «без контактов»: по умолчанию публикует анкету со скрытыми контактами, явный hideContacts=false открывает их', async () => {
+    const modelsService = {
+      findById: jest.fn(async () => ({ id: 'p1', managerId: 'mgr-1' })),
+      updateProfile: jest.fn(async (_id: string, patch: Record<string, unknown>) => patch),
+    };
+    const settingsOn = { isHideContactsOnVerifyEnabled: jest.fn(async () => true) };
+    const service = new ModerationService(makeDb({}) as any, modelsService as any, settingsOn as any);
+
+    await service.setProfileVerification('p1', 'verified', 'admin', 'admin-1');
+    expect(modelsService.updateProfile).toHaveBeenLastCalledWith('p1', expect.objectContaining({
+      verificationStatus: 'verified',
+      isPublished: true,
+      contactsHidden: true,
+    }));
+
+    await service.setProfileVerification('p1', 'verified', 'admin', 'admin-1', undefined, false);
+    expect(modelsService.updateProfile).toHaveBeenLastCalledWith('p1', expect.objectContaining({
+      isPublished: true,
+      contactsHidden: false,
+    }));
+
+    const settingsOff = { isHideContactsOnVerifyEnabled: jest.fn(async () => false) };
+    const openService = new ModerationService(makeDb({}) as any, modelsService as any, settingsOff as any);
+    await openService.setProfileVerification('p1', 'verified', 'admin', 'admin-1');
+    expect(modelsService.updateProfile).toHaveBeenLastCalledWith('p1', expect.objectContaining({
+      isPublished: true,
+      contactsHidden: false,
+    }));
+  });
+
   it('getQueue включает userLogin, скрывает самостоятельные анкеты без комплекта и оставляет менеджерские', async () => {
     const db = makeDb({
       candidates: [

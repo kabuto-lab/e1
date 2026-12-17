@@ -9,15 +9,14 @@ import { apiUrl } from '@/lib/api-url';
 import api from '@/lib/api-client';
 import { useAuth } from '@/components/AuthProvider';
 import { ModelFavoriteButton } from '@/components/ModelFavoriteButton';
-import { Check, Copy, MapPin, MessageCircle, MessageSquare, Pencil, Phone, Play, Send, X } from 'lucide-react';
-import { normalizeMaxUrl, normalizeTelegramUrl, normalizeWhatsappUrl } from '@/lib/model-contacts';
+import { EyeOff, MapPin, MessageSquare, Pencil, Phone, Play, Send, X } from 'lucide-react';
+import { normalizeMaxUrl, normalizeTelegramUrl, normalizeWhatsappUrl, withGreetingParam } from '@/lib/model-contacts';
 import { Footer } from '@/components/Footer';
 import type { HeroSliderTypography } from '@/lib/hero-slider-typography';
 import { publicMediaUrl } from '@/lib/public-media-url';
 import { useMassageMode } from '@/hooks/useMassageMode';
 import { type MassageMaster, type MassageServiceProgram } from '@/lib/api-client';
 import { GuestBookingModal } from '@/components/GuestBookingModal';
-import { ymGoal } from '@/lib/metrika';
 import { formatPrice } from '@/lib/format-price';
 import { formatDateRu, formatMoneyRu, formatTimeRu, mskDateInputValue } from '@/lib/format-date';
 import { AVAILABILITY_CLIENT_LABEL, AVAILABILITY_DOT_COLOR } from '@/lib/availability';
@@ -53,6 +52,7 @@ interface ModelProfile {
   contactTelegram?: string | null;
   contactWhatsapp?: string | null;
   contactMax?: string | null;
+  contactsHidden?: boolean;
   isPlacementActive?: boolean;
   hasViewGrant?: boolean;
   viewToken?: string;
@@ -156,11 +156,6 @@ export function ModelProfilePageClient({
   const [error, setError] = useState<string | null>(null);
   const [activePhoto, setActivePhoto] = useState(0);
   const [videoLightboxUrl, setVideoLightboxUrl] = useState<string | null>(null);
-  const [revealedPhone, setRevealedPhone] = useState<string | null>(null);
-  const [phoneRequested, setPhoneRequested] = useState(false);
-  const [phoneLoading, setPhoneLoading] = useState(false);
-  const [phoneError, setPhoneError] = useState<string | null>(null);
-  const [phoneCopied, setPhoneCopied] = useState(false);
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState(0);
 
@@ -237,47 +232,6 @@ export function ModelProfilePageClient({
       router.push('/#catalog');
     }
   }, [router]);
-
-  /** Показать телефон по клику (отдельный rate-limited эндпоинт /phone). При ошибке/429 даём повторить. */
-  const handleRevealPhone = useCallback(async () => {
-    if (!profile?.id || phoneLoading || phoneRequested) return;
-    setPhoneLoading(true);
-    setPhoneError(null);
-    try {
-      const res = await fetch(apiUrl(`/models/${encodeURIComponent(slug)}/phone`));
-      if (res.status === 429) {
-        setPhoneError('Слишком много запросов — подождите минуту и попробуйте ещё раз.');
-        return;
-      }
-      if (!res.ok) {
-        setPhoneError('Не удалось загрузить телефон — попробуйте ещё раз.');
-        return;
-      }
-      const data = (await res.json()) as { phone?: string | null };
-      const phone = typeof data?.phone === 'string' && data.phone.trim() ? data.phone.trim() : null;
-      setRevealedPhone(phone);
-      setPhoneRequested(true);
-      if (phone) {
-        api.recordModelContactEvent(profile.id, 'click');
-        ymGoal('phone_reveal', { modelId: profile.id });
-      }
-    } catch {
-      setPhoneError('Нет соединения — попробуйте ещё раз.');
-    } finally {
-      setPhoneLoading(false);
-    }
-  }, [profile?.id, slug, phoneLoading, phoneRequested]);
-
-  const copyRevealedPhone = useCallback(async () => {
-    if (!revealedPhone) return;
-    try {
-      await navigator.clipboard.writeText(revealedPhone);
-    } catch {
-      window.prompt('Скопируйте телефон:', revealedPhone);
-    }
-    setPhoneCopied(true);
-    setTimeout(() => setPhoneCopied(false), 1500);
-  }, [revealedPhone]);
 
   const loadProfile = useCallback(async () => {
     try {
@@ -645,63 +599,24 @@ export function ModelProfilePageClient({
     );
   };
 
-  const renderPhoneBlock = () => {
-    if (isOwnProfile) return null;
-    if (!phoneRequested) {
-      return (
-        <div className="w-full max-w-[420px]">
-          <button
-            type="button"
-            onClick={handleRevealPhone}
-            disabled={phoneLoading}
-            className="pub-btn-secondary h-12 w-full !rounded-xl !text-[15px]"
-          >
-            <Phone className="h-5 w-5" strokeWidth={2} aria-hidden />
-            {phoneLoading ? 'Загрузка…' : 'Показать телефон'}
-          </button>
-          {phoneError ? <p className="mt-1.5 font-body text-xs text-amber-500">{phoneError}</p> : null}
-        </div>
-      );
-    }
-    if (!revealedPhone) {
-      return (
-        <div className="pub-card pub-text-muted flex h-12 w-full max-w-[420px] items-center gap-2.5 rounded-xl px-4 font-body text-sm">
-          <Phone className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden />
-          Телефон не указан — напишите в чат на сайте или мессенджер
-        </div>
-      );
-    }
-    const telHref = `tel:${revealedPhone.replace(/[^+\d]/g, '')}`;
-    return (
-      <div className="pub-card flex h-12 w-full max-w-[420px] items-center justify-between gap-3 rounded-xl px-4">
-        <a href={telHref} className="pub-gold font-body text-[19px] font-semibold tracking-wide transition-opacity hover:opacity-80">
-          {revealedPhone}
-        </a>
-        <div className="flex items-center gap-2">
-          <a href={telHref} className="pub-btn-primary !h-9 !rounded-xl !px-3.5 !text-xs">
-            Позвонить
-          </a>
-          <button
-            type="button"
-            onClick={copyRevealedPhone}
-            aria-label="Скопировать телефон"
-            title="Скопировать"
-            className="pub-text-muted inline-flex h-9 w-9 items-center justify-center rounded-xl transition-opacity hover:opacity-100"
-          >
-            {phoneCopied ? <Check className="h-4 w-4 text-emerald-500" /> : <Copy className="h-4 w-4" />}
-          </button>
-        </div>
-      </div>
-    );
-  };
-
   const renderMessengerTiles = () => {
-    const telegramUrl = normalizeTelegramUrl(profile.contactTelegram);
+    if (profile.contactsHidden) {
+      return (
+        <div
+          data-qa="contacts-hidden-notice"
+          className="pub-border pub-surface-2 pub-text-muted flex min-h-12 w-full max-w-[420px] items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-center font-body text-[13px]"
+        >
+          <EyeOff className="pub-gold h-4 w-4 shrink-0" strokeWidth={1.8} aria-hidden />
+          Анкета на сайте, контакты скоро будут открыты
+        </div>
+      );
+    }
+    const telegramUrl = withGreetingParam(normalizeTelegramUrl(profile.contactTelegram), profile.displayName);
     const maxUrl = normalizeMaxUrl(profile.contactMax);
-    const whatsappUrl = normalizeWhatsappUrl(profile.contactWhatsapp);
+    const whatsappUrl = withGreetingParam(normalizeWhatsappUrl(profile.contactWhatsapp), profile.displayName);
 
     const tileClass =
-      'pub-border pub-tile pub-hover-gold flex h-12 items-center justify-center gap-2.5 rounded-xl border transition-colors';
+      'pub-border pub-tile pub-hover-gold flex h-12 items-center justify-center gap-2 rounded-xl border transition-colors';
 
     return (
       <div className="grid w-full max-w-[420px] grid-cols-2 gap-2.5">
@@ -714,12 +629,7 @@ export function ModelProfilePageClient({
             className={tileClass}
           >
             <Send className="pub-gold h-[18px] w-[18px] shrink-0" strokeWidth={1.8} aria-hidden />
-            <span className="flex min-w-0 flex-col items-start font-body leading-tight">
-              <span className="pub-text-2 text-[13px]">Telegram</span>
-              <span className="pub-text-faint max-w-[130px] truncate text-[11px]" title={profile.contactTelegram ?? undefined}>
-                {telegramUrl.replace(/^https?:\/\/t\.me\//, '@')}
-              </span>
-            </span>
+            <span className="pub-text-2 font-body text-[13px]">Telegram</span>
           </a>
         ) : null}
 
@@ -1009,7 +919,6 @@ export function ModelProfilePageClient({
               <div className="pub-divider my-5 h-px" />
               {!isOwnProfile ? (
                 <div className="flex flex-col items-center gap-3">
-                  {renderPhoneBlock()}
                   {renderMessengerTiles()}
                 </div>
               ) : null}
@@ -1194,7 +1103,6 @@ export function ModelProfilePageClient({
           <div className="flex flex-col gap-5 px-4 pt-6">
             {!isOwnProfile ? (
               <div className="flex flex-col items-center gap-3">
-                {renderPhoneBlock()}
                 {renderMessengerTiles()}
               </div>
             ) : null}

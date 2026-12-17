@@ -1,4 +1,5 @@
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { ModelsController } from './models.controller';
 import type { RequestWithUser } from '../auth/guards/jwt-auth.guard';
 
@@ -140,5 +141,38 @@ describe('ModelsController.update — ownership check', () => {
     await expect(
       controller.update(makeReq(OTHER_USER_ID, 'employee'), MODEL_PROFILE_ID, { displayName: 'x' }),
     ).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('разрешает менять contactsHidden только admin/moderator', async () => {
+    await controller.update(makeReq(MODEL_USER_ID, 'model'), MODEL_PROFILE_ID, { contactsHidden: false });
+    expect(modelsService.updateProfile.mock.calls[0][1].contactsHidden).toBeUndefined();
+
+    await controller.update(makeReq(OTHER_USER_ID, 'admin'), MODEL_PROFILE_ID, { contactsHidden: true });
+    expect(modelsService.updateProfile.mock.calls[1][1].contactsHidden).toBe(true);
+  });
+
+  it('getBySlug при contactsHidden=true не отдаёт контакты мессенджеров даже при активном показе', async () => {
+    const config = new ConfigService({ JWT_SECRET: 'test-secret-for-view-tokens' });
+    const c = new ModelsController(modelsService as any, {} as any, {} as any, employeesService as any, {} as any, config);
+    (modelsService as any).findBySlugPublic = jest.fn().mockResolvedValue({
+      ...baseProfile(),
+      slug: 'anna',
+      displayName: 'Анна',
+      isPlacementActive: true,
+      contactsHidden: true,
+      contactTelegram: '@love_manager_msk',
+      contactWhatsapp: '+79168614508',
+      contactMax: '@max',
+    });
+    (c as any).withPrograms = jest.fn().mockImplementation(async (p: unknown) => ({
+      ...(p as object),
+      contactTelegram: '@love_manager_msk',
+      contactWhatsapp: '+79168614508',
+      contactMax: '@max',
+      programs: [],
+    }));
+
+    const res = await c.getBySlug('anna');
+    expect(res).toMatchObject({ contactsHidden: true, contactTelegram: null, contactWhatsapp: null, contactMax: null });
   });
 });
