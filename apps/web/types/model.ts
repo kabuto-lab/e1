@@ -1,4 +1,4 @@
-export type ModelContactChannel = 'click' | 'telegram' | 'platform';
+export type ModelContactChannel = 'phone' | 'telegram' | 'whatsapp' | 'max';
 
 interface PhysicalAttributes {
   age?: number;

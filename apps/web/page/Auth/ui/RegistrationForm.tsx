@@ -141,7 +141,7 @@ export const RegfistrationForm = ({ password, onChangePassword, contactMethod, o
 
                             {contactMethodOpen && (
                                 <div className="pub-surface pub-border absolute z-20 mt-2 w-full overflow-hidden rounded-xl border p-1 shadow-[0_16px_40px_rgba(0,0,0,0.35)]">
-                                    {(['phone', 'telegram', 'email', 'whatsapp', 'max'] as ContactMethod[]).map((m) => {
+                                    {(['phone', 'whatsapp', 'max', 'email'] as ContactMethod[]).map((m) => {
                                         const Icon = CONTACT_METHOD_ICONS[m];
                                         const active = contactMethod === m;
                                         return (
@@ -188,7 +188,7 @@ export const RegfistrationForm = ({ password, onChangePassword, contactMethod, o
             <div className="pub-border mt-4 border-t pt-3">
                 <p className="pub-text-muted font-body text-[11px] leading-relaxed">
                     Нажимая «Создать аккаунт модели», вы подтверждаете, что вам исполнилось 18 лет.
-                    Размещение анкеты в каталоге оплачивается из личного баланса после модерации.
+                    После модерации анкета появится в каталоге, а контакты откроются в оплаченные дни показа.
                 </p>
             </div>
 

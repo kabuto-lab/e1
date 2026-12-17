@@ -16,10 +16,11 @@ import { useDashboardTheme } from '@/components/DashboardThemeContext';
 import { dashboardTone } from '@/lib/dashboard-tone';
 import type { DashboardTone } from '@/lib/dashboard-tone';
 
-const CHANNEL_LABEL: Record<'click' | 'telegram' | 'platform', string> = {
-  click: 'Открыли форму связи',
+const CHANNEL_LABEL: Record<'phone' | 'telegram' | 'whatsapp' | 'max', string> = {
+  phone: 'Телефон',
   telegram: 'Telegram',
-  platform: 'Сообщение на платформе',
+  whatsapp: 'WhatsApp',
+  max: 'MAX',
 };
 
 function SectionCard({ title, icon, children, L }: { title: string; icon: React.ReactNode; children: React.ReactNode; L: boolean }) {
@@ -35,8 +36,8 @@ function SectionCard({ title, icon, children, L }: { title: string; icon: React.
 }
 
 function ContactBars({ byChannel, L }: { byChannel: ManagerStats['totals']['contacts']['byChannel']; L: boolean }) {
-  const max = Math.max(1, byChannel.click, byChannel.telegram, byChannel.platform);
-  const rows: Array<keyof typeof CHANNEL_LABEL> = ['click', 'telegram', 'platform'];
+  const rows: Array<keyof typeof CHANNEL_LABEL> = ['phone', 'telegram', 'whatsapp', 'max'];
+  const max = Math.max(1, ...rows.map((key) => byChannel[key]));
 
   return (
     <div className="space-y-2.5">
@@ -175,7 +176,7 @@ function ManagerStatisticsContent() {
                 </div>
               </SectionCard>
 
-              <SectionCard title="Обращения" icon={<MessageCircle className="h-4 w-4" />} L={L}>
+              <SectionCard title="Клики по контактам" icon={<MessageCircle className="h-4 w-4" />} L={L}>
                 <div className="grid grid-cols-2 gap-3">
                   <StatCard label="За 7 дней" value={String(stats.totals.contacts.total7Days)} suffix="" light={L} />
                   <StatCard label="За 30 дней" value={String(stats.totals.contacts.total30Days)} suffix="" accent light={L} />

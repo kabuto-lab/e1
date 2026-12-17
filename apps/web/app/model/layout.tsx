@@ -80,6 +80,20 @@ function ModelShell({ children }: { children: ReactNode }) {
     }`;
 
   const messagesActive = (pathname ?? '').startsWith('/model/messages');
+  const pageTitle = (() => {
+    const p = pathname ?? '';
+    if (p === '/model') return 'Главная';
+    if (p.startsWith('/model/profile')) return 'Профиль';
+    if (p.startsWith('/model/photos')) return 'Фото';
+    if (p.startsWith('/model/placement')) return 'Размещение';
+    if (p.startsWith('/model/stats')) return 'Статистика';
+    if (p.startsWith('/model/messages')) return 'Поддержка';
+    if (p.startsWith('/model/settings')) return 'Настройки';
+    if (p.startsWith('/model/boosts')) return 'Продвижение';
+    if (p.startsWith('/model/wallet')) return 'Баланс';
+    if (p.startsWith('/model/status')) return 'Статус';
+    return 'Кабинет модели';
+  })();
 
   return (
     <div className="mc-page min-h-screen">
@@ -184,7 +198,7 @@ function ModelShell({ children }: { children: ReactNode }) {
             <Link href="/model" className="flex items-baseline gap-2.5 lg:hidden">
               <span className="text-lg"><Logo /></span>
             </Link>
-            <span className="mc-text hidden font-display text-sm font-semibold lg:inline">Кабинет модели</span>
+            <span data-qa-model-header-title className="mc-text hidden font-display text-sm font-semibold lg:inline">{pageTitle}</span>
           </div>
           <Link
             href="/"

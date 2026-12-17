@@ -20,7 +20,16 @@ export const negativeSteps: QaStep[] = [
       ctx.action('Создаём заявку на пакет 3 дня');
       const { session } = await ensurePublishedModelA(ctx);
       const bal = await topupWallet(ctx, session.accessToken, 100_000);
-      const dates = [mskDateString(12), mskDateString(13), mskDateString(14)];
+      const before = await ctx.request('GET', '/model/placement', { token: session.accessToken });
+      ctx.expectStatus(before, 200);
+      const covered = (before.data.upcomingSlots ?? []).map((s: { startsAt: string }) => new Date(s.startsAt).getTime());
+      const dates: string[] = [];
+      for (let offset = 1; offset < 30 && dates.length < 3; offset++) {
+        const date = mskDateString(offset);
+        const startMs = new Date(`${date}T00:00:00+03:00`).getTime();
+        if (!covered.includes(startMs)) dates.push(date);
+      }
+      ctx.assert(dates.length === 3, 'Не найдено три свободных дня для проверки идемпотентности пакета');
       const checkout = await ctx.request('POST', '/model/placement/packages/checkout', {
         token: session.accessToken, body: { days: 3, dates },
       });

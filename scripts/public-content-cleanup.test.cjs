@@ -78,3 +78,21 @@ test('навигация, шапка, подвал и /help не ведут на
     assert.equal(/["'`]\/contacts["'`]/.test(read(rel)), false, `${rel}: осталась ссылка /contacts`);
   }
 });
+
+test('статистика не содержит нерабочих метрик формы связи и чата на платформе', () => {
+  for (const rel of ['app/model/stats/page.tsx', 'app/dashboard/statistics/page.tsx']) {
+    const src = read(rel);
+    assert.doesNotMatch(src, /Открыли форму связи/, `${rel}: осталась метрика формы связи`);
+    assert.doesNotMatch(src, /Сообщение на платформе/, `${rel}: осталась метрика сообщений на платформе`);
+    for (const channel of ['phone', 'telegram', 'whatsapp', 'max']) {
+      assert.ok(src.includes(`${channel}:`), `${rel}: нет канала ${channel}`);
+    }
+  }
+});
+
+test('в профиле модели нет поля Email, а при регистрации не запрашивается Telegram', () => {
+  assert.doesNotMatch(read('app/model/profile/page.tsx'), /contactEmail|contact-email/, 'в мастере анкеты остался Email');
+  const reg = read('page/Auth/ui/RegistrationForm.tsx');
+  assert.doesNotMatch(reg, /'phone',\s*'telegram'/, 'в форме регистрации остался выбор Telegram');
+  assert.match(read('page/Auth/ui/AuthCard.tsx'), /ContactMethod\.Phone/, 'способ связи по умолчанию должен быть Телефон');
+});

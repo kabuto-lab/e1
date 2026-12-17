@@ -189,7 +189,7 @@ export const smokeSteps: QaStep[] = [
       const { session, slug } = await ensurePublishedModelA(ctx);
       ctx.setSession(session);
       const doc = await ctx.navigate('/model/placement');
-      await waitFor(() => doc.body.textContent?.includes('Размещение анкеты') || doc.body.textContent?.includes('актив'), { label: 'страница размещения' });
+      await waitFor(() => doc.querySelector('[data-qa-package-option]') ?? undefined, { label: 'страница размещения' });
       const overview = await ctx.request('GET', '/model/placement', { token: session.accessToken });
       ctx.expectStatus(overview, 200);
       ctx.assert(overview.data.isActiveNow === true, 'Размещение не активно после подготовки');
@@ -215,7 +215,7 @@ export const smokeSteps: QaStep[] = [
       const { session, slug } = await ensurePublishedModelA(ctx);
       ctx.setSession(session);
       const doc = await ctx.navigate('/model/placement');
-      await waitFor(() => doc.body.textContent?.includes('Размещение анкеты') ?? false, { label: 'страница размещения' });
+      await waitFor(() => doc.querySelector('[data-qa-package-option]') ?? undefined, { label: 'страница размещения' });
 
       ctx.action('Проверяем меню кабинета без «Баланс», «Продвижение» и «Статус»');
       const navText = doc.querySelector('aside')?.textContent ?? '';

@@ -143,7 +143,7 @@ export const guestSteps: QaStep[] = [
       await ctx.click(sortOption);
 
       ctx.action('Проверяем фильтры и сортировку через API');
-      const filtered = await ctx.request('GET', `/models?premiumOnly=true&hasVideoOnly=true&onlineOnly=true&priceMin=5000&priceMax=30000&ageMin=21&ageMax=30&heightMin=165&weightMax=65&bustMin=2&districtOrMetro=${encodeURIComponent('Адлер')}`);
+      const filtered = await ctx.request('GET', `/models?limit=100&premiumOnly=true&hasVideoOnly=true&onlineOnly=true&priceMin=5000&priceMax=30000&ageMin=21&ageMax=30&heightMin=165&weightMax=65&bustMin=2&districtOrMetro=${encodeURIComponent('Адлер')}`);
       ctx.assert(filtered.data.some((m: any) => m.id === profileId), 'Комбинированный фильтр не нашёл подготовленную анкету');
 
       const asc = await ctx.request('GET', '/models?orderBy=price&order=asc&limit=100');

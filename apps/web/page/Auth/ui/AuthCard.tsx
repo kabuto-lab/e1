@@ -50,7 +50,7 @@ export const AuthCard = ({ initialTab = 'register', redirectTo = null }: IProps)
 
     // Самостоятельная регистрация доступна только моделям.
     const role = Role.Model;
-    const [contactMethod, setContactMethod] = useState<ContactMethod>(ContactMethod.Telegram);
+    const [contactMethod, setContactMethod] = useState<ContactMethod>(ContactMethod.Phone);
     const [contactValue, setContactValue] = useState('');
 
     const [identifier, setIdentifier] = useState('');

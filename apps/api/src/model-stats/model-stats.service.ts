@@ -13,7 +13,16 @@ import { createHash } from 'crypto';
 import { and, eq, gte, count, inArray } from 'drizzle-orm';
 import { modelProfileViews, modelContactEvents, clientFavorites, modelProfiles } from '@escort/db';
 
-export type ContactChannel = 'click' | 'telegram' | 'platform';
+/** Актуальные каналы связи в анкете — по кнопкам Телефон / Telegram / WhatsApp / MAX. */
+export type ContactChannel = 'phone' | 'telegram' | 'whatsapp' | 'max';
+/** Исторические значения 'click' | 'platform' остаются в БД и учитываются в общих итогах, но не в разбивке. */
+export type StoredContactChannel = ContactChannel | 'click' | 'platform';
+
+const CONTACT_CHANNELS: readonly ContactChannel[] = ['phone', 'telegram', 'whatsapp', 'max'];
+
+function emptyChannelCounts(): Record<ContactChannel, number> {
+  return { phone: 0, telegram: 0, whatsapp: 0, max: 0 };
+}
 
 export interface ModelStatsResponse {
   views: {
@@ -80,7 +89,7 @@ export class ModelStatsService {
   }
 
   /** Не дедуплицируется намеренно — повторные клики/колебания между каналами тоже сигнал. */
-  async recordContactEvent(modelId: string, channel: ContactChannel): Promise<void> {
+  async recordContactEvent(modelId: string, channel: StoredContactChannel): Promise<void> {
     try {
       await this.db.insert(modelContactEvents).values({ modelId, channel });
     } catch (err: any) {
@@ -136,9 +145,11 @@ export class ModelStatsService {
       daily.push({ date: d, count: dailyMap.get(d) ?? 0 });
     }
 
-    const byChannel: Record<ContactChannel, number> = { click: 0, telegram: 0, platform: 0 };
-    for (const row of contactsByChannelRows as { channel: ContactChannel; value: number }[]) {
-      byChannel[row.channel] = Number(row.value);
+    const byChannel = emptyChannelCounts();
+    for (const row of contactsByChannelRows as { channel: StoredContactChannel; value: number }[]) {
+      if (CONTACT_CHANNELS.includes(row.channel as ContactChannel)) {
+        byChannel[row.channel as ContactChannel] = Number(row.value);
+      }
     }
 
     return {
@@ -174,7 +185,7 @@ export class ModelStatsService {
       .where(eq(modelProfiles.managerId, managerId));
 
     const ids: string[] = roster.map((r: { id: string }) => r.id);
-    const emptyByChannel: Record<ContactChannel, number> = { click: 0, telegram: 0, platform: 0 };
+    const emptyByChannel = emptyChannelCounts();
 
     if (ids.length === 0) {
       return {
@@ -235,8 +246,10 @@ export class ModelStatsService {
     const contacts30Map = toMap(contacts30Rows);
 
     const byChannel: Record<ContactChannel, number> = { ...emptyByChannel };
-    for (const row of byChannelRows as { channel: ContactChannel; value: number }[]) {
-      byChannel[row.channel] = Number(row.value);
+    for (const row of byChannelRows as { channel: StoredContactChannel; value: number }[]) {
+      if (CONTACT_CHANNELS.includes(row.channel as ContactChannel)) {
+        byChannel[row.channel as ContactChannel] = Number(row.value);
+      }
     }
 
     const models: ManagerModelStat[] = roster.map((r: { id: string; displayName: string; slug: string | null; mainPhotoUrl: string | null }) => ({

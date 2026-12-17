@@ -1,4 +1,6 @@
 import { Mail, MessageCircle, Phone, Send } from 'lucide-react';
+import type { ComponentType } from 'react';
+import { WhatsAppIcon } from '@/components/icons/WhatsAppIcon';
 
 const CONTACT_METHOD_LABELS: Record<string, string> = {
     phone: 'Телефон',
@@ -16,11 +18,11 @@ const CONTACT_METHOD_PLACEHOLDERS: Record<string, string> = {
     max: 'https://max.ru/… или @username',
 };
 
-const CONTACT_METHOD_ICONS: Record<string, typeof Phone> = {
+const CONTACT_METHOD_ICONS: Record<string, ComponentType<{ className?: string; strokeWidth?: number }>> = {
     phone: Phone,
     telegram: Send,
     email: Mail,
-    whatsapp: MessageCircle,
+    whatsapp: WhatsAppIcon,
     max: MessageCircle,
 };
 

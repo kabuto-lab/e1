@@ -125,13 +125,6 @@ export default function ModelBoostsPage() {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="font-display text-2xl font-bold mc-text">Продвижение анкеты</h1>
-        <p className="mt-1 font-body text-sm mc-text-faint">
-          Поднимите анкету в выдаче или выведите её в блок на главной на 3, 6 или 12 часов.
-        </p>
-      </div>
-
       {error ? (
         <div className="flex items-start gap-2 rounded-xl border border-red-500/20 bg-red-500/5 px-4 py-3">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />

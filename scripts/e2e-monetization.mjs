@@ -265,6 +265,29 @@ async function main() {
   ok(openedPub.status === 200 && openedPub.data?.contactsHidden === false && openedPub.data?.contactTelegram === '@e2e_tg',
     'после открытия контактов админом плитки мессенджеров снова доступны');
 
+  // Клики по контактам (Телефон / Telegram / WhatsApp / MAX) → статистика модели
+  await req('PUT', `/models/${profileId}`, { token: admin, body: { contactPhone: '+79991112233' } });
+  const pubWithPhone = await req('GET', `/models/${encodeURIComponent(aSlug)}`);
+  ok(pubWithPhone.data?.hasPhone === true && !('contactPhone' in pubWithPhone.data),
+    'публичный JSON отдаёт только hasPhone=true без самого номера');
+  const phoneRes = await req('GET', `/models/${encodeURIComponent(aSlug)}/phone`);
+  ok(phoneRes.status === 200 && phoneRes.data?.phone === '+79991112233',
+    'GET /models/:slug/phone отдаёт заполненный телефон по клику');
+  const legacyClick = await req('POST', `/models/${profileId}/contact-event`, { body: { channel: 'click' } });
+  ok(legacyClick.status === 400, 'устаревший канал click отклоняется валидацией (400)', `got ${legacyClick.status}`);
+  for (const channel of ['phone', 'telegram', 'whatsapp', 'max']) {
+    const ev = await req('POST', `/models/${profileId}/contact-event`, { body: { channel } });
+    ok(ev.status === 201, `событие contact-event (${channel}) принято`, `got ${ev.status}`);
+  }
+  const contactStats = await req('GET', '/models/me/stats', { token: model });
+  ok(contactStats.status === 200
+    && contactStats.data?.contacts?.byChannel?.phone === 1
+    && contactStats.data?.contacts?.byChannel?.telegram === 1
+    && contactStats.data?.contacts?.byChannel?.whatsapp === 1
+    && contactStats.data?.contacts?.byChannel?.max === 1
+    && contactStats.data?.contacts?.total30Days >= 4,
+    'GET /models/me/stats агрегирует клики по всем 4 каналам', JSON.stringify(contactStats.data?.contacts));
+
   const overview = await req('GET', '/model/placement', { token: model });
   ok(overview.data?.isPremium === true && overview.data?.dayPriceKopecks === 7_500 && overview.data?.hourPackagePriceKopecks === 50_000,
     'Премиум-бейдж без наценки на размещение: 75 ₽/день, пакет 24 ч стоит 500 ₽', JSON.stringify({ p: overview.data?.dayPriceKopecks, pkg: overview.data?.hourPackagePriceKopecks }));
