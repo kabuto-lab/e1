@@ -83,7 +83,10 @@ export const smokeSteps: QaStep[] = [
       await waitFor(() => ctx.frameWin().location.pathname === `/models/${slug}`, { label: `переход на /models/${slug}` });
       const profileDoc = ctx.frameDoc();
       await waitFor(() => profileDoc.body.textContent?.includes('QA Модель А') ?? false, { label: 'имя модели в анкете' });
-      ctx.assert(!!findButtonByText(profileDoc, 'Показать телефон'), 'В анкете нет кнопки «Показать телефон»');
+      await waitFor(() => Boolean(profileDoc.querySelector('a[href*="t.me/"], a[href*="wa.me/"]')), { label: 'плитки мессенджеров в анкете' });
+      const tgTile = profileDoc.querySelector<HTMLAnchorElement>('a[href*="t.me/"]');
+      ctx.assert(Boolean(tgTile?.href.includes('?text=')), 'В ссылке Telegram нет ?text= с приветствием');
+      ctx.assert(!findButtonByText(profileDoc, 'Показать телефон'), 'Блок телефона должен быть убран из анкеты');
       ctx.assert(!findButtonByText(profileDoc, 'Чат на сайте'), 'Плитка «Чат на сайте» должна быть убрана из анкеты');
     },
   },

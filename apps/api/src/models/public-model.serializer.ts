@@ -37,6 +37,7 @@ export function toPublicModelProfile<T extends Partial<ModelProfile>>(profile: T
     contactTelegram: profile.contactTelegram ?? null,
     contactWhatsapp: profile.contactWhatsapp ?? null,
     contactMax: profile.contactMax ?? null,
+    contactsHidden: profile.contactsHidden ?? false,
     isPublished: profile.isPublished ?? false,
     publishedAt: profile.publishedAt ?? null,
     createdAt: profile.createdAt,

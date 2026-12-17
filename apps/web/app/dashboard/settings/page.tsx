@@ -6,7 +6,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import { Save, Check, AlertCircle, Upload, X, Sparkles } from 'lucide-react';
+import { Save, Check, AlertCircle, Upload, X, Sparkles, EyeOff } from 'lucide-react';
 import { api, resolveUploadMimeType, type MassageSettingsAdmin } from '@/lib/api-client';
 import { useDashboardTheme } from '@/components/DashboardThemeContext';
 import { usePlatformBranding } from '@/components/PlatformBrandingProvider';
@@ -46,6 +46,8 @@ interface Settings {
   enableRegistration: boolean;
   requireEmailVerification: boolean;
   enableMessaging: boolean;
+  /** При верификации анкета сразу публикуется, но без контактов до ручного открытия админом. */
+  hideContactsOnVerify: boolean;
   
   // Payments
   currency: string;
@@ -96,6 +98,7 @@ const defaultSettings: Settings = {
   enableRegistration: true,
   requireEmailVerification: false,
   enableMessaging: true,
+  hideContactsOnVerify: true,
   
   // Payments
   currency: 'RUB',
@@ -391,6 +394,11 @@ export default function SettingsPage() {
         });
         setMassageSettings(updated);
         savedMassageSettingsRef.current = updated;
+      } else if (activeTab === 'publication') {
+        const updated = await api.savePlatformSettings({ hideContactsOnVerify: settings.hideContactsOnVerify });
+        const next = { ...settings, hideContactsOnVerify: updated.hideContactsOnVerify !== false };
+        setSettings(next);
+        savedSettingsRef.current = { ...savedSettingsRef.current, hideContactsOnVerify: next.hideContactsOnVerify };
       } else {
         await api.savePlatformSettings(settings as unknown as Record<string, unknown>);
         patchBranding({
@@ -447,6 +455,7 @@ export default function SettingsPage() {
   // намеренно скрыты до MVP — в tabs остаётся только массажный режим.
   const tabs = [
     { id: 'massage', label: 'Массажный режим', icon: Sparkles },
+    { id: 'publication', label: 'Публикация и контакты', icon: EyeOff },
   ];
 
   if (isLoading) {
@@ -659,6 +668,37 @@ export default function SettingsPage() {
               </div>
             </div>
           </div> 
+        )}
+
+        {/* Publication & contacts mode */}
+        {activeTab === 'publication' && (
+          <div className="space-y-4">
+            <div>
+              <h2 className={sectionTitleClass}>Публикация анкет и контакты</h2>
+              <p className="mt-0.5 max-w-2xl text-[11px] leading-snug text-[#a8a29e]">
+                Как новые анкеты появляются на сайте после прохождения верификации.
+              </p>
+            </div>
+
+            <div className={`flex items-center justify-between gap-4 rounded-lg border p-4 ${isWpAdmin ? 'border-[rgba(28,22,14,0.1)] bg-[#faf8f4]' : 'border-white/[0.06] bg-[#0a0a0a]'}`}>
+              <div>
+                <div className={`text-sm font-medium ${isWpAdmin ? 'text-[#1b1712]' : 'text-white'}`}>
+                  Анкета на сайте без контактов после верификации
+                </div>
+                <div className={`mt-1 max-w-2xl text-xs leading-relaxed ${isWpAdmin ? 'text-[#57534e]' : 'text-[#a8a29e]'}`}>
+                  Подтверждённая анкета сразу публикуется и получает 7 бесплатных суток показа, но кнопки Telegram,
+                  WhatsApp и MAX посетителям скрыты. Администратор открывает контакты вручную при модерации
+                  или в редакторе анкеты. Уже проверенные анкеты переключатель не затрагивает.
+                </div>
+              </div>
+              <Switch
+                checked={settings.hideContactsOnVerify}
+                onChange={(v) => updateSetting('hideContactsOnVerify', v)}
+                ariaLabel="Анкета на сайте без контактов после верификации"
+                light={isWpAdmin}
+              />
+            </div>
+          </div>
         )}
 
         {/* General Settings */}

@@ -43,7 +43,7 @@ import { ModelProfileMediaModal } from '@/components/ModelProfileMediaModal';
 import { SelectDropdown } from '@/components/SelectDropdown';
 import { buildCityOptions } from '@/lib/cities';
 import { NumberStepperInput } from '@/components/NumberStepperInput';
-import { ModelProgramSelectorCard } from '@/components/ModelProgramSelectorCard';
+import { AdminModelProgramsSection } from '@/components/dashboard/AdminModelProgramsSection';
 import { resolveHeroSliderTypography, type HeroSliderTypography } from '@/lib/hero-slider-typography';
 import { AVAILABILITY_LABEL, AVAILABILITY_DOT_COLOR, type AvailabilityStatus } from '@/lib/availability';
 import {
@@ -243,6 +243,7 @@ export default function EditModelPage() {
       setValue('contactPhone', data.contactPhone || '');
       setValue('contactWhatsapp', data.contactWhatsapp || '');
       setValue('contactMax', data.contactMax || '');
+      setValue('contactsHidden', Boolean(data.contactsHidden));
 
       setMainPhoto(data.mainPhotoUrl || '');
       // У модели шаблоны хранятся как копии (sourceProgramId = id шаблона) — отмечаем соответствующие шаблоны в справочнике
@@ -537,6 +538,7 @@ export default function EditModelPage() {
       cleanedData.contactPhone = data.contactPhone?.trim() || null;
       cleanedData.contactWhatsapp = data.contactWhatsapp?.trim() || null;
       cleanedData.contactMax = data.contactMax?.trim() || null;
+      cleanedData.contactsHidden = Boolean(data.contactsHidden);
       cleanedData.programIds = selectedProgramIds;
 
       const token = localStorage.getItem('accessToken');
@@ -1324,42 +1326,16 @@ export default function EditModelPage() {
             </div>
           </form>
 
-          {/* Блок программ — в широкой колонке, под отзывами; чекбоксы не часть формы (form="edit-model-form" на кнопке) */}
-          <section className={t.formSection} aria-label="Программы и услуги модели">
-            <h2 className={`mb-4 text-xs font-bold uppercase tracking-wide ${L ? 'text-[#1b1712]' : 'text-gray-400'}`} style={L ? undefined : { fontFamily: 'Unbounded, sans-serif' }}>Программы и услуги</h2>
-            <p className={`mb-3 text-[9px] ${L ? 'text-[#57534e]' : 'text-[#a8a29e]'}`}>
-              Отметьте шаблоны из справочника — они скопируются в анкету модели, и она сможет настроить цену и описание под себя. Любые программы и дополнения исключают интим.
-            </p>
-            {programCatalog.length === 0 ? (
-              <p className={`text-xs ${L ? 'text-[#57534e]' : 'text-[#a8a29e]'}`}>Загрузка списка…</p>
-            ) : (
-              (['program', 'addon'] as const).map((kind) => (
-                <div key={kind} className="mb-4 last:mb-0">
-                  <h3 className={`mb-2 text-[9px] font-semibold uppercase tracking-wide ${L ? 'text-[#3c434a]' : 'text-gray-400'}`}>
-                    {kind === 'program' ? 'Программы' : 'Дополнительные услуги'}
-                  </h3>
-                  <div className="grid grid-cols-1 items-start gap-2">
-                    {programCatalog.filter((program) => program.kind === kind).map((program) => (
-                      <ModelProgramSelectorCard
-                        key={program.id}
-                        program={program}
-                        light={L}
-                        checked={selectedProgramIds.includes(program.id)}
-                        onToggle={() => {
-                          setSelectedProgramIds((current) =>
-                            current.includes(program.id)
-                              ? current.filter((id) => id !== program.id)
-                              : [...current, program.id],
-                          );
-                          setProgramsDirty(true);
-                        }}
-                      />
-                    ))}
-                  </div>
-                </div>
-              ))
-            )}
-          </section>
+          <AdminModelProgramsSection
+            catalog={programCatalog}
+            selectedIds={selectedProgramIds}
+            onChange={(next) => {
+              setSelectedProgramIds(next);
+              setProgramsDirty(true);
+            }}
+            light={L}
+            className={t.formSection}
+          />
         </div>
 
         <div className="order-3 flex w-full shrink-0 flex-col gap-4 xl:order-3 xl:min-w-0 xl:max-h-[calc(100dvh-4rem)] xl:overflow-y-auto">
@@ -1491,14 +1467,28 @@ export default function EditModelPage() {
 
           <section className={t.formSection}>
             <h2 className={`mb-4 text-xs font-bold uppercase tracking-wide ${L ? 'text-[#1b1712]' : 'text-gray-400'}`} style={L ? undefined : { fontFamily: 'Unbounded, sans-serif' }}>Контакты</h2>
-            <p className={`mb-3 text-[9px] ${L ? 'text-[#57534e]' : 'text-[#a8a29e]'}`}>Телефон показывается посетителю анкеты по кнопке «Показать телефон»</p>
+            <label className={`mb-3 flex cursor-pointer items-center justify-between gap-3 rounded-lg border px-3 py-2.5 ${L ? 'border-[#e7e5e4] bg-[#faf8f4]' : 'border-white/[0.08] bg-black/20'}`}>
+              <span className="min-w-0">
+                <span className={`block text-[11px] font-semibold ${L ? 'text-[#1b1712]' : 'text-white'}`}>Анкета на сайте без контактов</span>
+                <span className={`mt-0.5 block text-[10px] leading-snug ${L ? 'text-[#57534e]' : 'text-[#a8a29e]'}`}>
+                  Анкета видна в каталоге и по ссылке, но кнопки Telegram, WhatsApp и MAX скрыты.
+                </span>
+              </span>
+              <input
+                type="checkbox"
+                checked={Boolean(watch('contactsHidden'))}
+                onChange={(e) => setValue('contactsHidden', e.target.checked, { shouldDirty: true })}
+                className="h-4 w-4 shrink-0 accent-[#d4af37]"
+                data-qa="admin-contacts-hidden-toggle"
+              />
+            </label>
             <div className="grid grid-cols-1 gap-3">
               <div>
                 <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#44403c]' : 'text-gray-400'}`}>Telegram (@username или ссылка)</label>
                 <input {...register('contactTelegram')} form="edit-model-form" className={t.inputXs} placeholder="@username" />
               </div>
               <div>
-                <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#44403c]' : 'text-gray-400'}`}>Телефон / WhatsApp</label>
+                <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#44403c]' : 'text-gray-400'}`}>Телефон (на сайте скрыт)</label>
                 <input {...register('contactPhone')} form="edit-model-form" className={t.inputXs} placeholder="+7 900 000-00-00" />
               </div>
               <div>

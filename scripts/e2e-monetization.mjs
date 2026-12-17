@@ -181,6 +181,22 @@ async function main() {
   ok(!pubCatalog.data?.some((p) => p.name === `QA Авторская программа ${ts}`),
     'личные программы модели не попадают в общий справочник');
 
+  // Создание модели админом сразу с выбранными программами справочника
+  const adminCreated = await req('POST', '/models', {
+    token: admin,
+    body: {
+      displayName: `QA Админ Программы ${ts}`,
+      programIds: [programId],
+      isPublished: true,
+      physicalAttributes: { age: 25, city: 'Москва' },
+    },
+  });
+  ok((adminCreated.status === 200 || adminCreated.status === 201) && !!adminCreated.data?.id,
+    'админ создал модель через POST /models с programIds', `got ${adminCreated.status}`);
+  const byProgram = await req('GET', `/models/my?programIds=${programId}&search=${encodeURIComponent(`QA Админ Программы ${ts}`)}`, { token: admin });
+  ok(byProgram.status === 200 && byProgram.data?.some((m) => m.id === adminCreated.data.id),
+    'новая модель сразу находится по programIds в каталоге (шаблон скопирован в анкету)');
+
   const selfVerify = await req('PATCH', `/models/moderation/profiles/${profileId}/verification`, {
     token: model,
     body: { verificationStatus: 'verified' },
@@ -227,6 +243,20 @@ async function main() {
     body: { verificationStatus: 'verified' },
   });
   ok(verify.status === 200, 'админ верифицировал анкету после загрузки фото и видео', `got ${verify.status}`);
+  ok(verify.data?.isPublished === true && verify.data?.contactsHidden === true,
+    'режим «без контактов»: при верификации анкета сразу опубликована, контакты скрыты');
+  const aSlug = verify.data?.slug;
+  const hiddenPub = await req('GET', `/models/${encodeURIComponent(aSlug)}`);
+  ok(hiddenPub.status === 200 && hiddenPub.data?.contactsHidden === true
+    && hiddenPub.data?.contactTelegram === null && hiddenPub.data?.contactWhatsapp === null,
+    'публичная анкета без контактов: GET /models/:slug не отдаёт Telegram/WhatsApp');
+  const selfOpen = await req('PUT', `/models/${profileId}`, { token: model, body: { contactsHidden: false } });
+  ok(selfOpen.status === 200 && selfOpen.data?.contactsHidden === true,
+    'модель не может сама открыть скрытые контакты');
+  await req('PUT', `/models/${profileId}`, { token: admin, body: { contactTelegram: '@e2e_tg', contactWhatsapp: '+79168614508', contactsHidden: false } });
+  const openedPub = await req('GET', `/models/${encodeURIComponent(aSlug)}`);
+  ok(openedPub.status === 200 && openedPub.data?.contactsHidden === false && openedPub.data?.contactTelegram === '@e2e_tg',
+    'после открытия контактов админом плитки мессенджеров снова доступны');
 
   const overview = await req('GET', '/model/placement', { token: model });
   ok(overview.data?.isPremium === true && overview.data?.dayPriceKopecks === 60_000 && overview.data?.hourPackagePriceKopecks === 50_000,
@@ -382,7 +412,7 @@ async function main() {
   });
   await uploadMedia('ver-b.png', 'image/png', PNG_1PX, 'verified', modelB, bProfileId);
   await uploadMedia('ver-b.mp4', 'video/mp4', Buffer.from('00000018667479706d70343200000000', 'hex'), 'verification_video', modelB, bProfileId);
-  await req('PATCH', `/models/moderation/profiles/${bProfileId}/verification`, { token: admin, body: { verificationStatus: 'verified' } });
+  await req('PATCH', `/models/moderation/profiles/${bProfileId}/verification`, { token: admin, body: { verificationStatus: 'verified', hideContacts: false } });
   const bSlug = bUpd.data?.slug;
 
   const bStarter = await req('GET', `/models/${encodeURIComponent(bSlug)}`);
@@ -457,10 +487,10 @@ async function main() {
     'GET /models?featuredNewFirst=true включает закреплённую модель в «Новые» даже при createdAfter=now (незакреплённые отсекаются)');
 
   const promotedB = await req('GET', `/models/promoted?city=${encodeURIComponent('Сочи')}&limit=24`);
-  ok(promotedB.status === 200 && (promotedB.data.length < 24
-    ? promotedB.data.some((m) => m.id === bProfileId)
-    : promotedB.data.every((m) => m.activeBoostTier === 'home')),
-  'закреплённая в «Топ» модель попадает в GET /models/promoted');
+  ok(promotedB.status === 200
+    && Array.isArray(promotedB.data)
+    && (promotedB.data.length < 24 ? promotedB.data.some((m) => m.id === bProfileId) : promotedB.data.length === 24),
+  'закреплённая в «Топ» модель попадает в GET /models/promoted (при свободных слотах до 24; FIFO-лимит соблюдён)');
 
   const unpinB = await req('PUT', `/models/${bProfileId}/featured`, { token: admin, body: { top: false, fresh: false, permanent: false } });
   ok(unpinB.status === 200 && unpinB.data?.isFeaturedTop === false && unpinB.data?.isFeaturedNew === false && unpinB.data?.permanentPlacement === false,

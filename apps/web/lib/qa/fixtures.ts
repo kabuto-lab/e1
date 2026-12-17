@@ -222,6 +222,16 @@ export async function ensurePublishedModelA(ctx: QaRunnerContext): Promise<{
       body: { verificationStatus: 'verified' },
     });
     if (ver.status !== 200) throw new QaAssertionError(`Верификация A: HTTP ${ver.status}`);
+    // Верификация по умолчанию включает режим «без контактов» — для гостевых проверок открываем их админом.
+    await ctx.request('PUT', `/models/${ctx.state.modelAProfileId}`, {
+      token: admin.accessToken,
+      body: { contactsHidden: false },
+    });
+  } else if (me.data?.contactsHidden) {
+    await ctx.request('PUT', `/models/${ctx.state.modelAProfileId}`, {
+      token: admin.accessToken,
+      body: { contactsHidden: false },
+    });
   }
 
   const placement = await ctx.request('GET', '/model/placement', { token: session.accessToken });

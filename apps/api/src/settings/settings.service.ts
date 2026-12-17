@@ -44,6 +44,12 @@ export class SettingsService {
     return row.data as Record<string, unknown>;
   }
 
+  /** Режим «анкета на сайте без контактов после верификации» (по умолчанию включён). */
+  async isHideContactsOnVerifyEnabled(): Promise<boolean> {
+    const data = await this.get();
+    return data.hideContactsOnVerify !== false;
+  }
+
   async save(incoming: Record<string, unknown>): Promise<Record<string, unknown>> {
     const existing = await this.get();
     const data = { ...existing, ...incoming };

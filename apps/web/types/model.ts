@@ -150,6 +150,8 @@ interface ModelProfile {
   contactWhatsapp: string | null;
   contactMax: string | null;
   contactEmail: string | null;
+  /** Анкета на сайте, но без контактов (скрыта администрацией до ручного открытия). */
+  contactsHidden?: boolean;
   videoWalkthroughUrl: string | null;
   nextAvailableAt: string | null;
   createdAt: string;

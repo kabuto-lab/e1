@@ -56,6 +56,7 @@ export const createProfileSchema = z.object({
   contactPhone: z.string().max(40).optional().nullable(),
   contactWhatsapp: z.string().max(40).optional().nullable(),
   contactMax: z.string().max(120).optional().nullable(),
+  contactsHidden: z.boolean().optional(),
 });
 
 export const fileUploadSchema = z.object({

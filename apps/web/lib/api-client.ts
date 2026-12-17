@@ -837,11 +837,16 @@ export const api = {
     profileId: string,
     verificationStatus: 'verified' | 'rejected',
     reason?: string,
+    hideContacts?: boolean,
   ): Promise<unknown> {
     const response = await authFetch(apiUrl(`/models/moderation/profiles/${profileId}/verification`), {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ verificationStatus, ...(reason ? { reason } : {}) }),
+      body: JSON.stringify({
+        verificationStatus,
+        ...(reason ? { reason } : {}),
+        ...(typeof hideContacts === 'boolean' ? { hideContacts } : {}),
+      }),
     });
     return handleResponse(response);
   },

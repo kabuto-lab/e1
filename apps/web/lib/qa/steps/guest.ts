@@ -1,7 +1,7 @@
 /**
  * Сценарии гостя G-01–G-10: реальный UI во фрейме + проверки API.
  */
-import { findButtonByText, installClipboardSpy, loginAs, waitFor } from '../api';
+import { findButtonByText, loginAs, waitFor } from '../api';
 import { ensureAdmin, ensurePublishedModelA } from '../fixtures';
 import type { QaRunnerContext, QaStep } from '../types';
 
@@ -234,12 +234,12 @@ export const guestSteps: QaStep[] = [
   {
     id: 'G-05',
     group: 'guest',
-    title: 'Контакты анкеты: Telegram / MAX / WhatsApp, нет «Чата на сайте» и старых ссылок',
-    expected: 'Плитки ведут в личные t.me / max.ru / wa.me, «Чата на сайте» нет, копирование телефона работает; нет брони/эскроу/бота поддержки.',
+    title: 'Контакты анкеты: ссылки с приветствием MyMuse, без телефона и самого контакта на кнопках',
+    expected: 'Плитки ведут в t.me / max.ru / wa.me с ?text=Здравствуйте {name}, нашел вас на MyMuse; сам контакт и телефон не выводятся.',
     actions: [
       'Открыть анкету и проверить отсутствие упоминаний брони/эскроу',
-      'Проверить ссылки t.me, max.ru, wa.me и отсутствие «Чата на сайте»',
-      'Проверить копирование контакта в буфер обмена',
+      'Проверить ссылки t.me, max.ru, wa.me и параметр ?text= с приветствием',
+      'Проверить отсутствие самого контакта на кнопках и блока телефона',
     ],
     async run(ctx) {
       ctx.action('Открываем анкету');
@@ -262,21 +262,16 @@ export const guestSteps: QaStep[] = [
       ctx.assert(!!wa, 'Нет плитки WhatsApp (wa.me)');
       ctx.assert(!findButtonByText(doc, 'Чат на сайте'), 'Плитка «Чат на сайте» должна быть убрана из анкеты');
 
-      ctx.action('Проверяем копирование в буфер');
-      const phoneApi = await ctx.request('GET', `/models/${slug}/phone`);
-      ctx.expectStatus(phoneApi, 200);
-      const copyBtn = findButtonByText(doc, 'Скопировать') ?? Array.from(doc.querySelectorAll<HTMLButtonElement>('button[aria-label*="опир"]'))[0];
-      if (copyBtn) {
-        const spy = installClipboardSpy(ctx.frameWin());
-        try {
-          await ctx.click(copyBtn);
-          await ctx.sleep(150);
-          ctx.assert(spy.getCopied().length >= 1, 'Кнопка копирования не записала текст в буфер');
-          ctx.log(`Скопировано: ${spy.getCopied()[0]}`, 'ok');
-        } finally {
-          spy.restore();
-        }
-      }
+      ctx.action('Проверяем приветствие в ссылках и отсутствие телефона/логина на кнопках');
+      const pubA = await ctx.request('GET', `/models/${slug}`);
+      const expectedGreeting = encodeURIComponent(`Здравствуйте ${pubA.data.displayName}, нашел вас на MyMuse`);
+      ctx.assert(tg!.href === `https://t.me/qa_tg_${ctx.state.runId}?text=${expectedGreeting}`, `Неверная ссылка Telegram: ${tg!.href}`);
+      ctx.assert(wa!.href === `https://wa.me/79005554433?text=${expectedGreeting}`, `Неверная ссылка WhatsApp: ${wa!.href}`);
+      ctx.assert(tg!.textContent?.trim() === 'Telegram', 'На кнопке Telegram должен быть только текст «Telegram»');
+      ctx.assert(wa!.textContent?.trim() === 'WhatsApp', 'На кнопке WhatsApp должен быть только текст «WhatsApp»');
+      ctx.assert(!findButtonByText(doc, 'Показать телефон'), 'Блок телефона должен быть убран из анкеты');
+      const visibleContactsText = tg!.parentElement?.textContent ?? '';
+      ctx.assert(!visibleContactsText.includes('@qa_tg_') && !visibleContactsText.includes('79005554433'), 'Логин Telegram и номер WhatsApp не должны печататься на кнопках контактов');
       await ctx.highlight(tg!);
     },
   },
@@ -477,8 +472,9 @@ export const guestSteps: QaStep[] = [
       ctx.action('Проверяем отсутствие «Чата на сайте» и изоляцию диалогов клиента');
       ctx.setSession(clientSession);
       const profileDoc = await ctx.navigate(`/models/${slug}`);
-      await waitFor(() => profileDoc.body.textContent?.includes('Показать телефон') ?? false, { label: 'кнопка телефона в анкете' });
+      await waitFor(() => Boolean(profileDoc.querySelector('a[href*="t.me/"], a[href*="wa.me/"]')), { label: 'плитки мессенджеров в анкете' });
       ctx.assert(!findButtonByText(profileDoc, 'Чат на сайте'), 'Плитка «Чат на сайте» не должна отображаться в анкете');
+      ctx.assert(!findButtonByText(profileDoc, 'Показать телефон'), 'Блок телефона должен быть убран из анкеты');
       const clientConv = await ctx.request('POST', '/messages/conversations', {
         token: clientSession.accessToken, body: { targetUserId: modelSession.user.id },
       });

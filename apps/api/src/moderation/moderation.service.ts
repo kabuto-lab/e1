@@ -2,11 +2,12 @@
  * Единая очередь модерации: анкеты (верификация) и медиа.
  */
 
-import { Injectable, ForbiddenException, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, ForbiddenException, NotFoundException, BadRequestException, Optional } from '@nestjs/common';
 import { Inject } from '@nestjs/common';
 import { eq, and, desc, inArray } from 'drizzle-orm';
 import { modelProfiles, mediaFiles, users } from '@escort/db';
 import { ModelsService } from '../models/models.service';
+import { SettingsService } from '../settings/settings.service';
 
 const PROFILE_VERIFICATION_QUEUE = ['pending', 'video_required', 'document_required'] as const;
 
@@ -15,6 +16,7 @@ export class ModerationService {
   constructor(
     @Inject('DRIZZLE') private readonly db: any,
     private readonly modelsService: ModelsService,
+    @Optional() private readonly settingsService?: SettingsService,
   ) {}
 
   /** admin/moderator — видят и модерируют всё (глобальная роль, не привязана к managerId); manager — только свои анкеты. */
@@ -125,6 +127,7 @@ export class ModerationService {
     role: string,
     userId: string,
     reason?: string,
+    hideContacts?: boolean,
   ) {
     const mp = await this.modelsService.findById(profileId);
     if (!mp) throw new NotFoundException('Profile not found');
@@ -147,10 +150,18 @@ export class ModerationService {
       }
     }
 
+    const contactsHidden =
+      verificationStatus === 'verified'
+        ? (hideContacts ?? (await this.settingsService?.isHideContactsOnVerifyEnabled()) ?? true)
+        : false;
+
     return this.modelsService.updateProfile(profileId, {
       verificationStatus,
       verificationCompletedAt: verificationStatus === 'verified' ? new Date() : null,
       verificationRejectionReason: verificationStatus === 'rejected' ? (reason?.trim() || null) : null,
+      ...(verificationStatus === 'verified'
+        ? { isPublished: true, contactsHidden }
+        : { contactsHidden: false }),
     });
   }
 }

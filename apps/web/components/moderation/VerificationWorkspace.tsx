@@ -15,6 +15,7 @@ import {
   MapPin,
   Video,
   X,
+  EyeOff,
 } from 'lucide-react';
 import { useDashboardTheme } from '@/components/DashboardThemeContext';
 import { dashboardTone } from '@/lib/dashboard-tone';
@@ -58,7 +59,7 @@ export function VerificationWorkspace({
   profiles: VerificationProfile[];
   media: ModerationMediaItem[];
   busyId: string | null;
-  onDecideProfile: (p: VerificationProfile, decision: ProfileDecision, reason?: string) => Promise<void>;
+  onDecideProfile: (p: VerificationProfile, decision: ProfileDecision, reason?: string, hideContacts?: boolean) => Promise<void>;
   onDecideMedia: (m: ModerationMediaItem, decision: 'approved' | 'rejected', reason?: string) => Promise<void>;
 }) {
   const { isWpAdmin: L } = useDashboardTheme();
@@ -67,6 +68,7 @@ export function VerificationWorkspace({
   const [readyOnly, setReadyOnly] = useState(false);
   const [showReject, setShowReject] = useState(false);
   const [faceMatch, setFaceMatch] = useState<Record<string, boolean>>({});
+  const [hideContactsOnApprove, setHideContactsOnApprove] = useState(true);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const pendingAdvanceRef = useRef<string | null>(null);
   const workspaceRef = useRef<HTMLDivElement>(null);
@@ -182,7 +184,7 @@ export function VerificationWorkspace({
 
   const decide = async (p: VerificationProfile, decision: ProfileDecision, reason?: string) => {
     pendingAdvanceRef.current = p.id;
-    await onDecideProfile(p, decision, reason);
+    await onDecideProfile(p, decision, reason, decision === 'verified' ? hideContactsOnApprove : undefined);
   };
 
   const mutedText = L ? 'text-[#57534e]' : 'text-[#a8a29e]';
@@ -467,10 +469,24 @@ export function VerificationWorkspace({
                 />
               ) : (
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <p className={`text-xs ${mutedText}`}>
-                    При одобрении все {portfolio.length > 0 ? `ожидающие файлы анкеты (${portfolio.length}) ` : ''}
-                    будут приняты автоматически.
-                  </p>
+                  <div className="space-y-1.5">
+                    <label className={`flex cursor-pointer items-center gap-2 text-xs font-medium ${L ? 'text-[#292524]' : 'text-gray-200'}`}>
+                      <input
+                        type="checkbox"
+                        checked={hideContactsOnApprove}
+                        onChange={(e) => setHideContactsOnApprove(e.target.checked)}
+                        className="h-3.5 w-3.5 accent-[#d4af37]"
+                        data-qa="verify-hide-contacts"
+                      />
+                      <EyeOff className={`h-3.5 w-3.5 ${accentText}`} />
+                      Анкета на сайте без контактов
+                    </label>
+                    <p className={`text-[11px] ${mutedText}`}>
+                      {hideContactsOnApprove
+                        ? 'Анкета сразу появится на сайте, но кнопки Telegram и WhatsApp будут скрыты до ручного открытия.'
+                        : `Контакты будут открыты сразу. ${portfolio.length > 0 ? `Ожидающие файлы (${portfolio.length}) принимаются автоматически.` : ''}`}
+                    </p>
+                  </div>
                   <div className="flex shrink-0 gap-2">
                     <button
                       type="button"

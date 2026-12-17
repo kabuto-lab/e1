@@ -6,6 +6,7 @@ import {
   User, CalendarClock, Images, Radio, Settings, AlertCircle, Loader2,
   XCircle, MessageSquare, Wallet, Megaphone,
   BadgeCheck, ChevronRight, HelpCircle, ChevronDown, ChevronUp,
+  EyeOff,
 } from 'lucide-react';
 import { api, type BoostOverview, type ModelWallet, type PlacementOverview } from '@/lib/api-client';
 import { ModelProfile } from '@/types/model';
@@ -143,10 +144,34 @@ export default function ModelDashboardPage() {
           icon={BadgeCheck}
           label="Верификация"
           value={profile ? VERIFICATION_LABEL[profile.verificationStatus] : '…'}
-          hint={profile?.verificationStatus === 'verified' ? 'Анкета подтверждена' : 'Последний шаг анкеты →'}
+          hint={
+            profile?.verificationStatus === 'verified'
+              ? profile.contactsHidden
+                ? 'На сайте без контактов'
+                : 'Анкета подтверждена'
+              : 'Последний шаг анкеты →'
+          }
           tone={profile?.verificationStatus === 'verified' ? 'ok' : profile?.verificationStatus === 'rejected' ? 'err' : 'warn'}
         />
       </div>
+
+      {/* Режим «анкета на сайте, но без контактов» — виден модели на главной кабинета */}
+      {!loading && profile?.verificationStatus === 'verified' && profile.isPublished && profile.contactsHidden ? (
+        <div
+          data-qa="cabinet-contacts-hidden-banner"
+          className="mc-warn-badge flex items-start gap-3 rounded-xl border p-4"
+        >
+          <EyeOff className="mc-warn mt-0.5 h-5 w-5 flex-shrink-0" />
+          <div className="font-body text-sm">
+            <p className="mc-warn font-medium">Ваша анкета на сайте, но пока без контактов</p>
+            <p className="mc-text-2 mt-0.5">
+              Посетители видят ваши фото, параметры и программы в каталоге, но кнопки Telegram и WhatsApp скрыты
+              до проверки администрацией. Как только контакты откроют, клиенты смогут писать вам напрямую.
+              Если срок ожидания затянулся — напишите в раздел «Поддержка».
+            </p>
+          </div>
+        </div>
+      ) : null}
 
       {/* Блок помощи — после виджетов баланса/размещения, до списка разделов */}
       <ModelHelpBlock />

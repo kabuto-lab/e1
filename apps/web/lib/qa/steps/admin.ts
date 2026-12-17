@@ -536,4 +536,85 @@ export const adminSteps: QaStep[] = [
       }
     },
   },
+  {
+    id: 'A-14',
+    group: 'admin',
+    title: 'Режим «Анкета на сайте без контактов»: баннер модели, скрытые плитки и открытие контактов админом',
+    expected: 'При hideContactsOnVerify=true анкета после верификации видна на сайте без контактов; модель видит баннер на главной; админ включает режим в настройках и открывает контакты в редакторе анкеты.',
+    actions: [
+      'Проверить переключатель «Анкета на сайте без контактов» во вкладке «Публикация и контакты» (/dashboard/settings)',
+      'Подготовить анкету B с contactsHidden=true и открыть главную кабинета модели B → баннер «Ваша анкета на сайте, но пока без контактов»',
+      'Открыть публичную анкету B гостем → уведомление «контакты скоро будут открыты», без ссылок t.me/wa.me',
+      'Открыть контакты через редактор модели в админке и проверить появление плиток',
+      'Вернуть исходную настройку hideContactsOnVerify',
+    ],
+    async run(ctx) {
+      const admin = await ensureAdmin(ctx);
+      ctx.action('Включаем режим hideContactsOnVerify в /dashboard/settings');
+      ctx.setSession(admin);
+      const settingsBefore = await ctx.request('GET', '/settings', { token: admin.accessToken });
+      const originalHide = settingsBefore.data?.hideContactsOnVerify !== false;
+      await ctx.request('POST', '/settings', { token: admin.accessToken, body: { hideContactsOnVerify: true } });
+
+      try {
+        const settingsDoc = await ctx.navigate('/dashboard/settings');
+        await waitFor(() => findButtonByText(settingsDoc, 'Публикация и контакты'), { timeoutMs: 15_000, label: 'вкладка «Публикация и контакты»' });
+        await ctx.click(findButtonByText(settingsDoc, 'Публикация и контакты')!);
+        await waitFor(() => settingsDoc.querySelector('[aria-label="Анкета на сайте без контактов после верификации"]'), { label: 'переключатель режима' });
+        ctx.assert(settingsDoc.querySelector('[aria-label="Анкета на сайте без контактов после верификации"]')?.getAttribute('aria-checked') === 'true', 'Переключатель режима выключен');
+
+        ctx.action('Проверяем баннер в кабинете модели B с contactsHidden=true');
+        const modelB = await ensureModelB(ctx);
+        const bProfileId = ctx.state.modelBProfileId!;
+        const bMe = await ctx.request('GET', '/models/me', { token: modelB.accessToken });
+        if (bMe.data?.verificationStatus !== 'verified') {
+          await uploadFixtureMedia(ctx, modelB.accessToken, bProfileId, 'verified');
+          await uploadFixtureMedia(ctx, modelB.accessToken, bProfileId, 'verification_video');
+          const bVer = await ctx.request('PATCH', `/models/moderation/profiles/${bProfileId}/verification`, {
+            token: admin.accessToken,
+            body: { verificationStatus: 'verified' },
+          });
+          ctx.expectStatus(bVer, 200);
+          ctx.assert(bVer.data?.isPublished === true && bVer.data?.contactsHidden === true, 'При верификации анкета B не получила режим «без контактов»');
+        }
+        const bUpd = await ctx.request('PUT', `/models/${bProfileId}`, {
+          token: admin.accessToken,
+          body: { isPublished: true, contactsHidden: true, contactTelegram: '@qa_b_hidden', contactWhatsapp: '+79168614508' },
+        });
+        ctx.expectStatus(bUpd, 200);
+        const bSlug = bUpd.data?.slug ?? ctx.state.modelB?.user?.login;
+
+        ctx.setSession(modelB);
+        const cabDoc = await ctx.navigate('/model');
+        await waitFor(() => cabDoc.querySelector('[data-qa="cabinet-contacts-hidden-banner"]'), { timeoutMs: 15_000, label: 'баннер «без контактов» в кабинете' });
+        ctx.assert(cabDoc.body.textContent?.includes('Ваша анкета на сайте, но пока без контактов'), 'Текст баннера в кабинете модели не найден');
+
+        ctx.action('Проверяем публичную анкету B гостем — без контактов');
+        ctx.setSession(null);
+        const pubDoc = await ctx.navigate(`/models/${bSlug}`);
+        await waitFor(() => pubDoc.querySelector('[data-qa="contacts-hidden-notice"]'), { timeoutMs: 15_000, label: 'уведомление о скрытых контактах' });
+        const pubLinks = Array.from(pubDoc.querySelectorAll<HTMLAnchorElement>('a[href]')).map((a) => a.href);
+        ctx.assert(!pubLinks.some((h) => h.startsWith('https://t.me/') || h.startsWith('https://wa.me/')), 'Ссылки мессенджеров утекли в публичную анкету при contactsHidden=true');
+
+        ctx.action('Открываем контакты через редактор анкеты в админке');
+        ctx.setSession(admin);
+        const editDoc = await ctx.navigate(`/dashboard/models/${bProfileId}/edit`);
+        await waitFor(() => editDoc.querySelector('[data-qa="admin-contacts-hidden-toggle"]'), { timeoutMs: 20_000, label: 'переключатель «без контактов» в редакторе' });
+        const toggle = editDoc.querySelector<HTMLInputElement>('[data-qa="admin-contacts-hidden-toggle"]')!;
+        ctx.assert(toggle.checked, 'Переключатель «без контактов» должен быть включён');
+        await ctx.click(toggle);
+        await waitFor(() => !editDoc.querySelector<HTMLInputElement>('[data-qa="admin-contacts-hidden-toggle"]')?.checked, { label: 'снятие галочки «без контактов»' });
+        const saveBtn = findButtonByText(editDoc, 'Сохранить')!;
+        await waitFor(() => !saveBtn.hasAttribute('disabled'), { label: 'активная кнопка «Сохранить»' });
+        await ctx.click(saveBtn);
+        await waitFor(async () => {
+          const pub = await ctx.request('GET', `/models/${bSlug}`);
+          return pub.data?.contactsHidden === false ? pub.data : null;
+        }, { timeoutMs: 15_000, label: 'contactsHidden=false после сохранения' });
+      } finally {
+        await ctx.request('POST', '/settings', { token: admin.accessToken, body: { hideContactsOnVerify: originalHide } });
+        await ctx.request('PUT', `/models/${ctx.state.modelBProfileId}`, { token: admin.accessToken, body: { contactsHidden: false } });
+      }
+    },
+  },
 ];

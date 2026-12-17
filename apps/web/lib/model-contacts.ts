@@ -36,3 +36,16 @@ export function normalizeMaxUrl(raw?: string | null): string | null {
   if (/^[a-zA-Z0-9_.-]{2,120}$/.test(handle)) return `https://max.ru/${handle}`;
   return null;
 }
+
+/** Текст первого сообщения при переходе в WhatsApp / Telegram из анкеты. */
+export function buildContactGreeting(name?: string | null): string {
+  const clean = name?.trim();
+  return clean ? `Здравствуйте ${clean}, нашел вас на MyMuse` : 'Здравствуйте, нашел вас на MyMuse';
+}
+
+/** Добавляет ?text=Здравствуйте {name}, нашел вас на MyMuse к ссылке мессенджера. */
+export function withGreetingParam(url: string | null, name?: string | null): string | null {
+  if (!url) return null;
+  const base = url.split('?')[0];
+  return `${base}?text=${encodeURIComponent(buildContactGreeting(name))}`;
+}

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeTelegramUrl, normalizeWhatsappUrl, normalizeMaxUrl } from './model-contacts.ts';
+import { normalizeTelegramUrl, normalizeWhatsappUrl, normalizeMaxUrl, buildContactGreeting, withGreetingParam } from './model-contacts.ts';
 
 test('normalizeTelegramUrl — @username, t.me, полный URL и телефон', () => {
   assert.equal(normalizeTelegramUrl('@anna_model'), 'https://t.me/anna_model');
@@ -41,4 +41,22 @@ test('normalizeMaxUrl — пустое и мусор → null', () => {
   for (const bad of ['', '  ', null, undefined, 'https://evil.com/max.ru/x', 'a b c']) {
     assert.equal(normalizeMaxUrl(bad), null, String(bad));
   }
+});
+
+test('withGreetingParam — добавляет ?text=Здравствуйте {name}, нашел вас на MyMuse', () => {
+  const tg = withGreetingParam(normalizeTelegramUrl('@anna_model'), 'Анна')!;
+  const wa = withGreetingParam(normalizeWhatsappUrl('+7 (900) 123-45-67'), 'Анна')!;
+  const expectedText = encodeURIComponent('Здравствуйте Анна, нашел вас на MyMuse');
+  assert.equal(tg, `https://t.me/anna_model?text=${expectedText}`);
+  assert.equal(wa, `https://wa.me/79001234567?text=${expectedText}`);
+  assert.equal(new URL(tg).searchParams.get('text'), 'Здравствуйте Анна, нашел вас на MyMuse');
+});
+
+test('withGreetingParam — без имени, без url и с уже существующим query', () => {
+  assert.equal(
+    withGreetingParam('https://t.me/anna?text=old', '  '),
+    `https://t.me/anna?text=${encodeURIComponent('Здравствуйте, нашел вас на MyMuse')}`,
+  );
+  assert.equal(withGreetingParam(null, 'Анна'), null);
+  assert.equal(buildContactGreeting('Юлианна'), 'Здравствуйте Юлианна, нашел вас на MyMuse');
 });

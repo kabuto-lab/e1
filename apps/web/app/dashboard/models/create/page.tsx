@@ -35,9 +35,10 @@ import { dashboardTone } from '@/lib/dashboard-tone';
 import { HeroImageSlider } from '@/components/HeroImageSlider';
 import { ModelProfileMediaModal } from '@/components/ModelProfileMediaModal';
 import { SelectDropdown } from '@/components/SelectDropdown';
+import { AdminModelProgramsSection } from '@/components/dashboard/AdminModelProgramsSection';
 import { buildCityOptions } from '@/lib/cities';
 import { NumberStepperInput } from '@/components/NumberStepperInput';
-import { Profile } from '@/types/model';
+import { ModelProgram, Profile } from '@/types/model';
 import { formatDateTimeRu } from '@/lib/format-date';
 
 import Image from 'next/image';
@@ -118,9 +119,16 @@ function buildUpdateBody(data: CreateProfileInput, publishMode?: 'draft' | 'publ
   return cleanedData;
 }
 
+function sameStringArray(a: string[], b: string[]): boolean {
+  return a.length === b.length && a.every((v, i) => v === b[i]);
+}
+
 export default function CreateModelPage() {
   const [createdId, setCreatedId] = useState<string | null>(null);
   const [model, setModel] = useState<ModelProfile | null>(null);
+  const [programCatalog, setProgramCatalog] = useState<ModelProgram[]>([]);
+  const [selectedProgramIds, setSelectedProgramIds] = useState<string[]>([]);
+  const [savedProgramIds, setSavedProgramIds] = useState<string[]>([]);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -182,6 +190,10 @@ export default function CreateModelPage() {
   useEffect(() => {
     previewGalleryInitRef.current = false;
   }, [createdId]);
+
+  useEffect(() => {
+    api.getModelProgramCatalog().then(setProgramCatalog).catch(() => {});
+  }, []);
 
   const refreshModel = useCallback(async (id: string): Promise<ModelProfile | null> => {
     try {
@@ -556,6 +568,7 @@ export default function CreateModelPage() {
     if (data.rateHourly && Number(data.rateHourly) > 0) payload.rateHourly = Number(data.rateHourly);
     if (data.rateOvernight && Number(data.rateOvernight) > 0)
       payload.rateOvernight = Number(data.rateOvernight);
+    if (selectedProgramIds.length > 0) payload.programIds = selectedProgramIds;
     return payload;
   }
 
@@ -567,11 +580,12 @@ export default function CreateModelPage() {
       if (!createdId) {
         const profile: Profile = await api.createProfile(buildCreatePayload(data));
         setCreatedId(profile.id);
+        setSavedProgramIds(selectedProgramIds);
         setValue('slug', profile.slug || '');
         if (profile.mainPhotoUrl) setMainPhoto(profile.mainPhotoUrl);
 
-        if (publishMode === 'draft') {
-          const saved = await putModel(profile.id, { isPublished: false });
+        if (publishMode === 'draft' || publishMode === 'publish') {
+          const saved = await putModel(profile.id, { isPublished: publishMode === 'publish' });
           const full = await refreshModel(profile.id);
           if (!full) {
             setModel(
@@ -599,7 +613,11 @@ export default function CreateModelPage() {
       }
 
       const cleanedData = buildUpdateBody(data, publishMode);
+      if (!sameStringArray(selectedProgramIds, savedProgramIds)) {
+        cleanedData.programIds = selectedProgramIds;
+      }
       const saved = await putModel(createdId, cleanedData);
+      if (!sameStringArray(selectedProgramIds, savedProgramIds)) setSavedProgramIds(selectedProgramIds);
       if (saved && typeof saved.isPublished === 'boolean') {
         setModel((m) =>
           m ? { ...m, isPublished: saved.isPublished, updatedAt: saved.updatedAt ?? m.updatedAt } : m,
@@ -655,7 +673,8 @@ export default function CreateModelPage() {
   const mediaDirty =
     mediaBaselineRef.current !== null &&
     mediaSnapshotOf(mainPhoto, gallery, videos) !== mediaBaselineRef.current;
-  const saveDisabled = isSaving || (!!createdId && !isDirty && !mediaDirty);
+  const programsDirty = !sameStringArray(selectedProgramIds, savedProgramIds);
+  const saveDisabled = isSaving || (!!createdId && !isDirty && !mediaDirty && !programsDirty);
 
   const onSaveDraft = handleSubmit((d) => saveModel(d, 'draft'));
   const onSavePublish = handleSubmit((d) => saveModel(d, 'publish'));
@@ -737,7 +756,7 @@ export default function CreateModelPage() {
             ) : (
               <>
                 <Check className="h-3.5 w-3.5" />{' '}
-                {!createdId ? 'Создать' : isDirty || mediaDirty ? 'Сохранить' : 'Сохранено'}
+                {!createdId ? 'Создать' : isDirty || mediaDirty || programsDirty ? 'Сохранить' : 'Сохранено'}
               </>
             )}
           </button>
@@ -1340,6 +1359,15 @@ export default function CreateModelPage() {
 
             </div>
           </form>
+          <div className="mt-4 pb-6">
+            <AdminModelProgramsSection
+              catalog={programCatalog}
+              selectedIds={selectedProgramIds}
+              onChange={setSelectedProgramIds}
+              light={L}
+              className={t.formSection}
+            />
+          </div>
         </div>
 
         <div className="order-3 flex w-full shrink-0 flex-col gap-4 xl:order-3 xl:w-[280px] xl:max-h-[calc(100dvh-4rem)] xl:overflow-y-auto max-[1630px]:flex-row max-[1630px]:min-w-full max-[750px]:flex-col">
