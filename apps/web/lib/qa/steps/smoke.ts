@@ -99,7 +99,7 @@ export const smokeSteps: QaStep[] = [
     expected: 'Форма регистрации создаёт аккаунт, показывает код восстановления и ведёт в кабинет; в каталоге новой модели нет.',
     actions: [
       'Открыть «/login?tab=register»',
-      'Заполнить логин, пароль, способ связи и контакт',
+      'Заполнить только логин и пароль',
       'Нажать «Создать аккаунт» и сохранить код восстановления',
       'Попасть в кабинет модели и проверить, что в каталоге анкеты ещё нет',
     ],
@@ -111,14 +111,10 @@ export const smokeSteps: QaStep[] = [
       const doc = await ctx.navigate('/login?tab=register');
       await waitFor(() => doc.querySelector('input[placeholder="ivan_petrov"]'), { label: 'форма регистрации' });
 
-      ctx.action('Заполняем логин, пароль и контакт');
+      ctx.action('Заполняем только логин и пароль');
       await ctx.fill(doc.querySelector('input[placeholder="ivan_petrov"]')!, login);
       await ctx.fill(doc.querySelector('input[type="password"]')!, 'QaSmokePass123');
-      const methodBtn = doc.querySelector<HTMLButtonElement>('form button[aria-expanded]')!;
-      await ctx.click(methodBtn);
-      const maxOpt = await waitFor(() => findButtonByText(doc, 'MAX'), { label: 'способ связи MAX' });
-      await ctx.click(maxOpt);
-      await ctx.fill(doc.querySelector('input[placeholder*="max.ru"]')!, `@${login}`);
+      ctx.assert(!doc.body.textContent?.includes('Способ связи'), 'В форме регистрации не должно быть выбора способа связи');
 
       ctx.action('Отправляем форму и подтверждаем сохранение кода восстановления');
       await ctx.click(doc.querySelector('button[type="submit"]')!);

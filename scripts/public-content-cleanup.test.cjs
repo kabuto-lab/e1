@@ -90,9 +90,9 @@ test('статистика не содержит нерабочих метрик
   }
 });
 
-test('в профиле модели нет поля Email, а при регистрации не запрашивается Telegram', () => {
+test('в профиле модели нет поля Email, а регистрация требует только логин и пароль', () => {
   assert.doesNotMatch(read('app/model/profile/page.tsx'), /contactEmail|contact-email/, 'в мастере анкеты остался Email');
   const reg = read('page/Auth/ui/RegistrationForm.tsx');
-  assert.doesNotMatch(reg, /'phone',\s*'telegram'/, 'в форме регистрации остался выбор Telegram');
-  assert.match(read('page/Auth/ui/AuthCard.tsx'), /ContactMethod\.Phone/, 'способ связи по умолчанию должен быть Телефон');
+  assert.doesNotMatch(reg, /Способ связи|contactMethod/, 'в форме регистрации остался выбор способа связи');
+  assert.doesNotMatch(read('page/Auth/ui/AuthCard.tsx'), /contactMethod|contactValue/, 'AuthCard всё ещё отправляет способ связи');
 });

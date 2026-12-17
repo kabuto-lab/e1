@@ -324,7 +324,7 @@ export const guestSteps: QaStep[] = [
     id: 'G-07',
     group: 'guest',
     title: 'Регистрация: только роль модели, обязательные поля',
-    expected: 'На вкладке «Регистрация» нет выбора роли «клиент», есть логин, пароль, способ связи и согласие 18+.',
+    expected: 'На вкладке «Регистрация» есть только логин и пароль, нет выбора способа связи и роли «Клиент».',
     actions: [
       'Открыть /login?tab=register',
       'Проверить заголовок «Регистрация модели» и поля логина/пароля',
@@ -340,6 +340,7 @@ export const guestSteps: QaStep[] = [
       const loginInput = doc.querySelector<HTMLInputElement>('input[placeholder="ivan_petrov"]');
       const passInput = doc.querySelector<HTMLInputElement>('input[type="password"]');
       ctx.assert(!!loginInput && !!passInput, 'Нет полей логина/пароля');
+      ctx.assert(!doc.body.textContent?.includes('Способ связи'), 'В регистрации остался выбор способа связи');
       const roleButtons = Array.from(doc.querySelectorAll('button')).filter((b) => /^\s*Клиент\s*$/i.test(b.textContent ?? ''));
       ctx.assert(roleButtons.length === 0, 'В регистрации остался выбор роли «Клиент»');
       await ctx.highlight(loginInput);

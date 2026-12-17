@@ -2,7 +2,7 @@
 
 import { useAuth } from "@/components/AuthProvider";
 import Logo from "@/components/Logo";
-import { ContactMethod, Role } from "@/enums";
+import { Role } from "@/enums";
 import { apiUrl } from "@/lib/api-url";
 import { ymGoal } from "@/lib/metrika";
 import Link from "next/link";
@@ -48,10 +48,8 @@ export const AuthCard = ({ initialTab = 'register', redirectTo = null }: IProps)
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
 
-    // Самостоятельная регистрация доступна только моделям.
+    // Самостоятельная регистрация доступна только моделям (только логин и пароль).
     const role = Role.Model;
-    const [contactMethod, setContactMethod] = useState<ContactMethod>(ContactMethod.Phone);
-    const [contactValue, setContactValue] = useState('');
 
     const [identifier, setIdentifier] = useState('');
     const [password, setPassword] = useState('');
@@ -74,10 +72,7 @@ export const AuthCard = ({ initialTab = 'register', redirectTo = null }: IProps)
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(isLogin
                     ? { identifier, password }
-                    : {
-                        login: regLogin.trim(), password, role,
-                        ...(contactValue.trim() ? { contactMethod, contactValue: contactValue.trim() } : {}),
-                    }
+                    : { login: regLogin.trim(), password, role }
                 ),
             });
 
@@ -202,10 +197,6 @@ export const AuthCard = ({ initialTab = 'register', redirectTo = null }: IProps)
                     <RegfistrationForm
                         password={password}
                         onChangePassword={setPassword}
-                        contactMethod={contactMethod}
-                        onChangeContactMethod={setContactMethod}
-                        contactValue={contactValue}
-                        onChangeContactValue={setContactValue}
                         regLogin={regLogin}
                         onChangeRegLogin={setRegLogin}
                     />
