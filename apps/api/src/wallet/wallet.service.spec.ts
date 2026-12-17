@@ -1,6 +1,6 @@
 import { BadRequestException, ForbiddenException, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { SQL } from 'drizzle-orm';
+import { eq, SQL } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { walletAccounts, walletTopups, walletTransactions } from '@escort/db';
 import { createTbankToken } from './tbank-token';
@@ -253,6 +253,56 @@ describe('WalletService', () => {
     await expect(service.handleTbankNotification(signedNotification(topup.orderId, { Amount: topup.amountKopecks }))).resolves.toBe('OK');
     expect(state.wallet_accounts[0].balanceKopecks).toBe(550000);
     expect(state.wallet_transactions).toHaveLength(2);
+  });
+
+  it('keeps earlier package links payable and fulfills each confirmed order only once', async () => {
+    let paymentId = 555;
+    mockInit().mockImplementation(async (_url, init) =>
+      initResponse(JSON.parse(String(init?.body)), { PaymentId: paymentId++ }),
+    );
+    const { service, state } = makeService({ TBANK_PASSWORD: PASSWORD, TBANK_TERMINAL_KEY: 'term1' });
+    const fulfilled: string[] = [];
+    service.registerPlacementPackageHandler(async (tx, order) => {
+      fulfilled.push(order.id);
+      await tx.update(walletTopups).set({ status: 'succeeded' }).where(
+        // The real handler also writes slots; this regression isolates the
+        // wallet state machine which previously discarded an already paid link.
+        eq(walletTopups.id, order.id),
+      );
+    });
+    const first = await service.createPlacementOrder({ userId: USER_ID, amountKopecks: 22500,
+      metadata: { packageDays: 3, dates: ['2027-01-01', '2027-01-02', '2027-01-03'] } });
+    const second = await service.createPlacementOrder({ userId: USER_ID, amountKopecks: 22500,
+      metadata: { packageDays: 3, dates: ['2027-01-04', '2027-01-05', '2027-01-06'] } });
+    expect(state.wallet_topups.map((order) => order.status)).toEqual(['pending', 'pending']);
+    const firstRow = state.wallet_topups.find((order) => order.id === first.orderId);
+    const secondRow = state.wallet_topups.find((order) => order.id === second.orderId);
+    await Promise.all(Array.from({ length: 3 }, () => service.handleTbankNotification(
+      signedNotification(firstRow.orderId, { Amount: 22500, PaymentId: firstRow.tbankPaymentId }),
+    )));
+    expect(fulfilled).toEqual([first.orderId]);
+    expect(secondRow.status).toBe('pending');
+    await service.handleTbankNotification(signedNotification(secondRow.orderId, { Amount: 22500, PaymentId: secondRow.tbankPaymentId }));
+    expect(fulfilled).toEqual([first.orderId, second.orderId]);
+    expect(state.wallet_accounts[0].balanceKopecks).toBe(0);
+  });
+
+  it('preserves an unknown Init outcome when the user retries package checkout', async () => {
+    const fetchSpy = mockInit();
+    fetchSpy.mockRejectedValueOnce(new Error('unknown network outcome'));
+    const { service, state } = makeService({ TBANK_PASSWORD: PASSWORD, TBANK_TERMINAL_KEY: 'term1' });
+    const params = { userId: USER_ID, amountKopecks: 22500, metadata: { packageDays: 3, dates: [] } };
+    await expect(service.createPlacementOrder(params)).rejects.toBeInstanceOf(ServiceUnavailableException);
+    const original = state.wallet_topups[0];
+    await service.createPlacementOrder(params);
+    expect(original.status).toBe('pending');
+    const handler = jest.fn(async (tx, order) => {
+      await tx.update(walletTopups).set({ status: 'succeeded' }).where(eq(walletTopups.id, order.id));
+    });
+    service.registerPlacementPackageHandler(handler);
+    await service.handleTbankNotification(signedNotification(original.orderId, { Amount: 22500, PaymentId: 556 }));
+    expect(handler).toHaveBeenCalledTimes(1);
+    expect(original.status).toBe('succeeded');
   });
 
   it('reverses a CONFIRMED topup on REFUNDED notification idempotently without going negative', async () => {

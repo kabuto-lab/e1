@@ -9,7 +9,12 @@ import type { MediaFile, ModelProfile } from '@escort/db';
  * - operatorUserId / operatorTelegramAccountId (служебные назначения);
  * - totalCancellations / cancellationsLast3Months (внутренняя статистика).
  */
-export function toPublicModelProfile<T extends Partial<ModelProfile>>(profile: T) {
+export function toPublicModelProfile<T extends Partial<ModelProfile>>(profile: T, allowInactiveContacts = false) {
+  const placementActive = !('isPlacementActive' in profile) || Boolean(profile.isPlacementActive);
+  // Applied to every public representation, including catalog, favorites and
+  // the legacy /profiles/slug route. Only a verified view-token grant may keep
+  // contacts after placement ends; contactsHidden always takes precedence.
+  const showContacts = !profile.contactsHidden && (placementActive || allowInactiveContacts);
   return {
     id: profile.id,
     userId: profile.userId,
@@ -34,9 +39,9 @@ export function toPublicModelProfile<T extends Partial<ModelProfile>>(profile: T
     videoWalkthroughUrl: profile.videoWalkthroughUrl ?? null,
     mainPhotoUrl: profile.mainPhotoUrl ?? null,
     heroSliderTypography: profile.heroSliderTypography ?? null,
-    contactTelegram: profile.contactTelegram ?? null,
-    contactWhatsapp: profile.contactWhatsapp ?? null,
-    contactMax: profile.contactMax ?? null,
+    contactTelegram: showContacts ? (profile.contactTelegram ?? null) : null,
+    contactWhatsapp: showContacts ? (profile.contactWhatsapp ?? null) : null,
+    contactMax: showContacts ? (profile.contactMax ?? null) : null,
     contactsHidden: profile.contactsHidden ?? false,
     isPublished: profile.isPublished ?? false,
     publishedAt: profile.publishedAt ?? null,

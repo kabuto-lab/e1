@@ -15,6 +15,7 @@ function makeDb(options: {
   onInsertSlots?: (rows: any[]) => void;
   onUpdateTopup?: (patch: any) => void;
   onUpdateSlot?: (patch: any) => void;
+  onLock?: (table: string) => void;
 }) {
   const existing = (options.existingSlots ?? []).map((row, i) => ({
     kind: 'day' as const,
@@ -56,7 +57,7 @@ function makeDb(options: {
         chain.isOrders = name === 'wallet_topups';
         chain.isAccount = name === 'wallet_accounts';
         chain.orderBy = () => chain;
-        chain.for = () => chain;
+        chain.for = () => { options.onLock?.(name); return chain; };
         chain.where = () => chain;
         chain.limit = () => {
           if (chain.isSlots) return Promise.resolve(existing);
@@ -109,6 +110,7 @@ function makeDb(options: {
     registerPlacementPackageHandler: jest.fn((fn) => { walletService.handler = fn; }),
     createPlacementOrder: jest.fn(async () => ({ orderId: 'order-1', simulationAvailable: true })),
     simulatePlacementOrder: jest.fn(async () => undefined),
+    lockPlacementAccount: jest.fn(async () => { options.onLock?.('wallet_accounts'); }),
     debitHours: jest.fn(async ({ hours }: { hours: number }) => {
       if (currentHours < hours) {
         throw new HttpException('Недостаточно часов в банке', HttpStatus.PAYMENT_REQUIRED);
@@ -226,6 +228,69 @@ describe('PlacementService — direct packages & hour bank', () => {
     expect(inserted).toHaveLength(2);
     expect(topupPatches.at(-1)).toMatchObject({ status: 'refund_pending', metadata: expect.objectContaining({ conflictDates: [dates[0]] }) });
     expect(walletService.debitHours).not.toHaveBeenCalled();
+  });
+
+  it('extends an existing midnight hour in place and preserves its paid value instead of colliding on unique start', async () => {
+    const dates = futureDates(3);
+    const first = daySlotFromMskDate(dates[0]);
+    const updated: any[] = [];
+    const inserted: any[] = [];
+    const { tx, walletService } = makeDb({
+      existingSlots: [{ id: 'existing-hour', kind: 'hour', startsAt: first.startsAt,
+        endsAt: new Date(first.startsAt.getTime() + 3600000), priceKopecks: 2083 }],
+      onUpdateSlot: (patch) => updated.push(patch),
+      onInsertSlots: (rows) => inserted.push(...rows),
+    });
+    const deletion = jest.spyOn(tx, 'delete');
+    await walletService.handler(tx, { id: 'package-1', userId: 'user-1', orderId: 'mm_1',
+      amountKopecks: 22500, metadata: { packageDays: 3, dates } }, 'pay-1');
+    expect(updated).toEqual([{ kind: 'day', endsAt: first.endsAt, priceKopecks: 9583 }]);
+    expect(updated[0].startsAt).toBeUndefined();
+    expect(inserted).toHaveLength(2);
+    expect(inserted.every((slot) => slot.startsAt.getTime() !== first.startsAt.getTime())).toBe(true);
+    expect(deletion).not.toHaveBeenCalled();
+    expect(walletService.debitHours).not.toHaveBeenCalled();
+  });
+
+  it('preserves expired paid-link dates for refund review instead of reporting them delivered', async () => {
+    const dates = [mskDateString(new Date(Date.now() - 2 * 86400000)), ...futureDates(2)];
+    const inserted: any[] = [];
+    const patches: any[] = [];
+    const { tx, walletService } = makeDb({ onInsertSlots: (rows) => inserted.push(...rows),
+      onUpdateTopup: (patch) => patches.push(patch) });
+    await walletService.handler(tx, { id: 'package-1', userId: 'user-1', orderId: 'mm_1',
+      amountKopecks: 22500, metadata: { packageDays: 3, dates } }, 'pay-1');
+    expect(inserted).toHaveLength(2);
+    expect(patches.at(-1)).toMatchObject({ status: 'refund_pending',
+      metadata: expect.objectContaining({ expiredDates: [dates[0]], conflictDates: [dates[0]] }) });
+  });
+
+  it('allocates package price in whole kopecks without rounding the seven-day total up', async () => {
+    const dates = futureDates(7);
+    const inserted: any[] = [];
+    const { tx, walletService } = makeDb({ onInsertSlots: (rows) => inserted.push(...rows) });
+    await walletService.handler(tx, { id: 'package-1', userId: 'user-1', orderId: 'mm_1',
+      amountKopecks: 45000, metadata: { packageDays: 7, dates } }, 'pay-1');
+    expect(inserted.reduce((sum, slot) => sum + slot.priceKopecks, 0)).toBe(45000);
+  });
+
+  it('retains a paid package for refund review if permanent placement was enabled before confirmation', async () => {
+    const dates = futureDates(3);
+    const patches: any[] = [];
+    const inserted: any[] = [];
+    const { tx, walletService } = makeDb({ permanentPlacement: true,
+      onUpdateTopup: (patch) => patches.push(patch), onInsertSlots: (rows) => inserted.push(...rows) });
+    await walletService.handler(tx, { id: 'package-1', userId: 'user-1', orderId: 'mm_1',
+      amountKopecks: 22500, metadata: { packageDays: 3, dates } }, 'pay-1');
+    expect(inserted).toEqual([]);
+    expect(patches.at(-1)).toMatchObject({ status: 'refund_pending', metadata: expect.objectContaining({ conflictDates: dates }) });
+  });
+
+  it('locks account before profile when hours race with a package webhook', async () => {
+    const locks: string[] = [];
+    const { service } = makeDb({ hourBalance: 2, onLock: (table) => locks.push(table) });
+    await service.purchase('user-1', { kind: 'hour', hours: [new Date(Date.now() + 86400000).toISOString()] });
+    expect(locks.slice(0, 2)).toEqual(['wallet_accounts', 'model_profiles']);
   });
 
   it('reschedules a future paid day for free; rejects started day or occupied target date', async () => {

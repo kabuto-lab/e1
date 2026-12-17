@@ -364,28 +364,44 @@ export class PlacementService implements OnModuleInit {
     const dates = Array.isArray(meta.dates) ? meta.dates : [];
     const slots = dates.map((d) => daySlotFromMskDate(d));
     const existing = slots.length ? await this.findOverlappingSlots(profile.id, slots, tx) : [];
+    const now = new Date();
+    const expiredDates = dates.filter((_, i) => slots[i].endsAt <= now);
     const isCovered = (s: PlacementSlotInterval) =>
       Boolean(profile.permanentPlacement) ||
       existing.some((r) => new Date(r.startsAt).getTime() <= s.startsAt.getTime() && new Date(r.endsAt).getTime() >= s.endsAt.getTime());
 
-    const freshDates = dates.filter((_, i) => !isCovered(slots[i]));
-    const conflictDates = dates.filter((_, i) => isCovered(slots[i]));
+    // A paid link may be completed after midnight. Never report an already
+    // expired day as newly delivered; preserve it for explicit refund review.
+    const freshDates = dates.filter((_, i) => !isCovered(slots[i]) && slots[i].endsAt > now);
+    const conflictDates = dates.filter((_, i) => isCovered(slots[i]) || slots[i].endsAt <= now);
 
     if (freshDates.length > 0) {
-      const perDayKopecks = Math.round(topup.amountKopecks / Math.max(1, dates.length));
-      await tx.insert(modelPlacementSlots).values(
-        freshDates.map((d) => {
-          const s = daySlotFromMskDate(d);
-          return {
+      const basePrice = Math.floor(topup.amountKopecks / dates.length);
+      const remainder = topup.amountKopecks % dates.length;
+      const newSlots: any[] = [];
+      for (const d of freshDates) {
+        const s = daySlotFromMskDate(d);
+        const priceKopecks = basePrice + (dates.indexOf(d) < remainder ? 1 : 0);
+        const midnight = existing.find((r) => new Date(r.startsAt).getTime() === s.startsAt.getTime());
+        if (midnight) {
+          // A previously paid 00:00 hour shares the unique profile/start key
+          // with a day. Extend that same row instead of deleting paid time or
+          // repeatedly failing the already charged bank order with 23505.
+          await tx.update(modelPlacementSlots).set({
+            kind: 'day', endsAt: s.endsAt, priceKopecks: midnight.priceKopecks + priceKopecks,
+          }).where(eq(modelPlacementSlots.id, midnight.id));
+        } else {
+          newSlots.push({
             modelProfileId: profile.id,
             userId: topup.userId,
             kind: 'day',
             startsAt: s.startsAt,
             endsAt: s.endsAt,
-            priceKopecks: perDayKopecks,
-          };
-        }),
-      );
+            priceKopecks,
+          });
+        }
+      }
+      if (newSlots.length) await tx.insert(modelPlacementSlots).values(newSlots);
     }
 
     const [account] = await tx.select().from(walletAccounts).where(eq(walletAccounts.userId, topup.userId));
@@ -399,7 +415,7 @@ export class PlacementService implements OnModuleInit {
       description: `Прямая оплата пакета размещения на ${dates.length} дн. (${freshDates.length} новых дней)`,
     }).onConflictDoNothing();
 
-    const needsRefund = conflictDates.length > 0 && !profile.permanentPlacement;
+    const needsRefund = conflictDates.length > 0;
     if (needsRefund) {
       this.logger.error(
         `PLACEMENT_PACKAGE_PARTIAL_CONFLICT order=${topup.orderId} user=${topup.userId} conflictDates=${conflictDates.join(',')} — requires manual refund`,
@@ -408,7 +424,7 @@ export class PlacementService implements OnModuleInit {
     await tx.update(walletTopups).set({
       status: needsRefund ? 'refund_pending' : 'succeeded',
       tbankPaymentId: paymentId,
-      metadata: { ...(topup.metadata ?? {}), conflictDates },
+      metadata: { ...(topup.metadata ?? {}), conflictDates, expiredDates },
       confirmedAt: new Date(),
       updatedAt: new Date(),
     }).where(eq(walletTopups.id, topup.id));
@@ -475,6 +491,9 @@ export class PlacementService implements OnModuleInit {
     }
     const now = new Date();
     return this.db.transaction(async (tx: any) => {
+      // Package CONFIRMED locks account before profile. Keep that order here
+      // too so an hour allocation cannot deadlock against its fulfillment.
+      await this.walletService.lockPlacementAccount(tx, userId);
       const [profile] = await tx.select().from(modelProfiles).where(eq(modelProfiles.userId, userId)).for('update').limit(1);
       if (!profile) throw new NotFoundException('Анкета модели не найдена');
       if (profile.verificationStatus !== 'verified') {
