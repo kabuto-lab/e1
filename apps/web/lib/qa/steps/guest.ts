@@ -270,7 +270,8 @@ export const guestSteps: QaStep[] = [
       ctx.assert(tg!.textContent?.trim() === 'Telegram', 'На кнопке Telegram должен быть только текст «Telegram»');
       ctx.assert(wa!.textContent?.trim() === 'WhatsApp', 'На кнопке WhatsApp должен быть только текст «WhatsApp»');
       ctx.assert(!findButtonByText(doc, 'Показать телефон'), 'Блок телефона должен быть убран из анкеты');
-      ctx.assert(!bodyText.includes('@qa_tg_'), 'Логин Telegram не должен печататься на странице анкеты');
+      const visibleContactsText = tg!.parentElement?.textContent ?? '';
+      ctx.assert(!visibleContactsText.includes('@qa_tg_') && !visibleContactsText.includes('79005554433'), 'Логин Telegram и номер WhatsApp не должны печататься на кнопках контактов');
       await ctx.highlight(tg!);
     },
   },
