@@ -11,14 +11,15 @@ import { CitySwitcher } from '@/components/CitySwitcher';
 import { MobileNavDrawer, MobileMenuTrigger } from '@/components/MobileNavDrawer';
 import { useAuthOrGuest } from '@/components/AuthProvider';
 import { useMassageMode } from '@/hooks/useMassageMode';
+import { openSupportChat } from '@/lib/support-chat-api';
 import { useFavoriteCount } from '@/hooks/useFavoriteCount';
 import type { PublicMobileNavItem } from '@/lib/public-mobile-nav';
 
-/** Массажный режим: свой короткий набор («Мастера», «Контакты»), без «Вопросов и ответов». */
+/** Массажный режим: свой короткий набор («Мастера», «Поддержка»), без «Вопросов и ответов». */
 const MASSAGE_NAV = [
   { href: '/', label: 'О нас' },
   { href: '/#catalog', label: 'Мастера' },
-  { href: '/contacts', label: 'Контакты' },
+  { href: '#support', label: 'Поддержка', action: 'support' },
 ] as const;
 
 function HeaderWarningStrip() {
@@ -49,7 +50,7 @@ function DesktopNav({
   onAnchor,
   pathname,
 }: {
-  items: readonly { href: string; label: string }[];
+  items: readonly { href: string; label: string; action?: 'support' }[];
   onAnchor: (e: React.MouseEvent<HTMLAnchorElement>, href: string) => void;
   pathname: string;
 }) {
@@ -63,6 +64,16 @@ function DesktopNav({
               ? pathname === '/'
               : pathname.startsWith(link.href);
         return (
+          link.action === 'support' ? (
+            <button
+              key={link.label}
+              type="button"
+              onClick={openSupportChat}
+              className="pub-text-2 pub-hover-text-gold font-body text-[12px] font-semibold uppercase leading-none tracking-[0.08em] transition-colors duration-200 focus:outline-none"
+            >
+              {link.label}
+            </button>
+          ) : (
           <Link
             key={link.href}
             href={link.href}
@@ -73,6 +84,7 @@ function DesktopNav({
           >
             {link.label}
           </Link>
+          )
         );
       })}
     </nav>
@@ -163,7 +175,7 @@ export function Header({
         { href: '/#catalog', label: 'Каталог', icon: 'models' },
         { href: '/for-models', label: 'Разместить анкету', icon: 'dashboard' },
         { href: '/help', label: 'FAQ', icon: 'help' },
-        { href: '/contacts', label: 'Поддержка', icon: 'contacts' },
+        { href: '#support', label: 'Поддержка', icon: 'contacts', action: 'support' },
         { href: '/favorites', label: 'Избранное', icon: 'heart' },
         { href: user ? privateAreaHref : '/login', label: user ? 'Личный кабинет' : 'Войти', icon: user ? 'home' : 'login' },
         ...(isStaffUser ? [{ href: '/cabinet', label: 'Кабинет', icon: 'dashboard' as const }] : []),
@@ -330,7 +342,7 @@ export function Header({
                   ) : null}
                   {massage.catalogMode === 'closed' ? (
                     <HeaderAction
-                      href="/contacts"
+                      onClick={openSupportChat}
                       icon={LogIn}
                       top="Запросить"
                       bottom="доступ"

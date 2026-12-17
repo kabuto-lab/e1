@@ -34,13 +34,13 @@ export const SafeDeal = () => {
                         <ArrowRight className="h-5 w-5 shrink-0 text-[#d4af37] max-[720px]:rotate-90" />
                         <FlowStep text="Смотрит проверенные фото и программы" />
                         <ArrowRight className="h-5 w-5 shrink-0 text-[#d4af37] max-[720px]:rotate-90" />
-                        <FlowStep text="Пишет в чат или мессенджер" />
+                        <FlowStep text="Пишет в мессенджер" />
                         <ArrowRight className="h-5 w-5 shrink-0 text-[#d4af37] max-[720px]:rotate-90" />
                         <FlowStep text="Вы договариваетесь напрямую" highlighted />
                     </div>
 
                     <p className="text-center font-body text-base text-white/50">
-                        Без комиссии с обращений и встреч — оплачиваются только выбранные дни или часы показа анкеты.
+                        Без комиссии с обращений и встреч — оплачиваются только пакеты на 3, 7 или 30 дней показа анкеты.
                     </p>
                 </div>
             </div>

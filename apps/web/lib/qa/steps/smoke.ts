@@ -46,6 +46,12 @@ export const smokeSteps: QaStep[] = [
 
       ctx.action('Проверяем, что блок «Топ анкеты» скрыт вместе с продвижением');
       ctx.assert(!doc.querySelector('section[aria-label="Топ анкеты"]'), 'Блок «Топ анкеты» должен быть скрыт, пока продвижение отключено');
+
+      ctx.action('Проверяем, что в FAQ и блоке доверия нет старых текстов про телефон и часы');
+      const homeText = doc.body.textContent ?? '';
+      for (const forbidden of [/Показать телефон/i, /часы показа/i, /банк часов/i, /20\s*₽/i]) {
+        ctx.assert(!forbidden.test(homeText), `На главной найдено устаревшее: ${forbidden}`);
+      }
     },
   },
   {

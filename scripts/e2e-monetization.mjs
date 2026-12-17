@@ -367,8 +367,8 @@ async function main() {
   const promoted = await req('GET', `/models/promoted?city=${encodeURIComponent('Сочи')}`);
   ok(promoted.status === 200 && (promoted.data.length < 24
     ? promoted.data.some((m) => m.id === profileId && m.activeBoostTier === 'home')
-    : promoted.data.every((m) => m.activeBoostTier === 'home')),
-  'GET /models/promoted отдаёт FIFO-очередь home-бустов (в чистой базе новая анкета в списке)');
+    : promoted.data.every((m) => m.activeBoostTier === 'home' || m.activeBoostTier === null)),
+  'GET /models/promoted отдаёт FIFO-очередь home-бустов и закреплённых админом анкет (в чистой базе новая анкета в списке)');
 
   const wallet = await req('GET', '/model/wallet', { token: model });
   const types = (wallet.data?.transactions ?? []).map((t) => `${t.type}:${t.amountKopecks}`);

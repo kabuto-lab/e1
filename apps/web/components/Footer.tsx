@@ -36,7 +36,7 @@ export function Footer({ variant = 'default' }: FooterProps) {
                 <Link href="/#catalog" className="transition-colors hover:text-[#d4af37]">Каталог</Link>
                 <Link href="/for-models" className="transition-colors hover:text-[#d4af37]">Для моделей</Link>
                 <Link href="/help" className="transition-colors hover:text-[#d4af37]">FAQ</Link>
-                <Link href="/contacts" className="transition-colors hover:text-[#d4af37]">Поддержка</Link>
+                <button type="button" onClick={openSupportChat} className="transition-colors hover:text-[#d4af37]">Поддержка</button>
               </nav>
               {/* Документы открываются для чтения в браузере: без download и в новой вкладке,
                   сервер отдаёт их с Content-Disposition: inline (см. next.config.js). */}
@@ -70,7 +70,7 @@ export function Footer({ variant = 'default' }: FooterProps) {
             <Link href="/#catalog" className="transition-colors hover:text-[#d4af37]">
                 {isMassageMode.enabled ? "Мастера" : "Каталог"}
             </Link>
-            <Link href="/contacts" className="transition-colors hover:text-[#d4af37]">Поддержка</Link>
+            <button type="button" onClick={openSupportChat} className="transition-colors hover:text-[#d4af37]">Поддержка</button>
             <Link href={privateAreaHref} className="transition-colors hover:text-[#d4af37]">
               {privateAreaLabel}
             </Link>

@@ -475,7 +475,7 @@ export class ModelsController {
     return this.modelsService.sendContactRequestNotification(id, body.telegramId, body.telegramUsername);
   }
 
-  /** Строго до @Get(':slug') — телефон подгружается отдельно по клику «Показать телефон». */
+  /** Строго до @Get(':slug') — legacy-ручка получения телефона (в публичном UI блок телефона скрыт). */
   @Get(':slug/phone')
   @Throttle({ default: { limit: 20, ttl: 60000 } })
   @ApiOperation({ summary: 'Публичный телефон модели (по клику на сайте, без привязки к брони)' })

@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 import Logo from '@/components/Logo';
 import { useAuthOrGuest } from '@/components/AuthProvider';
 import { useMassageMode } from '@/hooks/useMassageMode';
+import { openSupportChat } from '@/lib/support-chat-api';
 import {
   buildPublicMobileNavItems,
   type PublicMobileNavItem,
@@ -301,7 +302,15 @@ export function MobileNavDrawer({ open, onOpenChange, items: itemsOverride }: IP
               <li key={`${item.href}-${item.label}`}>
                 <Link
                   href={item.href}
-                  onClick={(e) => handleLinkClick(e, item.href)}
+                  onClick={(e) => {
+                    if (item.action === 'support') {
+                      e.preventDefault();
+                      close();
+                      openSupportChat();
+                      return;
+                    }
+                    handleLinkClick(e, item.href);
+                  }}
                   className="group pub-border pub-text pub-hover-text-gold relative flex items-center gap-4 border-b py-4 pl-0.5 font-display text-[clamp(1.05rem,4vw,1.35rem)] font-semibold tracking-tight transition-colors duration-200 hover:text-[#d4af37] focus:outline-none focus-visible:text-[#d4af37]"
                   style={{
                     opacity: open ? 1 : 0,

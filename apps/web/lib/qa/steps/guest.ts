@@ -251,7 +251,7 @@ export const guestSteps: QaStep[] = [
 
       ctx.action('Проверяем плитки контактов');
       const links = Array.from(doc.querySelectorAll<HTMLAnchorElement>('a[href]'));
-      const tgBotLinks = links.filter((a) => /support|love_manager|operator/i.test(a.href));
+      const tgBotLinks = links.filter((a) => /^https?:\/\/(t\.me|telegram\.me)\//i.test(a.href) && /support|love_manager|operator/i.test(a.href));
       ctx.assert(tgBotLinks.length === 0, 'Осталась ссылка на ТГ-бота поддержки');
 
       const tg = links.find((a) => a.href.startsWith('https://t.me/'));
@@ -279,11 +279,11 @@ export const guestSteps: QaStep[] = [
     id: 'G-06',
     group: 'guest',
     title: 'Страница «Моделям» (/for-models) без старых условий',
-    expected: 'Нет упоминаний бронирования, эскроу, комиссии 5% и отзывов; описаны размещение и продвижение.',
+    expected: 'Нет упоминаний бронирования, эскроу, комиссии 5%, баланса, банка часов и бустов; описаны пакеты 3/7/30 дней.',
     actions: [
       'Открыть /for-models и дождаться контента',
-      'Проверить отсутствие броней, эскроу и комиссии 5%',
-      'Проверить наличие описания размещения и продвижения',
+      'Проверить отсутствие броней, эскроу, комиссии 5%, баланса, банка часов и бустов',
+      'Проверить наличие описания пакетов размещения 3/7/30 дней и прямой оплаты Т-Банком',
     ],
     async run(ctx) {
       ctx.action('Открываем /for-models');
@@ -292,10 +292,32 @@ export const guestSteps: QaStep[] = [
 
       ctx.action('Проверяем тексты страницы');
       const text = doc.body.textContent ?? '';
-      for (const forbidden of [/бронирован/i, /эскроу/i, /комисси[яи]\s*5\s*%/i, /5\s*%/i]) {
+      for (const forbidden of [
+        /бронирован/i,
+        /эскроу/i,
+        /5\s*%/i,
+        /на\s+баланс/i,
+        /банк\s+часов/i,
+        /пополняете\s+баланс/i,
+        /дни\s+или\s+часы\s+показа/i,
+        /буст/i,
+        /Топ анкеты/i,
+        /Показать телефон/i,
+        /20\s*₽/i,
+      ]) {
         ctx.assert(!forbidden.test(text), `На /for-models найдено устаревшее: ${forbidden}`);
       }
-      ctx.assert(/размещен|буст|продвижен/i.test(text), 'На /for-models не описаны размещение/продвижение');
+      ctx.assert(/пакет[ыа]?\s*(размещения|на|прямой оплаты|:)?[^.]*3/i.test(text) && /30\s+дней/i.test(text),
+        'На /for-models не описаны пакеты размещения на 3/7/30 дней');
+
+      ctx.action('Проверяем FAQ поддержки (/help)');
+      const helpDoc = await ctx.navigate('/help');
+      await waitFor(() => (helpDoc.body.textContent?.length ?? 0) > 300, { label: 'контент /help' });
+      const helpText = helpDoc.body.textContent ?? '';
+      for (const forbidden of [/Показать телефон/i, /часы показа/i, /банк часов/i, /на баланс/i, /Топ анкеты/i, /буст/i]) {
+        ctx.assert(!forbidden.test(helpText), `На /help найдено устаревшее: ${forbidden}`);
+      }
+      ctx.assert(!helpDoc.querySelector('a[href="/contacts"]'), 'На /help осталась мёртвая ссылка /contacts');
     },
   },
   {

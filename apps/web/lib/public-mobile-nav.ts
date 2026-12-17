@@ -16,6 +16,8 @@ export interface PublicMobileNavItem {
   href: string;
   label: string;
   icon: MobileNavIcon;
+  /** Открыть виджет чата поддержки вместо перехода по href. */
+  action?: 'support';
 }
 
 export function buildPublicMobileNavItems(
@@ -27,16 +29,16 @@ export function buildPublicMobileNavItems(
     ? [
         { href: '/', label: 'О нас', icon: 'about' },
         { href: '/models', label: 'Мастера', icon: 'models' },
-        { href: '/contacts', label: 'Контакты', icon: 'contacts' },
+        { href: '#support', label: 'Поддержка', icon: 'contacts', action: 'support' },
       ]
     : [
         { href: '/#catalog', label: 'Каталог', icon: 'models' },
         { href: '/for-models', label: 'Для моделей', icon: 'dashboard' },
         { href: '/help', label: 'FAQ', icon: 'help' },
-        { href: '/contacts', label: 'Поддержка', icon: 'contacts' },
+        { href: '#support', label: 'Поддержка', icon: 'contacts', action: 'support' },
       ];
   if (massageMode) {
-    if (catalogClosed) core.push({ href: '/contacts', label: 'Запросить доступ', icon: 'login' });
+    if (catalogClosed) core.push({ href: '#support', label: 'Запросить доступ', icon: 'login', action: 'support' });
     return core;
   }
   if (user) {

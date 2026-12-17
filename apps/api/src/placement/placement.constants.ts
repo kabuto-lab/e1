@@ -23,7 +23,7 @@ export const HOUR_PACKAGE_PRICE_KOPECKS = 50_000; // 500 ₽ за 24 часа (~
 /** Условная рублёвая стоимость 1 часа банка — используется для зачёта при покупке суток поверх часов. */
 export const HOUR_UNIT_VALUE_KOPECKS = Math.round(HOUR_PACKAGE_PRICE_KOPECKS / HOUR_PACKAGE_HOURS);
 
-/** Премиум: ставка от 15 000 ₽ в ЧАС (rate_hourly) → размещение ×2 дороже. */
+/** Премиум: ставка от 15 000 ₽ в ЧАС (rate_hourly) → бейдж Премиум и ×2 только для legacy day/hour. */
 export const PREMIUM_MIN_HOURLY_RATE_KOPECKS = 1_500_000;
 export const PREMIUM_PLACEMENT_MULTIPLIER = 2;
 

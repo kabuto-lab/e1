@@ -27,7 +27,7 @@ export const MainFinalCta = () => (
                     {[
                         'Регистрация и проверка анкеты бесплатны',
                         'Оплачивается только выбранный показ: пакеты 3, 7 или 30 дней напрямую через Т-Банк',
-                        'Дополнительно — бусты в каталоге и на главной',
+                        'Будущие оплаченные дни можно бесплатно перенести до их начала',
                     ].map((text) => (
                         <li key={text} className="pub-text-2 flex items-start gap-3 font-body text-sm">
                             <span className="pub-note mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full">

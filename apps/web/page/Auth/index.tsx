@@ -21,13 +21,13 @@ export const Auth = () => {
                         Разместите анкету на <span className="pub-gold">My Muse</span>
                     </h2>
                     <p className="mt-3 font-body text-sm leading-relaxed pub-text-2">
-                        Создайте личный кабинет, заполните анкету по шагам и пройдите проверку — после модерации вы сможете выйти в каталог и продвижение.
+                        Создайте личный кабинет, заполните анкету по шагам и пройдите проверку — после модерации вы сможете оплатить размещение и выйти в каталог.
                     </p>
                     <ul className="mt-6 space-y-3.5">
                         {[
                             'Бесплатная регистрация и модерация анкеты',
                             'Верификация фото и видео — защита от фейков',
-                            'Продвижение в каталоге и в блоке «Топ анкеты» на главной',
+                            'Показ в каталоге вашего города в оплаченные дни («В смене»)',
                         ].map((text) => (
                             <li key={text} className="flex items-start gap-3 font-body text-sm pub-text-2">
                                 <span className="pub-note mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full">

@@ -141,7 +141,7 @@ export default function ModelDashboardPage() {
         </div>
       ) : null}
 
-      {/* Блок помощи — после виджетов баланса/размещения, до списка разделов */}
+      {/* Блок помощи — после сводки размещения и верификации, до списка разделов */}
       <ModelHelpBlock />
 
       {!loading && profile && profile.verificationStatus === 'rejected' ? (
