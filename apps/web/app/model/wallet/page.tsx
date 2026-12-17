@@ -158,12 +158,6 @@ export default function ModelWalletPage() {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="font-display text-2xl font-bold mc-text">Баланс</h1>
-          <p className="mt-1 font-body text-sm mc-text-faint">
-            С баланса оплачивается продвижение анкет (бусты). Размещение оплачивается отдельными пакетами напрямую через Т-Банк.
-          </p>
-        </div>
         <Link
           href="/model/placement"
           className="rounded-lg border border-[#d4af37]/30 bg-[#d4af37]/10 px-3 py-2 font-body text-xs font-semibold mc-gold transition-colors hover:bg-[#d4af37]/20"

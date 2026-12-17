@@ -47,8 +47,6 @@ interface PlacementCalendarProps {
   hourDate: string;
   onSelectHourDate: (dateStr: string) => void;
   paidSlots: CalendarPaidSlot[];
-  dayPriceKopecks: number;
-  formatPrice: (kopecks: number) => string;
 }
 
 /**
@@ -62,8 +60,6 @@ export function PlacementCalendar({
   hourDate,
   onSelectHourDate,
   paidSlots,
-  dayPriceKopecks,
-  formatPrice,
 }: PlacementCalendarProps) {
   const nowMs = Date.now();
   const todayStr = mskDateStr(nowMs);
@@ -133,9 +129,9 @@ export function PlacementCalendar({
         </button>
       </div>
 
-      <div className="mt-3 grid grid-cols-7 gap-1 text-center font-body text-[10px] font-medium uppercase tracking-wide mc-text-faint">
+      <div className="mt-2 grid grid-cols-7 gap-1 text-center font-body text-[10px] font-medium uppercase tracking-wide mc-text-faint">
         {WEEKDAYS.map((w) => (
-          <div key={w} className="py-1">{w}</div>
+          <div key={w} className="py-0.5">{w}</div>
         ))}
       </div>
 
@@ -170,7 +166,7 @@ export function PlacementCalendar({
               }
               data-qa-calendar-day={dateStr}
               data-today={isToday ? 'true' : undefined}
-              className={`relative flex min-h-[52px] flex-col items-center justify-center rounded-lg border px-1 py-1 transition-all disabled:cursor-default disabled:opacity-30 ${
+              className={`relative flex h-8 w-full items-center justify-center rounded-lg border transition-all sm:h-9 disabled:cursor-default disabled:opacity-30 ${
                 isActive
                   ? 'border-[#d4af37] bg-[#d4af37]/15 mc-gold shadow-[0_0_0_1px_#d4af37]'
                   : isToday
@@ -181,18 +177,6 @@ export function PlacementCalendar({
               }`}
             >
               <span className={`font-body text-xs font-semibold tabular-nums ${isToday ? 'mc-gold' : ''}`}>{dayNum}</span>
-              <span className="mt-0.5 font-body text-[9px] tabular-nums opacity-75">
-                {isPast || isBeyondHorizon
-                  ? '—'
-                  : dayCovered
-                    ? '✓'
-                    : mode === 'day'
-                      ? `${formatPrice(dayPriceKopecks)} ₽`
-                      : partiallyCovered
-                        ? 'частично'
-                        : 'часы'}
-              </span>
-              {isToday ? <span className="absolute right-1 top-1 h-1 w-1 rounded-full bg-[#d4af37]" aria-hidden /> : null}
             </button>
           );
         })}

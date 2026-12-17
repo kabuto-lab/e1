@@ -39,13 +39,13 @@ export class RegisterDto {
   @IsIn(['model'], { message: 'Регистрация доступна только для моделей' })
   role?: 'model';
 
-  @ApiProperty({ enum: ['phone', 'telegram', 'email', 'whatsapp', 'max'], description: 'Обязательно для модели' })
-  @ValidateIf(() => true)
+  @ApiProperty({ required: false, enum: ['phone', 'telegram', 'email', 'whatsapp', 'max'], description: 'Опционально: контакты заполняются позже в анкете' })
+  @IsOptional()
   @IsIn(['phone', 'telegram', 'email', 'whatsapp', 'max'], { message: 'Выберите способ связи' })
   contactMethod?: 'phone' | 'telegram' | 'email' | 'whatsapp' | 'max';
 
-  @ApiProperty({ example: '@ivan_model', description: 'Обязательно — значение выбранного contactMethod' })
-  @ValidateIf(() => true)
+  @ApiProperty({ required: false, example: '@ivan_model', description: 'Опционально — значение выбранного contactMethod' })
+  @IsOptional()
   @IsString()
   @MinLength(1, { message: 'Укажите контакт для связи' })
   contactValue?: string;

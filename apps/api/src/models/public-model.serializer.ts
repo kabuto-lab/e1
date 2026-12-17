@@ -3,7 +3,8 @@ import type { MediaFile, ModelProfile } from '@escort/db';
 /**
  * Строгий whitelist публичных полей анкеты.
  * Никогда не отдаёт наружу:
- * - contactPhone (только через GET /models/:slug/phone с rate-limit) и contactEmail;
+ * - contactPhone (только через GET /models/:slug/phone с rate-limit; наружу отдаём лишь флаг hasPhone)
+ *   и contactEmail;
  * - videoVerificationUrl, lastVideoVerification (приватная верификация);
  * - managerCommissionRate / platformCommissionRate (финансовые настройки);
  * - operatorUserId / operatorTelegramAccountId (служебные назначения);
@@ -42,6 +43,7 @@ export function toPublicModelProfile<T extends Partial<ModelProfile>>(profile: T
     contactTelegram: showContacts ? (profile.contactTelegram ?? null) : null,
     contactWhatsapp: showContacts ? (profile.contactWhatsapp ?? null) : null,
     contactMax: showContacts ? (profile.contactMax ?? null) : null,
+    hasPhone: Boolean(showContacts && profile.contactPhone?.trim()),
     contactsHidden: profile.contactsHidden ?? false,
     isPublished: profile.isPublished ?? false,
     publishedAt: profile.publishedAt ?? null,

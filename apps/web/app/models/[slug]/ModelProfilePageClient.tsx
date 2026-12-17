@@ -10,6 +10,7 @@ import api from '@/lib/api-client';
 import { useAuth } from '@/components/AuthProvider';
 import { ModelFavoriteButton } from '@/components/ModelFavoriteButton';
 import { EyeOff, MapPin, MessageSquare, Pencil, Phone, Play, Send, X } from 'lucide-react';
+import { WhatsAppIcon } from '@/components/icons/WhatsAppIcon';
 import { normalizeMaxUrl, normalizeTelegramUrl, normalizeWhatsappUrl, withGreetingParam } from '@/lib/model-contacts';
 import { Footer } from '@/components/Footer';
 import type { HeroSliderTypography } from '@/lib/hero-slider-typography';
@@ -52,6 +53,7 @@ interface ModelProfile {
   contactTelegram?: string | null;
   contactWhatsapp?: string | null;
   contactMax?: string | null;
+  hasPhone?: boolean;
   contactsHidden?: boolean;
   isPlacementActive?: boolean;
   hasViewGrant?: boolean;
@@ -155,6 +157,8 @@ export function ModelProfilePageClient({
   const [loading, setLoading] = useState(!initialProfile);
   const [error, setError] = useState<string | null>(null);
   const [activePhoto, setActivePhoto] = useState(0);
+  const [revealedPhone, setRevealedPhone] = useState<string | null>(null);
+  const [phoneLoading, setPhoneLoading] = useState(false);
   const [videoLightboxUrl, setVideoLightboxUrl] = useState<string | null>(null);
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState(0);
@@ -562,13 +566,6 @@ export function ModelProfilePageClient({
     mobileGalleryPages.push(mobileGalleryPhotos.slice(i, i + MOBILE_GALLERY_PAGE_SIZE));
   }
 
-  const primaryAttrs = [
-    pa?.age ? { label: 'Возраст', value: `${pa.age}` } : null,
-    pa?.height ? { label: 'Рост, см', value: `${pa.height}` } : null,
-    pa?.weight ? { label: 'Вес, кг', value: `${pa.weight}` } : null,
-    pa?.bustSize ? { label: 'Грудь', value: `${pa.bustSize}` } : null,
-  ].filter((x): x is { label: string; value: string } => x !== null);
-
   const BODY_TYPE_LABEL: Record<string, string> = {
     slim: 'Стройная',
     normal: 'Нормальная',
@@ -577,9 +574,33 @@ export function ModelProfilePageClient({
     bbw: 'Аппетитная',
     pear: 'Аппетитная',
   };
-  const detailAttrs = [
-    pa?.bodyType && BODY_TYPE_LABEL[pa.bodyType] ? { label: 'Телосложение', value: BODY_TYPE_LABEL[pa.bodyType] } : null,
-  ].filter(Boolean) as { label: string; value: string }[];
+  const primaryAttrs = [
+    pa?.age ? { label: 'Возраст', value: `${pa.age}` } : null,
+    pa?.height ? { label: 'Рост, см', value: `${pa.height}` } : null,
+    pa?.weight ? { label: 'Вес, кг', value: `${pa.weight}` } : null,
+    pa?.bustSize ? { label: 'Грудь', value: `${pa.bustSize}` } : null,
+    pa?.bodyType && BODY_TYPE_LABEL[pa.bodyType]
+      ? { label: 'Телосложение', value: BODY_TYPE_LABEL[pa.bodyType] }
+      : null,
+  ].filter((x): x is { label: string; value: string } => x !== null);
+
+  const handleRevealPhone = async () => {
+    if (phoneLoading) return;
+    setPhoneLoading(true);
+    try {
+      const res = await fetch(apiUrl(`/models/${encodeURIComponent(profile.slug)}/phone`));
+      if (!res.ok) throw new Error('Не удалось получить телефон');
+      const data = (await res.json()) as { phone?: string | null };
+      if (data.phone) {
+        setRevealedPhone(data.phone);
+        void api.recordModelContactEvent(profile.id, 'phone');
+      }
+    } catch {
+      // Номер мог быть удалён или показ завершился — просто оставляем кнопку без изменений.
+    } finally {
+      setPhoneLoading(false);
+    }
+  };
 
   const statusInfo = profile.availabilityStatus ? AVAILABILITY_BADGE[profile.availabilityStatus] : null;
   const statusText = profile.availabilityStatus
@@ -635,9 +656,30 @@ export function ModelProfilePageClient({
 
     const tileClass =
       'pub-border pub-tile pub-hover-gold flex h-12 items-center justify-center gap-2 rounded-xl border transition-colors';
+    const phoneHref = revealedPhone ? `tel:${revealedPhone.replace(/[^\d+]/g, '')}` : null;
 
     return (
       <div className="grid w-full max-w-[420px] grid-cols-2 gap-2.5">
+        {profile.hasPhone ? (
+          phoneHref ? (
+            <a href={phoneHref} className={`${tileClass} col-span-2`} data-qa-contact-tile="phone">
+              <Phone className="pub-gold h-[18px] w-[18px] shrink-0" strokeWidth={1.8} aria-hidden />
+              <span className="pub-text font-body text-[13px] font-semibold tabular-nums">{revealedPhone}</span>
+            </a>
+          ) : (
+            <button
+              type="button"
+              onClick={() => void handleRevealPhone()}
+              disabled={phoneLoading}
+              className={`${tileClass} col-span-2 disabled:opacity-60`}
+              data-qa-contact-tile="phone"
+            >
+              <Phone className="pub-gold h-[18px] w-[18px] shrink-0" strokeWidth={1.8} aria-hidden />
+              <span className="pub-text-2 font-body text-[13px]">Показать телефон</span>
+            </button>
+          )
+        ) : null}
+
         {telegramUrl ? (
           <a
             href={telegramUrl}
@@ -645,6 +687,7 @@ export function ModelProfilePageClient({
             rel="noopener noreferrer"
             onClick={() => api.recordModelContactEvent(profile.id, 'telegram')}
             className={tileClass}
+            data-qa-contact-tile="telegram"
           >
             <Send className="pub-gold h-[18px] w-[18px] shrink-0" strokeWidth={1.8} aria-hidden />
             <span className="pub-text-2 font-body text-[13px]">Telegram</span>
@@ -656,8 +699,9 @@ export function ModelProfilePageClient({
             href={maxUrl}
             target="_blank"
             rel="noopener noreferrer"
-            onClick={() => api.recordModelContactEvent(profile.id, 'click')}
+            onClick={() => api.recordModelContactEvent(profile.id, 'max')}
             className={tileClass}
+            data-qa-contact-tile="max"
           >
             <MessageSquare className="pub-gold h-[18px] w-[18px]" strokeWidth={1.8} aria-hidden />
             <span className="pub-text-2 font-body text-[13px]">MAX</span>
@@ -669,10 +713,11 @@ export function ModelProfilePageClient({
             href={whatsappUrl}
             target="_blank"
             rel="noopener noreferrer"
-            onClick={() => api.recordModelContactEvent(profile.id, 'click')}
+            onClick={() => api.recordModelContactEvent(profile.id, 'whatsapp')}
             className={tileClass}
+            data-qa-contact-tile="whatsapp"
           >
-            <Phone className="pub-gold h-[18px] w-[18px]" strokeWidth={1.8} aria-hidden />
+            <WhatsAppIcon className="pub-gold h-[18px] w-[18px]" />
             <span className="pub-text-2 font-body text-[13px]">WhatsApp</span>
           </a>
         ) : null}
@@ -683,30 +728,16 @@ export function ModelProfilePageClient({
   const renderPrimaryAttrs = (large = false) => {
     if (!primaryAttrs.length) return null;
     return (
-      <div className="grid grid-cols-4 gap-2">
+      <div className={`grid gap-2 ${primaryAttrs.length >= 5 ? 'grid-cols-3 sm:grid-cols-5' : primaryAttrs.length === 3 ? 'grid-cols-3' : primaryAttrs.length <= 2 ? 'grid-cols-2' : 'grid-cols-4'}`}>
         {primaryAttrs.map(({ label, value }) => (
           <div key={label} className="flex min-w-0 flex-col items-center px-1 text-center">
-            <span className={`font-display font-semibold tabular-nums leading-none pub-text ${large ? 'text-[24px] md:text-[26px]' : 'text-[22px]'}`}>
+            <span className={`font-display font-semibold leading-none pub-text ${label === 'Телосложение' ? (large ? 'text-[16px] md:text-[18px]' : 'text-[16px]') : `tabular-nums ${large ? 'text-[24px] md:text-[26px]' : 'text-[22px]'}`}`}>
               {value}
             </span>
             <span className="pub-text-muted mt-1.5 font-body text-[11px] leading-tight">{label}</span>
           </div>
         ))}
       </div>
-    );
-  };
-
-  const renderDetailAttrs = () => {
-    if (!detailAttrs.length) return null;
-    return (
-      <dl className="space-y-2.5">
-        {detailAttrs.map(({ label, value }) => (
-          <div key={label} className="flex items-baseline justify-between gap-3 font-body text-sm">
-            <dt className="pub-text-muted">{label}</dt>
-            <dd className="pub-text text-right">{value}</dd>
-          </div>
-        ))}
-      </dl>
     );
   };
 
@@ -899,7 +930,6 @@ export function ModelProfilePageClient({
 
               <div className="pub-divider my-6 h-px" />
               {renderPrimaryAttrs(true)}
-              {detailAttrs.length ? <div className="mt-5">{renderDetailAttrs()}</div> : null}
               {allVideos.length ? <div className="mt-6">{renderVideos()}</div> : null}
 
               <div className="pub-divider my-7 h-px" />
@@ -1082,10 +1112,6 @@ export function ModelProfilePageClient({
             ) : null}
 
             {renderLocationAndPrice()}
-
-            {detailAttrs.length ? (
-              <div className="pub-border border-t pt-5">{renderDetailAttrs()}</div>
-            ) : null}
 
             {profile.biography ? (
               <section className="pub-border border-t pt-5">

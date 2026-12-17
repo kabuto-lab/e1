@@ -203,6 +203,11 @@ function ModelPlacementContent() {
         next.delete(dateStr);
       } else if (next.size < packageDays) {
         next.add(dateStr);
+      } else {
+        // Лимит пакета уже набран: клик по свободной дате заменяет самую раннюю выбранную.
+        const earliest = [...next].sort()[0];
+        if (earliest) next.delete(earliest);
+        next.add(dateStr);
       }
       return next;
     });
@@ -305,12 +310,6 @@ function ModelPlacementContent() {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="font-display text-2xl font-bold mc-text">Размещение анкеты</h1>
-          <p className="mt-1 font-body text-sm mc-text-faint">
-            Выберите пакет и дни показа (00:00–24:00 по Москве). Оплата напрямую через Т-Банк, без пополнения баланса.
-          </p>
-        </div>
         {overview?.isPremium ? (
           <span className="inline-flex items-center gap-1.5 rounded-full border border-[#d4af37]/30 bg-[#d4af37]/10 px-3 py-1 font-body text-xs font-semibold mc-gold">
             <Crown className="h-3.5 w-3.5" />
@@ -427,34 +426,56 @@ function ModelPlacementContent() {
         </div>
       </section>
 
-      {/* Календарь дней */}
-      <section className="rounded-2xl mc-card p-4 sm:p-5">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-display text-sm font-semibold uppercase tracking-wide mc-text-muted">
-            2. Дни показа — выбрано {sortedDates.length} из {packageDays}
-          </h2>
-          <button
-            type="button"
-            onClick={() => setSelected(new Set(pickFreeDays(paidSlots, packageDays, todayMs)))}
-            className="rounded-lg border mc-border px-2.5 py-1 font-body text-[11px] mc-text-muted mc-hover-gold mc-hover-gold-text"
-          >
-            Автовыбор {packageDays} свободных дней
-          </button>
-        </div>
-        <PlacementCalendar
-          mode="day"
-          selected={selected}
-          onToggle={toggleDay}
-          hourDate={hourDate}
-          onSelectHourDate={setHourDate}
-          paidSlots={paidSlots}
-          dayPriceKopecks={overview?.dayPriceKopecks ?? 7500}
-          formatPrice={formatRubles}
-        />
-        <p className="mt-3 font-body text-xs mc-text-faint">
-          Доступны сегодня (даже вечером) и любые свободные дни на {HORIZON_DAYS} дней вперёд. Уже оплаченные дни отмечены ✓ и не требуют повторной оплаты.
-        </p>
-      </section>
+      {/* Календарь дней + оплата справа на десктопе */}
+      <div className={`grid items-start gap-4 ${!overview?.permanentPlacement ? 'lg:grid-cols-[minmax(0,1fr)_290px]' : ''}`}>
+        <section className="rounded-2xl mc-card p-4 sm:p-5">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-display text-sm font-semibold uppercase tracking-wide mc-text-muted">
+              2. Дни показа — выбрано {sortedDates.length} из {packageDays}
+            </h2>
+            <button
+              type="button"
+              onClick={() => setSelected(new Set(pickFreeDays(paidSlots, packageDays, todayMs)))}
+              className="rounded-lg border mc-border px-2.5 py-1 font-body text-[11px] mc-text-muted mc-hover-gold mc-hover-gold-text"
+            >
+              Автовыбор {packageDays} свободных дней
+            </button>
+          </div>
+          <PlacementCalendar
+            mode="day"
+            selected={selected}
+            onToggle={toggleDay}
+            hourDate={hourDate}
+            onSelectHourDate={setHourDate}
+            paidSlots={paidSlots}
+          />
+          <p className="mt-3 font-body text-xs mc-text-faint">
+            Доступны сегодня (даже вечером) и любые свободные дни на {HORIZON_DAYS} дней вперёд. Уже оплаченные дни подсвечены зелёным и не требуют повторной оплаты.
+          </p>
+        </section>
+
+        {!overview?.permanentPlacement ? (
+          <section className="rounded-2xl border border-[#d4af37]/20 mc-hero p-4 sm:p-5 lg:sticky lg:top-20">
+            <p className="font-body text-xs uppercase tracking-wide mc-text-muted">К оплате напрямую</p>
+            <p className="mt-1 font-display text-2xl font-bold tabular-nums mc-text">
+              {formatRubles(activePackage.priceKopecks)} <span className="mc-gold">₽</span>
+            </p>
+            <p className="mt-1 font-body text-xs mc-text-muted">
+              Пакет {packageDays} {packageDays === 3 ? 'дня' : 'дней'} · выбрано {sortedDates.length} из {packageDays} дн.
+            </p>
+            <button
+              type="button"
+              data-qa-pay-package
+              onClick={() => void handleCheckout()}
+              disabled={!canCheckout || paying}
+              className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#d4af37] to-[#b8941f] px-5 py-3 font-body text-sm font-semibold text-black transition-all hover:shadow-lg disabled:opacity-50"
+            >
+              {paying ? <Loader2 className="h-4 w-4 animate-spin" /> : <ExternalLink className="h-4 w-4" />}
+              Оплатить {formatRubles(activePackage.priceKopecks)} ₽
+            </button>
+          </section>
+        ) : null}
+      </div>
 
       <TariffSpoiler title="Правила размещения и возвратов">
         <p>
@@ -559,8 +580,6 @@ function ModelPlacementContent() {
                 hourDate={hourDate}
                 onSelectHourDate={setHourDate}
                 paidSlots={paidSlots}
-                dayPriceKopecks={overview?.dayPriceKopecks ?? 7500}
-                formatPrice={formatRubles}
               />
               <div className="mt-3 flex items-center justify-between gap-3">
                 <p className="font-body text-xs mc-text-muted">Выбрано {freshHours.length} ч · 1 ч показа = 1 ч банка</p>
@@ -578,32 +597,6 @@ function ModelPlacementContent() {
         </section>
       ) : null}
 
-      {/* Итог и оплата */}
-      {!overview?.permanentPlacement ? (
-        <section className="rounded-2xl border border-[#d4af37]/20 mc-hero p-4 sm:p-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <p className="font-body text-xs uppercase tracking-wide mc-text-muted">К оплате напрямую</p>
-              <p className="mt-1 font-display text-2xl font-bold tabular-nums mc-text">
-                {formatRubles(activePackage.priceKopecks)} <span className="mc-gold">₽</span>
-              </p>
-              <p className="mt-1 font-body text-xs mc-text-muted">
-                Пакет {packageDays} {packageDays === 3 ? 'дня' : 'дней'} · выбрано {sortedDates.length} из {packageDays} дн.
-              </p>
-            </div>
-            <button
-              type="button"
-              data-qa-pay-package
-              onClick={() => void handleCheckout()}
-              disabled={!canCheckout || paying}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#d4af37] to-[#b8941f] px-6 py-3 font-body text-sm font-semibold text-black transition-all hover:shadow-lg disabled:opacity-50"
-            >
-              {paying ? <Loader2 className="h-4 w-4 animate-spin" /> : <ExternalLink className="h-4 w-4" />}
-              Оплатить {packageDays} {packageDays === 3 ? 'дня' : 'дней'} за {formatRubles(activePackage.priceKopecks)} ₽
-            </button>
-          </div>
-        </section>
-      ) : null}
     </div>
   );
 }

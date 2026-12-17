@@ -12,7 +12,7 @@ import { ModelStatsService, type ContactChannel } from './model-stats.service';
 
 class RecordContactEventDto {
   @IsString()
-  @IsIn(['click', 'telegram', 'platform'])
+  @IsIn(['phone', 'telegram', 'whatsapp', 'max'])
   channel!: ContactChannel;
 }
 
@@ -56,7 +56,7 @@ export class ModelStatsController {
   }
 
   @Post(':id/contact-event')
-  @ApiOperation({ summary: 'Зафиксировать событие воронки обращения — клик/telegram/платформа (публичный)' })
+  @ApiOperation({ summary: 'Зафиксировать клик по контакту анкеты — телефон/Telegram/WhatsApp/MAX (публичный)' })
   async recordContactEvent(@Param('id') id: string, @Body() body: RecordContactEventDto) {
     await this.modelStatsService.recordContactEvent(id, body.channel);
     return { ok: true };

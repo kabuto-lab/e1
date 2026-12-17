@@ -6,6 +6,8 @@
 import { pgTable, uuid, varchar, timestamp, date, index, uniqueIndex } from 'drizzle-orm/pg-core';
 import { modelProfiles } from './model-profiles';
 
+export type StoredContactChannel = 'phone' | 'telegram' | 'whatsapp' | 'max' | 'click' | 'platform';
+
 /** Один визит анкеты = одна строка на посетителя за календарный день (дедуп по viewerHash). */
 export const modelProfileViews = pgTable(
   'model_profile_views',
@@ -23,13 +25,13 @@ export const modelProfileViews = pgTable(
   }),
 );
 
-/** Append-only лог обращений — 3-уровневая воронка (не дедуплицируется, каждое действие — сигнал). */
+/** Append-only лог кликов по контактам анкеты (phone / telegram / whatsapp / max + legacy click / platform). */
 export const modelContactEvents = pgTable(
   'model_contact_events',
   {
     id: uuid('id').defaultRandom().primaryKey(),
     modelId: uuid('model_id').references(() => modelProfiles.id, { onDelete: 'cascade' }).notNull(),
-    channel: varchar('channel', { length: 20 }).$type<'click' | 'telegram' | 'platform'>().notNull(),
+    channel: varchar('channel', { length: 20 }).$type<StoredContactChannel>().notNull(),
     createdAt: timestamp('created_at').defaultNow().notNull(),
   },
   (t) => ({

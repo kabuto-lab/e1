@@ -9,11 +9,6 @@ export default function ModelSettingsPage() {
 
   return (
     <div className="space-y-8">
-      <div>
-        <h1 className="font-display text-2xl font-bold mc-text">Настройки</h1>
-        <p className="mt-1 font-body text-sm mc-text-faint">Безопасность аккаунта и поддержка.</p>
-      </div>
-
       <section className="rounded-2xl mc-card p-6">
         <header className="mb-4 flex items-start gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#d4af37]/10 mc-gold">
@@ -22,7 +17,7 @@ export default function ModelSettingsPage() {
           <div>
             <h2 className="font-display text-lg font-semibold mc-text">Поддержка My Muse</h2>
             <p className="font-body text-xs mc-text-muted">
-              Вопросы по анкете, верификации или работе каталога — откроется диалог с администрацией в разделе «Сообщения».
+              Вопросы по анкете, верификации или работе каталога — откроется диалог с администрацией в разделе «Поддержка».
             </p>
           </div>
         </header>

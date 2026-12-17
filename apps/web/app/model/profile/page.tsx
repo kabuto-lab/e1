@@ -10,7 +10,8 @@ import { SelectDropdown } from '@/components/SelectDropdown';
 import { buildCityOptions } from '@/lib/cities';
 import { NumberStepperInput } from '@/components/NumberStepperInput';
 import Link from 'next/link';
-import { Check, AlertCircle, ChevronLeft, ChevronRight, Loader2, X, Plus, Mail, Phone, Send, MessageCircle, AtSign } from 'lucide-react';
+import { Check, AlertCircle, ChevronLeft, ChevronRight, Loader2, X, Plus, Phone, Send, MessageCircle, AtSign } from 'lucide-react';
+import { WhatsAppIcon } from '@/components/icons/WhatsAppIcon';
 import { ModelProfile } from '@/types/model';
 import { ModelMediaManager } from '@/components/model/ModelMediaManager';
 import { ModelProgramsEditor, type ModelProgramsEditorController } from '@/components/model/ModelProgramsEditor';
@@ -52,7 +53,7 @@ const STEPS = [
   { id: 'verification', label: 'Верификация', title: 'Верификация личности' },
 ] as const;
 
-type ContactField = 'contactPhone' | 'contactEmail' | 'contactTelegram' | 'contactWhatsapp' | 'contactMax';
+type ContactField = 'contactPhone' | 'contactTelegram' | 'contactWhatsapp' | 'contactMax';
 type ContactsState = Record<ContactField, string>;
 
 function TagInput({
@@ -173,7 +174,6 @@ function ModelProfileWizard() {
   const [languagesDirty, setLanguagesDirty] = useState(false);
   const [contacts, setContacts] = useState<ContactsState>({
     contactPhone: '',
-    contactEmail: '',
     contactTelegram: '',
     contactWhatsapp: '',
     contactMax: '',
@@ -256,7 +256,6 @@ function ModelProfileWizard() {
       setLanguages(p.languages ?? []);
       setContacts({
         contactPhone: p.contactPhone ?? '',
-        contactEmail: p.contactEmail ?? '',
         contactTelegram: p.contactTelegram ?? '',
         contactWhatsapp: p.contactWhatsapp ?? '',
         contactMax: p.contactMax ?? '',
@@ -294,7 +293,6 @@ function ModelProfileWizard() {
         physicalAttributes: data.physicalAttributes ? attrs : undefined,
         languages,
         contactPhone: contacts.contactPhone.trim() || null,
-        contactEmail: contacts.contactEmail.trim() || null,
         contactTelegram: contacts.contactTelegram.trim() || null,
         contactWhatsapp: contacts.contactWhatsapp.trim() || null,
         contactMax: contacts.contactMax.trim() || null,
@@ -310,7 +308,6 @@ function ModelProfileWizard() {
       reset(data);
       setContacts({
         contactPhone: updated.contactPhone ?? '',
-        contactEmail: updated.contactEmail ?? '',
         contactTelegram: updated.contactTelegram ?? '',
         contactWhatsapp: updated.contactWhatsapp ?? '',
         contactMax: updated.contactMax ?? '',
@@ -423,10 +420,6 @@ function ModelProfileWizard() {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="mc-text font-display text-2xl font-bold">Моя анкета</h1>
-          <p className="mc-text-muted mt-1 font-body text-sm">Заполняйте профиль по шагам — кнопка «Сохранить» всегда сверху справа.</p>
-        </div>
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
@@ -537,20 +530,6 @@ function ModelProfileWizard() {
                 </div>
               </div>
               <div>
-                <label htmlFor="contact-email" className={LABEL}>Email</label>
-                <div className="relative">
-                  <Mail className="mc-text-faint pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2" />
-                  <input
-                    id="contact-email"
-                    type="email"
-                    value={contacts.contactEmail}
-                    onChange={(e) => setContact('contactEmail', e.target.value)}
-                    placeholder="your@email.com"
-                    className={INPUT + ' pl-9'}
-                  />
-                </div>
-              </div>
-              <div>
                 <label htmlFor="contact-telegram" className={LABEL}>Telegram</label>
                 <div className="relative">
                   <Send className="mc-text-faint pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2" />
@@ -567,7 +546,7 @@ function ModelProfileWizard() {
               <div>
                 <label htmlFor="contact-whatsapp" className={LABEL}>WhatsApp</label>
                 <div className="relative">
-                  <MessageCircle className="mc-text-faint pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2" />
+                  <WhatsAppIcon className="mc-text-faint pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2" />
                   <input
                     id="contact-whatsapp"
                     type="tel"
@@ -599,7 +578,7 @@ function ModelProfileWizard() {
         {step === 1 ? (
           <Section title="Фото и видео">
             <p className="mc-text-muted -mt-2 font-body text-xs leading-relaxed">
-              Загрузите фото и видео для анкеты — первое фото станет главным на карточке в каталоге (соотношение 3:4, как в каталоге). Можно загрузить сразу: в публичном каталоге материалы появятся после проверки модератором и верификации анкеты.
+              Загрузите фото и видео для анкеты — первое фото станет главным на карточке в каталоге (соотношение 3:4, как в каталоге).
             </p>
             <ModelMediaManager compactHeader />
             <button
@@ -615,7 +594,7 @@ function ModelProfileWizard() {
         {step === STEPS.length - 1 ? (
           <Section title="Верификация личности">
             <p className="mc-text-muted -mt-2 font-body text-xs leading-relaxed">
-              Последний шаг заполнения анкеты: подтвердите личность фото с листом «My Muse» и коротким видео с жестом. Без верификации размещение и продвижение недоступны.
+              Последний шаг заполнения анкеты: подтвердите личность фото с листом «My Muse» и коротким видео с жестом. Без верификации размещение недоступно.
             </p>
             <ModelVerificationCard profile={profile} />
           </Section>

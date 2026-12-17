@@ -579,7 +579,7 @@ export const modelSteps: QaStep[] = [
       const nextBtn = await waitFor(() => findButtonByText(doc, 'Далее'), { label: 'кнопка «Далее» на шаге 1' });
       await ctx.click(nextBtn);
       await waitFor(() => doc.body.textContent?.includes('Шаг 2 из 7 · Фото и видео') ?? false, { label: 'шаг 2 «Фото и видео»' });
-      ctx.assert(!!doc.body.textContent?.includes('Фото и видео можно загрузить уже сейчас'), 'Нет информационного баннера о загрузке до верификации');
+      ctx.assert(!doc.body.textContent?.includes('Фото и видео можно загрузить уже сейчас'), 'В мастере на шаге «Фото» не должно быть лишнего баннера о верификации');
 
       const addPhotoBtn = await waitFor(
         () => Array.from(doc.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.includes('Добавить фото')),
@@ -603,6 +603,7 @@ export const modelSteps: QaStep[] = [
 
       ctx.action('Проверяем /model/photos и каталог');
       const photosDoc = await ctx.navigate('/model/photos');
+      await waitFor(() => photosDoc.body.textContent?.includes('Фото и видео можно загрузить уже сейчас') ?? false, { label: 'информационный баннер в /model/photos' });
       const photosAddBtn = await waitFor(
         () => Array.from(photosDoc.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.includes('Добавить фото')),
         { label: 'кнопка «Добавить фото» в /model/photos' },

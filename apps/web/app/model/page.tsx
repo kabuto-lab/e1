@@ -54,15 +54,6 @@ export default function ModelDashboardPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
-        <div className="min-w-0">
-          <h1 className="mc-text break-words font-display text-2xl font-bold md:text-3xl">
-            {loading ? 'Кабинет модели' : (profile?.displayName ?? 'Кабинет модели')}
-          </h1>
-          <p className="mc-text-muted mt-2 font-body text-sm">
-            Размещение в каталоге и верификация анкеты.
-          </p>
-        </div>
-
         {!loading && profile && (
           <span className={`inline-flex flex-shrink-0 self-start rounded-full border px-3 py-1 font-body text-xs font-medium ${onShift ? 'mc-info-badge' : 'mc-text-muted mc-pill mc-border'}`}>
             {onShift ? 'В смене' : 'Не в смене'}

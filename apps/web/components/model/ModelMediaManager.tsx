@@ -212,12 +212,7 @@ export function ModelMediaManager({
     <div className="space-y-6">
       <div className={`flex flex-wrap items-center gap-3 ${compactHeader ? 'justify-end' : 'justify-between'}`}>
         {!compactHeader ? (
-          <div>
-            <h1 className="font-display text-2xl font-bold mc-text">Фото и видео</h1>
-            <p className="mt-1 font-body text-sm mc-text-faint">
-              Портфолио анкеты. Первое фото — главное на карточке.
-            </p>
-          </div>
+          <p className="font-body text-sm mc-text-muted">Портфолио анкеты. Первое фото — главное на карточке.</p>
         ) : null}
         <button
           type="button"
@@ -238,7 +233,7 @@ export function ModelMediaManager({
         />
       </div>
 
-      {isUnverified && (
+      {isUnverified && !compactHeader && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border mc-warn-badge px-4 py-3 font-body text-sm mc-warn">
           <span className="inline-flex items-center gap-2">
             <AlertCircle className="h-4 w-4 shrink-0" />
@@ -308,7 +303,7 @@ export function ModelMediaManager({
                 {/* Action buttons */}
                 {isBusy ? (
                   <div className="absolute inset-0 flex items-center justify-center">
-                    <Loader2 className="h-6 w-6 animate-spin mc-text" />
+                    <Loader2 className="h-6 w-6 animate-spin text-white" />
                   </div>
                 ) : (
                   <div className="absolute bottom-2 right-2 flex flex-col gap-1.5 opacity-0 transition-opacity group-hover:opacity-100">
@@ -326,7 +321,7 @@ export function ModelMediaManager({
                       type="button"
                       onClick={() => handleToggleVisibility(item)}
                       title={item.isPublicVisible ? 'Скрыть' : 'Показать'}
-                      className="flex h-8 w-8 items-center justify-center rounded-lg bg-black/70 mc-text shadow-lg backdrop-blur-sm transition-colors hover:bg-black/90"
+                        className="flex h-8 w-8 items-center justify-center rounded-lg bg-black/70 text-white shadow-lg backdrop-blur-sm transition-colors hover:bg-black/90"
                     >
                       {item.isPublicVisible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                     </button>
@@ -334,7 +329,7 @@ export function ModelMediaManager({
                       type="button"
                       onClick={() => handleDelete(item)}
                       title="Удалить"
-                      className="flex h-8 w-8 items-center justify-center rounded-lg bg-black/70 mc-text shadow-lg backdrop-blur-sm transition-colors hover:bg-red-600/90"
+                        className="flex h-8 w-8 items-center justify-center rounded-lg bg-black/70 text-white shadow-lg backdrop-blur-sm transition-colors hover:bg-red-600/90"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -424,7 +419,7 @@ export function ModelMediaManager({
 
                 {isBusy ? (
                   <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/40">
-                    <Loader2 className="h-6 w-6 animate-spin mc-text" />
+                    <Loader2 className="h-6 w-6 animate-spin text-white" />
                   </div>
                 ) : (
                   <div className="absolute bottom-2 right-2 flex gap-1.5 opacity-0 transition-opacity group-hover:opacity-100">
@@ -432,7 +427,7 @@ export function ModelMediaManager({
                       type="button"
                       onClick={() => handleToggleVisibility(item)}
                       title={item.isPublicVisible ? 'Скрыть' : 'Показать'}
-                      className="flex h-8 w-8 items-center justify-center rounded-lg bg-black/70 mc-text shadow-lg backdrop-blur-sm transition-colors hover:bg-black/90"
+                        className="flex h-8 w-8 items-center justify-center rounded-lg bg-black/70 text-white shadow-lg backdrop-blur-sm transition-colors hover:bg-black/90"
                     >
                       {item.isPublicVisible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                     </button>
@@ -440,7 +435,7 @@ export function ModelMediaManager({
                       type="button"
                       onClick={() => handleDelete(item)}
                       title="Удалить"
-                      className="flex h-8 w-8 items-center justify-center rounded-lg bg-black/70 mc-text shadow-lg backdrop-blur-sm transition-colors hover:bg-red-600/90"
+                        className="flex h-8 w-8 items-center justify-center rounded-lg bg-black/70 text-white shadow-lg backdrop-blur-sm transition-colors hover:bg-red-600/90"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
