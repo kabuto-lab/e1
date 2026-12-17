@@ -1,24 +1,29 @@
-import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Inject, Injectable, Logger, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { randomUUID } from 'crypto';
-import { and, asc, eq, gt, inArray, lt } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, lt } from 'drizzle-orm';
 import {
   modelPlacementSlots,
   modelProfiles,
   walletAccounts,
+  walletTopups,
+  walletTransactions,
   type ModelPlacementSlot,
+  type WalletTopup,
 } from '@escort/db';
 import { WalletService } from '../wallet/wallet.service';
 import {
+  findPlacementPackage,
   HOUR_PACKAGE_HOURS,
   HOUR_PACKAGE_PRICE_KOPECKS,
   HOUR_UNIT_VALUE_KOPECKS,
   MAX_DAYS_PER_PURCHASE,
   MAX_HOURS_PER_PURCHASE,
   PLACEMENT_DAY_PRICE_KOPECKS,
+  PLACEMENT_PACKAGES,
+  type PlacementPackageDays,
   PREMIUM_MIN_HOURLY_RATE_KOPECKS,
-  PREMIUM_PLACEMENT_MULTIPLIER,
 } from './placement.constants';
-import { buildDaySlots, buildHourSlots, type PlacementSlotInterval } from './placement.slots';
+import { buildHourSlots, daySlotFromMskDate, type PlacementSlotInterval, validatePackageDates } from './placement.slots';
 
 export type PlacementKind = 'day' | 'hour';
 
@@ -130,6 +135,17 @@ export interface PlacementOverview extends PlacementQuote {
   hourPackagePriceKopecks: number;
   maxDaysPerPurchase: number;
   maxHoursPerPurchase: number;
+  packages: readonly { days: PlacementPackageDays; priceKopecks: number }[];
+  recentPackageOrders: Array<{
+    id: string;
+    amountKopecks: number;
+    status: string;
+    paymentUrl: string | null;
+    packageDays: number;
+    dates: string[];
+    conflictDates: string[];
+    createdAt: Date;
+  }>;
   isActiveNow: boolean;
   permanentPlacement: boolean;
   activeSlotEndsAt: Date | null;
@@ -138,13 +154,19 @@ export interface PlacementOverview extends PlacementQuote {
 }
 
 @Injectable()
-export class PlacementService {
+export class PlacementService implements OnModuleInit {
+  private readonly logger = new Logger(PlacementService.name);
+
   constructor(
     @Inject('DRIZZLE') private readonly db: any,
     private readonly walletService: WalletService,
   ) {}
 
-  /** Ставка от 15 000 ₽ в час делает анкету Премиум — размещение ×2 (цена программ и ночи не влияют). */
+  onModuleInit(): void {
+    this.walletService.registerPlacementPackageHandler((tx, topup, paymentId) => this.fulfillPaidPackage(tx, topup, paymentId));
+  }
+
+  /** Ставка от 15 000 ₽ в час даёт бейдж Премиум в каталоге; наценки на размещение больше нет. */
   private async computeIsPremium(modelProfileId: string, db: any = this.db): Promise<boolean> {
     const [profile] = await db
       .select({ rateHourly: modelProfiles.rateHourly })
@@ -154,21 +176,20 @@ export class PlacementService {
     return Math.round(Number(profile?.rateHourly ?? 0) * 100) >= PREMIUM_MIN_HOURLY_RATE_KOPECKS;
   }
 
-  /** Цена суток в копейках; для часа — условная стоимость 1 часа банка (нужна для зачёта при покупке суток). */
-  private unitPrice(kind: PlacementKind, isPremium: boolean): number {
-    const base = kind === 'day' ? PLACEMENT_DAY_PRICE_KOPECKS : HOUR_UNIT_VALUE_KOPECKS;
-    return isPremium ? base * PREMIUM_PLACEMENT_MULTIPLIER : base;
+  /** Единая цена суток в размещении (75 ₽/день из пакета 3 дней); наценка Премиум в размещении отключена. */
+  private unitPrice(kind: PlacementKind): number {
+    return kind === 'day' ? PLACEMENT_DAY_PRICE_KOPECKS : HOUR_UNIT_VALUE_KOPECKS;
   }
 
-  /** Сколько часов банка расходуется на 1 час показа: 1 обычный / 2 Премиум. */
-  private hoursPerSlot(isPremium: boolean): number {
-    return isPremium ? PREMIUM_PLACEMENT_MULTIPLIER : 1;
+  /** 1 час показа = 1 час банка (наценка Премиум в размещении отключена). */
+  private hoursPerSlot(): number {
+    return 1;
   }
 
   private resolveRequestedSlots(selection: PlacementSelection, now: Date): PlacementSlotInterval[] {
     if (selection.kind === 'day') {
       if (!selection.dates?.length) throw new BadRequestException('Выберите хотя бы один день показа');
-      return buildDaySlots(selection.dates, now);
+      throw new BadRequestException('Выберите пакет на 3, 7 или 30 дней и оплатите его напрямую');
     }
     if (!selection.hours?.length) throw new BadRequestException('Выберите хотя бы один час показа');
     return buildHourSlots(selection.hours, now);
@@ -199,6 +220,12 @@ export class PlacementService {
       .where(and(eq(modelPlacementSlots.modelProfileId, profile.id), gt(modelPlacementSlots.endsAt, now)))
       .orderBy(asc(modelPlacementSlots.startsAt))
       .limit(200);
+    const recentOrders: WalletTopup[] = await db
+      .select()
+      .from(walletTopups)
+      .where(and(eq(walletTopups.userId, userId), eq(walletTopups.kind, 'placement_package')))
+      .orderBy(desc(walletTopups.createdAt))
+      .limit(5);
 
     const activeSlot = upcomingSlots.find((slot) => new Date(slot.startsAt) <= now && new Date(slot.endsAt) > now);
     const lastSlot = upcomingSlots[upcomingSlots.length - 1];
@@ -209,12 +236,26 @@ export class PlacementService {
       isPublished: profile.isPublished ?? false,
       kind: 'day',
       isPremium,
-      unitPriceKopecks: this.unitPrice('day', isPremium),
-      dayPriceKopecks: this.unitPrice('day', isPremium),
+      unitPriceKopecks: this.unitPrice('day'),
+      dayPriceKopecks: this.unitPrice('day'),
       hourPackageHours: HOUR_PACKAGE_HOURS,
       hourPackagePriceKopecks: HOUR_PACKAGE_PRICE_KOPECKS,
       maxDaysPerPurchase: MAX_DAYS_PER_PURCHASE,
       maxHoursPerPurchase: MAX_HOURS_PER_PURCHASE,
+      packages: PLACEMENT_PACKAGES,
+      recentPackageOrders: recentOrders.map((order) => {
+        const meta = (order.metadata ?? {}) as { packageDays?: number; dates?: string[]; conflictDates?: string[] };
+        return {
+          id: order.id,
+          amountKopecks: order.amountKopecks,
+          status: order.status,
+          paymentUrl: order.paymentUrl,
+          packageDays: Number(meta.packageDays ?? 0),
+          dates: Array.isArray(meta.dates) ? meta.dates : [],
+          conflictDates: Array.isArray(meta.conflictDates) ? meta.conflictDates : [],
+          createdAt: order.createdAt,
+        };
+      }),
       requestedCount: 0,
       newSlotsCount: 0,
       alreadyPaidCount: 0,
@@ -237,17 +278,16 @@ export class PlacementService {
     const now = new Date();
     const profile = await this.requireProfile(userId);
     const requested = this.resolveRequestedSlots(selection, now);
-    if (!requested.length) throw new BadRequestException('Все выбранные даты или часы уже прошли');
+    if (!requested.length) throw new BadRequestException('Все выбранные часы уже прошли');
 
     const [isPremium, wallet, existing] = await Promise.all([
       this.computeIsPremium(profile.id),
       this.getBalance(userId),
       this.findOverlappingSlots(profile.id, requested),
     ]);
-    const unitPriceKopecks = this.unitPrice(selection.kind, isPremium);
+    const unitPriceKopecks = this.unitPrice(selection.kind);
     const priced = priceRequestedSlots(requested, existing, unitPriceKopecks);
-    const totalHours = selection.kind === 'hour' ? priced.newSlotsCount * this.hoursPerSlot(isPremium) : 0;
-    const totalKopecks = selection.kind === 'day' ? priced.totalKopecks : 0;
+    const totalHours = priced.newSlotsCount * this.hoursPerSlot();
 
     return {
       kind: selection.kind,
@@ -256,14 +296,122 @@ export class PlacementService {
       requestedCount: requested.length,
       newSlotsCount: priced.newSlotsCount,
       alreadyPaidCount: priced.alreadyPaidCount,
-      creditKopecks: selection.kind === 'day' ? priced.creditKopecks : 0,
-      totalKopecks,
+      creditKopecks: 0,
+      totalKopecks: 0,
       totalHours,
       balanceKopecks: wallet.balanceKopecks,
       hourBalance: wallet.hourBalance,
-      enoughBalance: selection.kind === 'day' ? wallet.balanceKopecks >= totalKopecks : true,
-      enoughHours: selection.kind === 'hour' ? wallet.hourBalance >= totalHours : true,
+      enoughBalance: true,
+      enoughHours: wallet.hourBalance >= totalHours,
     };
+  }
+
+  /**
+   * Создание заявки на прямую оплату пакета размещения (3/7/30 дней) через T-Bank.
+   * Рублёвый баланс модели не используется и не пополняется.
+   */
+  async createPackageCheckout(
+    userId: string,
+    days: number,
+    dates: string[],
+  ): Promise<{ orderId: string; amountKopecks: number; paymentUrl?: string; simulationAvailable: boolean }> {
+    const pkg = findPlacementPackage(days);
+    if (!pkg) throw new BadRequestException('Выберите пакет на 3, 7 или 30 дней');
+
+    const profile = await this.requireProfile(userId);
+    if (profile.verificationStatus !== 'verified') {
+      throw new BadRequestException('Сначала пройдите верификацию анкеты — размещение доступно только верифицированным моделям');
+    }
+    if (!profile.isPublished) {
+      throw new BadRequestException('Опубликуйте анкету перед оплатой размещения — иначе она не будет видна в каталоге');
+    }
+
+    const now = new Date();
+    const normalizedDates = validatePackageDates(dates, pkg.days, now);
+    if (!profile.permanentPlacement) {
+      const slots = normalizedDates.map((d) => daySlotFromMskDate(d));
+      const existing = await this.findOverlappingSlots(profile.id, slots);
+      const busy = slots.some((s) => existing.some((r) => new Date(r.startsAt) <= s.startsAt && new Date(r.endsAt) >= s.endsAt));
+      if (busy) {
+        throw new BadRequestException('Некоторые выбранные дни уже оплачены — снимите их выделение в календаре');
+      }
+    }
+
+    const result = await this.walletService.createPlacementOrder({
+      userId,
+      amountKopecks: pkg.priceKopecks,
+      metadata: { packageDays: pkg.days, dates: normalizedDates },
+    });
+    return { ...result, amountKopecks: pkg.priceKopecks };
+  }
+
+  /** Dev-эмуляция оплаты пакета размещения (только при WALLET_SIMULATION_ENABLED=true). */
+  async simulatePackageOrder(userId: string, orderId: string): Promise<PlacementOverview> {
+    await this.walletService.simulatePlacementOrder(userId, orderId);
+    return this.getOverview(userId);
+  }
+
+  /**
+   * Фулфилмент оплаченного пакета по вебхуку T-Bank CONFIRMED (или dev-эмуляции).
+   * Идемпотентен; открывает выбранные свободные дни. Если день успели занять — НЕ начисляет банк часов,
+   * а помечает заявку refund_pending для возврата стоимости занятых дней.
+   */
+  private async fulfillPaidPackage(tx: any, topup: WalletTopup, paymentId: string): Promise<void> {
+    const [profile] = await tx.select().from(modelProfiles).where(eq(modelProfiles.userId, topup.userId)).for('update').limit(1);
+    if (!profile) throw new NotFoundException('Анкета модели не найдена');
+
+    const meta = (topup.metadata ?? {}) as { packageDays?: number; dates?: string[] };
+    const dates = Array.isArray(meta.dates) ? meta.dates : [];
+    const slots = dates.map((d) => daySlotFromMskDate(d));
+    const existing = slots.length ? await this.findOverlappingSlots(profile.id, slots, tx) : [];
+    const isCovered = (s: PlacementSlotInterval) =>
+      Boolean(profile.permanentPlacement) ||
+      existing.some((r) => new Date(r.startsAt).getTime() <= s.startsAt.getTime() && new Date(r.endsAt).getTime() >= s.endsAt.getTime());
+
+    const freshDates = dates.filter((_, i) => !isCovered(slots[i]));
+    const conflictDates = dates.filter((_, i) => isCovered(slots[i]));
+
+    if (freshDates.length > 0) {
+      const perDayKopecks = Math.round(topup.amountKopecks / Math.max(1, dates.length));
+      await tx.insert(modelPlacementSlots).values(
+        freshDates.map((d) => {
+          const s = daySlotFromMskDate(d);
+          return {
+            modelProfileId: profile.id,
+            userId: topup.userId,
+            kind: 'day',
+            startsAt: s.startsAt,
+            endsAt: s.endsAt,
+            priceKopecks: perDayKopecks,
+          };
+        }),
+      );
+    }
+
+    const [account] = await tx.select().from(walletAccounts).where(eq(walletAccounts.userId, topup.userId));
+    await tx.insert(walletTransactions).values({
+      userId: topup.userId,
+      type: 'placement_package_charge',
+      amountKopecks: 0,
+      balanceAfterKopecks: account?.balanceKopecks ?? 0,
+      topupId: topup.id,
+      idempotencyKey: `placement-package:${topup.id}`,
+      description: `Прямая оплата пакета размещения на ${dates.length} дн. (${freshDates.length} новых дней)`,
+    }).onConflictDoNothing();
+
+    const needsRefund = conflictDates.length > 0 && !profile.permanentPlacement;
+    if (needsRefund) {
+      this.logger.error(
+        `PLACEMENT_PACKAGE_PARTIAL_CONFLICT order=${topup.orderId} user=${topup.userId} conflictDates=${conflictDates.join(',')} — requires manual refund`,
+      );
+    }
+    await tx.update(walletTopups).set({
+      status: needsRefund ? 'refund_pending' : 'succeeded',
+      tbankPaymentId: paymentId,
+      metadata: { ...(topup.metadata ?? {}), conflictDates },
+      confirmedAt: new Date(),
+      updatedAt: new Date(),
+    }).where(eq(walletTopups.id, topup.id));
   }
 
   /** Покупка пакета 24 часа за 500 ₽ с рублёвого баланса. Часы попадают в банк и тратятся на любые даты. */
@@ -273,10 +421,58 @@ export class PlacementService {
   }
 
   /**
-   * Покупка выбранных дней (с баланса в ₽) или часов (из банка часов) в одной транзакции.
-   * Блокировка строки анкеты сериализует параллельные покупки одной модели.
+   * Бесплатный перенос ещё не начавшегося оплаченного дня на любой свободный день в горизонте 30 дней.
+   * Уже начавшийся (текущий) или прошедший день перенести нельзя.
+   */
+  async rescheduleDaySlot(userId: string, slotId: string, targetDate: string): Promise<PlacementOverview> {
+    const now = new Date();
+    const [normalizedDate] = validatePackageDates([targetDate], 1, now);
+    const target = daySlotFromMskDate(normalizedDate);
+
+    await this.db.transaction(async (tx: any) => {
+      const [profile] = await tx.select().from(modelProfiles).where(eq(modelProfiles.userId, userId)).for('update').limit(1);
+      if (!profile) throw new NotFoundException('Анкета модели не найдена');
+
+      const [slot] = await tx.select().from(modelPlacementSlots)
+        .where(and(eq(modelPlacementSlots.id, slotId), eq(modelPlacementSlots.modelProfileId, profile.id)))
+        .for('update')
+        .limit(1);
+      if (!slot || slot.kind !== 'day') throw new NotFoundException('Оплаченный день не найден');
+      if (new Date(slot.startsAt).getTime() <= now.getTime()) {
+        throw new BadRequestException('Перенести можно только будущую дату до её начала (00:00 МСК)');
+      }
+      if (new Date(slot.startsAt).getTime() === target.startsAt.getTime()) {
+        throw new BadRequestException('Этот день уже выбран');
+      }
+
+      const overlapping = await this.findOverlappingSlots(profile.id, [target], tx);
+      if (overlapping.some((r) => r.id !== slotId)) {
+        throw new ConflictException('Этот день уже оплачен — выберите другую свободную дату');
+      }
+
+      try {
+        await tx.update(modelPlacementSlots)
+          .set({ startsAt: target.startsAt, endsAt: target.endsAt })
+          .where(eq(modelPlacementSlots.id, slotId));
+      } catch (error) {
+        if ((error as { code?: string })?.code === '23505') {
+          throw new ConflictException('Этот день уже оплачен — выберите другую свободную дату');
+        }
+        throw error;
+      }
+    });
+
+    return this.getOverview(userId);
+  }
+
+  /**
+   * Расходование остатка банка часов на выбранные часы показа в одной транзакции.
+   * Покупка суток за рублёвый баланс отключена — сутки оплачиваются пакетами напрямую.
    */
   async purchase(userId: string, selection: PlacementSelection): Promise<PlacementOverview> {
+    if (selection.kind === 'day') {
+      throw new BadRequestException('Оплата суток с баланса отключена — выберите пакет на 3, 7 или 30 дней и оплатите его напрямую');
+    }
     const now = new Date();
     return this.db.transaction(async (tx: any) => {
       const [profile] = await tx.select().from(modelProfiles).where(eq(modelProfiles.userId, userId)).for('update').limit(1);
@@ -289,34 +485,21 @@ export class PlacementService {
       }
 
       const requested = this.resolveRequestedSlots(selection, now);
-      if (!requested.length) throw new BadRequestException('Все выбранные даты или часы уже прошли');
+      if (!requested.length) throw new BadRequestException('Все выбранные часы уже прошли');
 
-      const isPremium = await this.computeIsPremium(profile.id, tx);
-      const unitPriceKopecks = this.unitPrice(selection.kind, isPremium);
+      const unitPriceKopecks = this.unitPrice(selection.kind);
       const existing = await this.findOverlappingSlots(profile.id, requested, tx);
-      const { perSlot, newSlotsCount, totalKopecks } = priceRequestedSlots(requested, existing, unitPriceKopecks);
+      const { perSlot, newSlotsCount } = priceRequestedSlots(requested, existing, unitPriceKopecks);
       const fresh = perSlot.filter((p) => !p.covered);
 
-      if (selection.kind === 'day' && fresh.length > 0 && totalKopecks > 0) {
-        const description = `Размещение анкеты${isPremium ? ' (Премиум ×2)' : ''}: ${newSlotsCount} сут. × ${unitPriceKopecks / 100} ₽`;
-        await this.walletService.debit({
-          tx,
-          userId,
-          amountKopecks: totalKopecks,
-          type: 'placement_charge',
-          idempotencyKey: `placement:${profile.id}:${randomUUID()}`,
-          description,
-        });
-      }
-
-      if (selection.kind === 'hour' && fresh.length > 0) {
-        const totalHours = fresh.length * this.hoursPerSlot(isPremium);
+      if (fresh.length > 0) {
+        const totalHours = fresh.length * this.hoursPerSlot();
         await this.walletService.debitHours({
           tx,
           userId,
           hours: totalHours,
           idempotencyKey: `placement-hours:${profile.id}:${randomUUID()}`,
-          description: `Почасовое размещение из банка${isPremium ? ' (Премиум ×2)' : ''}: −${totalHours} ч (${newSlotsCount} ч показа)`,
+          description: `Почасовое размещение из банка: −${totalHours} ч (${newSlotsCount} ч показа)`,
         });
       }
 

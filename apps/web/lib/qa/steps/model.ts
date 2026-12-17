@@ -3,6 +3,7 @@
  */
 import { findButtonByText, mskDateString, nextHourIso, PNG_1PX, QaAssertionError, waitFor } from '../api';
 import {
+  buyPlacementPackage,
   ensureAdmin,
   ensureModelA,
   ensureModelB,
@@ -118,13 +119,13 @@ export const modelSteps: QaStep[] = [
   {
     id: 'M-04',
     group: 'model',
-    title: 'Банк часов: пакет 24 ч за 500 ₽, часы распределяются по датам без списания ₽, 402 при пустом банке',
-    expected: 'Пакет 24 ч стоит 500 ₽; 1 ч показа = 1 ч банка; рубли не списываются при выборе часов; пустой банк → 402; повтор суток бесплатен.',
+    title: 'Банк часов и пакеты: пакет 24 ч за 500 ₽, прямая оплата 3/7/30 дней без списания ₽, 402 при пустом банке',
+    expected: 'Пакет 24 ч стоит 500 ₽; 1 ч показа = 1 ч банка; рубли не списываются при выборе часов; пустой банк → 402; пакеты оплачиваются напрямую, покупка суток с баланса → 400.',
     actions: [
       'Подготовить обычную (не Премиум) анкету модели B',
       'Проверить отказ покупки до верификации (400) и при пустом банке (402)',
       'Купить пакет 24 ч за 500 ₽ и распределить 2 часа (рубли не меняются, остаток 22 ч)',
-      'Купить сутки (300 ₽) и проверить бесплатный повтор той же даты',
+      'Оплатить пакет 3 дня напрямую без списания баланса и проверить запрет покупки суток с баланса (400)',
     ],
     async run(ctx) {
       ctx.action('Готовим обычную анкету модели B');
@@ -174,7 +175,8 @@ export const modelSteps: QaStep[] = [
 
       const bal = await topupWallet(ctx, session.accessToken, 500_000); // 550 000 коп.
       const ov = await ctx.request('GET', '/model/placement', { token: session.accessToken });
-      ctx.assert(ov.data.hourPackagePriceKopecks === 50_000 && ov.data.hourPackageHours === 24 && ov.data.dayPriceKopecks === 30_000, 'Тарифы не 500 ₽/24 ч и 300 ₽/сут');
+      ctx.assert(ov.data.hourPackagePriceKopecks === 50_000 && ov.data.hourPackageHours === 24 && ov.data.dayPriceKopecks === 7_500, 'Тарифы не 500 ₽/24 ч и 75 ₽/сут');
+      ctx.assert(ov.data.packages?.length === 3, 'В overview должны быть пакеты 3/7/30 дней');
 
       ctx.action('Покупаем пакет 24 ч и распределяем 2 часа (на 9-е сутки, после стартовых 7 бесплатных)');
       const pkg = await ctx.request('POST', '/model/placement/hour-package', { token: session.accessToken });
@@ -189,38 +191,34 @@ export const modelSteps: QaStep[] = [
       ctx.expectStatus(buyH, [200, 201]);
       ctx.assert(buyH.data.hourBalance === 22 && buyH.data.balanceKopecks === bal - 50_000, '2 часа показа должны списать 2 ч банка без списания рублей');
 
-      ctx.action('Покупаем платные сутки и проверяем бесплатный повтор');
-      const paidDay = mskDateString(9);
-      const buyD = await ctx.request('POST', '/model/placement/purchase', {
-        token: session.accessToken, body: { kind: 'day', dates: [paidDay] },
+      ctx.action('Оплачиваем пакет 3 дня напрямую и проверяем запрет покупки суток с баланса');
+      const direct = await buyPlacementPackage(ctx, session.accessToken, 3);
+      ctx.assert(direct.balanceKopecks === bal - 50_000 && direct.hourBalance === 22, 'Прямая оплата пакета не должна трогать рублёвый баланс и банк часов');
+      const dayFromBalance = await ctx.request('POST', '/model/placement/purchase', {
+        token: session.accessToken, body: { kind: 'day', dates: [mskDateString(12)] },
       });
-      ctx.expectStatus(buyD, [200, 201]);
-      const afterDay = buyD.data.balanceKopecks as number;
-      const rebuy = await ctx.request('POST', '/model/placement/purchase', {
-        token: session.accessToken, body: { kind: 'day', dates: [paidDay] },
-      });
-      ctx.assert(rebuy.data.balanceKopecks === afterDay, 'Повторная покупка дня списала деньги повторно');
+      ctx.expectStatus(dayFromBalance, 400);
     },
   },
   {
     id: 'M-05',
     group: 'model',
-    title: 'Премиум-размещение ×2 (2 ч банка за 1 ч показа, 600 ₽/сутки) и значок Премиум',
-    expected: 'При ставке от 15 000 ₽/час часы банка и сутки расходуются ×2, анкета имеет признак Премиум и находится фильтром.',
+    title: 'Бейдж Премиум без наценки на размещение и фильтр premiumOnly',
+    expected: 'При ставке от 15 000 ₽/час сохраняется признак Премиум и фильтр premiumOnly, но цена размещения единая (75 ₽/сут, 1 ч банка за 1 ч показа).',
     actions: [
-      'Проверить признак Премиум, 600 ₽/сутки и расход 2 ч банка за 1 ч показа',
+      'Проверить признак Премиум и единый тариф размещения без наценки ×2',
       'Проверить нахождение анкеты фильтром premiumOnly',
     ],
     async run(ctx) {
-      ctx.action('Проверяем Премиум-тарифы');
+      ctx.action('Проверяем Премиум без наценки на размещение');
       const { session, slug } = await ensurePublishedModelA(ctx);
       const ov = await ctx.request('GET', '/model/placement', { token: session.accessToken });
       ctx.assert(ov.data.isPremium === true, 'Анкета не определена как Премиум');
-      ctx.assert(ov.data.dayPriceKopecks === 60_000 && ov.data.hourPackagePriceKopecks === 50_000, 'Тарифы Премиум не ×2');
+      ctx.assert(ov.data.dayPriceKopecks === 7_500 && ov.data.hourPackagePriceKopecks === 50_000, 'В размещении не должно быть наценки Премиум ×2');
       const premHourQuote = await ctx.request('POST', '/model/placement/quote', {
-        token: session.accessToken, body: { kind: 'hour', hours: [`${mskDateString(8)}T10:00:00+03:00`] },
+        token: session.accessToken, body: { kind: 'hour', hours: [`${mskDateString(15)}T10:00:00+03:00`] },
       });
-      ctx.assert(premHourQuote.data.totalHours === 2 && premHourQuote.data.totalKopecks === 0, 'Премиум-час должен стоить 2 ч банка и 0 ₽');
+      ctx.assert(premHourQuote.data.alreadyPaidCount === 0 && premHourQuote.data.totalHours === 1 && premHourQuote.data.totalKopecks === 0, 'Неоплаченный Премиум-час должен стоить 1 ч банка и 0 ₽');
 
       ctx.action('Проверяем фильтр premiumOnly');
       const pub = await ctx.request('GET', `/models/${slug}`);
@@ -314,19 +312,7 @@ export const modelSteps: QaStep[] = [
         token: bAdmin.accessToken, body: { verificationStatus: 'verified' },
       });
       await topupWallet(ctx, bToken, 500_000);
-      let bPlace = await ctx.request('POST', '/model/placement/purchase', {
-        token: bToken, body: { kind: 'day', dates: [mskDateString(0)] },
-      });
-      if (bPlace.status === 400) {
-        await ctx.request('POST', '/model/placement/hour-package', { token: bToken });
-        bPlace = await ctx.request('POST', '/model/placement/purchase', {
-          token: bToken, body: { kind: 'hour', hours: [new Date().toISOString()] },
-        });
-      }
-      ctx.expectStatus(bPlace, [200, 201]);
-      await ctx.request('POST', '/model/placement/purchase', {
-        token: bToken, body: { kind: 'day', dates: [mskDateString(1)] },
-      });
+      await buyPlacementPackage(ctx, bToken, 7);
       const session = { ...(bReg.data as any) };
       const grid = await ctx.request('GET', '/model/boosts', { token: session.accessToken });
       ctx.assert(grid.data.priceGrid.catalog['3'] === 30_000 && grid.data.priceGrid.catalog['12'] === 77_000, 'Сетка catalog неверна');
@@ -334,10 +320,7 @@ export const modelSteps: QaStep[] = [
 
       ctx.action('Покупаем бусты и проверяем promoted');
       if (grid.data.placementEndsAt && new Date(grid.data.placementEndsAt).getTime() - Date.now() < 12 * 3600_000) {
-        const extend = await ctx.request('POST', '/model/placement/purchase', {
-          token: session.accessToken, body: { kind: 'day', dates: [mskDateString(1)] },
-        });
-        ctx.expectStatus(extend, [200, 201]);
+        await buyPlacementPackage(ctx, session.accessToken, 3);
       }
       const b1 = await ctx.request('POST', '/model/boosts/purchase', { token: session.accessToken, body: { tier: 'catalog', hours: 3 } });
       ctx.expectStatus(b1, [200, 201]);
@@ -381,16 +364,10 @@ export const modelSteps: QaStep[] = [
       await ctx.request('PATCH', `/models/moderation/profiles/${poorMe.data.id}/verification`, {
         token: admin.accessToken, body: { verificationStatus: 'verified' },
       });
-      const bal = await topupWallet(ctx, poorToken, 100_000); // 1050 ₽
-      const threeDays = [mskDateString(8), mskDateString(9), mskDateString(10)];
-      const buy3 = await ctx.request('POST', '/model/placement/purchase', { token: poorToken, body: { kind: 'day', dates: threeDays } });
-      ctx.expectStatus(buy3, [200, 201]);
-      ctx.assert(buy3.data.balanceKopecks < 30_000, `Остаток должен быть < 300 ₽, got ${buy3.data.balanceKopecks}`);
-      // Покупаем текущий час, чтобы размещение стало активным
-      await ctx.request('POST', '/model/placement/purchase', { token: poorToken, body: { kind: 'hour', hours: [new Date().toISOString().slice(0, 14) + '00:00.000Z'] } }).catch(() => {});
+      // Размещение оплачиваем напрямую пакетом, рублёвый баланс остаётся 0 ₽ → буст не купить (402)
+      await buyPlacementPackage(ctx, poorToken, 3);
       const p402 = await ctx.request('POST', '/model/boosts/purchase', { token: poorToken, body: { tier: 'catalog', hours: 3 } });
-      ctx.expectStatus(p402, [400, 402]);
-      void bal;
+      ctx.expectStatus(p402, 402);
     },
   },
   {

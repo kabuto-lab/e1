@@ -3,12 +3,12 @@ import { MAIN_SECTION_BODY_CLASS, MAIN_SECTION_CLASS, MAIN_SECTION_TITLE_CLASS }
 
 /** Основной режим: блок «Понятные условия» — размещение и прямая связь без посредников. */
 const TERMS = [
-    'Оплата только за выбранные дни или часы показа',
+    'Оплата только за выбранные дни: пакеты 3, 7 или 30 дней',
     'Без комиссии со встречи и абонентской платы',
-    'Бонус на баланс при пополнении',
+    'Будущие оплаченные дни можно бесплатно перенести до их начала',
     'Проверка личности и фотографий перед публикацией',
-    'Прямая связь с клиентами — телефон и Telegram',
-    'Дополнительное продвижение анкеты по желанию',
+    'Прямая связь с клиентами — Telegram, MAX и WhatsApp',
+    'В день показа анкета получает статус «В смене» и поднимается в каталоге',
 ];
 
 export const MainTerms = () => (
@@ -19,10 +19,10 @@ export const MainTerms = () => (
             <div className="pub-card rounded-[24px] p-6 sm:p-8 md:p-10">
                 <div className="flex flex-wrap gap-2.5">
                     <span className="pub-note inline-flex items-center gap-2 rounded-full px-4 py-1.5 font-display text-sm font-bold">
-                        Размещение 300 ₽ / сутки
+                        Пакеты от 225 ₽ / 3 дня
                     </span>
                     <span className="pub-note inline-flex items-center gap-2 rounded-full px-4 py-1.5 font-display text-sm font-bold">
-                        Пакет 24 часа — 500 ₽
+                        30 дней — 1 650 ₽
                     </span>
                 </div>
 

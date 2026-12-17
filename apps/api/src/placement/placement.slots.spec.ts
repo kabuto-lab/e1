@@ -1,5 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import { buildDaySlots, buildHourSlots, daySlotFromMskDate, mskDateString } from './placement.slots';
+import { buildDaySlots, buildHourSlots, daySlotFromMskDate, mskDateString, validatePackageDates } from './placement.slots';
 
 describe('Placement slots (Europe/Moscow = UTC+3)', () => {
   it('builds calendar day boundaries in MSK regardless of server timezone', () => {
@@ -34,14 +34,20 @@ describe('Placement slots (Europe/Moscow = UTC+3)', () => {
     expect(() => buildHourSlots(Array(73).fill('2026-12-12T15:00:00+03:00'), new Date())).toThrow(BadRequestException);
   });
 
-  it('blocks full-day purchase when less than 4 hours remain in the MSK day, but allows tomorrow', () => {
-    const at2200Msk = new Date('2026-12-12T19:00:00.000Z'); // 22:00 MSK — до конца суток 2 часа
-    expect(() => buildDaySlots(['2026-12-12'], at2200Msk)).toThrow(/меньше 4 часов/);
-    expect(buildDaySlots(['2026-12-13'], at2200Msk)).toHaveLength(1);
+  it('allows buying full MSK days even late in the evening and enforces the 30-day horizon', () => {
+    const at2330Msk = new Date('2026-12-12T20:30:00.000Z'); // 23:30 MSK — 30 минут до конца суток
+    expect(buildDaySlots(['2026-12-12'], at2330Msk)).toHaveLength(1);
+    expect(validatePackageDates(['2026-12-12', '2026-12-13', '2026-12-14'], 3, at2330Msk)).toEqual([
+      '2026-12-12', '2026-12-13', '2026-12-14',
+    ]);
+    expect(validatePackageDates(['2027-01-10'], 1, at2330Msk)).toEqual(['2027-01-10']); // ровно +29 дней
+    expect(() => validatePackageDates(['2027-01-11'], 1, at2330Msk)).toThrow(/30 дней/);
+  });
 
-    const at1900Msk = new Date('2026-12-12T16:00:00.000Z'); // 19:00 MSK — ровно 5 часов, можно
-    expect(buildDaySlots(['2026-12-12'], at1900Msk)).toHaveLength(1);
-    const at2100Msk = new Date('2026-12-12T18:00:00.000Z'); // 21:00 MSK — ровно 3 часа, нельзя
-    expect(() => buildDaySlots(['2026-12-12'], at2100Msk)).toThrow(BadRequestException);
+  it('validatePackageDates enforces exact unique count and rejects past dates', () => {
+    const at2330Msk = new Date('2026-12-12T20:30:00.000Z');
+    expect(() => validatePackageDates(['2026-12-12'], 3, at2330Msk)).toThrow(/ровно 3 дат/);
+    expect(() => validatePackageDates(['2026-12-12', '2026-12-12', '2026-12-13'], 3, at2330Msk)).toThrow(/дубли/);
+    expect(() => validatePackageDates(['2026-12-11'], 1, at2330Msk)).toThrow(/уже прошла/);
   });
 });

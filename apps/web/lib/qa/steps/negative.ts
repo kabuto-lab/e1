@@ -9,33 +9,38 @@ export const negativeSteps: QaStep[] = [
   {
     id: 'N-01',
     group: 'negative',
-    title: 'Двойной клик / параллельные запросы: размещение и пополнение не дублируются',
-    expected: 'Два параллельных purchase одного дня списывают деньги один раз; повторный simulate-topup не зачисляет дважды.',
+    title: 'Двойной клик / повторный вебхук: пакет размещения и пополнение не дублируются',
+    expected: 'Повторная эмуляция оплаты одного пакета не создаёт дубли слотов и не меняет баланс; повторный simulate-topup не зачисляет дважды.',
     actions: [
-      'Пополнить баланс модели и узнать актуальный тариф дня',
-      'Отправить два параллельных запроса на покупку одного и того же дня',
-      'Проверить, что списание произошло ровно один раз',
+      'Создать заявку на пакет 3 дня и подтвердить оплату дважды',
+      'Проверить, что слоты созданы один раз, а рублёвый баланс не изменился',
+      'Проверить идемпотентность повторного simulate-topup',
     ],
     async run(ctx) {
-      ctx.action('Готовим баланс и тариф');
+      ctx.action('Создаём заявку на пакет 3 дня');
       const { session } = await ensurePublishedModelA(ctx);
       const bal = await topupWallet(ctx, session.accessToken, 100_000);
-      const overview = await ctx.request('GET', '/model/placement', { token: session.accessToken });
-      ctx.expectStatus(overview, 200);
-      const dayPrice = overview.data.dayPriceKopecks as number;
+      const dates = [mskDateString(12), mskDateString(13), mskDateString(14)];
+      const checkout = await ctx.request('POST', '/model/placement/packages/checkout', {
+        token: session.accessToken, body: { days: 3, dates },
+      });
+      ctx.expectStatus(checkout, [200, 201]);
 
-      ctx.action('Отправляем два параллельных purchase одного дня');
-      const tomorrow = mskDateString(10);
+      ctx.action('Подтверждаем оплату дважды (двойной клик / повторный вебхук)');
+      const orderId = checkout.data.orderId;
       const [r1, r2] = await Promise.all([
-        ctx.request('POST', '/model/placement/purchase', { token: session.accessToken, body: { kind: 'day', dates: [tomorrow] } }),
-        ctx.request('POST', '/model/placement/purchase', { token: session.accessToken, body: { kind: 'day', dates: [tomorrow] } }),
+        ctx.request('POST', `/model/placement/packages/${orderId}/simulate`, { token: session.accessToken }),
+        ctx.request('POST', `/model/placement/packages/${orderId}/simulate`, { token: session.accessToken }),
       ]);
       ctx.expectStatus(r1, [200, 201]);
       ctx.expectStatus(r2, [200, 201]);
+      ctx.assert(r1.data.balanceKopecks === bal && r2.data.balanceKopecks === bal, 'Прямая оплата пакета не должна менять рублёвый баланс');
 
-      ctx.action('Проверяем однократное списание');
-      ctx.assert(r1.data.balanceKopecks === bal - dayPrice && r2.data.balanceKopecks === bal - dayPrice,
-        `Гонка покупки списала дважды (тариф ${dayPrice}): ${r1.data.balanceKopecks}, ${r2.data.balanceKopecks}`);
+      const ov = await ctx.request('GET', '/model/placement', { token: session.accessToken });
+      for (const d of dates) {
+        const count = ov.data.upcomingSlots.filter((s: any) => new Date(s.startsAt).toISOString() === new Date(`${d}T00:00:00+03:00`).toISOString()).length;
+        ctx.assert(count === 1, `Для даты ${d} создано слотов: ${count} вместо 1`);
+      }
     },
   },
   {

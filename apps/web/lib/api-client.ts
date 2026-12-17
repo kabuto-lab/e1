@@ -1531,6 +1531,31 @@ export const api = {
     return handleResponse<PlacementOverview>(r);
   },
 
+  async checkoutPlacementPackage(days: 3 | 7 | 30, dates: string[]): Promise<PlacementPackageCheckoutResult> {
+    const r = await authFetch(apiUrl('/model/placement/packages/checkout'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ days, dates }),
+    });
+    return handleResponse<PlacementPackageCheckoutResult>(r);
+  },
+
+  async simulatePlacementPackageOrder(orderId: string): Promise<PlacementOverview> {
+    const r = await authFetch(apiUrl(`/model/placement/packages/${encodeURIComponent(orderId)}/simulate`), {
+      method: 'POST',
+    });
+    return handleResponse<PlacementOverview>(r);
+  },
+
+  async reschedulePlacementSlot(slotId: string, date: string): Promise<PlacementOverview> {
+    const r = await authFetch(apiUrl(`/model/placement/slots/${encodeURIComponent(slotId)}/reschedule`), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ date }),
+    });
+    return handleResponse<PlacementOverview>(r);
+  },
+
   async quotePlacement(selection: PlacementSelection): Promise<PlacementQuote> {
     const r = await authFetch(apiUrl('/model/placement/quote'), {
       method: 'POST',
@@ -1639,6 +1664,29 @@ export interface PlacementQuote {
   enoughHours: boolean;
 }
 
+export interface PlacementPackageOption {
+  days: 3 | 7 | 30;
+  priceKopecks: number;
+}
+
+export interface PlacementPackageOrder {
+  id: string;
+  amountKopecks: number;
+  status: 'pending' | 'succeeded' | 'failed' | 'refunded' | 'refund_pending';
+  paymentUrl: string | null;
+  packageDays: number;
+  dates: string[];
+  conflictDates: string[];
+  createdAt: string;
+}
+
+export interface PlacementPackageCheckoutResult {
+  orderId: string;
+  amountKopecks: number;
+  paymentUrl?: string;
+  simulationAvailable: boolean;
+}
+
 export interface PlacementOverview extends PlacementQuote {
   profileId: string;
   verificationStatus: string;
@@ -1648,6 +1696,8 @@ export interface PlacementOverview extends PlacementQuote {
   hourPackagePriceKopecks: number;
   maxDaysPerPurchase: number;
   maxHoursPerPurchase: number;
+  packages: PlacementPackageOption[];
+  recentPackageOrders: PlacementPackageOrder[];
   isActiveNow: boolean;
   permanentPlacement?: boolean;
   activeSlotEndsAt: string | null;

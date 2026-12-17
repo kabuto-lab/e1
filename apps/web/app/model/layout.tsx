@@ -15,15 +15,10 @@ import {
   Menu,
   X,
   Home,
-  Radio,
   MessageSquare,
   BarChart3,
-  Wallet,
   CalendarClock,
-  Megaphone,
-  Clock3,
 } from 'lucide-react';
-import { formatMoneyRu } from '@/lib/format-date';
 
 const NAV_SECTIONS: {
   title: string;
@@ -34,15 +29,12 @@ const NAV_SECTIONS: {
     items: [
       { href: '/model/profile', label: 'Профиль', icon: User },
       { href: '/model/photos', label: 'Фото', icon: Images },
-      { href: '/model/status', label: 'Статус', icon: Radio },
     ],
   },
   {
-    title: 'Размещение и продвижение',
+    title: 'Показ в каталоге',
     items: [
-      { href: '/model/wallet', label: 'Баланс', icon: Wallet },
       { href: '/model/placement', label: 'Размещение', icon: CalendarClock },
-      { href: '/model/boosts', label: 'Продвижение', icon: Megaphone },
     ],
   },
   {
@@ -59,22 +51,15 @@ function ModelShell({ children }: { children: ReactNode }) {
   const { user, logout } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [unreadMessagesCount, setUnreadMessagesCount] = useState(0);
-  const [walletSummary, setWalletSummary] = useState<{ balanceKopecks: number; hourBalance: number } | null>(null);
 
-  // Бейдж непрочитанных диалогов и остаток баланса в шапке. Поллинг раз в 30с.
+  // Бейдж непрочитанных сообщений поддержки. Поллинг раз в 30с.
   useEffect(() => {
     if (!user) return;
     let cancelled = false;
     const load = async () => {
       try {
-        const [convs, wallet] = await Promise.all([
-          api.getConversations(),
-          api.getMyWallet().catch(() => null),
-        ]);
-        if (!cancelled) {
-          setUnreadMessagesCount(convs.filter((c) => c.unread).length);
-          if (wallet) setWalletSummary({ balanceKopecks: wallet.balanceKopecks, hourBalance: wallet.hourBalance });
-        }
+        const convs = await api.getConversations();
+        if (!cancelled) setUnreadMessagesCount(convs.filter((c) => c.unread).length);
       } catch {
         if (!cancelled) setUnreadMessagesCount(0);
       }
@@ -186,7 +171,6 @@ function ModelShell({ children }: { children: ReactNode }) {
       </aside>
 
       <div className="lg:ml-64">
-        {/* Верхняя шапка кабинета в стиле шапки сайта: лого + кликабельный баланс */}
         <header className="mc-surface mc-border sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b px-4 backdrop-blur-md sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
             <button
@@ -200,27 +184,14 @@ function ModelShell({ children }: { children: ReactNode }) {
             <Link href="/model" className="flex items-baseline gap-2.5 lg:hidden">
               <span className="text-lg"><Logo /></span>
             </Link>
-            {/* На десктопе логотип уже в левом сайдбаре (и ведёт на сайт) — не дублируем его в шапке */}
             <span className="mc-text hidden font-display text-sm font-semibold lg:inline">Кабинет модели</span>
           </div>
-
-          <div className="flex items-center gap-2 sm:gap-3">
-            <Link
-              href="/model/wallet"
-              data-qa-header-wallet
-              title="Открыть баланс и банк часов"
-              className="mc-pill mc-border mc-hover-gold flex items-center gap-2.5 rounded-full border px-3 py-1.5 transition-colors sm:px-3.5"
-            >
-              <Wallet className="mc-gold h-4 w-4 shrink-0" />
-              <span data-qa-header-balance className="mc-text font-display text-sm font-bold tabular-nums">
-                {walletSummary ? `${formatMoneyRu(walletSummary.balanceKopecks / 100)} ₽` : '…'}
-              </span>
-              <span className="mc-border mc-text-muted hidden items-center gap-1 border-l pl-2.5 font-body text-xs tabular-nums min-[420px]:inline-flex">
-                <Clock3 className="h-3 w-3 mc-gold" />
-                {walletSummary ? `${walletSummary.hourBalance} ч` : '…'}
-              </span>
-            </Link>
-          </div>
+          <Link
+            href="/"
+            className="mc-text-muted mc-hover-gold-text font-body text-xs font-medium"
+          >
+            На сайт →
+          </Link>
         </header>
 
         <main className="min-h-[calc(100dvh-3.5rem)] p-4 pt-5 sm:p-6">

@@ -75,7 +75,7 @@ export class AdminOverviewService {
   async getOverview(): Promise<AdminOverview> {
     const spendFilter = sql`t.type IN ('placement_charge', 'hour_package_purchase', 'boost_charge') AND t.amount_kopecks < 0`;
 
-    const [accountsQ, topupsQ, revenueQ, modelsQ, liveQ, mediaQ, supportQ, recentQ, attentionQ] = await Promise.all([
+    const [accountsQ, topupsQ, revenueQ, directRevQ, modelsQ, liveQ, mediaQ, supportQ, recentQ, attentionQ] = await Promise.all([
       this.db.execute(sql`
         SELECT COALESCE(SUM(balance_kopecks), 0) AS cash,
                COALESCE(SUM(hour_balance), 0) AS hours
@@ -87,6 +87,7 @@ export class AdminOverviewService {
                COUNT(*) FILTER (WHERE status = 'succeeded') AS succeeded,
                COUNT(*) FILTER (WHERE status = 'pending') AS pending
         FROM wallet_topups
+        WHERE kind = 'topup'
       `),
       this.db.execute(sql`
         SELECT COALESCE(SUM(-amount_kopecks), 0) AS spent_total,
@@ -98,6 +99,15 @@ export class AdminOverviewService {
                COALESCE(SUM(-amount_kopecks) FILTER (WHERE t.type = 'boost_charge'), 0) AS boosts
         FROM wallet_transactions t
         WHERE ${spendFilter}
+      `),
+      // Прямые платежи за пакеты размещения (3/7/30 дней) минуют рублёвый баланс — считаем их отдельно.
+      this.db.execute(sql`
+        SELECT COALESCE(SUM(amount_kopecks) FILTER (WHERE confirmed_at >= NOW() - INTERVAL '1 day'), 0) AS rev_today,
+               COALESCE(SUM(amount_kopecks) FILTER (WHERE confirmed_at >= NOW() - INTERVAL '7 days'), 0) AS rev_7d,
+               COALESCE(SUM(amount_kopecks) FILTER (WHERE confirmed_at >= NOW() - INTERVAL '30 days'), 0) AS rev_30d,
+               COALESCE(SUM(amount_kopecks), 0) AS total
+        FROM wallet_topups
+        WHERE kind = 'placement_package' AND status IN ('succeeded', 'refund_pending') AND confirmed_at IS NOT NULL
       `),
       this.db.execute(sql`
         SELECT COUNT(*) AS total,
@@ -158,6 +168,7 @@ export class AdminOverviewService {
     const acc = rows(accountsQ)[0] ?? {};
     const top = rows(topupsQ)[0] ?? {};
     const rev = rows(revenueQ)[0] ?? {};
+    const drev = rows(directRevQ)[0] ?? {};
     const mod = rows(modelsQ)[0] ?? {};
     const liv = rows(liveQ)[0] ?? {};
     const med = rows(mediaQ)[0] ?? {};
@@ -173,10 +184,10 @@ export class AdminOverviewService {
         hourBankTotal: num(acc.hours),
       },
       revenue: {
-        todayKopecks: num(rev.rev_today),
-        last7dKopecks: num(rev.rev_7d),
-        last30dKopecks: num(rev.rev_30d),
-        placementKopecks: num(rev.placement),
+        todayKopecks: num(rev.rev_today) + num(drev.rev_today),
+        last7dKopecks: num(rev.rev_7d) + num(drev.rev_7d),
+        last30dKopecks: num(rev.rev_30d) + num(drev.rev_30d),
+        placementKopecks: num(rev.placement) + num(drev.total),
         hourPackagesKopecks: num(rev.hour_packages),
         boostsKopecks: num(rev.boosts),
       },

@@ -600,6 +600,24 @@ export function ModelProfilePageClient({
   };
 
   const renderMessengerTiles = () => {
+    if (profile.isPlacementActive === false && !profile.hasViewGrant) {
+      if (isOwnProfile) {
+        return (
+          <Link href="/model/placement" className="pub-btn-primary inline-flex !rounded-xl !px-5 !py-2.5 !text-sm">
+            Оплатить размещение и открыть контакты
+          </Link>
+        );
+      }
+      return (
+        <div
+          data-qa="contacts-inactive-notice"
+          className="pub-border pub-surface-2 pub-text-muted flex min-h-12 w-full max-w-[420px] items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-center font-body text-[13px]"
+        >
+          <EyeOff className="pub-gold h-4 w-4 shrink-0" strokeWidth={1.8} aria-hidden />
+          Анкета в каталоге — контакты откроются в оплаченный день показа
+        </div>
+      );
+    }
     if (profile.contactsHidden) {
       return (
         <div
@@ -661,50 +679,6 @@ export function ModelProfilePageClient({
       </div>
     );
   };
-
-  // Анкета без активного показа: не 404, а компактная карточка с контактами (клиенты из чата/избранного).
-  if (profile.isPlacementActive === false) {
-    const inactivePhoto = publicMediaUrl(profile.mainPhotoUrl || profile.photos?.find((p) => p.fileType !== 'video')?.url || '');
-    return (
-      <div className="pub-page flex min-h-[100dvh] flex-col">
-        <Header variant="page" />
-        <main className="mx-auto flex w-full max-w-[860px] flex-1 items-center px-4 py-10 pt-[calc(var(--site-header-height)+32px)] md:px-8">
-          <div className="pub-card grid w-full gap-6 rounded-2xl p-5 sm:p-7 md:grid-cols-[240px_minmax(0,1fr)] md:items-center">
-            <div className="pub-surface-2 relative mx-auto aspect-[3/4] w-full max-w-[240px] overflow-hidden rounded-xl">
-              {inactivePhoto ? (
-                <Image src={inactivePhoto} alt={profile.displayName} fill unoptimized={isProxyUrl(inactivePhoto)} className="object-cover" priority />
-              ) : (
-                <Image src="/placeholder-model.svg" alt={profile.displayName} fill className="object-cover opacity-80" />
-              )}
-            </div>
-            <div className="min-w-0">
-              <h1 className="pub-text font-display text-2xl font-bold tracking-tight">{profile.displayName}</h1>
-              {city ? <p className="pub-text-muted mt-1.5 font-body text-sm">{city}</p> : null}
-              <p className="pub-border pub-surface-2 pub-text-2 mt-4 rounded-xl border px-3.5 py-3 font-body text-[13px] leading-relaxed">
-                {profile.hasViewGrant
-                  ? 'Анкета сейчас не показывается в каталоге, но вы открывали её во время активного показа — контакты доступны вам.'
-                  : 'Анкета сейчас не показывается в каталоге. Контакты доступны по ссылке с токеном, выданным во время активного показа (действует 1 час).'}
-              </p>
-              <div className="mt-4">
-                {isOwnProfile ? (
-                  <Link href="/model/placement" className="pub-btn-primary inline-flex !rounded-xl !px-5 !py-2.5 !text-sm">
-                    Оплатить размещение
-                  </Link>
-                ) : profile.hasViewGrant ? (
-                  renderMessengerTiles()
-                ) : (
-                  <Link href="/#catalog" className="pub-btn-secondary inline-flex !rounded-xl !px-5 !py-2.5 !text-sm">
-                    Перейти в каталог
-                  </Link>
-                )}
-              </div>
-            </div>
-          </div>
-        </main>
-        <Footer />
-      </div>
-    );
-  }
 
   const renderPrimaryAttrs = (large = false) => {
     if (!primaryAttrs.length) return null;

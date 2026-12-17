@@ -1,5 +1,7 @@
-import Link from 'next/link';
+'use client';
+
 import { FaqItem } from '@/components/FaqItem';
+import { openSupportChat } from '@/lib/support-chat-api';
 import { FAQ_CATEGORIES, type FaqEntry } from './ui/faqContent';
 
 /** Ответ из трёх частей: прямой ответ, условия (если есть), действие пользователя. */
@@ -69,9 +71,9 @@ export const Help = () => (
             Напишите в поддержку. Если вопрос связан с конкретной анкетой, приложите ссылку на неё.
           </p>
         </div>
-        <Link href="/contacts" className="btn-primary shrink-0 justify-center">
+        <button type="button" onClick={openSupportChat} className="btn-primary shrink-0 justify-center">
           Связаться с поддержкой
-        </Link>
+        </button>
       </section>
     </div>
   </main>

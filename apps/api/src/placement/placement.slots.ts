@@ -1,5 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import { DAY_MS, HOUR_MS, MAX_DAYS_PER_PURCHASE, MAX_HOURS_PER_PURCHASE, MIN_DAY_REMAINING_MS, MSK_OFFSET_MS } from './placement.constants';
+import { DAY_MS, HOUR_MS, MAX_DAYS_PER_PURCHASE, MAX_HOURS_PER_PURCHASE, MSK_OFFSET_MS } from './placement.constants';
 
 export interface PlacementSlotInterval {
   startsAt: Date;
@@ -55,11 +55,36 @@ export function buildDaySlots(dates: string[], now: Date): PlacementSlotInterval
   if (dates.length > MAX_DAYS_PER_PURCHASE) {
     throw new BadRequestException(`За один раз можно выбрать не больше ${MAX_DAYS_PER_PURCHASE} суток`);
   }
-  const slots = normalizeFutureSlots(dates.map(daySlotFromMskDate), now);
-  if (slots.some((slot) => slot.endsAt.getTime() - now.getTime() < MIN_DAY_REMAINING_MS)) {
-    throw new BadRequestException('До конца суток осталось меньше 4 часов — выберите показ по часам или следующие сутки');
+  return normalizeFutureSlots(dates.map(daySlotFromMskDate), now);
+}
+
+/**
+ * Валидация дат пакета прямой оплаты: ровно N уникальных дней в горизонте 30 календарных дней по МСК
+ * (сегодня включительно, даже если уже вечер).
+ */
+export function validatePackageDates(dates: string[], expectedDays: number, now: Date): string[] {
+  if (dates.length !== expectedDays) {
+    throw new BadRequestException(`Для пакета на ${expectedDays} дней нужно выбрать ровно ${expectedDays} дат (выбрано: ${dates.length})`);
   }
-  return slots;
+  const unique = [...new Set(dates)].sort();
+  if (unique.length !== expectedDays) {
+    throw new BadRequestException('В выбранных датах есть дубли');
+  }
+  const todayStr = mskDateString(now);
+  const todayStart = daySlotFromMskDate(todayStr).startsAt.getTime();
+  const maxStart = todayStart + MAX_DAYS_PER_PURCHASE * DAY_MS;
+
+  return unique.map((date) => {
+    const slot = daySlotFromMskDate(date);
+    const start = slot.startsAt.getTime();
+    if (start < todayStart) {
+      throw new BadRequestException(`Дата ${date} уже прошла — выберите сегодня или будущие дни`);
+    }
+    if (start >= maxStart) {
+      throw new BadRequestException(`Дата ${date} вне горизонта ${MAX_DAYS_PER_PURCHASE} дней вперёд`);
+    }
+    return date;
+  });
 }
 
 export function buildHourSlots(instants: string[], now: Date): PlacementSlotInterval[] {

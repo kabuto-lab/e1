@@ -96,7 +96,7 @@ postgresDescribe('WalletService with PostgreSQL row locks', () => {
     client = postgres(target, { max: 12, connect_timeout: 5,
       connection: { search_path: schema }, onnotice: () => undefined });
     await client.unsafe('CREATE TABLE users (id uuid PRIMARY KEY)');
-    for (const migration of ['0063_wallet.sql', '0067_hour_bank.sql']) {
+    for (const migration of ['0063_wallet.sql', '0067_hour_bank.sql', '0073_direct_placement_packages.sql']) {
       await client.unsafe(readFileSync(resolve(__dirname, '../../../../packages/db/drizzle', migration), 'utf8'));
     }
     db = drizzle(client);

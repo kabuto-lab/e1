@@ -46,7 +46,7 @@ export function TrustStrip() {
           <div className="pub-border border-t pt-5 md:border-t-0 md:pl-8 md:pt-0">
             <h3 className="pub-text font-display text-[15px] font-semibold leading-snug md:text-base">Для моделей</h3>
             <p className="pub-text-2 mt-2.5 font-body text-sm leading-relaxed">
-              Заполните анкету по шагам, пройдите проверку и выберите часы показа в своём городе.
+              Заполните анкету по шагам, пройдите проверку и выберите пакет размещения на 3, 7 или 30 дней в своём городе.
             </p>
             <Link href="/for-models" className="pub-gold mt-3 inline-flex items-center gap-1.5 font-body text-sm font-medium transition-opacity hover:opacity-80">
               Условия и тарифы
@@ -66,7 +66,7 @@ const FAQ_ITEMS = [
   },
   {
     question: 'Как связаться с выбранной моделью?',
-    answer: 'Откройте анкету и нажмите «Показать телефон», чтобы позвонить, или напишите модели напрямую в Telegram, MAX или WhatsApp.',
+    answer: 'В оплаченный день в анкете открываются кнопки личных Telegram, MAX и WhatsApp модели — нажмите на нужную, чтобы написать напрямую.',
   },
   {
     question: 'Как модели разместить свою анкету?',

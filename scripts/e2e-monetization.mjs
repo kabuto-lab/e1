@@ -55,6 +55,13 @@ function mskToday(offsetDays = 0) {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Moscow', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(Date.now() + offsetDays * 86_400_000));
 }
 
+async function buyPackage(token, days, dates) {
+  const picked = dates ?? Array.from({ length: days }, (_, i) => mskToday(7 + i));
+  const co = await req('POST', '/model/placement/packages/checkout', { token, body: { days, dates: picked } });
+  if (co.status !== 200 && co.status !== 201) return co;
+  return req('POST', `/model/placement/packages/${co.data.orderId}/simulate`, { token });
+}
+
 async function main() {
   console.log(`E2E Monetization & Cleanup → ${BASE}\n`);
 
@@ -259,46 +266,55 @@ async function main() {
     'после открытия контактов админом плитки мессенджеров снова доступны');
 
   const overview = await req('GET', '/model/placement', { token: model });
-  ok(overview.data?.isPremium === true && overview.data?.dayPriceKopecks === 60_000 && overview.data?.hourPackagePriceKopecks === 50_000,
-    'Премиум ×2: 600 ₽/сутки, пакет 24 ч стоит 500 ₽', JSON.stringify({ p: overview.data?.dayPriceKopecks, pkg: overview.data?.hourPackagePriceKopecks }));
+  ok(overview.data?.isPremium === true && overview.data?.dayPriceKopecks === 7_500 && overview.data?.hourPackagePriceKopecks === 50_000,
+    'Премиум-бейдж без наценки на размещение: 75 ₽/день, пакет 24 ч стоит 500 ₽', JSON.stringify({ p: overview.data?.dayPriceKopecks, pkg: overview.data?.hourPackagePriceKopecks }));
   ok(overview.data?.isActiveNow === true && overview.data?.upcomingSlots?.length === 7 && overview.data.upcomingSlots.every((s) => s.priceKopecks === 0),
     'при первой верификации опубликованной анкеты автоматически выданы 7 бесплатных суток');
 
   const starterVisible = await req('GET', `/models?city=${encodeURIComponent('Сочи')}&search=${encodeURIComponent(displayName)}`);
   ok(starterVisible.status === 200 && starterVisible.data.length === 1, 'на стартовых 7 сутках анкета видна в каталоге без оплаты');
 
-  // 5. Placement E2 (покупаем 8-е и 9-е сутки — за пределами 7 бесплатных, чтобы проверить платное списание)
-  console.log('\n5. Платное размещение (E2)');
-  const today = mskToday();
-  const tomorrow = mskToday(1);
-  const paidDay1 = mskToday(7);
-  const paidDay2 = mskToday(8);
-  const tenDays = Array.from({ length: 10 }, (_, i) => mskToday(10 + i));
-  const tooExpensive = await req('POST', '/model/placement/purchase', { token: model, body: { kind: 'day', dates: tenDays } });
-  ok(tooExpensive.status === 402, 'размещение на 10 суток (6 000 ₽) при балансе 5 500 ₽ → 402', `got ${tooExpensive.status}`);
-  const quote = await req('POST', '/model/placement/quote', { token: model, body: { kind: 'day', dates: [paidDay1] } });
-  ok(quote.data?.totalKopecks === 60_000 && quote.data?.newSlotsCount === 1, 'расчёт платных суток = 600 ₽', JSON.stringify(quote.data));
+  // 5. Placement (прямая оплата пакетов 3/7/30 дней без рублёвого баланса)
+  console.log('\n5. Платное размещение (прямые пакеты 3/7/30 дней)');
+  const paidDays7 = Array.from({ length: 7 }, (_, i) => mskToday(7 + i));
+  const dayFromBalance = await req('POST', '/model/placement/purchase', { token: model, body: { kind: 'day', dates: [paidDays7[0]] } });
+  ok(dayFromBalance.status === 400, 'покупка суток с рублёвого баланса отключена → 400', `got ${dayFromBalance.status}`);
 
-  const buy = await req('POST', '/model/placement/purchase', { token: model, body: { kind: 'day', dates: [paidDay1, paidDay2] } });
-  ok(buy.data?.isActiveNow === true && buy.data?.balanceKopecks === 430_000, '2 платные суток куплены, списано 1 200 ₽ (остаток 4 300 ₽)', JSON.stringify({ bal: buy.data?.balanceKopecks }));
+  const beyondHorizon = await req('POST', '/model/placement/packages/checkout', {
+    token: model, body: { days: 30, dates: Array.from({ length: 30 }, (_, i) => mskToday(1 + i)) },
+  });
+  ok(beyondHorizon.status === 400, 'пакет 30 дней вне горизонта 30 дней → 400', `got ${beyondHorizon.status}`);
 
-  // Банк часов: пакет 24 ч за 500 ₽, часы тратятся на разные даты, Премиум ×2 расходует 2 ч банка за 1 ч показа
-  const pkgNoMoney = await req('POST', '/model/placement/hour-package', { token: model });
-  ok(pkgNoMoney.status === 200 || pkgNoMoney.status === 201, 'покупка пакета 24 ч за 500 ₽', `got ${pkgNoMoney.status}`);
-  ok(pkgNoMoney.data?.hourBalance === 24 && pkgNoMoney.data?.balanceKopecks === 380_000,
-    'начислено 24 ч, рублёвый баланс 4 300 − 500 = 3 800 ₽', JSON.stringify({ h: pkgNoMoney.data?.hourBalance, bal: pkgNoMoney.data?.balanceKopecks }));
+  const ovBefore = await req('GET', '/model/placement', { token: model });
+  ok(ovBefore.data?.isPremium === true && ovBefore.data?.dayPriceKopecks === 7_500 && ovBefore.data?.packages?.length === 3,
+    'у Премиум сохранён бейдж, но наценки ×2 на размещение нет (75 ₽/день, пакеты 3/7/30)');
+
+  const buy7 = await buyPackage(model, 7, paidDays7);
+  ok((buy7.status === 200 || buy7.status === 201) && buy7.data?.isActiveNow === true && buy7.data?.balanceKopecks === 550_000,
+    'пакет 7 дней за 450 ₽ оплачен напрямую, рублёвый баланс 5 500 ₽ не изменился', JSON.stringify({ status: buy7.status, bal: buy7.data?.balanceKopecks }));
+
+  const pkg = await req('POST', '/model/placement/hour-package', { token: model });
+  ok(pkg.data?.hourBalance === 24 && pkg.data?.balanceKopecks === 500_000, 'пакет 24 ч за 500 ₽ с баланса: 5 500 − 500 = 5 000 ₽');
   const allocH = await req('POST', '/model/placement/purchase', {
     token: model,
-    body: { kind: 'hour', hours: [new Date(`${mskToday(9)}T10:00:00+03:00`).toISOString()] },
+    body: { kind: 'hour', hours: [new Date(`${mskToday(15)}T10:00:00+03:00`).toISOString()] },
   });
-  ok(allocH.data?.hourBalance === 22 && allocH.data?.balanceKopecks === 380_000,
-    '1 ч показа Премиум списал 2 ч из банка, рубли не изменились', JSON.stringify({ h: allocH.data?.hourBalance, bal: allocH.data?.balanceKopecks }));
+  ok(allocH.data?.hourBalance === 23 && allocH.data?.balanceKopecks === 500_000,
+    '1 ч показа из банка = 1 ч банка даже для Премиум, рубли не изменились', JSON.stringify({ h: allocH.data?.hourBalance }));
 
-  const rebuy = await req('POST', '/model/placement/purchase', { token: model, body: { kind: 'day', dates: [today] } });
-  ok(rebuy.data?.balanceKopecks === 380_000, 'повторная покупка того же дня бесплатна (идемпотентность)');
+  // Перенос будущего оплаченного дня на свободную дату
+  const slotToMove = buy7.data?.upcomingSlots?.find((s) => new Date(s.startsAt).toISOString() === new Date(`${paidDays7[6]}T00:00:00+03:00`).toISOString());
+  const moved = await req('POST', `/model/placement/slots/${slotToMove?.id}/reschedule`, { token: model, body: { date: mskToday(16) } });
+  ok((moved.status === 200 || moved.status === 201) && moved.data?.upcomingSlots?.some((s) => new Date(s.startsAt).toISOString() === new Date(`${mskToday(16)}T00:00:00+03:00`).toISOString()),
+    'будущая оплаченная дата бесплатно перенесена на +16 дней', `got ${moved.status}`);
+  const moveOccupied = await req('POST', `/model/placement/slots/${slotToMove?.id}/reschedule`, { token: model, body: { date: mskToday(15) } });
+  ok(moveOccupied.status === 409, 'перенос на уже оплаченную дату отклоняется (409)', `got ${moveOccupied.status}`);
+  const todaySlot = buy7.data?.upcomingSlots?.find((s) => new Date(s.startsAt).getTime() <= Date.now() && new Date(s.endsAt).getTime() > Date.now());
+  const moveStarted = await req('POST', `/model/placement/slots/${todaySlot?.id}/reschedule`, { token: model, body: { date: mskToday(17) } });
+  ok(moveStarted.status === 400, 'перенос уже начавшегося дня отклоняется (400)', `got ${moveStarted.status}`);
 
   const visible = await req('GET', `/models?city=${encodeURIComponent('Сочи')}&search=${encodeURIComponent(displayName)}`);
-  ok(visible.data?.length === 1 && visible.data[0].activeBoostTier === null, 'после оплаты анкета видна в каталоге, activeBoostTier = null');
+  ok(visible.data?.length === 1 && visible.data[0].isPlacementActive === true, 'анкета видна в каталоге с isPlacementActive=true');
 
   // 6. Filters E4
   console.log('\n6. Фильтры каталога (E4)');
@@ -320,8 +336,8 @@ async function main() {
   ok(badTier.status === 400, 'неверный tier → 400', `got ${badTier.status}`);
 
   const b1 = await req('POST', '/model/boosts/purchase', { token: model, body: { tier: 'catalog', hours: 3 } });
-  ok((b1.status === 200 || b1.status === 201) && b1.data?.boost?.priceKopecks === 30_000 && b1.data?.overview?.balanceKopecks === 350_000,
-    'буст «Частные» 3 ч = 300 ₽ (остаток 3 500 ₽)', `got ${b1.status}: ${JSON.stringify(b1.data)}`);
+  ok((b1.status === 200 || b1.status === 201) && b1.data?.boost?.priceKopecks === 30_000 && b1.data?.overview?.balanceKopecks === 470_000,
+    'буст «Частные» 3 ч = 300 ₽ (остаток 4 700 ₽)', `got ${b1.status}: ${JSON.stringify(b1.data)}`);
 
   const dupCatalog = await req('POST', '/model/boosts/purchase', { token: model, body: { tier: 'catalog', hours: 3 } });
   ok(dupCatalog.status === 400, 'повторная покупка активного тарифа catalog → 400 (без двойного списания)', `got ${dupCatalog.status}`);
@@ -336,8 +352,8 @@ async function main() {
     'продвигаемая анкета стоит выше непродвигаемых в дефолтной выдаче', `idx=${boostedIdx}, firstPlain=${firstUnboostedIdx}`);
 
   const b2 = await req('POST', '/model/boosts/purchase', { token: model, body: { tier: 'home', hours: 12 } });
-  ok(b2.data?.boost?.priceKopecks === 130_000 && b2.data?.overview?.balanceKopecks === 220_000,
-    'буст «Главная + частные» 12 ч = 1 300 ₽ (остаток 2 200 ₽)', `got ${b2.status}`);
+  ok(b2.data?.boost?.priceKopecks === 130_000 && b2.data?.overview?.balanceKopecks === 340_000,
+    'буст «Главная + частные» 12 ч = 1 300 ₽ (остаток 3 400 ₽)', `got ${b2.status}`);
 
   const dupHome = await req('POST', '/model/boosts/purchase', { token: model, body: { tier: 'home', hours: 3 } });
   ok(dupHome.status === 400, 'повторная покупка активного тарифа home → 400', `got ${dupHome.status}`);
@@ -351,15 +367,15 @@ async function main() {
   const promoted = await req('GET', `/models/promoted?city=${encodeURIComponent('Сочи')}`);
   ok(promoted.status === 200 && (promoted.data.length < 24
     ? promoted.data.some((m) => m.id === profileId && m.activeBoostTier === 'home')
-    : promoted.data.every((m) => m.activeBoostTier === 'home')),
-  'GET /models/promoted отдаёт FIFO-очередь home-бустов (в чистой базе новая анкета в списке)');
+    : promoted.data.every((m) => m.activeBoostTier === 'home' || m.activeBoostTier === null)),
+  'GET /models/promoted отдаёт FIFO-очередь home-бустов и закреплённых админом анкет (в чистой базе новая анкета в списке)');
 
   const wallet = await req('GET', '/model/wallet', { token: model });
   const types = (wallet.data?.transactions ?? []).map((t) => `${t.type}:${t.amountKopecks}`);
-  ok(types.includes('topup:500000') && types.includes('bonus:50000') && types.includes('placement_charge:-120000')
+  ok(types.includes('topup:500000') && types.includes('bonus:50000') && types.includes('placement_package_charge:0')
     && types.includes('boost_charge:-30000') && types.includes('boost_charge:-130000')
     && types.includes('hour_package_purchase:-50000') && types.includes('hour_allocation:0'),
-    'журнал баланса содержит рублёвые и часовые операции', types.join(', '));
+    'журнал содержит прямую оплату пакета, бусты и часовые операции', types.join(', '));
 
   // 8. Cleanup E5
   console.log('\n8. Зачистка старого контура (E5)');
@@ -419,41 +435,21 @@ async function main() {
   ok(bStarter.status === 200 && bStarter.data?.isPlacementActive === true && bStarter.data?.contactTelegram === '@e2e_b',
     'модель B: после верификации опубликованной анкеты активны 7 бесплатных суток и видны контакты');
 
-  // Дни 7+ за пределами бесплатных суток — проверяем списание из банка часов и зачёт часов в сутки
-  const bPaidDay = mskToday(7);
-  const topupB = await req('POST', '/model/wallet/topup', { token: modelB, body: { amountKopecks: 100_000 } });
-  await req('POST', '/model/wallet/dev/simulate-topup', { token: modelB, body: { topupId: topupB.data?.topupId } });
-  await req('POST', '/model/placement/hour-package', { token: modelB });
-  const bPlace = await req('POST', '/model/placement/purchase', {
-    token: modelB,
-    body: {
-      kind: 'hour',
-      hours: [
-        new Date(`${bPaidDay}T12:00:00+03:00`).toISOString(),
-        new Date(`${bPaidDay}T13:00:00+03:00`).toISOString(),
-      ],
-    },
-  });
-  ok(bPlace.data?.hourBalance === 22 && bPlace.data?.balanceKopecks === 550_00,
-    'модель B: 2 ч списаны из банка (осталось 22 ч), рубли не тронуты (1 000 + 50 бонус − 500 = 550 ₽)', JSON.stringify({ h: bPlace.data?.hourBalance, bal: bPlace.data?.balanceKopecks }));
-  const balAfterHours = bPlace.data?.balanceKopecks;
-  const dayQuote = await req('POST', '/model/placement/quote', { token: modelB, body: { kind: 'day', dates: [bPaidDay] } });
-  ok(dayQuote.data?.creditKopecks === 4_166 && dayQuote.data?.totalKopecks === 25_834,
-    'покупка суток зачитывает 2 часа из банка (300 ₽ − 41,66 ₽ = 258,34 ₽)', JSON.stringify(dayQuote.data));
-  const dayBuy = await req('POST', '/model/placement/purchase', { token: modelB, body: { kind: 'day', dates: [bPaidDay] } });
-  ok(dayBuy.data?.balanceKopecks === balAfterHours - 25_834, 'списана только доплата 258,34 ₽ за сутки', `got ${dayBuy.data?.balanceKopecks}`);
+  const withContacts = await req('GET', `/models?city=${encodeURIComponent('Сочи')}&search=${encodeURIComponent(`E2E Дешевле ${ts}`)}&activeContactsOnly=true`);
+  ok(withContacts.data?.length === 1 && withContacts.data[0].id === bProfileId && withContacts.data[0].isPlacementActive === true,
+    'фильтр «С контактами» (activeContactsOnly=true) находит анкету с активным показом');
 
-  // Регрессия: час с 00:00, затем сутки того же дня — раньше падало с unique conflict на (model_profile_id, starts_at)
-  const day8 = mskToday(8);
-  const midnightHour = await req('POST', '/model/placement/purchase', {
-    token: modelB,
-    body: { kind: 'hour', hours: [new Date(`${day8}T00:00:00+03:00`).toISOString()] },
+  // Прямая оплата пакета моделью B на дни 7..9 (после стартовых 7 бесплатных)
+  const bDays = [mskToday(7), mskToday(8), mskToday(9)];
+  const bPack = await buyPackage(modelB, 3, bDays);
+  ok((bPack.status === 200 || bPack.status === 201) && bPack.data?.balanceKopecks === 0,
+    'модель B: пакет 3 дня оплачен напрямую, рублёвый баланс остался 0 ₽', `got ${bPack.status}`);
+
+  const bDay8 = mskToday(8);
+  const bPackDup = await req('POST', '/model/placement/packages/checkout', {
+    token: modelB, body: { days: 3, dates: [bDay8, mskToday(10), mskToday(11)] },
   });
-  ok(midnightHour.status === 200 || midnightHour.status === 201, 'час с 00:00 куплен из банка часов', `got ${midnightHour.status}`);
-  const fullDayAfterMidnight = await req('POST', '/model/placement/purchase', { token: modelB, body: { kind: 'day', dates: [day8] } });
-  const day8Slots = (fullDayAfterMidnight.data?.upcomingSlots ?? []).filter((s) => new Date(s.startsAt).toISOString() === new Date(`${day8}T00:00:00+03:00`).toISOString());
-  ok(fullDayAfterMidnight.status === 201 && day8Slots.length === 1 && new Date(day8Slots[0].endsAt).toISOString() === new Date(`${mskToday(9)}T00:00:00+03:00`).toISOString(),
-    'покупка суток после часа с 00:00 заменяет частичный слот без конфликта 23505', JSON.stringify(fullDayAfterMidnight.data));
+  ok(bPackDup.status === 400, 'повторный выбор уже оплаченного дня в новом пакете → 400', `got ${bPackDup.status}`);
 
   const activeView = await req('GET', `/models/${encodeURIComponent(bSlug)}`);
   ok(activeView.data?.isPlacementActive === true && typeof activeView.data?.viewToken === 'string' && activeView.data.viewToken.length > 20,
