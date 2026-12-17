@@ -128,6 +128,26 @@ postgresDescribe('WalletService with PostgreSQL row locks', () => {
     expect((await currentTopup(row.id)).status).toBe('succeeded');
   });
 
+  it('keeps both package orders pending and serializes repeated late confirmations per order', async () => {
+    const fulfilled: string[] = [];
+    service.registerPlacementPackageHandler(async (tx, row) => {
+      fulfilled.push(row.id);
+      await tx.update(walletTopups).set({ status: 'succeeded' }).where(eq(walletTopups.id, row.id));
+    });
+    const params = { userId: USER, amountKopecks: 22500, metadata: { packageDays: 3, dates: [] } };
+    const first = await service.createPlacementOrder(params);
+    const second = await service.createPlacementOrder(params);
+    const rows = await Promise.all([currentTopup(first.orderId), currentTopup(second.orderId)]);
+    expect(rows.map((row) => row.status)).toEqual(['pending', 'pending']);
+    await Promise.all(rows.flatMap((row) => Array.from({ length: 6 }, () =>
+      service.handleTbankNotification(notification(row.orderId, { Amount: 22500 })),
+    )));
+    expect(fulfilled.sort()).toEqual([first.orderId, second.orderId].sort());
+    expect(await balance()).toBe(0);
+    expect((await currentTopup(first.orderId)).status).toBe('succeeded');
+    expect((await currentTopup(second.orderId)).status).toBe('succeeded');
+  });
+
   it('commits partial refund evidence before 503, deduplicates retries, and resolves a later full refund', async () => {
     const row = await topup();
     await service.handleTbankNotification(notification(row.orderId));

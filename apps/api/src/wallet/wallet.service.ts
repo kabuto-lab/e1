@@ -120,7 +120,9 @@ export class WalletService {
 
   /**
    * Прямая оплата пакета размещения (3/7/30 дней) без зачисления рублёвого баланса.
-   * Предыдущие неоплаченные заявки на размещение помечаются failed, чтобы не было параллельных оплат одних дат.
+   * Каждая выданная банком платёжная ссылка остаётся действующей до подтверждённого
+   * результата банка. Новая заявка не отменяет предыдущую локально: её поздний
+   * CONFIRMED должен выдать размещение либо сохранить конфликт для сверки возврата.
    */
   async createPlacementOrder(params: {
     userId: string;
@@ -128,15 +130,6 @@ export class WalletService {
     metadata: Record<string, unknown>;
   }): Promise<{ orderId: string; paymentUrl?: string; simulationAvailable: boolean }> {
     const frontendUrl = (this.config.get<string>('FRONTEND_URL') || 'http://localhost:3001').replace(/\/+$/, '');
-    await this.db
-      .update(walletTopups)
-      .set({ status: 'failed', updatedAt: new Date() })
-      .where(and(
-        eq(walletTopups.userId, params.userId),
-        eq(walletTopups.kind, 'placement_package'),
-        eq(walletTopups.status, 'pending'),
-      ));
-
     const days = Number(params.metadata.packageDays ?? 0);
     const result = await this.initDirectPayment({
       userId: params.userId,
@@ -156,6 +149,11 @@ export class WalletService {
   /** Регистрируется PlacementService при старте модуля, чтобы избежать циклической зависимости модулей. */
   registerPlacementPackageHandler(handler: (tx: any, topup: WalletTopup, paymentId: string) => Promise<void>): void {
     this.placementPackageHandler = handler;
+  }
+
+  /** The same account → profile lock order as package webhooks, before spending hours. */
+  async lockPlacementAccount(tx: any, userId: string): Promise<void> {
+    await this.lockAccount(tx, userId);
   }
 
   private async initDirectPayment(params: {

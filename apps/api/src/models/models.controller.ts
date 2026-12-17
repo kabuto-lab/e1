@@ -183,8 +183,8 @@ export class ModelsController {
     }));
   }
 
-  private async withPrograms(profile: ModelProfile): Promise<ModelProfileWithPrograms> {
-    return { ...toPublicModelProfile(profile), programs: await this.modelsService.getProgramsForModel(profile.id) };
+  private async withPrograms(profile: ModelProfile, allowInactiveContacts = false): Promise<ModelProfileWithPrograms> {
+    return { ...toPublicModelProfile(profile, allowInactiveContacts), programs: await this.modelsService.getProgramsForModel(profile.id) };
   }
 
   @Get('program-catalog')
@@ -510,7 +510,7 @@ export class ModelsController {
     }
     const secret = this.getViewTokenSecret();
     const withPublicContacts = async () => {
-      const data = await this.withPrograms(profile);
+      const data = await this.withPrograms(profile, true);
       if (!profile.contactsHidden) return data;
       return { ...data, contactTelegram: null, contactWhatsapp: null, contactMax: null };
     };
