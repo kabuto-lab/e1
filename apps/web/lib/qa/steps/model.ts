@@ -198,6 +198,16 @@ export const modelSteps: QaStep[] = [
         token: session.accessToken, body: { kind: 'day', dates: [mskDateString(12)] },
       });
       ctx.expectStatus(dayFromBalance, 400);
+
+      ctx.action('Возвращаемся из оплаты в браузере модели и проверяем цель placement_package_payment_success');
+      ctx.setSession(session);
+      const placementDoc = await ctx.navigate(`/model/placement?payment=success&order=${direct.orderId}`);
+      const win = placementDoc.defaultView as any;
+      await waitFor(() => (win.ym?.a ?? []).some((c: unknown[]) => c[1] === 'reachGoal' && c[2] === 'placement_package_payment_success'), {
+        label: 'цель placement_package_payment_success',
+      });
+      const paidCalls = (win.ym?.a ?? []).filter((c: unknown[]) => c[1] === 'reachGoal' && c[2] === 'placement_package_payment_success');
+      ctx.assert(paidCalls.length === 1 && paidCalls[0][3]?.order_id === direct.orderId && paidCalls[0][3]?.package_days === 3, 'Цель оплаты пакета должна уйти один раз с order_id и package_days');
     },
   },
   {

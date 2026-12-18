@@ -11,6 +11,7 @@ import { UserCheck, Images, RefreshCw, AlertCircle } from 'lucide-react';
 import { useDashboardTheme } from '@/components/DashboardThemeContext';
 import { dashboardTone } from '@/lib/dashboard-tone';
 import { api } from '@/lib/api-client';
+import { ymModelVerificationSuccess } from '@/lib/metrika';
 import { cascadeProfileDecision, pendingMediaIdsForProfile, type ProfileDecision } from '@/lib/profile-moderation-cascade';
 import {
   isVerificationMedia,
@@ -104,7 +105,11 @@ export function ModerationQueueBoard({
         decision,
         pendingMediaIdsForProfile(p.id, media),
         {
-          setProfile: (id, d, r, hc) => api.moderateProfileVerification(id, d, r, hc),
+          setProfile: async (id, d, r, hc) => {
+            const result = await api.moderateProfileVerification(id, d, r, hc);
+            if (d === 'verified') ymModelVerificationSuccess(id);
+            return result;
+          },
           approveMedia: (id) => api.approveProfileMedia(id),
           rejectMedia: (id, r) => api.rejectProfileMedia(id, r),
         },

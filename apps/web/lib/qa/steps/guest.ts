@@ -272,6 +272,22 @@ export const guestSteps: QaStep[] = [
       ctx.assert(!findButtonByText(doc, 'Показать телефон'), 'Блок телефона должен быть убран из анкеты');
       const visibleContactsText = tg!.parentElement?.textContent ?? '';
       ctx.assert(!visibleContactsText.includes('@qa_tg_') && !visibleContactsText.includes('79005554433'), 'Логин Telegram и номер WhatsApp не должны печататься на кнопках контактов');
+
+      ctx.action('Проверяем отправку целей Метрики при клике на мессенджеры');
+      const win = doc.defaultView as any;
+      const ymCalls: unknown[][] = [];
+      win.ym = (...args: unknown[]) => { ymCalls.push(args); };
+      // Перехватываем переход во внешний мессенджер, чтобы не открывать вкладки в headless-прогоне.
+      tg!.addEventListener('click', (e) => e.preventDefault(), { capture: true, once: true });
+      wa!.addEventListener('click', (e) => e.preventDefault(), { capture: true, once: true });
+      tg!.click();
+      wa!.click();
+      const modelId = pubA.data.id;
+      ctx.assert(
+        ymCalls.some((c) => c[1] === 'reachGoal' && c[2] === 'messenger_telegram' && (c[3] as any)?.model_id === modelId && (c[3] as any)?.channel === 'telegram') &&
+        ymCalls.some((c) => c[1] === 'reachGoal' && c[2] === 'messenger_whatsapp' && (c[3] as any)?.model_id === modelId && (c[3] as any)?.channel === 'whatsapp'),
+        `Не отправлены цели мессенджеров в Метрику: ${JSON.stringify(ymCalls)}`,
+      );
       await ctx.highlight(tg!);
     },
   },
