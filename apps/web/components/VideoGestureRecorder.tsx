@@ -24,12 +24,18 @@ function pickSupportedMimeType(): string | null {
   return candidates.find((t) => MediaRecorder.isTypeSupported(t)) ?? null;
 }
 
-/** Понятная причина, почему getUserMedia отклонён (браузер/WebView часто режет камеру без системного промпта). */
-export function describeCameraError(err: unknown): string {
+/** Понятная причина, почему getUserMedia отклонён (браузер/WebView/Permissions-Policy часто режет камеру без системного промпта). */
+export function describeCameraError(err: unknown, permissionState?: PermissionState): string {
   const name = err instanceof DOMException ? err.name : '';
+  if (typeof window !== 'undefined' && !window.isSecureContext) {
+    return 'Запись с камеры доступна только по защищённому соединению HTTPS (или на localhost). Откройте сайт по HTTPS-ссылке или загрузите готовое видео файлом.';
+  }
   switch (name) {
     case 'NotAllowedError':
     case 'SecurityError':
+      if (name === 'NotAllowedError' && permissionState === 'prompt') {
+        return 'Браузер заблокировал камеру до запроса разрешения (код NotAllowedError). Так бывает из-за запрета Permissions-Policy на прокси или во встроенном окне мессенджера (Telegram/Instagram): откройте сайт в Safari или Chrome, либо загрузите готовое видео файлом.';
+      }
       return 'Доступ к камере заблокирован браузером или системой. Разрешите камеру в настройках сайта (значок замка в адресной строке) и в настройках конфиденциальности ОС — либо запишите видео штатной камерой телефона и загрузите файл ниже.';
     case 'NotFoundError':
     case 'DevicesNotFoundError':
@@ -66,23 +72,38 @@ export function VideoGestureRecorder({
   const mimeTypeRef = useRef<string>('video/webm');
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const blobRef = useRef<Blob | null>(null);
+  const startingRef = useRef(false);
 
   const stopStream = () => {
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
   };
 
-  useEffect(() => stopStream, []);
+  useEffect(() => () => {
+    if (timerRef.current) clearInterval(timerRef.current);
+    stopStream();
+  }, []);
 
+  // Запрашиваем камеру ТОЛЬКО по клику пользователя (требование Safari и защита от гонок в StrictMode).
   const startCamera = async () => {
+    if (startingRef.current) return;
+    startingRef.current = true;
+    stopStream();
     setError(null);
     setStage('requesting');
-    if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
-      setError('Запись с камеры доступна только по защищённому соединению HTTPS (или на localhost). Откройте сайт по HTTPS-ссылке или загрузите готовое видео файлом.');
-      setStage('error');
-      return;
-    }
+
+    let permissionState: PermissionState | undefined;
     try {
+      const status = await navigator.permissions?.query?.({ name: 'camera' as PermissionName });
+      permissionState = status?.state;
+    } catch {
+      // Safari < 16 не поддерживает permissions.query для camera — продолжаем без него.
+    }
+
+    try {
+      if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+        throw new DOMException('Insecure context', 'SecurityError');
+      }
       let stream: MediaStream;
       try {
         stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'user' } }, audio: false });
@@ -94,16 +115,20 @@ export function VideoGestureRecorder({
           throw firstErr;
         }
       }
-      stopStream();
       streamRef.current = stream;
       setStage('ready');
       requestAnimationFrame(() => {
-        if (liveVideoRef.current) liveVideoRef.current.srcObject = stream;
+        if (liveVideoRef.current) {
+          liveVideoRef.current.srcObject = stream;
+          void liveVideoRef.current.play().catch(() => undefined);
+        }
       });
     } catch (err) {
       stopStream();
-      setError(describeCameraError(err));
+      setError(describeCameraError(err, permissionState));
       setStage('error');
+    } finally {
+      startingRef.current = false;
     }
   };
 
@@ -111,7 +136,7 @@ export function VideoGestureRecorder({
     const stream = streamRef.current;
     const mimeType = pickSupportedMimeType();
     if (!stream || !mimeType) {
-      setError('Запись видео не поддерживается в этом браузере.');
+      setError('Запись видео не поддерживается в этом браузере — загрузите готовое видео файлом.');
       setStage('error');
       return;
     }
@@ -249,7 +274,7 @@ export function VideoGestureRecorder({
       />
 
       <div className="flex flex-wrap items-center gap-3">
-        {stage === 'idle' && (
+        {(stage === 'idle' || stage === 'error') && (
           <button
             type="button"
             onClick={startCamera}
@@ -324,16 +349,6 @@ export function VideoGestureRecorder({
           >
             <Upload className="h-3.5 w-3.5" />
             Загрузить готовое видео
-          </button>
-        )}
-
-        {stage === 'error' && (
-          <button
-            type="button"
-            onClick={startCamera}
-            className="inline-flex items-center gap-2 rounded-lg border border-amber-400/30 bg-amber-400/10 px-3 py-1.5 text-xs font-semibold mc-warn transition-colors hover:bg-amber-400/20"
-          >
-            Попробовать снова
           </button>
         )}
       </div>
