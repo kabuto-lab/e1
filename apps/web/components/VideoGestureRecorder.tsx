@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Video, Loader2, RotateCcw, CheckCircle2 } from 'lucide-react';
+import { Video, Upload, Loader2, RotateCcw, CheckCircle2 } from 'lucide-react';
 import { api, resolveUploadMimeType } from '@/lib/api-client';
 
 const GESTURES = [
@@ -14,6 +14,7 @@ const GESTURES = [
 ];
 
 const MAX_SECONDS = 8;
+const MAX_UPLOAD_BYTES = 100 * 1024 * 1024;
 
 type Stage = 'idle' | 'requesting' | 'ready' | 'recording' | 'preview' | 'uploading' | 'error';
 
@@ -21,6 +22,27 @@ function pickSupportedMimeType(): string | null {
   if (typeof MediaRecorder === 'undefined') return null;
   const candidates = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'];
   return candidates.find((t) => MediaRecorder.isTypeSupported(t)) ?? null;
+}
+
+/** Понятная причина, почему getUserMedia отклонён (браузер/WebView часто режет камеру без системного промпта). */
+export function describeCameraError(err: unknown): string {
+  const name = err instanceof DOMException ? err.name : '';
+  switch (name) {
+    case 'NotAllowedError':
+    case 'SecurityError':
+      return 'Доступ к камере заблокирован браузером или системой. Разрешите камеру в настройках сайта (значок замка в адресной строке) и в настройках конфиденциальности ОС — либо запишите видео штатной камерой телефона и загрузите файл ниже.';
+    case 'NotFoundError':
+    case 'DevicesNotFoundError':
+      return 'Камера на этом устройстве не найдена. Загрузите готовое верификационное видео из галереи.';
+    case 'NotReadableError':
+    case 'TrackStartError':
+    case 'AbortError':
+      return 'Камера занята другим приложением или вкладкой. Закройте программы, использующие камеру, и попробуйте снова.';
+    case 'OverconstrainedError':
+      return 'Браузер не смог подобрать параметры камеры. Попробуйте снова или загрузите готовое видео файлом.';
+    default:
+      return `Не удалось включить камеру${name ? ` (${name})` : ''}. Загрузите готовое верификационное видео файлом.`;
+  }
 }
 
 export function VideoGestureRecorder({
@@ -37,6 +59,7 @@ export function VideoGestureRecorder({
 
   const liveVideoRef = useRef<HTMLVideoElement>(null);
   const previewVideoRef = useRef<HTMLVideoElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
@@ -54,15 +77,32 @@ export function VideoGestureRecorder({
   const startCamera = async () => {
     setError(null);
     setStage('requesting');
+    if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+      setError('Запись с камеры доступна только по защищённому соединению HTTPS (или на localhost). Откройте сайт по HTTPS-ссылке или загрузите готовое видео файлом.');
+      setStage('error');
+      return;
+    }
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+      let stream: MediaStream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'user' } }, audio: false });
+      } catch (firstErr) {
+        // На части веб-камер/драйверов facingMode вызывает OverconstrainedError — повторяем без ограничений.
+        if (firstErr instanceof DOMException && firstErr.name === 'OverconstrainedError') {
+          stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        } else {
+          throw firstErr;
+        }
+      }
+      stopStream();
       streamRef.current = stream;
       setStage('ready');
       requestAnimationFrame(() => {
         if (liveVideoRef.current) liveVideoRef.current.srcObject = stream;
       });
-    } catch {
-      setError('Не удалось получить доступ к камере. Проверьте разрешения в браузере.');
+    } catch (err) {
+      stopStream();
+      setError(describeCameraError(err));
       setStage('error');
     }
   };
@@ -124,18 +164,16 @@ export function VideoGestureRecorder({
     void startCamera();
   };
 
-  const submit = async () => {
-    const blob = blobRef.current;
-    if (!blob) return;
+  const uploadVideoFile = async (file: File, sourceStage: Stage, extraMetadata: Record<string, string> = {}) => {
+    if (file.size > MAX_UPLOAD_BYTES) {
+      setError('Видео больше 100 МБ — сожмите ролик или запишите короткое (до 8 секунд).');
+      setStage(sourceStage);
+      return;
+    }
     setStage('uploading');
     setError(null);
-
     try {
-      const ext = mimeTypeRef.current.startsWith('video/mp4') ? 'mp4' : 'webm';
-      const cleanMime = mimeTypeRef.current.split(';')[0];
-      const file = new File([blob], `verification-video.${ext}`, { type: cleanMime });
       const mimeType = resolveUploadMimeType(file);
-
       const { uploadUrl, cdnUrl, mediaId } = await api.generatePresignedUrl({
         fileName: file.name,
         mimeType: mimeType as any,
@@ -146,16 +184,32 @@ export function VideoGestureRecorder({
       await api.confirmUpload(mediaId, {
         cdnUrl,
         modelId,
-        metadata: { originalName: file.name, gesture },
+        metadata: { originalName: file.name, gesture, ...extraMetadata },
         isPublicVisible: false,
         albumCategory: 'verification_video',
       });
-
       onUploaded(cdnUrl);
     } catch (err: any) {
       setError(err.message ?? 'Ошибка загрузки видео');
-      setStage('preview');
+      setStage(sourceStage);
     }
+  };
+
+  const submit = async () => {
+    const blob = blobRef.current;
+    if (!blob) return;
+    const ext = mimeTypeRef.current.startsWith('video/mp4') ? 'mp4' : 'webm';
+    const cleanMime = mimeTypeRef.current.split(';')[0];
+    const file = new File([blob], `verification-video.${ext}`, { type: cleanMime });
+    await uploadVideoFile(file, 'preview');
+  };
+
+  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    stopStream();
+    await uploadVideoFile(file, stage === 'idle' ? 'idle' : stage, { source: 'file_upload' });
   };
 
   return (
@@ -183,7 +237,16 @@ export function VideoGestureRecorder({
         <video ref={previewVideoRef} controls playsInline className="max-h-[65vh] w-full rounded-lg border border-amber-400/25 bg-black object-contain" />
       )}
 
-      {error && <span className="block text-xs mc-err">{error}</span>}
+      {error && <span className="block text-xs mc-err" data-qa="camera-error">{error}</span>}
+
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov"
+        className="hidden"
+        data-qa="verification-video-file-input"
+        onChange={(e) => void handleFileSelect(e)}
+      />
 
       <div className="flex flex-wrap items-center gap-3">
         {stage === 'idle' && (
@@ -251,6 +314,17 @@ export function VideoGestureRecorder({
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
             Загружаем видео…
           </span>
+        )}
+
+        {(stage === 'idle' || stage === 'error') && (
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="inline-flex items-center gap-2 rounded-lg border border-amber-400/30 bg-transparent px-3 py-1.5 text-xs font-semibold mc-warn transition-colors hover:bg-amber-400/10"
+          >
+            <Upload className="h-3.5 w-3.5" />
+            Загрузить готовое видео
+          </button>
         )}
 
         {stage === 'error' && (

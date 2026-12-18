@@ -206,6 +206,7 @@ export function resolveUploadMimeType(file: File): string {
     heif: 'image/heif',
     mp4: 'video/mp4',
     webm: 'video/webm',
+    mov: 'video/quicktime',
   };
   return byExt[ext] || 'image/jpeg';
 }

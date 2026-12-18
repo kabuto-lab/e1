@@ -28,6 +28,7 @@ const PRESIGN_MIME = [
   'image/heif',
   'video/mp4',
   'video/webm',
+  'video/quicktime',
 ] as const;
 
 export class GeneratePresignedUrlDto {
