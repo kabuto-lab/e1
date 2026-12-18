@@ -617,4 +617,58 @@ export const adminSteps: QaStep[] = [
       }
     },
   },
+  {
+    id: 'A-15',
+    group: 'admin',
+    title: 'Верификация анкеты из очереди админом: цель model_verification_success из сессии админа',
+    expected: 'После нажатия «Подтвердить верификацию» анкета становится verified, а в window.ym админа уходит reachGoal model_verification_success с profile_id.',
+    actions: [
+      'Зарегистрировать новую модель и загрузить верификационные фото и видео',
+      'Открыть /dashboard/moderation?tab=verification под админом и выбрать анкету',
+      'Нажать «Подтвердить верификацию» и проверить отправку цели model_verification_success в window.ym',
+      'Проверить через API, что анкета перешла в статус verified',
+    ],
+    async run(ctx) {
+      ctx.action('Готовим новую анкету с верификационными фото и видео');
+      const admin = await ensureAdmin(ctx);
+      const login = `qa_ver_${ctx.state.runId}`.slice(0, 30);
+      const reg = await ctx.request('POST', '/auth/register', {
+        body: { login, password: 'QaVerPass123', role: 'model', contactMethod: 'max', contactValue: `@ver_${ctx.state.runId}` },
+      });
+      ctx.expectStatus(reg, 201);
+      const token = reg.data.accessToken as string;
+      const me = await ctx.request('GET', '/models/me', { token });
+      const profileId = me.data.id as string;
+      await uploadFixtureMedia(ctx, token, profileId, 'verified');
+      await uploadFixtureMedia(ctx, token, profileId, 'verification_video');
+
+      ctx.action('Открываем очередь верификации под админом и выбираем анкету');
+      ctx.setSession(admin);
+      const doc = await ctx.navigate('/dashboard/moderation?tab=verification');
+      const item = await waitFor(
+        () => doc.querySelector<HTMLElement>(`[data-qa="verification-queue-item-${profileId}"]`),
+        { timeoutMs: 15_000, label: 'анкета в очереди верификации' },
+      );
+      await ctx.click(item);
+      const approveBtn = await waitFor(
+        () => doc.querySelector<HTMLButtonElement>('[data-qa="verify-approve"]:not([disabled])'),
+        { timeoutMs: 10_000, label: 'активная кнопка «Подтвердить верификацию»' },
+      );
+
+      ctx.action('Подтверждаем верификацию и проверяем цель Метрики в сессии админа');
+      const win = doc.defaultView as any;
+      const ymCalls: unknown[][] = [];
+      win.ym = (...args: unknown[]) => { ymCalls.push(args); };
+      await ctx.click(approveBtn);
+      await waitFor(() => !doc.contains(item), { timeoutMs: 15_000, label: 'анкета исчезла из очереди после верификации' });
+      ctx.assert(
+        ymCalls.some((c) => c[0] === 111497387 && c[1] === 'reachGoal' && c[2] === 'model_verification_success' && (c[3] as any)?.profile_id === profileId),
+        `Не отправлена цель model_verification_success из сессии админа: ${JSON.stringify(ymCalls)}`,
+      );
+
+      ctx.action('Проверяем статус анкеты через API');
+      const after = await ctx.request('GET', '/models/me', { token });
+      ctx.assert(after.data?.verificationStatus === 'verified' && after.data?.isPublished === true, 'Анкета не стала verified и опубликованной после одобрения админом');
+    },
+  },
 ];

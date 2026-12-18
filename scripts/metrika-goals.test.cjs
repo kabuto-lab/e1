@@ -76,11 +76,13 @@ function browser(options = {}) {
     console,
   };
   for (const name of ['localStorage', 'sessionStorage']) {
-    Object.defineProperty(globals, name, { get: () => window[name] });
+    Object.defineProperty(globals, name, { enumerable: true, get: () => window[name] });
   }
   function load() {
     const module = { exports: {} };
-    vm.runInNewContext(compiled, { ...globals, exports: module.exports, module, require }, { filename });
+    // Копируем дескрипторы, чтобы геттеры localStorage/sessionStorage не вызывались при spread.
+    const sandbox = Object.defineProperties({}, Object.getOwnPropertyDescriptors(globals));
+    vm.runInNewContext(compiled, Object.assign(sandbox, { exports: module.exports, module, require }), { filename });
     return module.exports;
   }
   return { helper: load(), reload: load, calls, window, local, session, anchors, attached,
@@ -98,6 +100,41 @@ test('successful model registration adds the model goal without counting it as a
   const page = browser();
   page.helper.ymGoal('register', { role: 'model' });
   assert.deepEqual(page.goals(), ['register', 'model_register_success']);
+});
+
+test('messenger contact clicks send explicit per-channel goals with model id only', () => {
+  const page = browser();
+  page.helper.ymModelContactClick('model-uuid-1', 'telegram');
+  page.helper.ymModelContactClick('model-uuid-1', 'whatsapp');
+  page.helper.ymModelContactClick('model-uuid-2', 'max');
+  assert.deepEqual(page.goals(), ['messenger_telegram', 'messenger_whatsapp', 'messenger_max']);
+  assert.deepEqual(plain(page.calls[0][3]), { model_id: 'model-uuid-1', channel: 'telegram' });
+  assert.deepEqual(plain(page.calls[1][3]), { model_id: 'model-uuid-1', channel: 'whatsapp' });
+});
+
+test('admin verification approval sends model_verification_success from the admin browser session', () => {
+  const page = browser();
+  page.helper.ymModelVerificationSuccess('profile-uuid-1');
+  assert.deepEqual(page.goals(), ['model_verification_success']);
+  assert.deepEqual(page.calls[0].slice(0, 3), [111497387, 'reachGoal', 'model_verification_success']);
+  assert.deepEqual(plain(page.calls[0][3]), { profile_id: 'profile-uuid-1' });
+});
+
+test('placement package payment goal is sent once per orderId despite polling or page reloads', () => {
+  const page = browser();
+  page.helper.ymPlacementPackagePaid('order-1', 7);
+  page.helper.ymPlacementPackagePaid('order-1', 7);
+  page.reload().ymPlacementPackagePaid('order-1', 7);
+  page.helper.ymPlacementPackagePaid('order-2', 3);
+  assert.deepEqual(page.goals(), ['placement_package_payment_success', 'placement_package_payment_success']);
+  assert.deepEqual(plain(page.calls[0][3]), { order_id: 'order-1', package_days: 7 });
+});
+
+test('placement package payment goal still fires when sessionStorage is blocked', () => {
+  const page = browser({ blockStorage: true });
+  page.helper.ymPlacementPackagePaid('order-blocked', 30);
+  assert.deepEqual(page.goals(), ['placement_package_payment_success']);
+  assert.deepEqual(plain(page.calls[0][3]), { order_id: 'order-blocked', package_days: 30 });
 });
 
 test('login, failed registration and other roles do not produce registration-success aliases', () => {

@@ -264,5 +264,5 @@ export async function buyPlacementPackage(
   if (sim.status !== 200 && sim.status !== 201) {
     throw new QaAssertionError(`Simulate пакета ${days} дн.: HTTP ${sim.status} ${JSON.stringify(sim.data)}`);
   }
-  return sim.data;
+  return { ...sim.data, orderId: checkout.data.orderId };
 }

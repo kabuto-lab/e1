@@ -13,6 +13,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import { api, type PlacementOverview } from '@/lib/api-client';
+import { ymPlacementPackagePaid } from '@/lib/metrika';
 import { formatMoneyRu } from '@/lib/format-date';
 import { PlacementCalendar } from '@/components/model/PlacementCalendar';
 import { TariffSpoiler } from '@/components/model/TariffSpoiler';
@@ -157,6 +158,7 @@ function ModelPlacementContent() {
     if (!returnedOrderId || !overview) return;
     const order = overview.recentPackageOrders.find((o) => o.id === returnedOrderId);
     if (order?.status === 'succeeded') {
+      ymPlacementPackagePaid(returnedOrderId, order.packageDays);
       setNotice(`Оплата прошла — ${order.packageDays} дн. размещения открыты в календаре.`);
       return;
     }

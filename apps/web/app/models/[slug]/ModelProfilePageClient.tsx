@@ -12,6 +12,7 @@ import { ModelFavoriteButton } from '@/components/ModelFavoriteButton';
 import { EyeOff, MapPin, MessageSquare, Pencil, Phone, Play, Send, X } from 'lucide-react';
 import { WhatsAppIcon } from '@/components/icons/WhatsAppIcon';
 import { normalizeMaxUrl, normalizeTelegramUrl, normalizeWhatsappUrl, withGreetingParam } from '@/lib/model-contacts';
+import { ymModelContactClick } from '@/lib/metrika';
 import { Footer } from '@/components/Footer';
 import type { HeroSliderTypography } from '@/lib/hero-slider-typography';
 import { publicMediaUrl } from '@/lib/public-media-url';
@@ -685,7 +686,10 @@ export function ModelProfilePageClient({
             href={telegramUrl}
             target="_blank"
             rel="noopener noreferrer"
-            onClick={() => api.recordModelContactEvent(profile.id, 'telegram')}
+            onClick={() => {
+              ymModelContactClick(profile.id, 'telegram');
+              api.recordModelContactEvent(profile.id, 'telegram');
+            }}
             className={tileClass}
             data-qa-contact-tile="telegram"
           >
@@ -699,7 +703,10 @@ export function ModelProfilePageClient({
             href={maxUrl}
             target="_blank"
             rel="noopener noreferrer"
-            onClick={() => api.recordModelContactEvent(profile.id, 'max')}
+            onClick={() => {
+              ymModelContactClick(profile.id, 'max');
+              api.recordModelContactEvent(profile.id, 'max');
+            }}
             className={tileClass}
             data-qa-contact-tile="max"
           >
@@ -713,7 +720,10 @@ export function ModelProfilePageClient({
             href={whatsappUrl}
             target="_blank"
             rel="noopener noreferrer"
-            onClick={() => api.recordModelContactEvent(profile.id, 'whatsapp')}
+            onClick={() => {
+              ymModelContactClick(profile.id, 'whatsapp');
+              api.recordModelContactEvent(profile.id, 'whatsapp');
+            }}
             className={tileClass}
             data-qa-contact-tile="whatsapp"
           >
