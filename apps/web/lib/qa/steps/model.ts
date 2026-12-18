@@ -438,10 +438,35 @@ export const modelSteps: QaStep[] = [
       const freshToken = fresh.data.accessToken;
       const me = await ctx.request('GET', '/models/me', { token: freshToken });
       const vp = await uploadFixtureMedia(ctx, freshToken, me.data.id, 'verified');
+
+      ctx.action('Проверяем отказ камеры и фолбэк загрузки готового .mov');
+      ctx.setSession(fresh.data);
+      const camDoc = await ctx.navigate('/model/profile?step=verification');
+      await waitFor(() => Array.from(camDoc.querySelectorAll('button')).find((b) => b.textContent?.includes('Включить камеру')), { label: 'кнопка включения камеры' });
+      const win = ctx.frameWin() as any;
+      const origGum = win.navigator.mediaDevices?.getUserMedia?.bind(win.navigator.mediaDevices);
+      if (win.navigator.mediaDevices) {
+        win.navigator.mediaDevices.getUserMedia = async () => { throw new win.DOMException('Permission denied', 'NotAllowedError'); };
+      }
+      try {
+        await ctx.click(Array.from(camDoc.querySelectorAll('button')).find((b) => b.textContent?.includes('Включить камеру'))!);
+        const camErr = await waitFor(() => camDoc.querySelector<HTMLElement>('[data-qa="camera-error"]'), { label: 'сообщение об ошибке камеры' });
+        ctx.assert(camErr.textContent?.includes('значок замка'), `Неинформативная ошибка камеры: ${camErr.textContent}`);
+        const fileInput = camDoc.querySelector<HTMLInputElement>('[data-qa="verification-video-file-input"]');
+        if (!fileInput) throw new QaAssertionError('Нет фолбэка загрузки готового верификационного видео');
+        const dt = new win.DataTransfer();
+        dt.items.add(new win.File([new Uint8Array(2048)], 'verification.mov', { type: 'video/quicktime' }));
+        fileInput.files = dt.files;
+        fileInput.dispatchEvent(new win.Event('change', { bubbles: true }));
+        await waitFor(() => camDoc.body.textContent?.includes('Видео загружено'), { label: 'загрузка .mov через фолбэк' });
+      } finally {
+        if (win.navigator.mediaDevices && origGum) win.navigator.mediaDevices.getUserMedia = origGum;
+      }
+
+      ctx.action('Загружаем верификационное видео через API для проверки плеера');
       await uploadFixtureMedia(ctx, freshToken, me.data.id, 'verification_video');
 
       ctx.action('Проверяем превью видео без кропа (последний шаг анкеты)');
-      ctx.setSession(fresh.data);
       const freshDoc = await ctx.navigate('/model/profile?step=verification');
       const video = await waitFor(() => freshDoc.querySelector<HTMLVideoElement>('[data-qa="model-verification-step"] video'), { label: 'плеер верификационного видео' });
       ctx.assert(ctx.frameWin().getComputedStyle(video).objectFit === 'contain', 'Вертикальное верификационное видео обрезается');
