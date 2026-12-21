@@ -15,6 +15,13 @@ export const MEDIA_REJECT_REASONS = [
   'Лицо закрыто или обрезано',
 ] as const;
 
+export const REVIEW_REJECT_REASONS = [
+  'Спам или реклама',
+  'Оскорбления или нецензурная лексика',
+  'Контакты или личные данные в тексте',
+  'Не относится к анкете',
+] as const;
+
 export interface ModerationMediaItem {
   id: string;
   modelId: string | null;

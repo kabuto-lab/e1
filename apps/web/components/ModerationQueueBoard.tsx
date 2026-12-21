@@ -1,16 +1,16 @@
 'use client';
 
 /**
- * Очередь модерации: вкладки «Верификация личности» (мастер–деталь по анкетам)
- * и «Медиа на проверке» (портфолио и документы без заявки на верификацию).
+ * Очередь модерации: вкладки «Верификация личности» (мастер–деталь по анкетам),
+ * «Медиа на проверке» и «Отзывы».
  * Используется на /dashboard и на /dashboard/moderation.
  */
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { UserCheck, Images, RefreshCw, AlertCircle } from 'lucide-react';
+import { UserCheck, Images, MessageSquareText, RefreshCw, AlertCircle } from 'lucide-react';
 import { useDashboardTheme } from '@/components/DashboardThemeContext';
 import { dashboardTone } from '@/lib/dashboard-tone';
-import { api } from '@/lib/api-client';
+import { api, type ModerationReviewItem } from '@/lib/api-client';
 import { ymModelVerificationSuccess } from '@/lib/metrika';
 import { cascadeProfileDecision, pendingMediaIdsForProfile, type ProfileDecision } from '@/lib/profile-moderation-cascade';
 import {
@@ -19,9 +19,12 @@ import {
 } from '@/lib/moderation-reasons';
 import { VerificationWorkspace, type VerificationProfile } from '@/components/moderation/VerificationWorkspace';
 import { MediaModerationGrid } from '@/components/moderation/MediaModerationGrid';
+import { ReviewsModerationList } from '@/components/moderation/ReviewsModerationList';
 
 export type ModProfile = VerificationProfile;
 export type ModMedia = ModerationMediaItem;
+export type ModReview = ModerationReviewItem;
+export type ModerationTab = 'verification' | 'media' | 'reviews';
 
 export type ModerationQueueBoardVariant = 'page' | 'dashboard';
 
@@ -32,16 +35,17 @@ export function ModerationQueueBoard({
 }: {
   variant?: ModerationQueueBoardVariant;
   className?: string;
-  initialTab?: 'verification' | 'media';
+  initialTab?: ModerationTab;
 }) {
   const { isWpAdmin: L } = useDashboardTheme();
   const t = dashboardTone(L);
   const [profiles, setProfiles] = useState<ModProfile[]>([]);
   const [media, setMedia] = useState<ModMedia[]>([]);
+  const [reviews, setReviews] = useState<ModReview[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<'verification' | 'media'>(initialTab);
+  const [activeTab, setActiveTab] = useState<ModerationTab>(initialTab);
 
   useEffect(() => {
     setActiveTab(initialTab);
@@ -54,10 +58,12 @@ export function ModerationQueueBoard({
       const data = await api.getModerationQueue();
       setProfiles(Array.isArray(data.profiles) ? (data.profiles as ModProfile[]) : []);
       setMedia(Array.isArray(data.media) ? (data.media as ModMedia[]) : []);
+      setReviews(Array.isArray(data.reviews) ? data.reviews : []);
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : 'Не удалось загрузить очередь');
       setProfiles([]);
       setMedia([]);
+      setReviews([]);
     } finally {
       setLoading(false);
     }
@@ -128,6 +134,9 @@ export function ModerationQueueBoard({
         : api.rejectProfileMedia(m.id, reason || 'Content violates guidelines'),
     );
 
+  const decideReview = (r: ModReview, decision: 'approved' | 'rejected', reason?: string) =>
+    run(`r-${r.id}`, () => api.moderateReview(r.id, decision, reason));
+
   return (
     <div className={`flex min-h-0 flex-col font-body ${className}`} data-qa="moderation-queue-board">
       <div className="mb-4 flex shrink-0 flex-wrap items-center justify-between gap-3">
@@ -186,6 +195,36 @@ export function ModerationQueueBoard({
               {standaloneMedia.length}
             </span>
           </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('reviews')}
+            className={`inline-flex items-center gap-2 rounded-md px-3.5 py-2 text-sm font-semibold transition-colors ${
+              activeTab === 'reviews'
+                ? L
+                  ? 'bg-white text-[#1b1712] shadow-sm'
+                  : 'bg-[#d4af37]/15 text-[#e0c25a]'
+                : L
+                  ? 'text-[#57534e] hover:text-[#1b1712]'
+                  : 'text-[#a8a29e] hover:text-white'
+            }`}
+            data-qa="tab-reviews"
+          >
+            <MessageSquareText className="h-4 w-4" />
+            Отзывы
+            <span
+              className={`rounded-full px-2 py-0.5 font-mono text-[10px] ${
+                reviews.length > 0
+                  ? L
+                    ? 'bg-amber-100 text-amber-700'
+                    : 'bg-amber-400/15 text-amber-300'
+                  : L
+                    ? 'bg-[#f5f2ec] text-[#78716c]'
+                    : 'bg-white/10 text-gray-400'
+              }`}
+            >
+              {reviews.length}
+            </span>
+          </button>
         </div>
 
         <button
@@ -210,7 +249,7 @@ export function ModerationQueueBoard({
         </div>
       )}
 
-      {loading && profiles.length === 0 && media.length === 0 ? (
+      {loading && profiles.length === 0 && media.length === 0 && reviews.length === 0 ? (
         <div className={`${t.card} py-16 text-center text-sm ${t.muted}`}>Загрузка очереди…</div>
       ) : activeTab === 'verification' ? (
         <VerificationWorkspace
@@ -220,8 +259,15 @@ export function ModerationQueueBoard({
           onDecideProfile={decideProfile}
           onDecideMedia={decideMedia}
         />
-      ) : (
+      ) : activeTab === 'media' ? (
         <MediaModerationGrid media={standaloneMedia} busyId={busyId} onApprove={(m) => decideMedia(m, 'approved')} onReject={(m, r) => decideMedia(m, 'rejected', r)} />
+      ) : (
+        <ReviewsModerationList
+          reviews={reviews}
+          busyId={busyId}
+          onApprove={(r) => decideReview(r, 'approved')}
+          onReject={(r, reason) => decideReview(r, 'rejected', reason)}
+        />
       )}
     </div>
   );

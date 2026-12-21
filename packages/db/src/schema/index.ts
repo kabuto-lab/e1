@@ -30,6 +30,7 @@ export * from './support-chat';
 export * from './wallet';
 export * from './placement';
 export * from './boosts';
+export * from './model-reviews';
 
 // Export relations
 export * from './relations';

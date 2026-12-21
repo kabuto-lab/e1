@@ -36,6 +36,7 @@ import { SupportChatModule } from './support-chat/support-chat.module';
 import { WalletModule } from './wallet/wallet.module';
 import { PlacementModule } from './placement/placement.module';
 import { BoostsModule } from './boosts/boosts.module';
+import { ReviewsModule } from './reviews/reviews.module';
 
 // Security modules
 import { AuthGuardsModule } from './auth/guards/auth-guards.module';
@@ -82,6 +83,7 @@ function resolveEnvFilePath(): string {
     WalletModule,
     PlacementModule,
     BoostsModule,
+    ReviewsModule,
   ],
 })
 export class AppModule {}
