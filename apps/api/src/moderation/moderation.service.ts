@@ -1,11 +1,11 @@
 /**
- * Единая очередь модерации: анкеты (верификация) и медиа.
+ * Единая очередь модерации: анкеты (верификация), медиа и отзывы.
  */
 
 import { Injectable, ForbiddenException, NotFoundException, BadRequestException, Optional } from '@nestjs/common';
 import { Inject } from '@nestjs/common';
 import { eq, and, desc, inArray } from 'drizzle-orm';
-import { modelProfiles, mediaFiles, users } from '@escort/db';
+import { modelProfiles, mediaFiles, modelReviews, users, type ModelReviewStatus } from '@escort/db';
 import { ModelsService } from '../models/models.service';
 import { SettingsService } from '../settings/settings.service';
 
@@ -118,7 +118,63 @@ export class ModerationService {
       ? mediaRows
       : mediaRows.filter((row: { managerId: string | null }) => row.managerId === scope.managerId);
 
-    return { profiles, media };
+    const reviewRows = await this.db
+      .select({
+        id: modelReviews.id,
+        modelId: modelReviews.modelId,
+        authorName: modelReviews.authorName,
+        text: modelReviews.text,
+        createdAt: modelReviews.createdAt,
+        modelDisplayName: modelProfiles.displayName,
+        modelSlug: modelProfiles.slug,
+        managerId: modelProfiles.managerId,
+      })
+      .from(modelReviews)
+      .leftJoin(modelProfiles, eq(modelReviews.modelId, modelProfiles.id))
+      .where(eq(modelReviews.status, 'pending'))
+      .orderBy(desc(modelReviews.createdAt))
+      .limit(200);
+
+    const reviews = scope.scopeAll
+      ? reviewRows
+      : reviewRows.filter((row: { managerId: string | null }) => row.managerId === scope.managerId);
+
+    return { profiles, media, reviews };
+  }
+
+  async setReviewStatus(
+    reviewId: string,
+    status: Extract<ModelReviewStatus, 'approved' | 'rejected'>,
+    role: string,
+    userId: string,
+    reason?: string,
+  ) {
+    const rows = await this.db
+      .select({
+        id: modelReviews.id,
+        modelId: modelReviews.modelId,
+        managerId: modelProfiles.managerId,
+      })
+      .from(modelReviews)
+      .leftJoin(modelProfiles, eq(modelReviews.modelId, modelProfiles.id))
+      .where(eq(modelReviews.id, reviewId))
+      .limit(1);
+    const review = rows[0];
+    if (!review) throw new NotFoundException('Review not found');
+    await this.assertCanModerateModel(role, userId, { managerId: review.managerId ?? null });
+
+    const [updated] = await this.db
+      .update(modelReviews)
+      .set({
+        status,
+        moderationReason: status === 'rejected' ? (reason?.trim() || null) : null,
+        moderatedBy: userId,
+        moderatedAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .where(eq(modelReviews.id, reviewId))
+      .returning();
+    return updated;
   }
 
   async setProfileVerification(

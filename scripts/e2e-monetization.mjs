@@ -14,6 +14,8 @@
  *  6. Фильтры E4: метро/район, Премиум, видео, программы, цена, параметры тела.
  *  7. Продвижение E3: бусты 3ч/12ч, приоритет в выдаче, блок /models/promoted, списания в журнале.
  *  8. Зачистка E5: удалённые ручки броней/эскроу/отзывов/выплат → 404, поддержка без ТГ-бота.
+ *  9–10. Неактивная анкета, зачёт часов, витрина админки.
+ *  11. Отзывы: приём без авторизации (pending), модерация в админке, публикация только approved.
  */
 
 const BASE = (process.argv[2] || process.env.E2E_API_URL || 'http://127.0.0.1:3100').replace(/\/+$/, '');
@@ -514,6 +516,55 @@ async function main() {
   const unpinB = await req('PUT', `/models/${bProfileId}/featured`, { token: admin, body: { top: false, fresh: false, permanent: false } });
   ok(unpinB.status === 200 && unpinB.data?.isFeaturedTop === false && unpinB.data?.isFeaturedNew === false && unpinB.data?.permanentPlacement === false,
     'снятие закрепления очищает флаги и даты витрины');
+
+  // 11. Отзывы на анкету: приём → модерация → публикация только одобренных
+  console.log('\n11. Отзывы: приём, модерация и публикация');
+  const emptyReviews = await req('GET', `/reviews/model/${bProfileId}`);
+  ok(emptyReviews.status === 200 && Array.isArray(emptyReviews.data) && emptyReviews.data.length === 0,
+    'GET /reviews/model/:id изначально отдаёт пустой список', `got ${emptyReviews.status}`);
+
+  const shortReview = await req('POST', '/reviews', { body: { modelId: bProfileId, text: 'коротко' } });
+  ok(shortReview.status === 400, 'отзыв короче 10 символов → 400', `got ${shortReview.status}`);
+
+  const guestReview = await req('POST', '/reviews', {
+    body: { modelId: bProfileId, authorName: 'Свят', text: 'Девушка реальная, похожа на фото. Массаж добросовестный.' },
+  });
+  ok((guestReview.status === 200 || guestReview.status === 201) && guestReview.data?.ok === true && guestReview.data?.status === 'pending',
+    'гость отправляет отзыв без авторизации → pending', `got ${guestReview.status}`);
+
+  const spamReview = await req('POST', '/reviews', {
+    body: { modelId: bProfileId, text: 'Рекламный комментарий, который модератор отклонит.' },
+  });
+  ok(spamReview.status === 200 || spamReview.status === 201, 'второй отзыв (без имени → Аноним) принят', `got ${spamReview.status}`);
+
+  const beforeModeration = await req('GET', `/reviews/model/${bProfileId}`);
+  ok(beforeModeration.status === 200 && beforeModeration.data?.length === 0,
+    'отзывы на модерации не видны публично');
+
+  const modQueue = await req('GET', '/models/moderation/queue', { token: admin });
+  const queuedIds = (modQueue.data?.reviews ?? []).map((r) => r.id);
+  ok(modQueue.status === 200 && queuedIds.includes(guestReview.data?.id) && queuedIds.includes(spamReview.data?.id),
+    'оба отзыва появились в очереди модерации админки', `got ${modQueue.status}`);
+
+  const selfModerate = await req('PATCH', `/models/moderation/reviews/${guestReview.data?.id}`, {
+    token: modelB, body: { status: 'approved' },
+  });
+  ok(selfModerate.status === 403, 'модель не может сама одобрить свой отзыв (403)', `got ${selfModerate.status}`);
+
+  const approve = await req('PATCH', `/models/moderation/reviews/${guestReview.data?.id}`, {
+    token: admin, body: { status: 'approved' },
+  });
+  ok(approve.status === 200 && approve.data?.status === 'approved', 'админ одобряет отзыв', `got ${approve.status}`);
+
+  const reject = await req('PATCH', `/models/moderation/reviews/${spamReview.data?.id}`, {
+    token: admin, body: { status: 'rejected', reason: 'Спам или реклама' },
+  });
+  ok(reject.status === 200 && reject.data?.status === 'rejected', 'админ отклоняет отзыв с причиной', `got ${reject.status}`);
+
+  const afterModeration = await req('GET', `/reviews/model/${bProfileId}`);
+  ok(afterModeration.status === 200 && afterModeration.data?.length === 1
+    && afterModeration.data[0]?.id === guestReview.data?.id && afterModeration.data[0]?.authorName === 'Свят',
+    'публично виден только одобренный отзыв', JSON.stringify(afterModeration.data));
 
   console.log(`\nИтог: ${passed} passed, ${failed} failed`);
   if (failed > 0) process.exit(1);

@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowLeft, Check, X, UserCheck, Phone, Send, Building2, RefreshCw, ChevronDown, ChevronUp, UserPlus, Loader2 } from 'lucide-react';
 import { ProtectedRoute } from '@/components/ProtectedRoute';
-import { ModerationQueueBoard } from '@/components/ModerationQueueBoard';
+import { ModerationQueueBoard, type ModerationTab } from '@/components/ModerationQueueBoard';
 import { useDashboardTheme } from '@/components/DashboardThemeContext';
 import { dashboardTone } from '@/lib/dashboard-tone';
 import { useAuth } from '@/components/AuthProvider';
@@ -411,7 +411,8 @@ function ModerationPageInner() {
   const { user } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const initialTab = searchParams.get('tab') === 'media' ? 'media' : 'verification';
+  const tabParam = searchParams.get('tab');
+  const initialTab: ModerationTab = tabParam === 'media' || tabParam === 'reviews' ? tabParam : 'verification';
   const { isWpAdmin: L } = useDashboardTheme();
   const t = dashboardTone(L);
 
@@ -427,7 +428,7 @@ function ModerationPageInner() {
             <h1 className={`font-display text-2xl font-bold ${L ? 'font-semibold text-[#1b1712]' : 'text-white'}`}>
               Модерация и верификация
             </h1>
-            <p className={`mt-1 text-sm ${t.muted}`}>Проверка личности моделей, медиа и заявки менеджеров — без переключения вкладок браузера.</p>
+            <p className={`mt-1 text-sm ${t.muted}`}>Проверка личности моделей, медиа, отзывов и заявки менеджеров — без переключения вкладок браузера.</p>
           </div>
           <Link
             href="/dashboard"

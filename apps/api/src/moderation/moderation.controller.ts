@@ -24,6 +24,16 @@ class PatchVerificationDto {
   hideContacts?: boolean;
 }
 
+class PatchReviewModerationDto {
+  @IsEnum(['approved', 'rejected'])
+  status!: 'approved' | 'rejected';
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  reason?: string;
+}
+
 @ApiTags('Moderation')
 @ApiBearerAuth()
 /** Под `models/moderation/*`, чтобы маршрут всегда поднимался с ModelsModule и не терялся отдельным модулем. */
@@ -34,7 +44,7 @@ export class ModerationController {
 
   @Get('queue')
   @Roles(Role.ADMIN, Role.MANAGER, Role.MODERATOR)
-  @ApiOperation({ summary: 'Очередь: анкеты (верификация) и медиа' })
+  @ApiOperation({ summary: 'Очередь: анкеты (верификация), медиа и отзывы' })
   async getQueue(@Request() req: { user: { userId: string; role: string } }) {
     const u = req.user;
     return this.moderationService.getQueue(u.role, u.userId);
@@ -50,5 +60,17 @@ export class ModerationController {
   ) {
     const u = req.user;
     return this.moderationService.setProfileVerification(id, body.verificationStatus, u.role, u.userId, body.reason, body.hideContacts);
+  }
+
+  @Patch('reviews/:id')
+  @Roles(Role.ADMIN, Role.MANAGER, Role.MODERATOR)
+  @ApiOperation({ summary: 'Модерация отзыва: одобрить / отклонить' })
+  async patchReviewStatus(
+    @Param('id') id: string,
+    @Body() body: PatchReviewModerationDto,
+    @Request() req: { user: { userId: string; role: string } },
+  ) {
+    const u = req.user;
+    return this.moderationService.setReviewStatus(id, body.status, u.role, u.userId, body.reason);
   }
 }

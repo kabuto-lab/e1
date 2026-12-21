@@ -23,6 +23,7 @@ import { formatPrice } from '@/lib/format-price';
 import { formatDateRu, formatMoneyRu, formatTimeRu, mskDateInputValue } from '@/lib/format-date';
 import { AVAILABILITY_CLIENT_LABEL, AVAILABILITY_DOT_COLOR } from '@/lib/availability';
 import { ModelProgramsList } from '@/components/ModelProgramsList';
+import { ModelReviewsSection } from '@/components/ModelReviewsSection';
 import type { ModelProgram } from '@/types/model';
 
 interface ModelProfile {
@@ -853,7 +854,7 @@ export function ModelProfilePageClient({
             <span className="pub-text-muted">{profile.displayName}</span>
           </nav>
 
-          <div className="grid grid-cols-[300px_minmax(0,1fr)] items-start gap-10 pb-20 xl:grid-cols-[320px_minmax(0,1fr)]">
+          <div className="grid grid-cols-[300px_minmax(0,1fr)] items-start gap-10 pb-12 xl:grid-cols-[320px_minmax(0,1fr)]">
             {/* Левая колонка — вертикальная галерея (.sideleft) */}
             <div
               ref={galleryColRef}
@@ -955,6 +956,12 @@ export function ModelProfilePageClient({
               {showProgramsUi ? <div className="mt-8">{renderPrograms()}</div> : null}
             </div>
           </div>
+
+          <ModelReviewsSection
+            modelId={profile.id}
+            modelName={profile.displayName}
+            className="pub-border mb-20 border-t pt-10"
+          />
         </div>
         <Footer />
       </div>
@@ -1131,6 +1138,12 @@ export function ModelProfilePageClient({
             ) : null}
 
             {showProgramsUi ? <div className="pub-border border-t pt-5">{renderPrograms()}</div> : null}
+
+            <ModelReviewsSection
+              modelId={profile.id}
+              modelName={profile.displayName}
+              className="pub-border border-t pt-6"
+            />
           </div>
         </div>
 

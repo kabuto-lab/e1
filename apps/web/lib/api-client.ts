@@ -28,6 +28,23 @@ export interface ModelProgramEditorState {
   selectedProgramIds: string[];
 }
 
+export interface PublicModelReview {
+  id: string;
+  authorName: string;
+  text: string;
+  createdAt: string;
+}
+
+export interface ModerationReviewItem {
+  id: string;
+  modelId: string;
+  authorName: string;
+  text: string;
+  createdAt: string;
+  modelDisplayName: string | null;
+  modelSlug: string | null;
+}
+
 export interface SyncModelProgramsInput {
   selectedIds?: string[];
   upserts?: Array<{
@@ -810,8 +827,21 @@ export const api = {
   async getModerationQueue(): Promise<{
     profiles: unknown[];
     media: unknown[];
+    reviews: ModerationReviewItem[];
   }> {
     const response = await authFetch(apiUrl('/models/moderation/queue'));
+    return handleResponse(response);
+  },
+
+  async moderateReview(reviewId: string, status: 'approved' | 'rejected', reason?: string): Promise<unknown> {
+    const response = await authFetch(apiUrl(`/models/moderation/reviews/${reviewId}`), {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        status,
+        ...(reason?.trim() ? { reason: reason.trim() } : {}),
+      }),
+    });
     return handleResponse(response);
   },
 
@@ -896,6 +926,26 @@ export const api = {
   /** Зафиксировать просмотр анкеты — публичный, best-effort (не должен ронять просмотр анкеты). */
   async recordModelView(modelId: string): Promise<void> {
     await fetch(apiUrl(`/models/${modelId}/view`), { method: 'POST' }).catch(() => { });
+  },
+
+  /** Одобренные модератором отзывы на анкету (публично). */
+  async getModelReviews(modelId: string): Promise<PublicModelReview[]> {
+    const r = await fetch(apiUrl(`/reviews/model/${encodeURIComponent(modelId)}`));
+    return handleResponse(r);
+  },
+
+  /** Отправить отзыв на модерацию (публично, без авторизации). */
+  async submitModelReview(data: {
+    modelId: string;
+    authorName?: string;
+    text: string;
+  }): Promise<{ ok: boolean; id: string; status: 'pending' }> {
+    const r = await fetch(apiUrl('/reviews'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    return handleResponse(r);
   },
 
   /** Зафиксировать событие воронки обращения — публичный, best-effort. */
