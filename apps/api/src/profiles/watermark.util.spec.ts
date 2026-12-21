@@ -18,7 +18,7 @@ async function makeSample(format: 'jpeg' | 'png' | 'webp' | 'avif') {
 }
 
 describe('applyWatermark', () => {
-  it.each(['jpeg', 'png', 'webp', 'avif'] as const)('preserves format (%s) and dimensions while altering bottom-right pixels', async (format) => {
+  it.each(['jpeg', 'png', 'webp', 'avif'] as const)('preserves format (%s) and dimensions while altering center pixels', async (format) => {
     const input = await makeSample(format);
     const output = await applyWatermark(input);
     const meta = await sharp(output).metadata();
@@ -31,14 +31,15 @@ describe('applyWatermark', () => {
     expect(Buffer.compare(before, after)).not.toBe(0);
   });
 
-  it('uses a large translucent watermark on the right 2/3 vertical line near center', () => {
+  it('uses a slightly larger translucent watermark centered in the frame', () => {
     const svg = buildWatermarkSvg(1200, 1600);
     const fontSize = Number(svg.match(/font-size="(\d+)"/)?.[1]);
     const textX = Number(svg.match(/<text x="(\d+)"/)?.[1]);
     const textY = Number(svg.match(/y="(\d+)" text-anchor="middle"/)?.[1]);
-    expect(fontSize).toBeGreaterThanOrEqual(100);
+    expect(fontSize).toBe(Math.round(1200 * 0.12));
+    expect(fontSize).toBeGreaterThan(Math.round(1200 * 0.09));
     expect(svg).toContain('fill-opacity="0.35"');
-    expect(textX).toBe(Math.round(1200 * 0.66));
+    expect(textX).toBe(Math.round(1200 * 0.5));
     expect(textY).toBe(Math.round(1600 * 0.5));
   });
 
