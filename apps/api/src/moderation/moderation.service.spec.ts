@@ -1,5 +1,9 @@
 import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { ModerationService } from './moderation.service';
+import { PgDialect } from 'drizzle-orm/pg-core';
+
+jest.mock('../models/models.service', () => ({ ModelsService: class ModelsService {} }));
+jest.mock('../settings/settings.service', () => ({ SettingsService: class SettingsService {} }));
 
 function makeDb(options: {
   candidates?: unknown[];
@@ -17,9 +21,18 @@ function makeDb(options: {
         const tableName = table?.[Symbol.for('drizzle:Name')] ?? '';
         chain.leftJoin = () => chain;
         chain.innerJoin = () => chain;
-        chain.where = () => chain;
+        let reviewManager: string | undefined;
+        let rowLimit: number | undefined;
+        chain.where = (condition: any) => {
+          if (tableName === 'model_reviews' && projection?.modelDisplayName && condition) {
+            const query = new PgDialect().sqlToQuery(condition);
+            const parameter = /"model_profiles"\."manager_id" = \$(\d+)/.exec(query.sql);
+            if (parameter) reviewManager = query.params[Number(parameter[1]) - 1] as string;
+          }
+          return chain;
+        };
         chain.orderBy = () => chain;
-        chain.limit = () => chain;
+        chain.limit = (value: number) => { rowLimit = value; return chain; };
         chain.then = (resolve: (rows: unknown[]) => unknown) => {
           if (tableName === 'model_profiles') {
             if (projection?.profile) {
@@ -33,7 +46,11 @@ function makeDb(options: {
             return Promise.resolve(hasModelFilter ? (options.media ?? []) : (options.queueMedia ?? [])).then(resolve);
           }
           if (tableName === 'model_reviews') {
-            return Promise.resolve(projection?.modelDisplayName ? (options.queueReviews ?? []) : options.reviewRow ? [options.reviewRow] : []).then(resolve);
+            if (projection?.modelDisplayName) {
+              const rows = (options.queueReviews ?? []).filter((row: any) => reviewManager === undefined || row.managerId === reviewManager);
+              return Promise.resolve(rowLimit === undefined ? rows : rows.slice(0, rowLimit)).then(resolve);
+            }
+            return Promise.resolve(options.reviewRow ? [options.reviewRow] : []).then(resolve);
           }
           return Promise.resolve([]).then(resolve);
         };
@@ -169,6 +186,55 @@ describe('ModerationService', () => {
 
     const managerQueue = await new ModerationService(db as any, {} as any).getQueue('manager', 'mgr-1');
     expect(managerQueue.reviews.map((r: any) => r.id)).toEqual(['r1']);
+  });
+
+  it('manager queue applies ownership before the global 200-row limit', async () => {
+    const otherReviews = Array.from({ length: 200 }, (_, i) => ({
+      id: `other-${i}`, modelId: 'other-model', managerId: 'mgr-2',
+    }));
+    const ownReview = { id: 'own-older', modelId: 'own-model', managerId: 'mgr-1' };
+    const db = makeDb({ queueReviews: [...otherReviews, ownReview] });
+    const queue = await new ModerationService(db as any, {} as any).getQueue('manager', 'mgr-1');
+    expect(queue.reviews.map((review: any) => review.id)).toEqual(['own-older']);
+  });
+
+  it.each([null, 'mgr-other'])('manager cannot change reviews when model ownership is %s', async (managerId) => {
+    const db = makeDb({ reviewRow: { id: 'r1', modelId: 'p1', managerId } });
+    const modelsService = { findById: jest.fn(async () => ({ id: 'p1', managerId })) };
+    const service = new ModerationService(db as any, modelsService as any);
+
+    for (const status of ['approved', 'rejected', 'pending'] as const) {
+      await expect(service.setReviewStatus('r1', status, 'manager', 'mgr-1')).rejects.toBeInstanceOf(ForbiddenException);
+    }
+    await expect(service.createStaffReview({ modelId: 'p1', text: 'A review that must not be inserted' }, 'manager', 'mgr-1')).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(service.deleteReview('r1', 'manager', 'mgr-1')).rejects.toBeInstanceOf(ForbiddenException);
+    expect(db.update).not.toHaveBeenCalled();
+    expect(db.insert).not.toHaveBeenCalled();
+    expect(db.delete).not.toHaveBeenCalled();
+  });
+
+  it('manager can create, moderate and delete reviews on their own profile', async () => {
+    const db = makeDb({ reviewRow: { id: 'r1', modelId: 'p1', managerId: 'mgr-1' } });
+    const modelsService = { findById: jest.fn(async () => ({ id: 'p1', managerId: 'mgr-1' })) };
+    const service = new ModerationService(db as any, modelsService as any);
+    await service.setReviewStatus('r1', 'approved', 'manager', 'mgr-1');
+    await service.createStaffReview({ modelId: 'p1', text: 'A review of my own model profile' }, 'manager', 'mgr-1');
+    await service.deleteReview('r1', 'manager', 'mgr-1');
+    expect(db.update).toHaveBeenCalledTimes(1);
+    expect(db.insert).toHaveBeenCalledTimes(1);
+    expect(db.delete).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['admin', 'moderator'])('%s can manage reviews on an unmanaged profile', async (role) => {
+    const db = makeDb({ reviewRow: { id: 'r1', modelId: 'p1', managerId: null } });
+    const modelsService = { findById: jest.fn(async () => ({ id: 'p1', managerId: null })) };
+    const service = new ModerationService(db as any, modelsService as any);
+    await service.setReviewStatus('r1', 'approved', role, 'staff-1');
+    await service.createStaffReview({ modelId: 'p1', text: 'An administrator review' }, role, 'staff-1');
+    await service.deleteReview('r1', role, 'staff-1');
+    expect(db.update).toHaveBeenCalledTimes(1);
+    expect(db.insert).toHaveBeenCalledTimes(1);
+    expect(db.delete).toHaveBeenCalledTimes(1);
   });
 
   it('setReviewStatus одобряет и отклоняет с причиной, чужой менеджер получает 403', async () => {

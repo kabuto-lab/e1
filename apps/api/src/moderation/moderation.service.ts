@@ -34,6 +34,13 @@ export class ModerationService {
     }
   }
 
+  private async assertCanManageReviews(role: string, userId: string, model: { managerId: string | null }): Promise<void> {
+    const scope = await this.resolveModerationScope(role, userId);
+    if (!scope.scopeAll && model.managerId !== scope.managerId) {
+      throw new ForbiddenException('Not your model');
+    }
+  }
+
   async getQueue(role: string, userId: string) {
     const statusList = [...PROFILE_VERIFICATION_QUEUE];
     const scope = await this.resolveModerationScope(role, userId);
@@ -118,7 +125,10 @@ export class ModerationService {
       ? mediaRows
       : mediaRows.filter((row: { managerId: string | null }) => row.managerId === scope.managerId);
 
-    const reviewRows = await this.db
+    const reviewWhere = scope.scopeAll
+      ? eq(modelReviews.status, 'pending')
+      : and(eq(modelReviews.status, 'pending'), eq(modelProfiles.managerId, scope.managerId as string));
+    const reviews = await this.db
       .select({
         id: modelReviews.id,
         modelId: modelReviews.modelId,
@@ -131,13 +141,9 @@ export class ModerationService {
       })
       .from(modelReviews)
       .leftJoin(modelProfiles, eq(modelReviews.modelId, modelProfiles.id))
-      .where(eq(modelReviews.status, 'pending'))
+      .where(reviewWhere)
       .orderBy(desc(modelReviews.createdAt))
       .limit(200);
-
-    const reviews = scope.scopeAll
-      ? reviewRows
-      : reviewRows.filter((row: { managerId: string | null }) => row.managerId === scope.managerId);
 
     return { profiles, media, reviews };
   }
@@ -150,7 +156,7 @@ export class ModerationService {
     reason?: string,
   ) {
     const review = await this.findReviewForModeration(reviewId);
-    await this.assertCanModerateModel(role, userId, { managerId: review.managerId ?? null });
+    await this.assertCanManageReviews(role, userId, { managerId: review.managerId ?? null });
 
     const [updated] = await this.db
       .update(modelReviews)
@@ -206,7 +212,7 @@ export class ModerationService {
   ) {
     const model = await this.modelsService.findById(data.modelId);
     if (!model) throw new NotFoundException('Profile not found');
-    await this.assertCanModerateModel(role, userId, model);
+    await this.assertCanManageReviews(role, userId, model);
 
     const publish = data.publish !== false;
     const [row] = await this.db
@@ -225,7 +231,7 @@ export class ModerationService {
 
   async deleteReview(reviewId: string, role: string, userId: string): Promise<void> {
     const review = await this.findReviewForModeration(reviewId);
-    await this.assertCanModerateModel(role, userId, { managerId: review.managerId ?? null });
+    await this.assertCanManageReviews(role, userId, { managerId: review.managerId ?? null });
     await this.db.delete(modelReviews).where(eq(modelReviews.id, reviewId));
   }
 
