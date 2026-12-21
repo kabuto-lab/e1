@@ -8,12 +8,15 @@ function makeDb(options: {
   queueReviews?: unknown[];
   reviewRow?: { id: string; modelId: string; managerId: string | null } | null;
   onReviewUpdate?: (patch: Record<string, unknown>) => void;
+  onReviewInsert?: (values: Record<string, unknown>) => void;
+  onReviewDelete?: () => void;
 }) {
   const select = jest.fn((projection?: Record<string, unknown>) => {
     const chain: any = {
       from: (table: any) => {
         const tableName = table?.[Symbol.for('drizzle:Name')] ?? '';
         chain.leftJoin = () => chain;
+        chain.innerJoin = () => chain;
         chain.where = () => chain;
         chain.orderBy = () => chain;
         chain.limit = () => chain;
@@ -49,7 +52,18 @@ function makeDb(options: {
       };
     },
   }));
-  return { select, update };
+  const insert = jest.fn(() => ({
+    values: (values: Record<string, unknown>) => {
+      options.onReviewInsert?.(values);
+      return { returning: async () => [{ id: 'new-rev', ...values }] };
+    },
+  }));
+  const del = jest.fn(() => ({
+    where: async () => {
+      options.onReviewDelete?.();
+    },
+  }));
+  return { select, update, insert, delete: del };
 }
 
 describe('ModerationService', () => {
@@ -175,5 +189,39 @@ describe('ModerationService', () => {
   it('setReviewStatus отдаёт 404 для несуществующего отзыва', async () => {
     const service = new ModerationService(makeDb({ reviewRow: null }) as any, {} as any);
     await expect(service.setReviewStatus('missing', 'approved', 'admin', 'adm-1')).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('createStaffReview публикует сразу (по умолчанию) или отправляет на модерацию, менеджер — только на свои анкеты', async () => {
+    let inserted: Record<string, unknown> | null = null;
+    const modelsService = { findById: jest.fn(async () => ({ id: 'p1', managerId: 'mgr-1' })) };
+    const service = new ModerationService(makeDb({ onReviewInsert: (v) => { inserted = v; } }) as any, modelsService as any);
+
+    const pub = await service.createStaffReview({ modelId: 'p1', authorName: ' Свят ', text: '  Отличный массаж, всё как на фото  ' }, 'moderator', 'mod-1');
+    expect(inserted).toMatchObject({ modelId: 'p1', authorName: 'Свят', text: 'Отличный массаж, всё как на фото', status: 'approved', moderatedBy: 'mod-1' });
+    expect(pub.moderatedAt).toBeInstanceOf(Date);
+
+    await service.createStaffReview({ modelId: 'p1', text: 'Отзыв от менеджера без публикации', publish: false }, 'manager', 'mgr-1');
+    expect(inserted).toMatchObject({ authorName: 'Аноним', status: 'pending', moderatedBy: null });
+
+    await expect(service.createStaffReview({ modelId: 'p1', text: 'Чужой менеджер не может', publish: true }, 'manager', 'mgr-2')).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('deleteReview проверяет scope и удаляет отзыв, listStaffReviews фильтрует по статусу', async () => {
+    let deleted = false;
+    const db = makeDb({
+      reviewRow: { id: 'r1', modelId: 'p1', managerId: 'mgr-1' },
+      queueReviews: [{ id: 'r1', modelDisplayName: 'Анна', status: 'approved' }],
+      onReviewDelete: () => { deleted = true; },
+    });
+    const service = new ModerationService(db as any, {} as any);
+
+    await expect(service.deleteReview('r1', 'manager', 'mgr-2')).rejects.toBeInstanceOf(ForbiddenException);
+    expect(deleted).toBe(false);
+
+    await service.deleteReview('r1', 'admin', 'adm-1');
+    expect(deleted).toBe(true);
+
+    const list = await service.listStaffReviews('moderator', 'mod-1', 'approved');
+    expect(list).toEqual([{ id: 'r1', modelDisplayName: 'Анна', status: 'approved' }]);
   });
 });

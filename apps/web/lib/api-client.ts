@@ -40,6 +40,7 @@ export interface ModerationReviewItem {
   modelId: string;
   authorName: string;
   text: string;
+  status?: 'pending' | 'approved' | 'rejected';
   createdAt: string;
   modelDisplayName: string | null;
   modelSlug: string | null;
@@ -833,7 +834,7 @@ export const api = {
     return handleResponse(response);
   },
 
-  async moderateReview(reviewId: string, status: 'approved' | 'rejected', reason?: string): Promise<unknown> {
+  async moderateReview(reviewId: string, status: 'approved' | 'rejected' | 'pending', reason?: string): Promise<unknown> {
     const response = await authFetch(apiUrl(`/models/moderation/reviews/${reviewId}`), {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
@@ -841,6 +842,32 @@ export const api = {
         status,
         ...(reason?.trim() ? { reason: reason.trim() } : {}),
       }),
+    });
+    return handleResponse(response);
+  },
+
+  async getModerationReviews(status: 'approved' | 'pending' | 'rejected' = 'approved'): Promise<ModerationReviewItem[]> {
+    const response = await authFetch(apiUrl(`/models/moderation/reviews?status=${status}`));
+    return handleResponse(response);
+  },
+
+  async createStaffReview(data: {
+    modelId: string;
+    authorName?: string;
+    text: string;
+    publish?: boolean;
+  }): Promise<ModerationReviewItem> {
+    const response = await authFetch(apiUrl('/models/moderation/reviews'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    return handleResponse(response);
+  },
+
+  async deleteReview(reviewId: string): Promise<{ ok: boolean }> {
+    const response = await authFetch(apiUrl(`/models/moderation/reviews/${reviewId}`), {
+      method: 'DELETE',
     });
     return handleResponse(response);
   },

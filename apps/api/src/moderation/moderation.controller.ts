@@ -2,9 +2,9 @@
  * Модерация — очередь и решения (admin / manager / moderator).
  */
 
-import { Controller, Get, Patch, Body, Param, UseGuards, Request } from '@nestjs/common';
+import { Controller, Delete, Get, Patch, Post, Body, Param, ParseUUIDPipe, Query, UseGuards, Request } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
-import { IsBoolean, IsEnum, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsBoolean, IsEnum, IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard, Roles, Role } from '../auth/guards/roles.guard';
 import { ModerationService } from './moderation.service';
@@ -25,13 +25,34 @@ class PatchVerificationDto {
 }
 
 class PatchReviewModerationDto {
-  @IsEnum(['approved', 'rejected'])
-  status!: 'approved' | 'rejected';
+  @IsEnum(['approved', 'rejected', 'pending'])
+  status!: 'approved' | 'rejected' | 'pending';
 
   @IsOptional()
   @IsString()
   @MaxLength(500)
   reason?: string;
+}
+
+class CreateStaffReviewDto {
+  @IsUUID()
+  modelId!: string;
+
+  @IsOptional()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(60)
+  authorName?: string;
+
+  @IsString()
+  @MinLength(10)
+  @MaxLength(2000)
+  text!: string;
+
+  /** true (по умолчанию) — сразу опубликовать; false — отправить на модерацию. */
+  @IsOptional()
+  @IsBoolean()
+  publish?: boolean;
 }
 
 @ApiTags('Moderation')
@@ -64,7 +85,7 @@ export class ModerationController {
 
   @Patch('reviews/:id')
   @Roles(Role.ADMIN, Role.MANAGER, Role.MODERATOR)
-  @ApiOperation({ summary: 'Модерация отзыва: одобрить / отклонить' })
+  @ApiOperation({ summary: 'Модерация отзыва: одобрить / отклонить / вернуть на модерацию' })
   async patchReviewStatus(
     @Param('id') id: string,
     @Body() body: PatchReviewModerationDto,
@@ -72,5 +93,40 @@ export class ModerationController {
   ) {
     const u = req.user;
     return this.moderationService.setReviewStatus(id, body.status, u.role, u.userId, body.reason);
+  }
+
+  @Get('reviews')
+  @Roles(Role.ADMIN, Role.MANAGER, Role.MODERATOR)
+  @ApiOperation({ summary: 'Список отзывов для staff (по умолчанию — опубликованные)' })
+  async listReviews(
+    @Query('status') status: string | undefined,
+    @Request() req: { user: { userId: string; role: string } },
+  ) {
+    const u = req.user;
+    const filter = status === 'pending' || status === 'rejected' || status === 'approved' ? status : 'approved';
+    return this.moderationService.listStaffReviews(u.role, u.userId, filter);
+  }
+
+  @Post('reviews')
+  @Roles(Role.ADMIN, Role.MANAGER, Role.MODERATOR)
+  @ApiOperation({ summary: 'Создать отзыв на анкету из админки (сразу опубликовать или на модерацию)' })
+  async createReview(
+    @Body() body: CreateStaffReviewDto,
+    @Request() req: { user: { userId: string; role: string } },
+  ) {
+    const u = req.user;
+    return this.moderationService.createStaffReview(body, u.role, u.userId);
+  }
+
+  @Delete('reviews/:id')
+  @Roles(Role.ADMIN, Role.MANAGER, Role.MODERATOR)
+  @ApiOperation({ summary: 'Удалить отзыв' })
+  async deleteReview(
+    @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
+    @Request() req: { user: { userId: string; role: string } },
+  ) {
+    const u = req.user;
+    await this.moderationService.deleteReview(id, u.role, u.userId);
+    return { ok: true };
   }
 }

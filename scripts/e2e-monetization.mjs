@@ -566,6 +566,44 @@ async function main() {
     && afterModeration.data[0]?.id === guestReview.data?.id && afterModeration.data[0]?.authorName === 'Свят',
     'публично виден только одобренный отзыв', JSON.stringify(afterModeration.data));
 
+  const staffCreate = await req('POST', '/models/moderation/reviews', {
+    token: modelB, body: { modelId: bProfileId, authorName: 'Гость', text: 'Стройная, но руки сильные. Массаж обалденный.', publish: true },
+  });
+  ok(staffCreate.status === 403, 'модель не может создать отзыв через staff-ручку (403)', `got ${staffCreate.status}`);
+
+  const staffPub = await req('POST', '/models/moderation/reviews', {
+    token: admin, body: { modelId: bProfileId, authorName: 'Гость', text: 'Стройная, но руки сильные. Массаж обалденный.', publish: true },
+  });
+  ok((staffPub.status === 200 || staffPub.status === 201) && staffPub.data?.status === 'approved',
+    'админ создаёт отзыв сразу опубликованным', `got ${staffPub.status}`);
+
+  const staffDraft = await req('POST', '/models/moderation/reviews', {
+    token: admin, body: { modelId: bProfileId, text: 'Черновик отзыва, отправленный на модерацию.', publish: false },
+  });
+  ok((staffDraft.status === 200 || staffDraft.status === 201) && staffDraft.data?.status === 'pending',
+    'админ может отправить созданный отзыв на модерацию (publish=false)', `got ${staffDraft.status}`);
+
+  const publishedList = await req('GET', '/models/moderation/reviews?status=approved', { token: admin });
+  ok(publishedList.status === 200 && publishedList.data?.some((r) => r.id === staffPub.data?.id) && !publishedList.data?.some((r) => r.id === staffDraft.data?.id),
+    'GET /models/moderation/reviews?status=approved возвращает только опубликованные');
+
+  const withStaff = await req('GET', `/reviews/model/${bProfileId}`);
+  ok(withStaff.status === 200 && withStaff.data?.length === 2 && withStaff.data?.some((r) => r.id === staffPub.data?.id) && !withStaff.data?.some((r) => r.id === staffDraft.data?.id),
+    'на анкете видны оба одобренных отзыва (от гостя и от админа)');
+
+  const unpublish = await req('PATCH', `/models/moderation/reviews/${guestReview.data?.id}`, {
+    token: admin, body: { status: 'pending' },
+  });
+  ok(unpublish.status === 200 && unpublish.data?.status === 'pending', 'снятие отзыва с публикации возвращает его на модерацию');
+
+  const forbiddenDelete = await req('DELETE', `/models/moderation/reviews/${staffPub.data?.id}`, { token: modelB });
+  ok(forbiddenDelete.status === 403, 'модель не может удалить отзыв (403)', `got ${forbiddenDelete.status}`);
+
+  const delStaff = await req('DELETE', `/models/moderation/reviews/${staffPub.data?.id}`, { token: admin });
+  const afterDelete = await req('GET', `/reviews/model/${bProfileId}`);
+  ok((delStaff.status === 200 || delStaff.status === 201) && afterDelete.data?.length === 0,
+    'удаление отзыва убирает его с публичной анкеты');
+
   console.log(`\nИтог: ${passed} passed, ${failed} failed`);
   if (failed > 0) process.exit(1);
 }

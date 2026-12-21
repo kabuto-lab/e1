@@ -144,11 +144,85 @@ export class ModerationService {
 
   async setReviewStatus(
     reviewId: string,
-    status: Extract<ModelReviewStatus, 'approved' | 'rejected'>,
+    status: ModelReviewStatus,
     role: string,
     userId: string,
     reason?: string,
   ) {
+    const review = await this.findReviewForModeration(reviewId);
+    await this.assertCanModerateModel(role, userId, { managerId: review.managerId ?? null });
+
+    const [updated] = await this.db
+      .update(modelReviews)
+      .set({
+        status,
+        moderationReason: status === 'rejected' ? (reason?.trim() || null) : null,
+        moderatedBy: status === 'pending' ? null : userId,
+        moderatedAt: status === 'pending' ? null : new Date(),
+        updatedAt: new Date(),
+      })
+      .where(eq(modelReviews.id, reviewId))
+      .returning();
+    return updated;
+  }
+
+  /** Список отзывов для staff (по умолчанию — опубликованные), с учётом scope менеджера. */
+  async listStaffReviews(role: string, userId: string, status: ModelReviewStatus = 'approved') {
+    const scope = await this.resolveModerationScope(role, userId);
+    const where = scope.scopeAll
+      ? eq(modelReviews.status, status)
+      : and(eq(modelReviews.status, status), eq(modelProfiles.managerId, scope.managerId as string));
+
+    return this.db
+      .select({
+        id: modelReviews.id,
+        modelId: modelReviews.modelId,
+        authorName: modelReviews.authorName,
+        text: modelReviews.text,
+        status: modelReviews.status,
+        createdAt: modelReviews.createdAt,
+        modelDisplayName: modelProfiles.displayName,
+        modelSlug: modelProfiles.slug,
+      })
+      .from(modelReviews)
+      .innerJoin(modelProfiles, eq(modelReviews.modelId, modelProfiles.id))
+      .where(where)
+      .orderBy(desc(modelReviews.createdAt))
+      .limit(200);
+  }
+
+  /** Создание отзыва сотрудником: сразу публикация (по умолчанию) или отправка на модерацию. */
+  async createStaffReview(
+    data: { modelId: string; authorName?: string; text: string; publish?: boolean },
+    role: string,
+    userId: string,
+  ) {
+    const model = await this.modelsService.findById(data.modelId);
+    if (!model) throw new NotFoundException('Profile not found');
+    await this.assertCanModerateModel(role, userId, model);
+
+    const publish = data.publish !== false;
+    const [row] = await this.db
+      .insert(modelReviews)
+      .values({
+        modelId: data.modelId,
+        authorName: data.authorName?.trim() || 'Аноним',
+        text: data.text.trim(),
+        status: publish ? 'approved' : 'pending',
+        moderatedBy: publish ? userId : null,
+        moderatedAt: publish ? new Date() : null,
+      })
+      .returning();
+    return row;
+  }
+
+  async deleteReview(reviewId: string, role: string, userId: string): Promise<void> {
+    const review = await this.findReviewForModeration(reviewId);
+    await this.assertCanModerateModel(role, userId, { managerId: review.managerId ?? null });
+    await this.db.delete(modelReviews).where(eq(modelReviews.id, reviewId));
+  }
+
+  private async findReviewForModeration(reviewId: string) {
     const rows = await this.db
       .select({
         id: modelReviews.id,
@@ -161,20 +235,7 @@ export class ModerationService {
       .limit(1);
     const review = rows[0];
     if (!review) throw new NotFoundException('Review not found');
-    await this.assertCanModerateModel(role, userId, { managerId: review.managerId ?? null });
-
-    const [updated] = await this.db
-      .update(modelReviews)
-      .set({
-        status,
-        moderationReason: status === 'rejected' ? (reason?.trim() || null) : null,
-        moderatedBy: userId,
-        moderatedAt: new Date(),
-        updatedAt: new Date(),
-      })
-      .where(eq(modelReviews.id, reviewId))
-      .returning();
-    return updated;
+    return review;
   }
 
   async setProfileVerification(

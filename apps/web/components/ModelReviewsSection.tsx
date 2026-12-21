@@ -4,31 +4,6 @@ import { useEffect, useState } from 'react';
 import { Check, Loader2, X } from 'lucide-react';
 import api, { type PublicModelReview } from '@/lib/api-client';
 
-interface ReviewEntry {
-  id: string;
-  authorName: string;
-  text: string;
-}
-
-/** Стартовые текстовые отзывы на странице анкеты; ниже выводятся одобренные модератором отзывы из БД. */
-const INITIAL_MODEL_REVIEWS: ReviewEntry[] = [
-  {
-    id: 'initial-anon',
-    authorName: 'Аноним',
-    text: 'Это не мастер, это волшебница. Идеальная фигура, мягкие ручки, безупречное чувство тела. Лучшее, что я пробовал. Обязательно вернусь.',
-  },
-  {
-    id: 'initial-svyat',
-    authorName: 'Свят',
-    text: 'Девушка реальная, похожа на фото, только волосы светлые. Общается вежливо, на связи сама. Принимает в чистой студии. Фигура спортивная, формы отличные. Массаж добросовестный, проминает тщательно. Эротика — мило.',
-  },
-  {
-    id: 'initial-guest',
-    authorName: 'Гость',
-    text: 'Не салон! Девушка соответствует фото, квартира чистая. Стройная, но руки сильные. Массаж обалденный, заключительная часть тоже на высоте. Советую',
-  },
-];
-
 export function ModelReviewsSection({
   modelId,
   modelName,
@@ -46,37 +21,36 @@ export function ModelReviewsSection({
     api
       .getModelReviews(modelId)
       .then((rows) => {
-        if (!cancelled && Array.isArray(rows)) setApproved(rows);
+        if (!cancelled) setApproved(Array.isArray(rows) ? rows : []);
       })
       .catch(() => {
-        // Отзывы из БД необязательны для отображения страницы — остаются стартовые.
+        // Сбой загрузки отзывов не должен ломать страницу анкеты.
       });
     return () => {
       cancelled = true;
     };
   }, [modelId]);
 
-  const reviews: ReviewEntry[] = [
-    ...INITIAL_MODEL_REVIEWS,
-    ...approved.map((r) => ({ id: r.id, authorName: r.authorName, text: r.text })),
-  ];
-
   return (
     <section aria-label="Отзывы" className={className} data-qa="model-reviews">
       <h2 className="pub-text font-body text-[21px] font-medium md:text-[24px]">Отзывы</h2>
 
-      <div className="mt-5 grid grid-cols-1 gap-5 md:mt-6 md:grid-cols-3 md:gap-10">
-        {reviews.map((review) => (
-          <article
-            key={review.id}
-            className="pub-border border-t pt-4 first:border-t-0 first:pt-0 md:border-t-0 md:pt-0"
-            data-qa="model-review-item"
-          >
-            <p className="pub-text font-body text-[15px] font-semibold">{review.authorName}</p>
-            <p className="pub-text-2 mt-2 whitespace-pre-line font-body text-[14px] leading-relaxed">{review.text}</p>
-          </article>
-        ))}
-      </div>
+      {approved.length > 0 ? (
+        <div className="mt-5 grid grid-cols-1 gap-5 md:mt-6 md:grid-cols-3 md:gap-10">
+          {approved.map((review) => (
+            <article
+              key={review.id}
+              className="pub-border border-t pt-4 first:border-t-0 first:pt-0 md:border-t-0 md:pt-0"
+              data-qa="model-review-item"
+            >
+              <p className="pub-text font-body text-[15px] font-semibold">{review.authorName}</p>
+              <p className="pub-text-2 mt-2 whitespace-pre-line font-body text-[14px] leading-relaxed">{review.text}</p>
+            </article>
+          ))}
+        </div>
+      ) : (
+        <p className="pub-text-muted mt-3 font-body text-[14px]">Пока нет опубликованных отзывов.</p>
+      )}
 
       <div className="mt-8 flex flex-col items-center">
         <button
