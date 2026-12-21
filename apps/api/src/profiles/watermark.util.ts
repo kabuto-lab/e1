@@ -4,8 +4,7 @@
  * единственная точка, где API вообще узнаёт о готовом файле).
  *
  * Позиция/размер (согласовано с пользователем): крупный полупрозрачный белый текст «My Muse»
- * на правой вертикальной линии 2/3 ближе к центру кадра — не срезается кропом 3:4 в каталоге
- * и не перекрывает лицо в центре, оставаясь хорошо заметным.
+ * ровно по центру превью — не срезается кропом 3:4 в каталоге и хорошо заметен в кадре.
  * Все размеры — в долях от ширины/высоты самого фото, чтобы одинаково смотрелось
  * на разных разрешениях и пропорциях кадра.
  */
@@ -17,17 +16,17 @@ const WATERMARK_TEXT = 'My Muse';
 const MIN_FONT_SIZE = 16;
 
 export function buildWatermarkSvg(width: number, height: number): string {
-  const fontSize = Math.max(MIN_FONT_SIZE, Math.round(width * 0.09));
-  const textX = Math.round(width * 0.66);
+  const fontSize = Math.max(MIN_FONT_SIZE, Math.round(width * 0.12));
+  const textX = Math.round(width * 0.5);
   const textY = Math.round(height * 0.5);
-  const scrimWidth = Math.round(width * 0.6);
+  const scrimWidth = Math.round(width * 0.7);
   const scrimHeight = Math.round(height * 0.4);
   const scrimX = textX - Math.round(scrimWidth / 2);
   const scrimY = textY - Math.round(scrimHeight / 2);
 
   return `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">
     <defs>
-      <radialGradient id="scrim" cx="66%" cy="50%" r="45%">
+      <radialGradient id="scrim" cx="50%" cy="50%" r="45%">
         <stop offset="0%" stop-color="#000000" stop-opacity="0.22"/>
         <stop offset="65%" stop-color="#000000" stop-opacity="0.08"/>
         <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
