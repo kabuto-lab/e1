@@ -31,16 +31,19 @@ describe('applyWatermark', () => {
     expect(Buffer.compare(before, after)).not.toBe(0);
   });
 
-  it('uses a slightly larger translucent watermark centered in the frame', () => {
+  it('uses a slightly larger translucent Unbounded MY MUSE wordmark centered in the frame', () => {
     const svg = buildWatermarkSvg(1200, 1600);
-    const fontSize = Number(svg.match(/font-size="(\d+)"/)?.[1]);
-    const textX = Number(svg.match(/<text x="(\d+)"/)?.[1]);
-    const textY = Number(svg.match(/y="(\d+)" text-anchor="middle"/)?.[1]);
-    expect(fontSize).toBe(Math.round(1200 * 0.12));
+    const transform = svg.match(/<g transform="translate\((\d+) (\d+)\) scale\(([\d.]+)\)"/);
+    expect(transform).not.toBeNull();
+    const fontSize = Number(transform![3]) * 1000;
+    expect(fontSize).toBe(Math.round(1200 * 0.11));
     expect(fontSize).toBeGreaterThan(Math.round(1200 * 0.09));
     expect(svg).toContain('fill-opacity="0.35"');
-    expect(textX).toBe(Math.round(1200 * 0.5));
-    expect(textY).toBe(Math.round(1600 * 0.5));
+    expect(Number(transform![1])).toBe(Math.round(1200 * 0.5));
+    expect(Number(transform![2])).toBe(Math.round(1600 * 0.5));
+    // Логотип рендерится векторным контуром Unbounded, без зависимости от системных шрифтов ОС.
+    expect(svg).toContain('<path d="M-2062.8 -375V375');
+    expect(svg).not.toContain('<text');
   });
 
   it('rejects non-image bytes', async () => {

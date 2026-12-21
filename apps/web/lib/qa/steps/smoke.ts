@@ -3,7 +3,26 @@
  */
 import { findButtonByText, mskDateString, PNG_1PX, QaAssertionError, waitFor } from '../api';
 import { ensureAdmin, ensurePublishedModelA } from '../fixtures';
-import type { QaStep } from '../types';
+import type { QaRunnerContext, QaStep } from '../types';
+
+const CALENDAR_MONTHS = [
+  'Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь',
+  'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь',
+];
+
+/** Календарь размещения показывает один месяц без дней соседних — листаем вперёд до нужного месяца. */
+async function showCalendarDate(doc: Document, ctx: QaRunnerContext, dateStr: string): Promise<void> {
+  const [targetYear, targetMonth] = dateStr.split('-').map(Number);
+  const targetIndex = targetYear * 12 + (targetMonth - 1);
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (doc.querySelector(`[data-qa-calendar-day="${dateStr}"]`)) return;
+    const label = doc.querySelector('[data-qa-placement-calendar] p')?.textContent?.trim() ?? '';
+    const [monthName, yearStr] = label.split(/\s+/);
+    const currentIndex = Number(yearStr) * 12 + CALENDAR_MONTHS.indexOf(monthName);
+    if (!Number.isFinite(currentIndex) || currentIndex >= targetIndex) return;
+    await ctx.click(doc.querySelector<HTMLButtonElement>('button[aria-label="Следующий месяц"]')!);
+  }
+}
 
 export const smokeSteps: QaStep[] = [
   {
@@ -224,6 +243,7 @@ export const smokeSteps: QaStep[] = [
       await ctx.click(await waitFor(() => doc.querySelector<HTMLButtonElement>('[data-qa-package-option="3"]'), { label: 'пакет 3 дня' }));
       const dates = [mskDateString(10), mskDateString(11), mskDateString(12)];
       for (const d of dates) {
+        await showCalendarDate(doc, ctx, d);
         const cell = await waitFor(() => doc.querySelector<HTMLButtonElement>(`[data-qa-calendar-day="${d}"]`), { label: `день ${d}` });
         if (cell.getAttribute('aria-pressed') !== 'true' && !(cell.className.includes('border-[#d4af37]') && cell.className.includes('shadow-'))) {
           await ctx.click(cell);
