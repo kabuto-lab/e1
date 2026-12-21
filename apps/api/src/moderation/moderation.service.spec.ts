@@ -221,7 +221,10 @@ describe('ModerationService', () => {
     await service.deleteReview('r1', 'admin', 'adm-1');
     expect(deleted).toBe(true);
 
-    const list = await service.listStaffReviews('moderator', 'mod-1', 'approved');
+    const list = await service.listStaffReviews('moderator', 'mod-1', { status: 'approved' });
     expect(list).toEqual([{ id: 'r1', modelDisplayName: 'Анна', status: 'approved' }]);
+
+    const allForModel = await service.listStaffReviews('moderator', 'mod-1', { modelId: 'p1' });
+    expect(allForModel).toHaveLength(1);
   });
 });

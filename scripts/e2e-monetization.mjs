@@ -587,6 +587,12 @@ async function main() {
   ok(publishedList.status === 200 && publishedList.data?.some((r) => r.id === staffPub.data?.id) && !publishedList.data?.some((r) => r.id === staffDraft.data?.id),
     'GET /models/moderation/reviews?status=approved возвращает только опубликованные');
 
+  const modelReviewsAll = await req('GET', `/models/moderation/reviews?modelId=${bProfileId}`, { token: admin });
+  ok(modelReviewsAll.status === 200 && modelReviewsAll.data?.some((r) => r.id === staffPub.data?.id)
+    && modelReviewsAll.data?.some((r) => r.id === staffDraft.data?.id)
+    && modelReviewsAll.data?.every((r) => r.modelId === bProfileId),
+    'GET /models/moderation/reviews?modelId=... возвращает отзывы анкеты в любом статусе (для редактора анкеты)');
+
   const withStaff = await req('GET', `/reviews/model/${bProfileId}`);
   ok(withStaff.status === 200 && withStaff.data?.length === 2 && withStaff.data?.some((r) => r.id === staffPub.data?.id) && !withStaff.data?.some((r) => r.id === staffDraft.data?.id),
     'на анкете видны оба одобренных отзыва (от гостя и от админа)');

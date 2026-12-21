@@ -846,8 +846,15 @@ export const api = {
     return handleResponse(response);
   },
 
-  async getModerationReviews(status: 'approved' | 'pending' | 'rejected' = 'approved'): Promise<ModerationReviewItem[]> {
-    const response = await authFetch(apiUrl(`/models/moderation/reviews?status=${status}`));
+  async getModerationReviews(params?: {
+    status?: 'approved' | 'pending' | 'rejected';
+    modelId?: string;
+  }): Promise<ModerationReviewItem[]> {
+    const qs = new URLSearchParams();
+    if (params?.status) qs.set('status', params.status);
+    if (params?.modelId) qs.set('modelId', params.modelId);
+    const suffix = qs.size > 0 ? `?${qs.toString()}` : '';
+    const response = await authFetch(apiUrl(`/models/moderation/reviews${suffix}`));
     return handleResponse(response);
   },
 

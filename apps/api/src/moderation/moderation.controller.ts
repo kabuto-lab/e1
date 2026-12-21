@@ -97,14 +97,18 @@ export class ModerationController {
 
   @Get('reviews')
   @Roles(Role.ADMIN, Role.MANAGER, Role.MODERATOR)
-  @ApiOperation({ summary: 'Список отзывов для staff (по умолчанию — опубликованные)' })
+  @ApiOperation({ summary: 'Список отзывов для staff (фильтры status и modelId; без status — все статусы)' })
   async listReviews(
     @Query('status') status: string | undefined,
+    @Query('modelId') modelId: string | undefined,
     @Request() req: { user: { userId: string; role: string } },
   ) {
     const u = req.user;
-    const filter = status === 'pending' || status === 'rejected' || status === 'approved' ? status : 'approved';
-    return this.moderationService.listStaffReviews(u.role, u.userId, filter);
+    const parsedStatus = status === 'pending' || status === 'rejected' || status === 'approved' ? status : undefined;
+    return this.moderationService.listStaffReviews(u.role, u.userId, {
+      ...(parsedStatus ? { status: parsedStatus } : {}),
+      ...(modelId ? { modelId } : {}),
+    });
   }
 
   @Post('reviews')

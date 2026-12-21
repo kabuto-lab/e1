@@ -267,7 +267,6 @@ export function ModerationQueueBoard({
           busyId={busyId}
           onApprove={(r) => decideReview(r, 'approved')}
           onReject={(r, reason) => decideReview(r, 'rejected', reason)}
-          onChanged={loadQueue}
         />
       )}
     </div>

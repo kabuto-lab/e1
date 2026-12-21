@@ -44,6 +44,7 @@ import { SelectDropdown } from '@/components/SelectDropdown';
 import { buildCityOptions } from '@/lib/cities';
 import { NumberStepperInput } from '@/components/NumberStepperInput';
 import { AdminModelProgramsSection } from '@/components/dashboard/AdminModelProgramsSection';
+import { AdminModelReviewsSection } from '@/components/dashboard/AdminModelReviewsSection';
 import { resolveHeroSliderTypography, type HeroSliderTypography } from '@/lib/hero-slider-typography';
 import { AVAILABILITY_LABEL, AVAILABILITY_DOT_COLOR, type AvailabilityStatus } from '@/lib/availability';
 import {
@@ -104,9 +105,6 @@ function mediaSnapshotOf(main: string, gallery: GalleryPhoto[], videos: GalleryV
     videos.map((v) => v.id).join(','),
   ].join('|');
 }
-
-
-/** Агентские роли, которым доступна кнопка «Добавить отзыв» (область — своя анкета/команда — проверяет сервер). */
 
 /** Слоты галереи: 10 основных + 20 дополнительных. Модульные константы — не зависят от рендера. */
 const GALLERY_SLOTS = 10;
@@ -1335,6 +1333,13 @@ export default function EditModelPage() {
             }}
             light={L}
             className={t.formSection}
+          />
+
+          <AdminModelReviewsSection
+            modelId={modelId}
+            isPublished={model.isPublished}
+            light={L}
+            className={`${t.formSection} mt-4`}
           />
         </div>
 

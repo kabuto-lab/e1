@@ -166,12 +166,19 @@ export class ModerationService {
     return updated;
   }
 
-  /** Список отзывов для staff (по умолчанию — опубликованные), с учётом scope менеджера. */
-  async listStaffReviews(role: string, userId: string, status: ModelReviewStatus = 'approved') {
+  /** Список отзывов для staff с фильтрами по статусу/анкете и учётом scope менеджера. */
+  async listStaffReviews(
+    role: string,
+    userId: string,
+    filter: { status?: ModelReviewStatus; modelId?: string } = { status: 'approved' },
+  ) {
     const scope = await this.resolveModerationScope(role, userId);
-    const where = scope.scopeAll
-      ? eq(modelReviews.status, status)
-      : and(eq(modelReviews.status, status), eq(modelProfiles.managerId, scope.managerId as string));
+    const conditions = [
+      ...(filter.status ? [eq(modelReviews.status, filter.status)] : []),
+      ...(filter.modelId ? [eq(modelReviews.modelId, filter.modelId)] : []),
+      ...(!scope.scopeAll ? [eq(modelProfiles.managerId, scope.managerId as string)] : []),
+    ];
+    const where = conditions.length > 0 ? and(...conditions) : undefined;
 
     return this.db
       .select({
