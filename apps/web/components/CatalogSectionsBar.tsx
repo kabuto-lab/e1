@@ -73,7 +73,7 @@ export function CatalogSectionsBar({
   const onCatalogPage = pathname === '/' || pathname === '/catalog' || pathname === '/shift' || pathname === '/fresh';
 
   const itemCls = (isActive: boolean) =>
-    `inline-flex shrink-0 items-center gap-2 py-2 font-body text-[15px] font-bold uppercase tracking-[0.08em] transition-colors md:text-[17px] ${
+    `order-2 inline-flex shrink-0 items-center gap-2 py-2 font-body text-[15px] font-bold uppercase tracking-[0.08em] transition-colors md:order-none md:text-[17px] ${
       isActive ? 'pub-gold' : 'pub-text-2 hover:text-[#d4af37]'
     }`;
 
@@ -97,10 +97,9 @@ export function CatalogSectionsBar({
       style={{ marginLeft: 'calc(50% - 50vw)' }}
       data-qa="catalog-sections-bar"
     >
-      <div className="mx-auto grid max-w-[1080px] grid-cols-[1fr_auto_1fr] items-center px-4 py-1.5 md:px-8">
-        <div aria-hidden />
+      <div className="mx-auto flex max-w-[1080px] items-center justify-center px-4 py-1.5 md:px-8">
         <div
-          className="flex min-w-0 items-center justify-center gap-6 overflow-x-auto [scrollbar-width:none] md:gap-8 [&::-webkit-scrollbar]:hidden"
+          className="flex min-w-0 items-center justify-[safe_center] gap-6 overflow-x-auto [scrollbar-width:none] md:gap-8 [&::-webkit-scrollbar]:hidden"
           role="navigation"
           aria-label="Разделы каталога"
         >
@@ -160,31 +159,29 @@ export function CatalogSectionsBar({
           <button
             type="button"
             onClick={onResetFilters}
-            className="pub-text-muted inline-flex shrink-0 items-center gap-1.5 py-2 font-body text-xs uppercase tracking-wide transition-colors hover:text-[#d4af37]"
+            className="pub-text-muted order-2 inline-flex shrink-0 items-center gap-1.5 py-2 font-body text-xs uppercase tracking-wide transition-colors hover:text-[#d4af37] md:order-none"
           >
             <RotateCcw className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
             Сбросить ({activeFilterCount})
           </button>
         ) : null}
 
-        </div>
-        <span className="flex items-center justify-end gap-2 pl-3">
           {onCatalogPage && onOpenFilters ? (
             <button
               type="button"
               data-qa-open-filters
               onClick={onOpenFilters}
-              className={filtersCls}
+              className={`${filtersCls} order-1 md:order-none`}
               aria-label={activeFilterCount > 0 ? `Все фильтры (активно: ${activeFilterCount})` : 'Все фильтры'}
             >
               {filtersIcon}
             </button>
           ) : (
-            <Link href="/catalog?filters=1" data-qa-open-filters className={filtersCls} aria-label="Все фильтры">
+            <Link href="/catalog?filters=1" data-qa-open-filters className={`${filtersCls} order-1 md:order-none`} aria-label="Все фильтры">
               {filtersIcon}
             </Link>
           )}
-        </span>
+        </div>
       </div>
     </div>
   );

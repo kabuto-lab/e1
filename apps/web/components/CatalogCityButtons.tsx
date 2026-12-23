@@ -20,7 +20,7 @@ export function CatalogCityButtons({ className = '' }: { className?: string }) {
   const counts = useCityCounts();
 
   return (
-    <div className={`flex items-center gap-2.5 ${className}`} role="group" aria-label="Город каталога">
+    <div className={`flex items-center gap-2.5 lg:gap-12 ${className}`} role="group" aria-label="Город каталога">
       {CATALOG_CITIES.map((value) => {
         const meta = CITY_META[value];
         const Icon = meta.icon;
