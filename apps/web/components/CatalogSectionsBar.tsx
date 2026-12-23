@@ -16,13 +16,11 @@ import { apiUrl } from '@/lib/api-url';
 export type CatalogSectionKey = 'all' | 'fresh' | 'journal';
 
 export function CatalogSectionsBar({
-  active,
   totalCount,
   activeFilterCount = 0,
   onOpenFilters,
   onResetFilters,
 }: {
-  active: CatalogSectionKey;
   /** Счётчик «Все»; если не передан (страницы журнала), подгружается один раз с API. */
   totalCount?: number;
   activeFilterCount?: number;
@@ -31,6 +29,11 @@ export function CatalogSectionsBar({
 }) {
   const [fetchedTotal, setFetchedTotal] = useState<number | null>(null);
   const pathname = usePathname();
+  // Активный раздел определяется роутом: главная (/) — ничего не подсвечено
+  // (активен только домик), /catalog — «Все», /fresh — «Свежачок», /articles — «Журнал».
+  const active: CatalogSectionKey | null =
+    pathname === '/catalog' ? 'all' : pathname === '/fresh' ? 'fresh' : pathname === '/articles' ? 'journal' : null;
+  const homeActive = pathname === '/';
   // На страницах каталога «Фильтры» — кнопка (дравер сразу), на прочих — ссылка.
   const onCatalogPage = pathname === '/' || pathname === '/catalog' || pathname === '/fresh';
 
@@ -82,7 +85,10 @@ export function CatalogSectionsBar({
         <Link
           href="/"
           aria-label="Главная"
-          className="pub-text-2 hover:text-[#d4af37] shrink-0 rounded-full px-2.5 py-1.5 transition-colors"
+          aria-current={homeActive ? 'page' : undefined}
+          className={`shrink-0 rounded-full px-2.5 py-1.5 transition-colors ${
+            homeActive ? 'pub-gold bg-[#d4af37]/10' : 'pub-text-2 hover:text-[#d4af37]'
+          }`}
           data-qa="section-home"
         >
           <Home className="h-4 w-4" strokeWidth={2} aria-hidden />

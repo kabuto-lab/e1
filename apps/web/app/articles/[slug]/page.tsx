@@ -78,7 +78,7 @@ export default async function ArticlePage({
     <div className="pub-page flex min-h-[100dvh] flex-col">
       <Header variant="page" />
       <main className="mx-auto w-full max-w-[820px] flex-1 px-6 pb-16 pt-[calc(var(--site-header-height)+24px)]">
-        <CatalogSectionsBar active="journal" />
+        <CatalogSectionsBar />
         <Link
           href="/articles"
           className="pub-text-muted inline-flex items-center gap-1.5 font-body text-[13px] transition-colors hover:text-[#d4af37]"

@@ -28,7 +28,7 @@ export default async function ArticlesPage() {
     <div className="pub-page flex min-h-[100dvh] flex-col">
       <Header variant="page" />
       <main className="mx-auto w-full max-w-[1140px] flex-1 px-6 pb-16 pt-[calc(var(--site-header-height)+28px)]">
-        <CatalogSectionsBar active="journal" />
+        <CatalogSectionsBar />
         <h1 className="pub-text font-body text-[28px] font-semibold leading-tight">Статьи</h1>
         <p className="pub-text-muted mt-2 max-w-[640px] font-body text-[15px] leading-relaxed">
           Полезные материалы о подготовке к встрече, выборе анкеты и том, как провести вечер идеально.
