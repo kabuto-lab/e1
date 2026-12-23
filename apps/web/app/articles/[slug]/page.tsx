@@ -5,8 +5,10 @@ import { ArrowLeft } from 'lucide-react';
 import { Header } from '@/components/Header';
 import { Footer } from '@/components/Footer';
 import { ArticleCover } from '@/components/ArticleCover';
+import { ArticleBody } from '@/components/ArticleBody';
 import { CatalogSectionsBar } from '@/components/CatalogSectionsBar';
 import { serverFetchArticleBySlug } from '@/lib/api-server';
+import { articleExcerpt, normalizeArticleBlocks } from '@/lib/article-blocks';
 import { formatDateRu } from '@/lib/format-date';
 
 interface ArticleData {
@@ -15,37 +17,9 @@ interface ArticleData {
   title: string;
   subtitle: string | null;
   content: string;
+  blocks?: unknown;
   imageUrl: string | null;
   publishedAt: string | null;
-}
-
-type ContentBlock = { type: 'h' | 'p'; text: string };
-
-/** Текст статьи: строки «1. Заголовок» становятся подзаголовками, остальное — абзацами. */
-function renderBlocks(content: string): ContentBlock[] {
-  const blocks: ContentBlock[] = [];
-  let buf: string[] = [];
-  const flush = () => {
-    if (buf.length) {
-      blocks.push({ type: 'p', text: buf.join(' ') });
-      buf = [];
-    }
-  };
-  for (const raw of content.split('\n')) {
-    const line = raw.trim();
-    if (!line) {
-      flush();
-      continue;
-    }
-    if (/^\d+\.\s+\S/.test(line)) {
-      flush();
-      blocks.push({ type: 'h', text: line });
-    } else {
-      buf.push(line);
-    }
-  }
-  flush();
-  return blocks;
 }
 
 export async function generateMetadata({
@@ -57,9 +31,10 @@ export async function generateMetadata({
   const article = await serverFetchArticleBySlug(slug);
   if (!article || typeof article !== 'object') return { title: 'Статья не найдена' };
   const a = article as ArticleData;
+  const blockText = articleExcerpt(normalizeArticleBlocks(a.blocks), '', 160);
   return {
     title: `${a.title} — My Muse`,
-    description: (a.subtitle ?? a.content.slice(0, 155)).slice(0, 160),
+    description: (a.subtitle?.trim() ? a.subtitle : blockText || a.content.slice(0, 155)).slice(0, 160),
   };
 }
 
@@ -72,7 +47,6 @@ export default async function ArticlePage({
   const raw = await serverFetchArticleBySlug(slug);
   if (!raw || typeof raw !== 'object') notFound();
   const article = raw as ArticleData;
-  const blocks = renderBlocks(article.content);
 
   return (
     <div className="pub-page flex min-h-[100dvh] flex-col">
@@ -107,20 +81,7 @@ export default async function ArticlePage({
         />
 
         <div className="mt-9">
-          {blocks.map((block, i) =>
-            block.type === 'h' ? (
-              <h2
-                key={i}
-                className="pub-text mt-8 font-body text-[19px] font-semibold leading-snug first:mt-0"
-              >
-                {block.text}
-              </h2>
-            ) : (
-              <p key={i} className="pub-text-2 mt-4 font-body text-[15px] leading-relaxed first:mt-0">
-                {block.text}
-              </p>
-            ),
-          )}
+          <ArticleBody blocks={article.blocks} content={article.content} />
         </div>
 
         <div className="pub-border mt-14 flex flex-col items-center border-t pt-10">

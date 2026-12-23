@@ -1,5 +1,5 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
-import { ArticlesService } from './articles.service';
+import { ArticlesService, normalizeArticleBlocks } from './articles.service';
 
 function makeDb(options: {
   rows?: unknown[];
@@ -112,5 +112,60 @@ describe('ArticlesService', () => {
       missing.update('missing', { slug: 'x', title: 'Y', content: 'Текст статьи достаточной длины' }),
     ).rejects.toBeInstanceOf(NotFoundException);
     await expect(missing.remove('missing')).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('create/update сохраняют нормализованные blocks', async () => {
+    const holder: { values?: Record<string, unknown> } = {};
+    const service = new ArticlesService(
+      makeDb({ bySlug: [], onInsert: (v) => { holder.values = v; } }) as any,
+    );
+    await service.create(
+      {
+        slug: 'blocks',
+        title: 'Блоки',
+        content: 'Фолбэк-текст достаточной длины',
+        blocks: [
+          { type: 'heading', text: 'Раздел' },
+          { type: 'paragraph', text: 'Абзац текста' },
+          { type: 'quote', text: 'Цитата' },
+          { type: 'image', imageUrl: '/media/x.webp', alt: ' Фото ', caption: 'Автор' },
+          { type: 'image', imageUrl: '' },
+          { type: 'unknown' },
+          'мусор',
+        ],
+      },
+      'adm-1',
+    );
+    expect(holder.values?.blocks).toEqual([
+      { type: 'heading', text: 'Раздел' },
+      { type: 'paragraph', text: 'Абзац текста' },
+      { type: 'quote', text: 'Цитата' },
+      { type: 'image', imageUrl: '/media/x.webp', alt: 'Фото', caption: 'Автор' },
+    ]);
+  });
+});
+
+describe('normalizeArticleBlocks', () => {
+  it('отбрасывает мусор и пустые блоки', () => {
+    expect(
+      normalizeArticleBlocks([
+        { type: 'paragraph', text: '  Текст  ' },
+        { type: 'paragraph', text: '   ' },
+        { type: 'image', imageUrl: '  /media/a.webp  ' },
+        { type: 'image' },
+        { type: 'hack', script: 'x' },
+        null,
+      ]),
+    ).toEqual([
+      { type: 'paragraph', text: 'Текст' },
+      { type: 'image', imageUrl: '/media/a.webp' },
+    ]);
+  });
+
+  it('пустой или невалидный вход даёт null (рендер из content)', () => {
+    expect(normalizeArticleBlocks([])).toBeNull();
+    expect(normalizeArticleBlocks([{ type: 'paragraph', text: '' }])).toBeNull();
+    expect(normalizeArticleBlocks('не массив')).toBeNull();
+    expect(normalizeArticleBlocks(undefined)).toBeNull();
   });
 });

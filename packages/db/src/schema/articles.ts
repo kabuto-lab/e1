@@ -1,9 +1,21 @@
-import { pgTable, uuid, varchar, text, boolean, timestamp, uniqueIndex, index } from 'drizzle-orm/pg-core';
+import { pgTable, uuid, varchar, text, boolean, timestamp, uniqueIndex, index, jsonb } from 'drizzle-orm/pg-core';
 import { users } from './users';
 
 /**
+ * Блок статьи (упорядоченный массив в articles.blocks):
+ * абзац / подзаголовок / цитата — текст; фотография — url + alt + подпись.
+ * Старые статьи без blocks рендерятся из content (пlain text).
+ */
+export type ArticleBlock =
+  | { type: 'paragraph'; text: string }
+  | { type: 'heading'; text: string }
+  | { type: 'quote'; text: string }
+  | { type: 'image'; imageUrl: string; alt?: string; caption?: string };
+
+/**
  * Статьи сайта (раздел «Статьи» в подвале): карточка — обложка, заголовок и подзаголовок;
- * страница статьи — обложка, заголовок и текст. Управляются из админки (/dashboard/articles).
+ * страница статьи — обложка, заголовок и блоки (либо текст content для старых статей).
+ * Управляются из админки (/dashboard/articles).
  */
 export const articles = pgTable(
   'articles',
@@ -13,6 +25,7 @@ export const articles = pgTable(
     title: varchar('title', { length: 255 }).notNull(),
     subtitle: text('subtitle'),
     content: text('content').notNull(),
+    blocks: jsonb('blocks').$type<ArticleBlock[]>(),
     imageUrl: text('image_url'),
     isPublished: boolean('is_published').notNull().default(false),
     publishedAt: timestamp('published_at', { withTimezone: true }),
