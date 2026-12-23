@@ -2,6 +2,7 @@
 
 import { Footer } from '@/components/Footer';
 import { Header } from '@/components/Header';
+import { CatalogSectionsBar } from '@/components/CatalogSectionsBar';
 import { useMassageMode } from '@/hooks/useMassageMode';
 import { Help } from '@/page/Help';
 import { useRouter } from 'next/navigation';
@@ -20,6 +21,7 @@ export default function HelpPage() {
   return (
     <div className="flex min-h-screen flex-col bg-[#0a0a0a] pt-[var(--site-header-height)]">
       <Header variant="page" />
+        <CatalogSectionsBar />
       <Help />
       <Footer />
     </div>

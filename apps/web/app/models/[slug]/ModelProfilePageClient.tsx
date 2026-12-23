@@ -23,6 +23,7 @@ import { formatPrice } from '@/lib/format-price';
 import { formatDateRu, formatMoneyRu, formatTimeRu, mskDateInputValue } from '@/lib/format-date';
 import { AVAILABILITY_CLIENT_LABEL, AVAILABILITY_DOT_COLOR } from '@/lib/availability';
 import { ModelProgramsList } from '@/components/ModelProgramsList';
+import { CatalogSectionsBar } from '@/components/CatalogSectionsBar';
 import { ModelReviewsSection } from '@/components/ModelReviewsSection';
 import type { ModelProgram } from '@/types/model';
 
@@ -194,7 +195,9 @@ export function ModelProfilePageClient({
       }
       const vh = window.innerHeight;
       const headerRem = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--site-header-height')) || 5.5;
-      const topOffset = headerRem * 16 + 20;
+      // С сабхедером разделов сверху прилипает только он (хидер уезжает со скроллом).
+      const bar = document.querySelector('[data-qa="catalog-sections-bar"]');
+      const topOffset = bar ? bar.getBoundingClientRect().height + 16 : headerRem * 16 + 20;
       const gallery = galleryColRef.current?.offsetHeight ?? 0;
       const info = infoColRef.current?.offsetHeight ?? 0;
       // Короткая колонка прилипает к верху под шапкой (и на старте не проваливается вниз),
@@ -862,7 +865,8 @@ export function ModelProfilePageClient({
 
       {/* ================= DESKTOP: галерея слева + шапка/контент справа ================= */}
       <div className="hidden lg:block">
-        <div className="mx-auto w-full max-w-[1140px] px-6 pt-[calc(var(--site-header-height)+22px)]">
+        <div className="mx-auto w-full max-w-[1140px] px-6 pt-[var(--site-header-height)]">
+          <CatalogSectionsBar />
           <nav className="pub-text-faint mb-5 flex items-center gap-2 font-body text-xs" aria-label="Хлебные крошки">
             <Link href="/" className="transition-opacity hover:opacity-100">Главная</Link>
             <span>/</span>
@@ -992,6 +996,7 @@ export function ModelProfilePageClient({
       {/* ================= MOBILE: как мобильная версия референса ================= */}
       <div className="lg:hidden">
         <div className="pt-[var(--site-header-height)]">
+          <CatalogSectionsBar />
           {/* Строка заголовка: назад + имя + статус + избранное */}
           <div className="flex items-center justify-between gap-3 px-4 py-3.5">
             <div className="flex min-w-0 items-center gap-2.5">

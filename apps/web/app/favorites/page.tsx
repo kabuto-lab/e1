@@ -5,6 +5,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { Heart, Loader2 } from 'lucide-react';
 import { Header } from '@/components/Header';
+import { CatalogSectionsBar } from '@/components/CatalogSectionsBar';
 import { Footer } from '@/components/Footer';
 import { useAuthOrGuest } from '@/components/AuthProvider';
 import { api } from '@/lib/api-client';
@@ -147,6 +148,7 @@ export default function FavoritesPage() {
   return (
     <div className="pub-page flex min-h-screen flex-col pt-[var(--site-header-height)]">
       <Header variant="page" />
+        <CatalogSectionsBar />
       <main className="mx-auto w-full max-w-[1280px] flex-1 px-4 py-8 md:px-8 md:py-12">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
           <div>

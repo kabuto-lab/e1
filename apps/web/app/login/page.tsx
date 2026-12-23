@@ -2,6 +2,7 @@
 
 import { Footer } from '@/components/Footer';
 import { Header } from '@/components/Header';
+import { CatalogSectionsBar } from '@/components/CatalogSectionsBar';
 import { useMassageMode } from '@/hooks/useMassageMode';
 import { Auth } from '@/page/Auth';
 import { useRouter } from 'next/navigation';
@@ -20,6 +21,7 @@ export default function LoginPage() {
   return (
     <div className="pub-page pub-auth-bg flex min-h-screen flex-col pt-[var(--site-header-height)]">
       <Header variant="page" />
+        <CatalogSectionsBar />
       <Suspense fallback={null}>
         <Auth />
       </Suspense>
