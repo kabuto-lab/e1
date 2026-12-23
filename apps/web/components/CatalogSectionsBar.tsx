@@ -29,6 +29,15 @@ export function CatalogSectionsBar({
 }) {
   const [fetchedTotal, setFetchedTotal] = useState<number | null>(null);
   const pathname = usePathname();
+
+  // Пока бар на странице, шапка прячется при скролле вниз (на всех ширинах) —
+  // прилипает только сабхедер. Флаг на <html>, читает Header.
+  useEffect(() => {
+    document.documentElement.dataset.sectionsBar = '1';
+    return () => {
+      delete document.documentElement.dataset.sectionsBar;
+    };
+  }, []);
   // Активный раздел определяется роутом: главная (/) — ничего не подсвечено
   // (активен только домик), /catalog — «Все», /fresh — «Свежачок», /articles — «Журнал».
   const active: CatalogSectionKey | null =
@@ -73,7 +82,7 @@ export function CatalogSectionsBar({
 
   return (
     <div
-      className="pub-border pub-surface/95 sticky top-[var(--site-header-height)] z-30 mb-5 w-screen border-y backdrop-blur-sm"
+      className="pub-border pub-surface sticky top-0 z-30 mb-5 w-screen border-y"
       style={{ marginLeft: 'calc(50% - 50vw)' }}
       data-qa="catalog-sections-bar"
     >

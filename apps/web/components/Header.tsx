@@ -201,7 +201,10 @@ export function Header({
     const onScroll = () => {
       const y = window.scrollY;
       const delta = y - lastScrollY.current;
-      if (window.innerWidth >= 768 || y < 72) {
+      // Десктоп прячем только когда на странице есть сабхедер разделов — тогда при скролле
+      // прилипает он, а не вся шапка (см. CatalogSectionsBar, dataset.sectionsBar).
+      const canHide = window.innerWidth < 768 || document.documentElement.dataset.sectionsBar === '1';
+      if (!canHide || y < 72) {
         clearHideTimer();
         setScrollHidden(false);
         lastScrollY.current = y;
@@ -247,7 +250,7 @@ export function Header({
     <div className="site-header-slot">
       <header
         className={`pointer-events-none fixed inset-x-0 top-0 z-[100] w-full transition-transform duration-300 ease-out ${
-          scrollHidden && !menuOpen ? 'max-md:-translate-y-full' : 'max-md:translate-y-0'
+          scrollHidden && !menuOpen ? '-translate-y-full' : 'translate-y-0'
         }`}
         data-site-header={variant}
       >
