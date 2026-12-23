@@ -97,11 +97,13 @@ export function CatalogSectionsBar({
       style={{ marginLeft: 'calc(50% - 50vw)' }}
       data-qa="catalog-sections-bar"
     >
-      <div
-        className="mx-auto flex max-w-[1080px] items-center gap-6 overflow-x-auto px-4 py-1.5 [scrollbar-width:none] md:gap-8 md:px-8 [&::-webkit-scrollbar]:hidden"
-        role="navigation"
-        aria-label="Разделы каталога"
-      >
+      <div className="mx-auto grid max-w-[1080px] grid-cols-[1fr_auto_1fr] items-center px-4 py-1.5 md:px-8">
+        <div aria-hidden />
+        <div
+          className="flex min-w-0 items-center justify-center gap-6 overflow-x-auto [scrollbar-width:none] md:gap-8 [&::-webkit-scrollbar]:hidden"
+          role="navigation"
+          aria-label="Разделы каталога"
+        >
         <Link
           href="/"
           aria-label="Главная"
@@ -165,7 +167,8 @@ export function CatalogSectionsBar({
           </button>
         ) : null}
 
-        <span className="ml-auto flex shrink-0 items-center pl-2">
+        </div>
+        <span className="flex items-center justify-end gap-2 pl-3">
           {onCatalogPage && onOpenFilters ? (
             <button
               type="button"

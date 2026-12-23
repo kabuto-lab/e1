@@ -122,13 +122,13 @@ function HeaderAction({
   const inner = (
     <>
       <Icon
-        className="pub-gold h-5 w-5 shrink-0 transition-transform duration-200 group-hover:scale-105 md:h-[22px] md:w-[22px]"
+        className="pub-gold h-[22px] w-[22px] shrink-0 transition-transform duration-200 group-hover:scale-105 md:h-6 md:w-6"
         strokeWidth={1.8}
         aria-hidden
       />
       <span className="flex flex-col items-start text-left leading-tight">
-        <span className="pub-text block whitespace-nowrap text-left font-body text-[12px] font-semibold">{top}</span>
-        <span className="pub-text-muted block whitespace-nowrap text-left font-body text-[10.5px] tabular-nums">{bottom}</span>
+        <span className="pub-text block whitespace-nowrap text-left font-body text-[13px] font-semibold">{top}</span>
+        <span className="pub-text-muted block whitespace-nowrap text-left font-body text-[11px] tabular-nums">{bottom}</span>
       </span>
     </>
   );
@@ -311,7 +311,7 @@ export function Header({
                     title="Фильтры каталога"
                     className="pub-border pub-pill relative inline-flex h-10 w-10 items-center justify-center rounded-full border transition-colors hover:border-[#d4af37]/50 md:hidden"
                   >
-                    <SlidersHorizontal className="pub-gold h-4.5 w-4.5" strokeWidth={2} aria-hidden />
+                    <SlidersHorizontal className="pub-gold h-5 w-5" strokeWidth={2} aria-hidden />
                     {activeFiltersCount > 0 ? (
                       <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#d4af37] px-1 text-[9px] font-bold text-black">
                         {activeFiltersCount}
