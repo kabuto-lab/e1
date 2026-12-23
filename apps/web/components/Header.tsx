@@ -3,8 +3,7 @@
 import { useState, useEffect, useRef, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Ban, Heart, Info, LayoutDashboard, LogIn, SlidersHorizontal, UserPlus } from 'lucide-react';
-import { CATALOG_FILTERS_STATE_EVENT, openCatalogFilters } from '@/lib/catalog-filters-drawer';
+import { Ban, Heart, Info, LayoutDashboard, LogIn, UserPlus } from 'lucide-react';
 import Logo from '@/components/Logo';
 import { CatalogCityButtons } from '@/components/CatalogCityButtons';
 import { CitySwitcher } from '@/components/CitySwitcher';
@@ -94,7 +93,7 @@ function DesktopNav({
 function BrandLogo() {
   return (
     <Link href="/" className="flex shrink-0 cursor-pointer items-baseline gap-2" aria-label="My Muse — на главную">
-      <span className="h-1.5 w-1.5 shrink-0 self-center rounded-full bg-[#d4af37]" aria-hidden />
+      <span className="h-1.5 w-1.5 shrink-0 self-center rounded-full bg-[#d4af37] md:hidden" aria-hidden />
       <span className="hidden min-[360px]:inline md:inline">
         <Logo className="text-base uppercase leading-none tracking-[0.05em] min-[360px]:text-lg md:text-[20px]" />
       </span>
@@ -165,7 +164,6 @@ export function Header({
   const { user, privateAreaHref } = useAuthOrGuest();
   const massage = useMassageMode();
   const favoriteCount = useFavoriteCount();
-  const [activeFiltersCount, setActiveFiltersCount] = useState(0);
   const isStaffUser = Boolean(
     user && (user.role === 'admin' || user.role === 'manager' || user.role === 'moderator' || user.role === 'employee'),
   );
@@ -241,12 +239,6 @@ export function Header({
     };
   }, []);
 
-  useEffect(() => {
-    const onFilters = (e: Event) => setActiveFiltersCount(Number((e as CustomEvent<number>).detail) || 0);
-    window.addEventListener(CATALOG_FILTERS_STATE_EVENT, onFilters);
-    return () => window.removeEventListener(CATALOG_FILTERS_STATE_EVENT, onFilters);
-  }, []);
-
   const handleAnchor = (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
     if (!href.startsWith('/#')) return;
     const el = pathname === '/' ? document.querySelector(href.slice(1)) : null;
@@ -303,22 +295,6 @@ export function Header({
             <div className="flex shrink-0 items-center gap-1.5 md:justify-end md:gap-2.5">
               {!massage.enabled ? (
                 <>
-                  <button
-                    type="button"
-                    data-qa-open-filters
-                    onClick={openCatalogFilters}
-                    aria-label={activeFiltersCount > 0 ? `Фильтры каталога (активно: ${activeFiltersCount})` : 'Фильтры каталога'}
-                    title="Фильтры каталога"
-                    className="pub-border pub-pill relative inline-flex h-10 w-10 items-center justify-center rounded-full border transition-colors hover:border-[#d4af37]/50 md:hidden"
-                  >
-                    <SlidersHorizontal className="pub-gold h-5 w-5" strokeWidth={2} aria-hidden />
-                    {activeFiltersCount > 0 ? (
-                      <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#d4af37] px-1 text-[9px] font-bold text-black">
-                        {activeFiltersCount}
-                      </span>
-                    ) : null}
-                  </button>
-
                   <HeaderAction
                     href="/for-models"
                     icon={UserPlus}
