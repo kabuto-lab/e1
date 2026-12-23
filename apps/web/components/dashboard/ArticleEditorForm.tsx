@@ -177,6 +177,9 @@ export function ArticleEditorForm({ article }: { article?: AdminArticle }) {
 
       <div>
         <label className={t.label}>Картинка статьи</label>
+        <p className={`mb-2 text-[11px] ${t.muted}`}>
+          Рекомендуемое соотношение сторон: 16:9 (например, 1600×900) — на карточке списка обложка обрежется до 16:10 по центру.
+        </p>
         {coverPreviewUrl ? (
           <div className={`relative mb-2 aspect-[16/9] w-full max-w-md overflow-hidden rounded-lg border ${t.borderRow}`}>
             <Image src={coverPreviewUrl} alt="Обложка статьи" fill unoptimized={coverPreviewUrl.startsWith('/media/')} className="object-cover" />
