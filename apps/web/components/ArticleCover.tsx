@@ -1,4 +1,5 @@
 import Image from 'next/image';
+import { publicMediaUrl } from '@/lib/public-media-url';
 
 /**
  * Обложка статьи: картинка из imageUrl либо фирменная заглушка «MY MUSE · Статьи»
@@ -15,15 +16,16 @@ export function ArticleCover({
   className?: string;
   sizes?: string;
 }) {
+  const url = publicMediaUrl(src);
   return (
     <div className={`relative overflow-hidden bg-[#131110] ${className}`}>
-      {src ? (
+      {url ? (
         <Image
-          src={src}
+          src={url}
           alt={title}
           fill
           sizes={sizes}
-          unoptimized={src.startsWith('/media/') || src.startsWith('/pic-proxy/') || src.startsWith('/img-proxy/')}
+          unoptimized={url.startsWith('/media/') || url.startsWith('/pic-proxy/') || url.startsWith('/img-proxy/')}
           className="object-cover"
         />
       ) : (

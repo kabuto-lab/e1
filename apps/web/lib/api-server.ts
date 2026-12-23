@@ -67,7 +67,15 @@ export async function serverFetchArticles() {
 }
 
 export async function serverFetchArticleBySlug(slug: string) {
-  return serverGet<unknown>(`/articles/slug/${encodeURIComponent(slug)}`);
+  // params.slug из маршрута приходит уже percent-encoded — сначала декодируем,
+  // иначе кириллические slug уходят на API в двойном кодировании и страница 404.
+  let decoded = slug;
+  try {
+    decoded = decodeURIComponent(slug);
+  } catch {
+    // оставляем как есть
+  }
+  return serverGet<unknown>(`/articles/slug/${encodeURIComponent(decoded)}`);
 }
 
 export interface ServerMassageMode {

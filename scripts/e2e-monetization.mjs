@@ -639,6 +639,22 @@ async function main() {
   });
   ok(createForbidden.status === 403, 'модель не может создать статью (403)');
 
+  const presignForbidden = await req('POST', '/articles/image-presign', {
+    token: model, body: { fileName: 'cover.png', mimeType: 'image/png', fileSize: 1024 },
+  });
+  ok(presignForbidden.status === 403, 'модель не может получить presign обложки (403)');
+
+  const presignBadMime = await req('POST', '/articles/image-presign', {
+    token: admin, body: { fileName: 'cover.exe', mimeType: 'application/x-msdownload', fileSize: 1024 },
+  });
+  ok(presignBadMime.status === 400, 'presign обложки: не-изображение → 400');
+
+  const presign = await req('POST', '/articles/image-presign', {
+    token: admin, body: { fileName: 'e2e-cover.png', mimeType: 'image/png', fileSize: 1024 },
+  });
+  ok((presign.status === 200 || presign.status === 201) && !!presign.data?.uploadUrl && !!presign.data?.cdnUrl,
+    'admin получает presigned-ссылку для обложки статьи');
+
   const draft = await req('POST', '/articles', {
     token: admin, body: { slug: articleSlug, title: 'E2E статья', content: 'Текст тестовой статьи достаточной длины.', isPublished: false },
   });

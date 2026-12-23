@@ -3,10 +3,12 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Check, ExternalLink, Loader2, Trash2 } from 'lucide-react';
+import Image from 'next/image';
+import { Check, ExternalLink, ImagePlus, Loader2, Trash2, X } from 'lucide-react';
 import { useDashboardTheme } from '@/components/DashboardThemeContext';
 import { dashboardTone } from '@/lib/dashboard-tone';
-import api, { type AdminArticle, type SaveArticlePayload } from '@/lib/api-client';
+import { publicMediaUrl } from '@/lib/public-media-url';
+import api, { resolveUploadMimeType, type AdminArticle, type SaveArticlePayload } from '@/lib/api-client';
 
 /** Slug из заголовка: строчные буквы, пробелы → дефис, без спецсимволов (кириллица допустима). */
 export function slugFromTitle(title: string): string {
@@ -31,6 +33,8 @@ export function ArticleEditorForm({ article }: { article?: AdminArticle }) {
   const [subtitle, setSubtitle] = useState(article?.subtitle ?? '');
   const [content, setContent] = useState(article?.content ?? '');
   const [imageUrl, setImageUrl] = useState(article?.imageUrl ?? '');
+  const [imageUploading, setImageUploading] = useState(false);
+  const coverPreviewUrl = publicMediaUrl(imageUrl);
   const [isPublished, setIsPublished] = useState(article?.isPublished ?? false);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -80,12 +84,32 @@ export function ArticleEditorForm({ article }: { article?: AdminArticle }) {
         setSuccess(updated.isPublished ? 'Статья обновлена и опубликована' : 'Черновик сохранён');
       } else {
         const created = await api.createArticle(payload);
-        router.push(`/dashboard/articles/${created.id}`);
+      router.push(`/dashboard/articles/${created.id}`);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не удалось сохранить статью');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const uploadCover = async (file: File) => {
+    setImageUploading(true);
+    setError(null);
+    setSuccess(null);
+    try {
+      const mimeType = resolveUploadMimeType(file);
+      const { uploadUrl, cdnUrl } = await api.presignArticleImage({
+        fileName: file.name,
+        mimeType,
+        fileSize: file.size,
+      });
+      await api.uploadToMinIO(uploadUrl, file, mimeType);
+      setImageUrl(cdnUrl);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Не удалось загрузить картинку');
+    } finally {
+      setImageUploading(false);
     }
   };
 
@@ -152,14 +176,50 @@ export function ArticleEditorForm({ article }: { article?: AdminArticle }) {
       </div>
 
       <div>
-        <label className={t.label}>Картинка (URL)</label>
+        <label className={t.label}>Картинка статьи</label>
+        {coverPreviewUrl ? (
+          <div className={`relative mb-2 aspect-[16/9] w-full max-w-md overflow-hidden rounded-lg border ${t.borderRow}`}>
+            <Image src={coverPreviewUrl} alt="Обложка статьи" fill unoptimized={coverPreviewUrl.startsWith('/media/')} className="object-cover" />
+            <button
+              type="button"
+              onClick={() => setImageUrl('')}
+              className="absolute right-1.5 top-1.5 rounded-full bg-black/75 p-1 text-white transition-colors hover:bg-red-600/90"
+              title="Убрать картинку"
+              aria-label="Убрать картинку"
+              data-qa="article-image-remove"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        ) : null}
+        <div className="flex flex-wrap items-center gap-2">
+          <label className={`${t.btnSecondary} cursor-pointer !px-3 !py-2 !text-xs`} data-qa="article-image-upload">
+            {imageUploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ImagePlus className="h-3.5 w-3.5" />}
+            {imageUploading ? 'Загрузка…' : coverPreviewUrl ? 'Заменить картинку' : 'Загрузить картинку'}
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/heic,image/heif"
+              className="hidden"
+              disabled={imageUploading}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (file) void uploadCover(file);
+              }}
+              data-qa="article-image-file"
+            />
+          </label>
+          {coverPreviewUrl ? null : (
+            <span className={`text-[11px] ${t.muted}`}>Если картинки нет — используется фирменная обложка MY MUSE.</span>
+          )}
+        </div>
         <input
           type="text"
           value={imageUrl}
           onChange={(e) => setImageUrl(e.target.value)}
           maxLength={1000}
-          placeholder="https://… — если пусто, используется фирменная обложка MY MUSE"
-          className={`${t.input} font-mono`}
+          placeholder="или вставьте URL картинки…"
+          className={`${t.input} mt-2 font-mono !text-xs`}
           data-qa="article-image-input"
         />
       </div>

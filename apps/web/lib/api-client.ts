@@ -1064,6 +1064,20 @@ export const api = {
     return handleResponse(response);
   },
 
+  /** Presigned PUT для загрузки обложки статьи в MinIO (staff). */
+  async presignArticleImage(data: {
+    fileName: string;
+    mimeType: string;
+    fileSize: number;
+  }): Promise<{ uploadUrl: string; storageKey: string; cdnUrl: string; expiresAt: string }> {
+    const response = await authFetch(apiUrl('/articles/image-presign'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    return handleResponse(response);
+  },
+
   async getServerFavorites(): Promise<{ id: string; modelId: string; slug: string; displayName: string; mainPhotoUrl: string | null; createdAt: string }[]> {
     const response = await authFetch(apiUrl('/clients/me/favorites'));
     return handleResponse(response);

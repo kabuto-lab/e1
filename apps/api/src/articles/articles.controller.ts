@@ -1,9 +1,13 @@
-import { Body, Controller, Delete, Get, NotFoundException, Param, ParseUUIDPipe, Patch, Post, UseGuards, Request } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, NotFoundException, Param, ParseUUIDPipe, Patch, Post, UseGuards, Request } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { IsBoolean, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 import { ArticlesService } from './articles.service';
+import { MinioService } from '../profiles/minio.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard, Roles, Role } from '../auth/guards/roles.guard';
+
+const COVER_MAX_BYTES = 15 * 1024 * 1024;
+const COVER_MIME = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif', 'image/heic', 'image/heif']);
 
 export class SaveArticleDto {
   @IsString()
@@ -39,7 +43,37 @@ export class SaveArticleDto {
 @ApiTags('Articles')
 @Controller('articles')
 export class ArticlesController {
-  constructor(private readonly articlesService: ArticlesService) {}
+  constructor(
+    private readonly articlesService: ArticlesService,
+    private readonly minioService: MinioService,
+  ) {}
+
+  @Post('image-presign')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN, Role.MODERATOR)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Presigned PUT для загрузки обложки статьи в хранилище (staff)' })
+  async presignCover(@Body() body: { fileName?: string; mimeType?: string; fileSize?: number }) {
+    const fileName = typeof body?.fileName === 'string' ? body.fileName.trim() : '';
+    const mimeType = typeof body?.mimeType === 'string' ? body.mimeType.trim().toLowerCase() : '';
+    const fileSize = typeof body?.fileSize === 'number' ? body.fileSize : NaN;
+    if (!fileName || fileName.length > 200) {
+      throw new BadRequestException('Invalid fileName');
+    }
+    if (!mimeType || !COVER_MIME.has(mimeType)) {
+      throw new BadRequestException('Разрешены изображения: JPEG, PNG, WebP, GIF, AVIF, HEIC');
+    }
+    if (!Number.isFinite(fileSize) || fileSize <= 0 || fileSize > COVER_MAX_BYTES) {
+      throw new BadRequestException(`Размер файла не более ${COVER_MAX_BYTES / 1024 / 1024} МБ`);
+    }
+    const result = await this.minioService.generateUploadUrl(fileName, mimeType, fileSize);
+    return {
+      uploadUrl: result.uploadUrl,
+      storageKey: result.storageKey,
+      cdnUrl: result.cdnUrl,
+      expiresAt: result.expiresAt.toISOString(),
+    };
+  }
 
   @Get()
   @ApiOperation({ summary: 'Опубликованные статьи (карточки) — публично' })
