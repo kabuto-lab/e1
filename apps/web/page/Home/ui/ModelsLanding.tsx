@@ -286,7 +286,7 @@ export function ModelsLanding({
     <div className="pub-page">
       <h1 className="sr-only">Модели{city ? ` — ${city}` : ''}</h1>
 
-      <section ref={gridRef} id="catalog" className="mx-auto max-w-[1080px] scroll-mt-28 px-4 pb-6 pt-[calc(var(--site-header-height)+20px)] md:px-8 md:pb-8 md:pt-[calc(var(--site-header-height)+24px)]" aria-label="Анкеты моделей">
+      <section ref={gridRef} id="catalog" className="mx-auto max-w-[1080px] scroll-mt-28 px-4 pb-6 pt-[var(--site-header-height)] md:px-8 md:pb-8" aria-label="Анкеты моделей">
         <CatalogSectionsBar
           totalCount={total}
           activeFilterCount={activeFilterCount}

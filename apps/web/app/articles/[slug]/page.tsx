@@ -77,7 +77,7 @@ export default async function ArticlePage({
   return (
     <div className="pub-page flex min-h-[100dvh] flex-col">
       <Header variant="page" />
-      <main className="mx-auto w-full max-w-[1080px] flex-1 px-4 pb-16 pt-[calc(var(--site-header-height)+24px)] md:px-8">
+      <main className="mx-auto w-full max-w-[1080px] flex-1 px-4 pb-16 pt-[var(--site-header-height)] md:px-8">
         <CatalogSectionsBar />
         <Link
           href="/articles"

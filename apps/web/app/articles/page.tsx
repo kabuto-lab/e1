@@ -27,7 +27,7 @@ export default async function ArticlesPage() {
   return (
     <div className="pub-page flex min-h-[100dvh] flex-col">
       <Header variant="page" />
-      <main className="mx-auto w-full max-w-[1080px] flex-1 px-4 pb-16 pt-[calc(var(--site-header-height)+28px)] md:px-8">
+      <main className="mx-auto w-full max-w-[1080px] flex-1 px-4 pb-16 pt-[var(--site-header-height)] md:px-8">
         <CatalogSectionsBar />
         <h1 className="pub-text font-display text-lg font-semibold md:text-xl">Статьи</h1>
         <p className="pub-text-muted mt-1.5 max-w-[640px] font-body text-sm leading-relaxed">
