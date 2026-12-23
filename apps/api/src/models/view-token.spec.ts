@@ -43,7 +43,7 @@ describe('View-token ?t= (contacts after placement ends)', () => {
     const viewToken = (active as { viewToken?: string }).viewToken;
     expect(typeof viewToken).toBe('string');
 
-    // 2. Показ закончился, токена нет → контакты и программы скрыты
+    // 2. Показ закончился, токена нет → скрыты только контакты (анкета, программы и галерея открыты)
     modelsService.findBySlugPublic.mockResolvedValueOnce({ ...baseProfile, isPlacementActive: false });
     const stranger = await controller.getBySlug('anna');
     expect(stranger).toMatchObject({
@@ -52,7 +52,7 @@ describe('View-token ?t= (contacts after placement ends)', () => {
       contactTelegram: null,
       contactWhatsapp: null,
       contactMax: null,
-      programs: [],
+      programs: [{ id: 'prog-1' }],
     });
 
     // 3. Показ закончился, но ?t= из п.1 валиден → контакты доступны

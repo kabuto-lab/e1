@@ -7,6 +7,7 @@ import { About, Catalog, CTA, Hero } from '@/page/Home/ui';
 import { ModelsCatalogView } from '@/page/Home/ui/ModelsCatalogView';
 import type { CatalogCardModel } from '@/components/CatalogModelCard';
 import type { CatalogCity } from '@/lib/cities';
+import type { ArticleCard } from '@/lib/api-client';
 import { Profile } from "@/types/model";
 
 interface IProps {
@@ -16,9 +17,10 @@ interface IProps {
     initialCity: CatalogCity;
     initialPromoted?: CatalogCardModel[];
     initialFresh?: CatalogCardModel[];
+    initialJournal?: ArticleCard[];
 }
 
-export const Home = ({ initialCatalog, initialModels, initialTotal, initialCity, initialPromoted, initialFresh }: IProps) => {
+export const Home = ({ initialCatalog, initialModels, initialTotal, initialCity, initialPromoted, initialFresh, initialJournal }: IProps) => {
     const massage = useMassageMode();
 
     if (!massage.enabled) {
@@ -29,6 +31,7 @@ export const Home = ({ initialCatalog, initialModels, initialTotal, initialCity,
                 initialCity={initialCity}
                 initialPromoted={initialPromoted}
                 initialFresh={initialFresh}
+                initialJournal={initialJournal}
             />
         );
     }

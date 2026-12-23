@@ -54,36 +54,47 @@ test('successful SSR keeps the API pagination total', async () => {
   assert.equal(result.items.length, 1);
 });
 
-test('SSR failure passes no initialModels so the existing mount effect fetches automatically', async () => {
+test('home page renders catalog route view with the requested city', async () => {
   const { default: page } = load('app/page.tsx', {
     '@/page/Home': { Home: () => null },
+    '@/page/Home/CatalogRouteView': { CatalogRouteView: () => null },
     '@/lib/api-server': {
       serverFetchModelsWithTotal: async () => null,
-      serverFetchModels: async () => [],
-      serverFetchPromotedModels: async () => [],
-      serverFetchPreviewModels: async () => [],
-      serverFetchMassageMode: async () => ({ enabled: false, catalogMode: 'open', siteName: 'My Muse', landingMode: 'main' }),
-    },
-  });
-  const element = await page({ searchParams: Promise.resolve({}) });
-  assert.equal(element.props.initialModels, undefined);
-  assert.equal(element.props.initialTotal, 0);
-});
-
-test('successful empty SSR is not converted into an unavailable request', async () => {
-  const { default: page } = load('app/page.tsx', {
-    '@/page/Home': { Home: () => null },
-    '@/lib/api-server': {
-      serverFetchModelsWithTotal: async () => ({ items: [], total: 0 }),
-      serverFetchModels: async () => [],
-      serverFetchPromotedModels: async () => [],
       serverFetchPreviewModels: async () => [],
       serverFetchMassageMode: async () => ({ enabled: false, catalogMode: 'open', siteName: 'My Muse', landingMode: 'main' }),
     },
   });
   const element = await page({ searchParams: Promise.resolve({ city: 'Сочи' }) });
-  assert.equal(element.props.initialModels.length, 0);
-  assert.equal(element.props.initialTotal, 0);
+  assert.equal(element.props.city, 'Сочи');
+});
+
+test('catalog route data keeps SSR failure as undefined initialModels so the mount effect fetches', async () => {
+  const { fetchCatalogRouteData } = load('page/Home/catalogRouteData.ts', {
+    '@/lib/api-server': {
+      serverFetchModelsWithTotal: async () => null,
+      serverFetchModels: async () => [],
+      serverFetchPromotedModels: async () => [],
+      serverFetchArticles: async () => [],
+    },
+  });
+  const data = await fetchCatalogRouteData('Москва');
+  assert.equal(data.initialModels, undefined);
+  assert.equal(data.initialTotal, 0);
+  assert.equal(data.initialJournal.length, 0);
+});
+
+test('successful empty SSR is not converted into an unavailable request', async () => {
+  const { fetchCatalogRouteData } = load('page/Home/catalogRouteData.ts', {
+    '@/lib/api-server': {
+      serverFetchModelsWithTotal: async () => ({ items: [], total: 0 }),
+      serverFetchModels: async () => [],
+      serverFetchPromotedModels: async () => [],
+      serverFetchArticles: async () => [],
+    },
+  });
+  const data = await fetchCatalogRouteData('Сочи');
+  assert.equal(data.initialModels.length, 0);
+  assert.equal(data.initialTotal, 0);
 });
 
 test('server-provided profiles and pagination render on the home page in the first HTML pass', () => {
@@ -109,6 +120,39 @@ test('server-provided profiles and pagination render on the home page in the fir
   assert.match(html, /Catalog fixture/);
   assert.match(html, /aria-label="Страницы каталога"/);
   assert.doesNotMatch(html, /Все модели — /);
+});
+
+test('catalog sections bar renders home/all/fresh/journal sections and journal strip cards', () => {
+  const { ModelsLanding } = load('page/Home/ui/ModelsLanding.tsx', {
+    '@/components/CitySwitcher': { CitySwitcher: () => null },
+    '@/components/CatalogModelCard': {
+      CatalogModelCard: ({ model }) => React.createElement('a', { href: `/models/${model.slug}` }, model.displayName),
+    },
+    '@/components/ArticleCover': { ArticleCover: ({ title }) => React.createElement('span', null, `cover:${title}`) },
+    '@/components/AuthProvider': { useAuth: () => ({ user: null }) },
+    '@/lib/api-client': { __esModule: true, default: {}, api: {} },
+  });
+  const items = Array.from({ length: 4 }, (_, i) => ({
+    id: `m${i}`, slug: `model-${i}`, displayName: `Model ${i}`, userId: null, managerId: null,
+  }));
+  const html = renderToStaticMarkup(
+    React.createElement(ModelsLanding, {
+      initialModels: items,
+      initialTotal: 30,
+      initialCity: 'Москва',
+      initialJournal: [
+        { id: 'a1', slug: 'pervaya', title: 'Первая статья', subtitle: null, imageUrl: null, publishedAt: '2026-12-20T12:00:00Z' },
+      ],
+    }),
+  );
+  assert.match(html, /data-qa="catalog-sections-bar"/);
+  assert.match(html, /data-qa="section-home"/);
+  assert.match(html, /data-qa="section-all"/);
+  assert.match(html, /data-qa="section-fresh"/);
+  assert.match(html, /href="\/articles"/);
+  assert.match(html, /data-qa="journal-strip"/);
+  assert.match(html, /href="\/articles\/pervaya"/);
+  assert.match(html, /cover:Первая статья/);
 });
 
 test('catalog filters drawer renders programs and subtitle no longer mentions removed reviews', () => {

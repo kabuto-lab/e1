@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { Header } from '@/components/Header';
+import { CatalogSectionsBar } from '@/components/CatalogSectionsBar';
 import { Footer } from '@/components/Footer';
 import { tiptapJsonToHtml, type TipTapNode } from '@/lib/tiptap-to-html';
 import { SandboxRenderer } from '@/components/cms/SandboxRenderer';
@@ -61,6 +62,7 @@ export default async function PublicCmsPage({
   return (
     <div className="flex min-h-screen flex-col bg-[#0a0a0a] pt-[var(--site-header-height)]">
       <Header variant="page" />
+        <CatalogSectionsBar />
       {isSandbox ? (
         <main className="w-full">
           <SandboxRenderer sections={(page.content as { sections: unknown[] }).sections} />

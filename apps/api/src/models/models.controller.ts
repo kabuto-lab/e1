@@ -530,13 +530,14 @@ export class ModelsController {
       return { ...(await withPublicContacts()), isPlacementActive: false, hasViewGrant: true };
     }
 
-    // Прямая ссылка без активного показа и валидного токена: визитка без мессенджеров, программ и галереи.
+    // Прямая ссылка без активного показа и валидного токена: скрыты только контакты —
+    // сама анкета (параметры, галерея, программы) открыта.
+    const data = await this.withPrograms(profile, true);
     return {
-      ...toPublicModelProfile(profile),
+      ...data,
       contactTelegram: null,
       contactWhatsapp: null,
       contactMax: null,
-      programs: [],
       isPlacementActive: false,
       hasViewGrant: false,
     };

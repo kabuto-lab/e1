@@ -61,6 +61,23 @@ export async function serverFetchModelMedia(modelId: string) {
   return (await serverGet<unknown[]>(`/media/model/${modelId}`)) ?? [];
 }
 
+export async function serverFetchArticles() {
+  // Раздел небольшой — свежая публикация из админки должна появляться на сайте почти сразу.
+  return (await serverGet<unknown[]>('/articles', 5)) ?? [];
+}
+
+export async function serverFetchArticleBySlug(slug: string) {
+  // params.slug из маршрута приходит уже percent-encoded — сначала декодируем,
+  // иначе кириллические slug уходят на API в двойном кодировании и страница 404.
+  let decoded = slug;
+  try {
+    decoded = decodeURIComponent(slug);
+  } catch {
+    // оставляем как есть
+  }
+  return serverGet<unknown>(`/articles/slug/${encodeURIComponent(decoded)}`);
+}
+
 export interface ServerMassageMode {
   enabled: boolean;
   catalogMode: 'open' | 'closed';

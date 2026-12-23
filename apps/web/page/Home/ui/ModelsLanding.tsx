@@ -1,12 +1,15 @@
 'use client';
 
+import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Crown, Play, RotateCcw, SlidersHorizontal, Sparkles } from 'lucide-react';
+import { ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react';
 import { CatalogModelCard, type CatalogCardModel } from '@/components/CatalogModelCard';
+import { ArticleCover } from '@/components/ArticleCover';
+import { CatalogSectionsBar } from '@/components/CatalogSectionsBar';
 import { CatalogFiltersPanel } from '@/components/CatalogFiltersPanel';
 import { useAuth } from '@/components/AuthProvider';
 import { useCatalogCity } from '@/hooks/useCatalogCity';
-import { api } from '@/lib/api-client';
+import { api, type ArticleCard } from '@/lib/api-client';
 import { apiUrl } from '@/lib/api-url';
 import { CATALOG_CITY_STORAGE_KEY, type CatalogCity } from '@/lib/cities';
 import { OPEN_CATALOG_FILTERS_EVENT, publishCatalogFiltersCount } from '@/lib/catalog-filters-drawer';
@@ -17,12 +20,17 @@ import {
   hasActiveFilters,
   type CatalogFilterState,
 } from '@/lib/catalog-filters';
+import { formatDateRu, mskDateInputValue } from '@/lib/format-date';
 import type { ModelProgram } from '@/types/model';
 
 const PAGE_SIZE = 20;
 const FRESH_LIMIT = 12;
 const FRESH_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+const FRESH_MONTH_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
+const FRESH_MONTH_LIMIT = 100;
 const FILTER_DEBOUNCE_MS = 350;
+
+type CatalogSection = 'all' | 'fresh';
 
 interface ModelsLandingProps {
   initialModels?: CatalogCardModel[];
@@ -30,6 +38,16 @@ interface ModelsLandingProps {
   initialCity: CatalogCity;
   initialPromoted?: CatalogCardModel[];
   initialFresh?: CatalogCardModel[];
+  initialJournal?: ArticleCard[];
+  /**
+   * «Чистый» каталог (/catalog): панель разделов есть, но без редакционных полос
+   * («Свежачок», «Журнал MyMuse») — сразу сетка анкет.
+   */
+  hideStrips?: boolean;
+  /** Отдельный роут /fresh: сразу открывает месячный «Свежачок» по дням. */
+  initialView?: 'all' | 'fresh';
+  /** Отдельный роут /shift: «Все» с фильтром «В смене» (онлайн с открытыми контактами). */
+  onlineOnly?: boolean;
 }
 
 /**
@@ -44,17 +62,26 @@ export function ModelsLanding({
   initialTotal,
   initialCity,
   initialFresh,
+  initialJournal,
+  hideStrips = false,
+  initialView = 'all',
+  onlineOnly = false,
 }: ModelsLandingProps) {
   const { user } = useAuth();
+  const view: CatalogSection = initialView;
   const [city, setCity] = useCatalogCity({ defaultCity: initialCity, syncUrl: true });
-  const [filters, setFilters] = useState<CatalogFilterState>(DEFAULT_CATALOG_FILTERS);
-  const [debouncedFilters, setDebouncedFilters] = useState<CatalogFilterState>(DEFAULT_CATALOG_FILTERS);
+  const initialFilters = onlineOnly ? { ...DEFAULT_CATALOG_FILTERS, onlineOnly: true } : DEFAULT_CATALOG_FILTERS;
+  const [filters, setFilters] = useState<CatalogFilterState>(initialFilters);
+  const [debouncedFilters, setDebouncedFilters] = useState<CatalogFilterState>(initialFilters);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [models, setModels] = useState<CatalogCardModel[]>(initialModels ?? []);
   const [total, setTotal] = useState(initialTotal);
   const [offset, setOffset] = useState(0);
   const [programs, setPrograms] = useState<ModelProgram[]>([]);
   const [fresh, setFresh] = useState<CatalogCardModel[]>(initialFresh ?? []);
+  const [freshMonth, setFreshMonth] = useState<CatalogCardModel[]>([]);
+  const [freshMonthLoading, setFreshMonthLoading] = useState(false);
+  const [journal, setJournal] = useState<ArticleCard[]>(initialJournal ?? []);
   const [loading, setLoading] = useState(!initialModels);
   const [error, setError] = useState<string | null>(null);
   // Если SSR не смог загрузить каталог (undefined) — грузим на клиенте при монтировании.
@@ -62,6 +89,7 @@ export function ModelsLanding({
   const requestId = useRef(0);
   const gridRef = useRef<HTMLElement>(null);
   const freshTrackRef = useRef<HTMLDivElement>(null);
+  const journalTrackRef = useRef<HTMLDivElement>(null);
 
   // Дебаунс ввода в фильтрах (поиск по имени, диапазоны) — не дёргаем API на каждый символ.
   useEffect(() => {
@@ -137,6 +165,42 @@ export function ModelsLanding({
     return () => { cancelled = true; };
   }, [city, isCleanCatalog]);
 
+  // Раздел «Свежачок»: новые анкеты за месяц, с разбивкой по дням регистрации.
+  useEffect(() => {
+    if (view !== 'fresh') return;
+    let cancelled = false;
+    setFreshMonthLoading(true);
+    fetch(
+      apiUrl(
+        `/models?${buildCatalogParams(
+          { ...DEFAULT_CATALOG_FILTERS, sort: 'createdAt' },
+          city,
+          0,
+          FRESH_MONTH_LIMIT,
+          { createdAfter: new Date(Date.now() - FRESH_MONTH_WINDOW_MS).toISOString(), featuredNewFirst: true },
+        ).toString()}`,
+      ),
+    )
+      .then((res) => (res.ok ? res.json() : []))
+      .then((items) => {
+        if (!cancelled) setFreshMonth(Array.isArray(items) ? (items as CatalogCardModel[]) : []);
+      })
+      .catch(() => { if (!cancelled) setFreshMonth([]); })
+      .finally(() => { if (!cancelled) setFreshMonthLoading(false); });
+    return () => { cancelled = true; };
+  }, [view, city]);
+
+  // «Журнал MyMuse»: если SSR не отдал статьи (undefined), подгружаем на клиенте.
+  useEffect(() => {
+    if (initialJournal) return;
+    let cancelled = false;
+    api
+      .getArticles()
+      .then((items) => { if (!cancelled) setJournal(Array.isArray(items) ? items : []); })
+      .catch(() => { if (!cancelled) setJournal([]); });
+    return () => { cancelled = true; };
+  }, [initialJournal]);
+
   useEffect(() => {
     if (skipFirst.current) {
       skipFirst.current = false;
@@ -167,10 +231,12 @@ export function ModelsLanding({
   useEffect(() => {
     const open = () => setFiltersOpen(true);
     window.addEventListener(OPEN_CATALOG_FILTERS_EVENT, open);
-    if (new URLSearchParams(window.location.search).get('filters') === '1') {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('filters') === '1') {
       setFiltersOpen(true);
+      params.delete('filters');
       const url = new URL(window.location.href);
-      url.searchParams.delete('filters');
+      url.search = params.toString();
       window.history.replaceState(window.history.state, '', url);
     }
     return () => window.removeEventListener(OPEN_CATALOG_FILTERS_EVENT, open);
@@ -200,10 +266,6 @@ export function ModelsLanding({
     window.scrollTo({ top: Math.max(0, window.scrollY + top - headerOffset - 12), behavior: 'smooth' });
   };
 
-  const patchFilters = (patch: Partial<CatalogFilterState>) => {
-    setFilters((prev) => ({ ...prev, ...patch }));
-  };
-
   const scrollFresh = (direction: -1 | 1) => {
     const track = freshTrackRef.current;
     if (!track) return;
@@ -212,66 +274,29 @@ export function ModelsLanding({
     track.scrollBy({ left: direction * step, behavior: 'smooth' });
   };
 
+  const scrollJournal = (direction: -1 | 1) => {
+    const track = journalTrackRef.current;
+    if (!track) return;
+    const card = track.querySelector<HTMLElement>('[data-journal-card]');
+    const step = card ? card.offsetWidth * 2 + 16 : 520;
+    track.scrollBy({ left: direction * step, behavior: 'smooth' });
+  };
+
+  const renderModelCard = (model: CatalogCardModel) => (
+    <ModelCardWithPermissions key={model.id} model={model} user={user} />
+  );
+
   return (
     <div className="pub-page">
       <h1 className="sr-only">Модели{city ? ` — ${city}` : ''}</h1>
 
-      <section ref={gridRef} id="catalog" className="mx-auto max-w-[1080px] scroll-mt-28 px-4 pb-6 pt-[calc(var(--site-header-height)+20px)] md:px-8 md:pb-8 md:pt-[calc(var(--site-header-height)+24px)]" aria-label="Анкеты моделей">
-        {/* Десктоп: быстрые чипы самых ходовых фильтров + кнопка открытия боковой панели */}
-        <div className="mb-5 hidden items-center justify-between gap-3 md:flex">
-          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Быстрые фильтры">
-            <QuickChip
-              active={filters.onlineOnly}
-              onClick={() => patchFilters({ onlineOnly: !filters.onlineOnly })}
-              icon={<span className="h-2 w-2 rounded-full bg-emerald-500 shadow-[0_0_6px] shadow-emerald-500/60" />}
-              label="Онлайн сейчас"
-            />
-            <QuickChip
-              active={filters.premiumOnly}
-              onClick={() => patchFilters({ premiumOnly: !filters.premiumOnly })}
-              icon={<Crown className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />}
-              label="Премиум"
-            />
-            <QuickChip
-              active={filters.hasVideoOnly}
-              onClick={() => patchFilters({ hasVideoOnly: !filters.hasVideoOnly })}
-              icon={<Play className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />}
-              label="С видео"
-            />
-            <QuickChip
-              active={filters.sort === 'createdAt'}
-              onClick={() => patchFilters({ sort: filters.sort === 'createdAt' ? 'rating' : 'createdAt' })}
-              icon={<Sparkles className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />}
-              label="Новые"
-            />
-            {activeFilterCount > 0 ? (
-              <button
-                type="button"
-                onClick={() => setFilters(DEFAULT_CATALOG_FILTERS)}
-                className="pub-text-muted inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 font-body text-xs transition-colors hover:text-[#d4af37]"
-              >
-                <RotateCcw className="h-3 w-3" strokeWidth={2} aria-hidden />
-                Сбросить ({activeFilterCount})
-              </button>
-            ) : null}
-          </div>
-
-          <button
-            type="button"
-            data-qa-open-filters
-            onClick={() => setFiltersOpen(true)}
-            className="pub-border pub-card pub-text hover:border-[#d4af37]/50 inline-flex shrink-0 items-center gap-2 rounded-full border px-4 py-2 font-body text-sm font-medium transition-colors"
-            aria-label={activeFilterCount > 0 ? `Все фильтры (активно: ${activeFilterCount})` : 'Все фильтры'}
-          >
-            <SlidersHorizontal className="pub-gold h-4 w-4" strokeWidth={2} aria-hidden />
-            Все фильтры
-            {activeFilterCount > 0 ? (
-              <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-[#d4af37] px-1.5 text-[11px] font-bold text-black">
-                {activeFilterCount}
-              </span>
-            ) : null}
-          </button>
-        </div>
+      <section ref={gridRef} id="catalog" className="mx-auto max-w-[1080px] scroll-mt-28 px-4 pb-6 pt-[var(--site-header-height)] md:px-8 md:pb-8" aria-label="Анкеты моделей">
+        <CatalogSectionsBar
+          totalCount={total}
+          activeFilterCount={activeFilterCount}
+          onOpenFilters={() => setFiltersOpen(true)}
+          onResetFilters={() => setFilters(DEFAULT_CATALOG_FILTERS)}
+        />
 
         {/* Мобильный сброс фильтров (как было) */}
         {activeFilterCount > 0 ? (
@@ -288,8 +313,42 @@ export function ModelsLanding({
         ) : null}
 
         <div className="min-w-0">
+          {view === 'fresh' ? (
+            <div data-qa="fresh-month">
+              <div className="mb-4 flex items-baseline justify-between gap-3">
+                <h2 className="pub-text font-display text-lg font-semibold md:text-xl">Свежачок за месяц</h2>
+                <span className="pub-text-muted font-body text-xs tabular-nums md:text-sm">
+                  {freshMonth.length} {pluralAnkety(freshMonth.length)}
+                </span>
+              </div>
+              {freshMonthLoading && freshMonth.length === 0 ? (
+                <div className="pub-card rounded-2xl py-14 text-center">
+                  <p className="pub-text-muted font-body text-sm">Загрузка…</p>
+                </div>
+              ) : freshMonth.length === 0 ? (
+                <div className="pub-card rounded-2xl px-6 py-14 text-center">
+                  <p className="pub-text font-body">За последний месяц в городе {city || 'выбранном городе'} новых анкет не появилось.</p>
+                </div>
+              ) : (
+                <div className="flex flex-col gap-8">
+                  {groupFreshByDay(freshMonth).map(({ label, items }) => (
+                    <section key={label} data-qa="fresh-day-group" aria-label={label}>
+                      <div className="mb-3 flex items-baseline gap-2.5">
+                        <h3 className="pub-text font-display text-base font-semibold">{label}</h3>
+                        <span className="pub-text-muted font-body text-xs tabular-nums">{items.length}</span>
+                      </div>
+                      <div className="grid grid-cols-2 gap-3 min-[560px]:grid-cols-3 md:gap-4 lg:grid-cols-4">
+                        {items.map((model) => renderModelCard(model))}
+                      </div>
+                    </section>
+                  ))}
+                </div>
+              )}
+            </div>
+          ) : (
+          <>
           {/* 1. Свежачок: новые анкеты за 7 дней — отдельная редакционная полоса во всю ширину */}
-          {isCleanCatalog && fresh.length > 0 ? (
+          {!hideStrips && isCleanCatalog && fresh.length > 0 ? (
             <section
               className="relative left-1/2 mb-6 w-screen -translate-x-1/2 border-y border-[#d4af37]/15 bg-[#f3ede3] py-5 md:py-6 dark:bg-[#151310]"
               aria-label="Свежачок"
@@ -330,13 +389,81 @@ export function ModelsLanding({
                   ))}
                 </div>
               </div>
+              </section>
+          ) : null}
+
+          {/* 2. Журнал MyMuse: статьи лентой с горизонтальной прокруткой (ниже карточек «Свежачка») */}
+          {!hideStrips && isCleanCatalog && journal.length > 0 ? (
+            <section className="mb-6" aria-label="Журнал MyMuse" data-qa="journal-strip">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-baseline gap-2.5">
+                  <h2 className="pub-text font-display text-lg font-semibold md:text-xl">Журнал MyMuse</h2>
+                  <span className="pub-text-muted font-body text-xs tabular-nums">{journal.length}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Link
+                    href="/articles"
+                    className="pub-text-muted pub-hover-text-gold font-body text-xs transition-colors"
+                    data-qa="journal-all-link"
+                  >
+                    Все статьи →
+                  </Link>
+                  <div className="hidden items-center gap-2 md:flex">
+                    <button
+                      type="button"
+                      onClick={() => scrollJournal(-1)}
+                      aria-label="Прокрутить «Журнал» назад"
+                      className="pub-border pub-surface pub-text-2 inline-flex h-9 w-9 items-center justify-center rounded-full border transition-colors hover:border-[#d4af37]/50 hover:text-[#d4af37]"
+                    >
+                      <ChevronLeft className="h-4 w-4" strokeWidth={2} aria-hidden />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => scrollJournal(1)}
+                      aria-label="Прокрутить «Журнал» вперёд"
+                      className="pub-border pub-surface pub-text-2 inline-flex h-9 w-9 items-center justify-center rounded-full border transition-colors hover:border-[#d4af37]/50 hover:text-[#d4af37]"
+                    >
+                      <ChevronRight className="h-4 w-4" strokeWidth={2} aria-hidden />
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div
+                ref={journalTrackRef}
+                className="-mx-4 mt-2 flex snap-x gap-3 overflow-x-auto scroll-pl-4 px-4 py-1 [scrollbar-width:none] md:mx-0 md:scroll-pl-0 md:px-0 [&::-webkit-scrollbar]:hidden"
+              >
+                {journal.map((article) => (
+                  <Link
+                    key={article.id}
+                    href={`/articles/${article.slug}`}
+                    data-journal-card
+                    className="group w-[200px] shrink-0 snap-start md:w-[230px]"
+                    data-qa="journal-card"
+                  >
+                    <ArticleCover
+                      src={article.imageUrl}
+                      title={article.title}
+                      sizes="230px"
+                      className="pub-border aspect-[16/10] w-full rounded-xl border"
+                    />
+                    {article.publishedAt ? (
+                      <p className="pub-text-faint mt-2 font-body text-[11px]">
+                        {formatDateRu(article.publishedAt, { day: 'numeric', month: 'long', year: 'numeric' })}
+                      </p>
+                    ) : null}
+                    <h3 className="pub-text mt-0.5 line-clamp-2 font-body text-[13px] font-semibold leading-snug transition-colors group-hover:text-[#d4af37]">
+                      {article.title}
+                    </h3>
+                  </Link>
+                ))}
+              </div>
             </section>
           ) : null}
 
           {/* Все анкеты: модели «В смене» идут первыми */}
           <div className="mb-4 flex items-baseline justify-between gap-3">
             <h2 className="pub-text font-display text-lg font-semibold md:text-xl">
-              {activeFilterCount > 0 ? 'Результаты поиска' : 'Все анкеты'}
+              {onlineOnly && activeFilterCount <= 1 ? 'В смене' : activeFilterCount > 0 ? 'Результаты поиска' : 'Все анкеты'}
             </h2>
             <span className="pub-text-muted font-body text-xs tabular-nums md:text-sm">{total} анкет</span>
           </div>
@@ -388,25 +515,15 @@ export function ModelsLanding({
           ) : (
             <>
               <div data-qa-catalog-grid className={`grid grid-cols-2 gap-3 min-[560px]:grid-cols-3 md:gap-4 lg:grid-cols-4 ${loading ? 'opacity-60 transition-opacity' : 'transition-opacity'}`}>
-                {models.map((model) => {
-                  const role = user?.role;
-                  const canEdit = Boolean(
-                    user &&
-                      (role === 'admin' ||
-                        role === 'moderator' ||
-                        (role === 'model' && model.userId === user.id) ||
-                        (role === 'manager' && model.managerId === user.id) ||
-                        (role === 'employee' && user.employeeAccess?.canEditModels)),
-                  );
-                  const editHref = role === 'model' ? '/model/profile' : `/dashboard/models/${model.id}/edit`;
-                  return <CatalogModelCard key={model.id} model={model} canEdit={canEdit} editHref={editHref} />;
-                })}
+                {models.map((model) => renderModelCard(model))}
               </div>
 
               {totalPages > 1 ? (
                 <CatalogPagination page={currentPage} totalPages={totalPages} onPageChange={goToPage} />
               ) : null}
             </>
+          )}
+          </>
           )}
         </div>
       </section>
@@ -426,36 +543,58 @@ export function ModelsLanding({
   );
 }
 
-function QuickChip({
-  active,
-  onClick,
-  icon,
-  label,
+/** Карточка модели с учётом прав текущего пользователя (как в общей сетке, так и в «Свежачке»). */
+function ModelCardWithPermissions({
+  model,
+  user,
 }: {
-  active: boolean;
-  onClick: () => void;
-  icon: React.ReactNode;
-  label: string;
+  model: CatalogCardModel;
+  user: ReturnType<typeof useAuth>['user'];
 }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={active}
-      onClick={onClick}
-      className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-2 font-body text-[13px] font-medium transition-all ${
-        active
-          ? 'border-[#d4af37]/70 bg-[#d4af37] text-black shadow-[0_6px_18px_-10px_rgba(212,175,55,0.7)]'
-          : 'pub-border pub-card pub-text-2 hover:border-[#d4af37]/45 hover:text-[#d4af37]'
-      }`}
-    >
-      {icon}
-      {label}
-    </button>
+  const role = user?.role;
+  const canEdit = Boolean(
+    user &&
+      (role === 'admin' ||
+        role === 'moderator' ||
+        (role === 'model' && model.userId === user.id) ||
+        (role === 'manager' && model.managerId === user.id) ||
+        (role === 'employee' && user.employeeAccess?.canEditModels)),
   );
+  const editHref = role === 'model' ? '/model/profile' : `/dashboard/models/${model.id}/edit`;
+  return <CatalogModelCard model={model} canEdit={canEdit} editHref={editHref} />;
 }
 
-function pluralModelsRemoved() {}
-void pluralModelsRemoved;
+/** Разбивка «Свежачка» по дням регистрации: «Сегодня» / «Вчера» / «21 декабря». */
+function groupFreshByDay(items: CatalogCardModel[]): Array<{ label: string; items: CatalogCardModel[] }> {
+  const todayKey = mskDateInputValue();
+  const yesterdayKey = mskDateInputValue(new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString());
+  const groups = new Map<string, { label: string; items: CatalogCardModel[] }>();
+  for (const item of items) {
+    const key = mskDateInputValue(item.createdAt ?? undefined);
+    let group = groups.get(key);
+    if (!group) {
+      const label =
+        key === todayKey
+          ? 'Сегодня'
+          : key === yesterdayKey
+            ? 'Вчера'
+            : formatDateRu(item.createdAt ?? new Date().toISOString(), { day: 'numeric', month: 'long' });
+      group = { label, items: [] };
+      groups.set(key, group);
+    }
+    group.items.push(item);
+  }
+  return [...groups.values()];
+}
+
+function pluralAnkety(n: number): string {
+  const mod100 = Math.abs(n) % 100;
+  const mod10 = Math.abs(n) % 10;
+  if (mod100 >= 11 && mod100 <= 19) return 'анкет';
+  if (mod10 === 1) return 'анкета';
+  if (mod10 >= 2 && mod10 <= 4) return 'анкеты';
+  return 'анкет';
+}
 
 function CatalogPagination({
   page,

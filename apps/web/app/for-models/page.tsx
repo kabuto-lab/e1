@@ -1,5 +1,6 @@
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
+import { CatalogSectionsBar } from "@/components/CatalogSectionsBar";
 import { serverFetchMassageMode } from "@/lib/api-server";
 import {
     Advantages,
@@ -23,9 +24,10 @@ export default async function ForModelsPage() {
     const isMassageMode = landingMode === 'massage';
 
     return (
-        <div className="pub-page flex min-h-screen flex-col overflow-x-hidden">
+        <div className="pub-page flex min-h-screen flex-col overflow-x-hidden pt-[var(--site-header-height)]">
             {/* Та же шапка, что на главной: закреплена сверху, прозрачная над героем и с фоном при прокрутке. */}
             <Header variant="home" />
+            <CatalogSectionsBar />
             <main className={isMassageMode ? 'mx-auto w-full max-w-[1400px] px-[20px]' : 'w-full'}>
                 {isMassageMode ? (
                     <>

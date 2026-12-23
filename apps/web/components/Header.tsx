@@ -122,13 +122,13 @@ function HeaderAction({
   const inner = (
     <>
       <Icon
-        className="pub-gold h-5 w-5 shrink-0 transition-transform duration-200 group-hover:scale-105 md:h-[22px] md:w-[22px]"
+        className="pub-gold h-[22px] w-[22px] shrink-0 transition-transform duration-200 group-hover:scale-105 md:h-6 md:w-6"
         strokeWidth={1.8}
         aria-hidden
       />
       <span className="flex flex-col items-start text-left leading-tight">
-        <span className="pub-text block whitespace-nowrap text-left font-body text-[12px] font-semibold">{top}</span>
-        <span className="pub-text-muted block whitespace-nowrap text-left font-body text-[10.5px] tabular-nums">{bottom}</span>
+        <span className="pub-text block whitespace-nowrap text-left font-body text-[13px] font-semibold">{top}</span>
+        <span className="pub-text-muted block whitespace-nowrap text-left font-body text-[11px] tabular-nums">{bottom}</span>
       </span>
     </>
   );
@@ -189,6 +189,16 @@ export function Header({
     return () => window.removeEventListener('scroll', fn);
   }, []);
 
+  // На страницах с сабхедером разделов (CatalogSectionsBar) шапка НЕ фиксирована:
+  // она уездает со скроллом вверх естественно, а sticky-бар прилипает к верху.
+  const [sectionsBar, setSectionsBar] = useState(false);
+  useEffect(() => {
+    const sync = () => setSectionsBar(document.documentElement.dataset.sectionsBar === '1');
+    sync();
+    window.addEventListener('sections-bar-present', sync);
+    return () => window.removeEventListener('sections-bar-present', sync);
+  }, []);
+
   // Мобильная шапка: скрывается при скролле вниз (с небольшой задержкой), появляется при скролле вверх.
   useEffect(() => {
     lastScrollY.current = window.scrollY;
@@ -201,7 +211,11 @@ export function Header({
     const onScroll = () => {
       const y = window.scrollY;
       const delta = y - lastScrollY.current;
-      if (window.innerWidth >= 768 || y < 72) {
+      // Со страницами, где есть сабхедер, шапка уезжает сама (absolute) — прятать не надо.
+      // Иначе прячем только на мобильных.
+      const barPresent = document.documentElement.dataset.sectionsBar === '1';
+      const canHide = !barPresent && window.innerWidth < 768;
+      if (!canHide || y < 72) {
         clearHideTimer();
         setScrollHidden(false);
         lastScrollY.current = y;
@@ -246,9 +260,9 @@ export function Header({
   return (
     <div className="site-header-slot">
       <header
-        className={`pointer-events-none fixed inset-x-0 top-0 z-[100] w-full transition-transform duration-300 ease-out ${
-          scrollHidden && !menuOpen ? 'max-md:-translate-y-full' : 'max-md:translate-y-0'
-        }`}
+        className={`pointer-events-none inset-x-0 top-0 z-[100] w-full transition-transform duration-300 ease-out ${
+          sectionsBar ? 'absolute' : 'fixed'
+        } ${scrollHidden && !menuOpen ? '-translate-y-full' : 'translate-y-0'}`}
         data-site-header={variant}
       >
         <HeaderWarningStrip />
@@ -258,7 +272,7 @@ export function Header({
             scrolled ? 'shadow-[0_10px_30px_-18px_rgba(0,0,0,0.45)]' : ''
           }`}
         >
-          <div className="relative mx-auto flex h-[var(--site-header-inner)] max-w-[1280px] items-center justify-between gap-3 px-4 md:grid md:grid-cols-[1fr_auto_1fr] md:px-8">
+          <div className="relative mx-auto flex h-[var(--site-header-inner)] max-w-[1080px] items-center justify-between gap-3 px-4 md:grid md:grid-cols-[1fr_auto_1fr] md:px-8">
             {/* Слева: бургер + логотип + выбор города (на десктопе — компактные кнопки городов) */}
             <div className="flex min-w-0 flex-1 items-center gap-2 md:flex-none md:justify-start md:gap-3">
               <MobileMenuTrigger open={menuOpen} onClick={() => setMenuOpen((o) => !o)} className="md:hidden" />
@@ -297,7 +311,7 @@ export function Header({
                     title="Фильтры каталога"
                     className="pub-border pub-pill relative inline-flex h-10 w-10 items-center justify-center rounded-full border transition-colors hover:border-[#d4af37]/50 md:hidden"
                   >
-                    <SlidersHorizontal className="pub-gold h-4.5 w-4.5" strokeWidth={2} aria-hidden />
+                    <SlidersHorizontal className="pub-gold h-5 w-5" strokeWidth={2} aria-hidden />
                     {activeFiltersCount > 0 ? (
                       <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#d4af37] px-1 text-[9px] font-bold text-black">
                         {activeFiltersCount}
