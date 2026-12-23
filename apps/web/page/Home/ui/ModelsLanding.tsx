@@ -2,9 +2,10 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Home, RotateCcw, SlidersHorizontal } from 'lucide-react';
+import { ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react';
 import { CatalogModelCard, type CatalogCardModel } from '@/components/CatalogModelCard';
 import { ArticleCover } from '@/components/ArticleCover';
+import { CatalogSectionsBar } from '@/components/CatalogSectionsBar';
 import { CatalogFiltersPanel } from '@/components/CatalogFiltersPanel';
 import { useAuth } from '@/components/AuthProvider';
 import { useCatalogCity } from '@/hooks/useCatalogCity';
@@ -217,10 +218,22 @@ export function ModelsLanding({
   useEffect(() => {
     const open = () => setFiltersOpen(true);
     window.addEventListener(OPEN_CATALOG_FILTERS_EVENT, open);
-    if (new URLSearchParams(window.location.search).get('filters') === '1') {
+    const params = new URLSearchParams(window.location.search);
+    let dirty = false;
+    // «Свежачок» со страниц журнала: /?fresh=1#catalog сразу открывает месячный вид.
+    if (params.get('fresh') === '1') {
+      setSection('fresh');
+      params.delete('fresh');
+      dirty = true;
+    }
+    if (params.get('filters') === '1') {
       setFiltersOpen(true);
+      params.delete('filters');
+      dirty = true;
+    }
+    if (dirty) {
       const url = new URL(window.location.href);
-      url.searchParams.delete('filters');
+      url.search = params.toString();
       window.history.replaceState(window.history.state, '', url);
     }
     return () => window.removeEventListener(OPEN_CATALOG_FILTERS_EVENT, open);
@@ -275,81 +288,14 @@ export function ModelsLanding({
       <h1 className="sr-only">Модели{city ? ` — ${city}` : ''}</h1>
 
       <section ref={gridRef} id="catalog" className="mx-auto max-w-[1080px] scroll-mt-28 px-4 pb-6 pt-[calc(var(--site-header-height)+20px)] md:px-8 md:pb-8 md:pt-[calc(var(--site-header-height)+24px)]" aria-label="Анкеты моделей">
-        {/* Панель разделов под шапкой: Главная / Все+N / Свежачок / Журнал / Фильтры (липкая, в стиле референса) */}
-        <div className="pub-border pub-surface/95 sticky top-[var(--site-header-height)] z-30 mb-5 w-screen border-y backdrop-blur-sm" style={{ marginLeft: 'calc(50% - 50vw)' }} data-qa="catalog-sections-bar">
-          <div
-            className="mx-auto flex max-w-[1080px] items-center gap-1 overflow-x-auto px-4 py-2 [scrollbar-width:none] md:px-8 [&::-webkit-scrollbar]:hidden"
-            role="tablist"
-            aria-label="Разделы каталога"
-          >
-            <Link
-              href="/"
-              aria-label="Главная"
-              className="bar-item pub-text-2 hover:text-[#d4af37] shrink-0 rounded-full px-2.5 py-1.5 transition-colors"
-              data-qa="section-home"
-            >
-              <Home className="h-4 w-4" strokeWidth={2} aria-hidden />
-            </Link>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={section === 'all'}
-              onClick={() => setSection('all')}
-              className={`shrink-0 rounded-full px-3 py-1.5 font-body text-[13px] font-semibold transition-colors ${
-                section === 'all' ? 'pub-gold bg-[#d4af37]/10' : 'pub-text-2 hover:text-[#d4af37]'
-              }`}
-              data-qa="section-all"
-            >
-              Все
-              <span className="pub-text-faint ml-1.5 text-[11px] font-medium tabular-nums">{total}</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={section === 'fresh'}
-              onClick={() => setSection('fresh')}
-              className={`shrink-0 rounded-full px-3 py-1.5 font-body text-[13px] font-semibold transition-colors ${
-                section === 'fresh' ? 'pub-gold bg-[#d4af37]/10' : 'pub-text-2 hover:text-[#d4af37]'
-              }`}
-              data-qa="section-fresh"
-            >
-              Свежачок
-            </button>
-            <Link
-              href="/articles"
-              className="pub-text-2 hover:text-[#d4af37] shrink-0 rounded-full px-3 py-1.5 font-body text-[13px] font-semibold transition-colors"
-              data-qa="section-journal"
-            >
-              Журнал
-            </Link>
-            {activeFilterCount > 0 ? (
-              <button
-                type="button"
-                onClick={() => setFilters(DEFAULT_CATALOG_FILTERS)}
-                className="pub-text-muted inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1.5 font-body text-xs transition-colors hover:text-[#d4af37]"
-              >
-                <RotateCcw className="h-3 w-3" strokeWidth={2} aria-hidden />
-                Сбросить ({activeFilterCount})
-              </button>
-            ) : null}
-
-            <button
-              type="button"
-              data-qa-open-filters
-              onClick={() => setFiltersOpen(true)}
-              className="pub-border pub-card pub-text hover:border-[#d4af37]/50 ml-auto inline-flex shrink-0 items-center gap-2 rounded-full border px-4 py-1.5 font-body text-[13px] font-medium transition-colors"
-              aria-label={activeFilterCount > 0 ? `Все фильтры (активно: ${activeFilterCount})` : 'Все фильтры'}
-            >
-              <SlidersHorizontal className="pub-gold h-4 w-4" strokeWidth={2} aria-hidden />
-              Фильтры
-              {activeFilterCount > 0 ? (
-                <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-[#d4af37] px-1.5 text-[11px] font-bold text-black">
-                  {activeFilterCount}
-                </span>
-              ) : null}
-            </button>
-          </div>
-        </div>
+        <CatalogSectionsBar
+          active={section}
+          totalCount={total}
+          activeFilterCount={activeFilterCount}
+          onOpenFilters={() => setFiltersOpen(true)}
+          onResetFilters={() => setFilters(DEFAULT_CATALOG_FILTERS)}
+          onSelectAll={() => setSection('all')}
+        />
 
         {/* Мобильный сброс фильтров (как было) */}
         {activeFilterCount > 0 ? (
