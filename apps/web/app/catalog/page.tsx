@@ -8,5 +8,5 @@ export default async function CatalogPage({
 }) {
   const params = await searchParams;
   const city = normalizeCatalogCity(params?.city) || DEFAULT_CATALOG_CITY;
-  return <CatalogRouteView city={city} bare />;
+  return <CatalogRouteView city={city} hideStrips />;
 }

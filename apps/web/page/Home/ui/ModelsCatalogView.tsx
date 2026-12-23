@@ -19,7 +19,8 @@ export function ModelsCatalogView({
   initialPromoted,
   initialFresh,
   initialJournal,
-  bare = false,
+  hideStrips = false,
+  initialView = 'all',
 }: {
   initialModels?: CatalogCardModel[];
   initialTotal: number;
@@ -27,8 +28,10 @@ export function ModelsCatalogView({
   initialPromoted?: CatalogCardModel[];
   initialFresh?: CatalogCardModel[];
   initialJournal?: ArticleCard[];
-  /** /catalog: только заголовок, фильтры и сетка — без панели разделов и полос. */
-  bare?: boolean;
+  /** /catalog: без полос «Свежачок»/«Журнал» — сразу сетка. */
+  hideStrips?: boolean;
+  /** /fresh: месячный «Свежачок» по дням. */
+  initialView?: 'all' | 'fresh';
 }) {
   return (
     <div className="pub-page">
@@ -40,7 +43,8 @@ export function ModelsCatalogView({
         initialPromoted={initialPromoted}
         initialFresh={initialFresh}
         initialJournal={initialJournal}
-        bare={bare}
+        hideStrips={hideStrips}
+        initialView={initialView}
       />
       <TrustStrip />
       <HomeFAQ />

@@ -2,9 +2,9 @@
 
 /**
  * Липкая панель разделов под шапкой (в стиле референса): Главная / Все+N / Свежачок / Журнал / Фильтры.
- * «Все» ведёт на отдельную страницу каталога /catalog, «Свежачок» — на /catalog?fresh=1
- * (месячный вид по дням), «Журнал» — на /articles. На страницах каталога (главная и /catalog)
- * «Фильтры» открывает дравер сразу (onOpenFilters), на остальных — ведёт на /catalog?filters=1.
+ * Каждый раздел — отдельный роут: Главная `/`, Все `/catalog`, Свежачок `/fresh` (месячный вид
+ * по дням), Журнал `/articles`. На страницах каталога (/ , /catalog, /fresh) «Фильтры» открывает
+ * дравер сразу (onOpenFilters), на остальных — ведёт на /catalog?filters=1.
  */
 
 import Link from 'next/link';
@@ -21,8 +21,6 @@ export function CatalogSectionsBar({
   activeFilterCount = 0,
   onOpenFilters,
   onResetFilters,
-  onSelectAll,
-  onSelectFresh,
 }: {
   active: CatalogSectionKey;
   /** Счётчик «Все»; если не передан (страницы журнала), подгружается один раз с API. */
@@ -30,15 +28,11 @@ export function CatalogSectionsBar({
   activeFilterCount?: number;
   onOpenFilters?: () => void;
   onResetFilters?: () => void;
-  /** На страницах каталога сбрасывает вид «Свежачок» обратно на общий список. */
-  onSelectAll?: () => void;
-  /** На страницах каталога переключает на месячный вид без полной перезагрузки. */
-  onSelectFresh?: () => void;
 }) {
   const [fetchedTotal, setFetchedTotal] = useState<number | null>(null);
   const pathname = usePathname();
-  // Панель разделов живёт на главной-витрине; /catalog — «чистый» список без панели.
-  const onCatalogPage = pathname === '/';
+  // На страницах каталога «Фильтры» — кнопка (дравер сразу), на прочих — ссылка.
+  const onCatalogPage = pathname === '/' || pathname === '/catalog' || pathname === '/fresh';
 
   useEffect(() => {
     if (totalCount !== undefined) return;
@@ -96,7 +90,6 @@ export function CatalogSectionsBar({
         <Link
           href="/catalog"
           aria-current={active === 'all' ? 'page' : undefined}
-          onClick={onSelectAll}
           className={itemCls(active === 'all')}
           data-qa="section-all"
         >
@@ -106,9 +99,8 @@ export function CatalogSectionsBar({
           ) : null}
         </Link>
         <Link
-          href="/?fresh=1"
+          href="/fresh"
           aria-current={active === 'fresh' ? 'page' : undefined}
-          onClick={onSelectFresh}
           className={itemCls(active === 'fresh')}
           data-qa="section-fresh"
         >

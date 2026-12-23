@@ -8,8 +8,16 @@ export const metadata: Metadata = {
   description: 'Каталог проверенных анкет моделей: фильтры по городу, параметрам, цене и программам.',
 };
 
-/** «Все анкеты» (/catalog) — отдельная страница полного каталога с фильтрами (bare, без полос витрины). */
-export async function CatalogRouteView({ city, bare = false }: { city: CatalogCity; bare?: boolean }) {
+interface CatalogRouteViewProps {
+  city: CatalogCity;
+  /** /catalog — без полос «Свежачок»/«Журнал». */
+  hideStrips?: boolean;
+  /** /fresh — месячный «Свежачок» по дням. */
+  initialView?: 'all' | 'fresh';
+}
+
+/** Общий роут каталога: главная, «Все анкеты» (/catalog) и «Свежачок» (/fresh). */
+export async function CatalogRouteView({ city, hideStrips = false, initialView = 'all' }: CatalogRouteViewProps) {
   const data = await fetchCatalogRouteData(city);
-  return <ModelsCatalogView {...data} bare={bare} />;
+  return <ModelsCatalogView {...data} hideStrips={hideStrips} initialView={initialView} />;
 }
