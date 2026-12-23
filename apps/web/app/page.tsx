@@ -1,5 +1,5 @@
 import { Home } from '@/page/Home';
-import { serverFetchMassageMode, serverFetchModels, serverFetchModelsWithTotal, serverFetchPreviewModels, serverFetchPromotedModels } from '@/lib/api-server';
+import { serverFetchArticles, serverFetchMassageMode, serverFetchModels, serverFetchModelsWithTotal, serverFetchPreviewModels, serverFetchPromotedModels } from '@/lib/api-server';
 import { DEFAULT_CATALOG_CITY, normalizeCatalogCity } from '@/lib/cities';
 import type { CatalogCardModel } from '@/components/CatalogModelCard';
 
@@ -31,11 +31,12 @@ export default async function HomePage({
 
   const promoted = await serverFetchPromotedModels(`${cityQuery}&limit=24`);
   const excludeIds = promoted.map((p) => p.id).filter(Boolean);
-  const [catalog, fresh] = await Promise.all([
+  const [catalog, fresh, journal] = await Promise.all([
     serverFetchModelsWithTotal(
       `orderBy=rating&order=desc&limit=20&${cityQuery}${excludeIds.length > 0 ? `&excludeIds=${encodeURIComponent(excludeIds.join(','))}` : ''}`,
     ),
     serverFetchModels(`${cityQuery}&createdAfter=${encodeURIComponent(freshAfter)}&orderBy=createdAt&order=desc&limit=12`),
+    serverFetchArticles(),
   ]);
 
   return (
@@ -46,6 +47,7 @@ export default async function HomePage({
       initialCity={city}
       initialPromoted={promoted}
       initialFresh={fresh as unknown as CatalogCardModel[]}
+      initialJournal={journal as unknown as import('@/lib/api-client').ArticleCard[]}
     />
   );
 }
