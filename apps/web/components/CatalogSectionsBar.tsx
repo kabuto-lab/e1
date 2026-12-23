@@ -13,7 +13,7 @@ import { useEffect, useState } from 'react';
 import { Home, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import { apiUrl } from '@/lib/api-url';
 
-export type CatalogSectionKey = 'all' | 'fresh' | 'journal';
+export type CatalogSectionKey = 'all' | 'shift' | 'fresh' | 'journal';
 
 export function CatalogSectionsBar({
   totalCount,
@@ -41,12 +41,21 @@ export function CatalogSectionsBar({
     };
   }, []);
   // Активный раздел определяется роутом: главная (/) — ничего не подсвечено
-  // (активен только домик), /catalog — «Все», /fresh — «Свежачок», /articles — «Журнал».
+  // (активен только домик), /catalog — «Все», /shift — «В смене»,
+  // /fresh — «Свежачок», /articles — «Журнал».
   const active: CatalogSectionKey | null =
-    pathname === '/catalog' ? 'all' : pathname === '/fresh' ? 'fresh' : pathname === '/articles' ? 'journal' : null;
+    pathname === '/catalog'
+      ? 'all'
+      : pathname === '/shift'
+        ? 'shift'
+        : pathname === '/fresh'
+          ? 'fresh'
+          : pathname === '/articles'
+            ? 'journal'
+            : null;
   const homeActive = pathname === '/';
   // На страницах каталога «Фильтры» — кнопка (дравер сразу), на прочих — ссылка.
-  const onCatalogPage = pathname === '/' || pathname === '/catalog' || pathname === '/fresh';
+  const onCatalogPage = pathname === '/' || pathname === '/catalog' || pathname === '/shift' || pathname === '/fresh';
 
   useEffect(() => {
     if (totalCount !== undefined) return;
@@ -114,6 +123,15 @@ export function CatalogSectionsBar({
           {total != null ? (
             <span className="pub-text-faint ml-1.5 text-[11px] font-medium tabular-nums">{total}</span>
           ) : null}
+        </Link>
+        <Link
+          href="/shift"
+          aria-current={active === 'shift' ? 'page' : undefined}
+          className={`${itemCls(active === 'shift')} inline-flex items-center gap-1.5`}
+          data-qa="section-shift"
+        >
+          <span className="h-2 w-2 rounded-full bg-emerald-500 shadow-[0_0_6px] shadow-emerald-500/60" aria-hidden />
+          В смене
         </Link>
         <Link
           href="/fresh"

@@ -14,10 +14,12 @@ interface CatalogRouteViewProps {
   hideStrips?: boolean;
   /** /fresh — месячный «Свежачок» по дням. */
   initialView?: 'all' | 'fresh';
+  /** /shift — «Все» с фильтром «В смене». */
+  onlineOnly?: boolean;
 }
 
-/** Общий роут каталога: главная, «Все анкеты» (/catalog) и «Свежачок» (/fresh). */
-export async function CatalogRouteView({ city, hideStrips = false, initialView = 'all' }: CatalogRouteViewProps) {
+/** Общий роут каталога: главная, «Все анкеты» (/catalog), «В смене» (/shift) и «Свежачок» (/fresh). */
+export async function CatalogRouteView({ city, hideStrips = false, initialView = 'all', onlineOnly = false }: CatalogRouteViewProps) {
   const data = await fetchCatalogRouteData(city);
-  return <ModelsCatalogView {...data} hideStrips={hideStrips} initialView={initialView} />;
+  return <ModelsCatalogView {...data} hideStrips={hideStrips} initialView={initialView} onlineOnly={onlineOnly} />;
 }

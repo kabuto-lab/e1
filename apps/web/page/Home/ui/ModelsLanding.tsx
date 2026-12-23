@@ -46,6 +46,8 @@ interface ModelsLandingProps {
   hideStrips?: boolean;
   /** Отдельный роут /fresh: сразу открывает месячный «Свежачок» по дням. */
   initialView?: 'all' | 'fresh';
+  /** Отдельный роут /shift: «Все» с фильтром «В смене» (онлайн с открытыми контактами). */
+  onlineOnly?: boolean;
 }
 
 /**
@@ -63,12 +65,14 @@ export function ModelsLanding({
   initialJournal,
   hideStrips = false,
   initialView = 'all',
+  onlineOnly = false,
 }: ModelsLandingProps) {
   const { user } = useAuth();
   const view: CatalogSection = initialView;
   const [city, setCity] = useCatalogCity({ defaultCity: initialCity, syncUrl: true });
-  const [filters, setFilters] = useState<CatalogFilterState>(DEFAULT_CATALOG_FILTERS);
-  const [debouncedFilters, setDebouncedFilters] = useState<CatalogFilterState>(DEFAULT_CATALOG_FILTERS);
+  const initialFilters = onlineOnly ? { ...DEFAULT_CATALOG_FILTERS, onlineOnly: true } : DEFAULT_CATALOG_FILTERS;
+  const [filters, setFilters] = useState<CatalogFilterState>(initialFilters);
+  const [debouncedFilters, setDebouncedFilters] = useState<CatalogFilterState>(initialFilters);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [models, setModels] = useState<CatalogCardModel[]>(initialModels ?? []);
   const [total, setTotal] = useState(initialTotal);
@@ -459,7 +463,7 @@ export function ModelsLanding({
           {/* Все анкеты: модели «В смене» идут первыми */}
           <div className="mb-4 flex items-baseline justify-between gap-3">
             <h2 className="pub-text font-display text-lg font-semibold md:text-xl">
-              {activeFilterCount > 0 ? 'Результаты поиска' : 'Все анкеты'}
+              {onlineOnly && activeFilterCount <= 1 ? 'В смене' : activeFilterCount > 0 ? 'Результаты поиска' : 'Все анкеты'}
             </h2>
             <span className="pub-text-muted font-body text-xs tabular-nums md:text-sm">{total} анкет</span>
           </div>

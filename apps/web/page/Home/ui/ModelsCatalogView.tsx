@@ -21,6 +21,7 @@ export function ModelsCatalogView({
   initialJournal,
   hideStrips = false,
   initialView = 'all',
+  onlineOnly = false,
 }: {
   initialModels?: CatalogCardModel[];
   initialTotal: number;
@@ -32,6 +33,8 @@ export function ModelsCatalogView({
   hideStrips?: boolean;
   /** /fresh: месячный «Свежачок» по дням. */
   initialView?: 'all' | 'fresh';
+  /** /shift: «Все» с фильтром «В смене». */
+  onlineOnly?: boolean;
 }) {
   return (
     <div className="pub-page">
@@ -45,6 +48,7 @@ export function ModelsCatalogView({
         initialJournal={initialJournal}
         hideStrips={hideStrips}
         initialView={initialView}
+        onlineOnly={onlineOnly}
       />
       <TrustStrip />
       <HomeFAQ />
