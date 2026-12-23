@@ -57,6 +57,8 @@ export interface ArticleCard {
 
 export interface ArticleDetail extends ArticleCard {
   content: string;
+  /** Блочное содержимое (абзацы/подзаголовки/цитаты/фото); null/отсутствует — рендер из content. */
+  blocks?: unknown;
 }
 
 export interface AdminArticle extends ArticleDetail {
@@ -70,6 +72,7 @@ export interface SaveArticlePayload {
   title: string;
   subtitle?: string;
   content: string;
+  blocks?: unknown[];
   imageUrl?: string;
   isPublished?: boolean;
 }

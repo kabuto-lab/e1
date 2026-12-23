@@ -1,6 +1,6 @@
 import { BadRequestException, Body, Controller, Delete, Get, NotFoundException, Param, ParseUUIDPipe, Patch, Post, UseGuards, Request } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
-import { IsBoolean, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsArray, IsBoolean, IsOptional, IsString, MaxLength, MinLength, ArrayMaxSize } from 'class-validator';
 import { ArticlesService } from './articles.service';
 import { MinioService } from '../profiles/minio.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -29,6 +29,12 @@ export class SaveArticleDto {
   @MinLength(10)
   @MaxLength(20000)
   content!: string;
+
+  /** Блочное содержимое (абзацы/подзаголовки/цитаты/фото). Нормализуется сервером; пусто — рендер из content. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(100)
+  blocks?: unknown[];
 
   @IsOptional()
   @IsString()

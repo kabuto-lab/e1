@@ -1,6 +1,33 @@
 import { Injectable, Inject, NotFoundException, ConflictException } from '@nestjs/common';
 import { desc, eq } from 'drizzle-orm';
-import { articles, type Article } from '@escort/db';
+import { articles, type Article, type ArticleBlock } from '@escort/db';
+
+/**
+ * Приводим сырые блоки от клиента к каноническому виду и отбрасываем мусор.
+ * Пустой результат (или отсутствие blocks) — null: статья рендерится из content.
+ */
+export function normalizeArticleBlocks(raw: unknown): ArticleBlock[] | null {
+  if (!Array.isArray(raw)) return null;
+  const blocks: ArticleBlock[] = [];
+  for (const item of raw.slice(0, 100)) {
+    if (!item || typeof item !== 'object') continue;
+    const b = item as Record<string, unknown>;
+    if (b.type === 'paragraph' || b.type === 'heading' || b.type === 'quote') {
+      const text = typeof b.text === 'string' ? b.text.trim() : '';
+      if (text) blocks.push({ type: b.type, text: text.slice(0, 5000) });
+    } else if (b.type === 'image') {
+      const imageUrl = typeof b.imageUrl === 'string' ? b.imageUrl.trim() : '';
+      if (!imageUrl || imageUrl.length > 1000) continue;
+      blocks.push({
+        type: 'image',
+        imageUrl,
+        ...(typeof b.alt === 'string' && b.alt.trim() ? { alt: b.alt.trim().slice(0, 240) } : {}),
+        ...(typeof b.caption === 'string' && b.caption.trim() ? { caption: b.caption.trim().slice(0, 240) } : {}),
+      });
+    }
+  }
+  return blocks.length ? blocks : null;
+}
 
 export interface ArticleCard {
   id: string;
@@ -16,6 +43,7 @@ export interface SaveArticleInput {
   title: string;
   subtitle?: string | null;
   content: string;
+  blocks?: unknown;
   imageUrl?: string | null;
   isPublished?: boolean;
 }
@@ -71,6 +99,7 @@ export class ArticlesService {
         title: data.title.trim(),
         subtitle: data.subtitle?.trim() || null,
         content: data.content.trim(),
+        blocks: normalizeArticleBlocks(data.blocks),
         imageUrl: data.imageUrl?.trim() || null,
         isPublished,
         publishedAt: isPublished ? new Date() : null,
@@ -94,6 +123,7 @@ export class ArticlesService {
         title: data.title.trim(),
         subtitle: data.subtitle?.trim() || null,
         content: data.content.trim(),
+        blocks: normalizeArticleBlocks(data.blocks),
         imageUrl: data.imageUrl?.trim() || null,
         isPublished,
         // Публикацию фиксируем по первому выходу; повторные правки дату не сбрасывают.
