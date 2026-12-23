@@ -30,14 +30,11 @@ export default async function ArticlesPage() {
       <main className="mx-auto w-full max-w-[1080px] flex-1 px-4 pb-16 pt-[var(--site-header-height)] md:px-8">
         <CatalogSectionsBar />
         <h1 className="pub-text font-display text-lg font-semibold md:text-xl">Статьи</h1>
-        <p className="pub-text-muted mt-1.5 max-w-[640px] font-body text-sm leading-relaxed">
-          Полезные материалы о подготовке к встрече, выборе анкеты и том, как провести вечер идеально.
-        </p>
 
         {articles.length === 0 ? (
           <p className="pub-text-muted mt-12 font-body text-[15px]">Статей пока нет — загляните позже.</p>
         ) : (
-          <div className="mt-9 grid grid-cols-1 gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-6 grid grid-cols-1 gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
             {articles.map((article) => (
               <Link
                 key={article.id}
