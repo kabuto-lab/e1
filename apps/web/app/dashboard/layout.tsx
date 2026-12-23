@@ -38,6 +38,7 @@ import {
   Sun,
   Moon,
   ExternalLink,
+  FileText,
 } from 'lucide-react';
 import { supportStaffApi } from '@/lib/support-staff-api';
 import { formatTimeRu } from '@/lib/format-date';
@@ -89,6 +90,7 @@ function DashboardShell({ children }: { children: ReactNode }) {
     { name: 'Сотрудники',   href: '/dashboard/employees',  icon: UserCheck,      section: 'Люди', managerOnly: true  },
     { name: 'Telegram-аккаунты', href: '/dashboard/telegram-accounts', icon: Send, section: 'Люди', managerOnly: true, employeeVisible: true },
     { name: 'Статистика',   href: '/dashboard/statistics', icon: BarChart3,      section: 'Люди', managerOnly: true  },
+    { name: 'Статьи',       href: '/dashboard/articles',   icon: FileText,       section: 'Система', adminOnly: true },
     { name: 'Настройки',    href: '/dashboard/settings',   icon: Settings,       section: 'Система', adminOnly: true    },
   ].filter(item => {
     if (isEmployee) {

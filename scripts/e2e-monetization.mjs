@@ -610,6 +610,64 @@ async function main() {
   ok((delStaff.status === 200 || delStaff.status === 201) && afterDelete.data?.length === 0,
     'удаление отзыва убирает его с публичной анкеты');
 
+  // 12. Статьи: публичный раздел и CRUD из админки
+  console.log('\n12. Статьи: публичный раздел и CRUD в админке');
+  const pubArticles = await req('GET', '/articles');
+  ok(pubArticles.status === 200 && Array.isArray(pubArticles.data)
+    && pubArticles.data.some((a) => a.slug === 'podgotovka-k-seansu')
+    && pubArticles.data.every((a) => !('content' in a)),
+    'публичный список отдаёт карточки без текста статьи');
+
+  const pubArticle = await req('GET', '/articles/slug/podgotovka-k-seansu');
+  ok(pubArticle.status === 200 && pubArticle.data?.content?.includes('Личные границы')
+    && pubArticle.data?.title?.includes('Подготовка к сеансу'),
+    'публичная статья отдаётся по slug с полным текстом');
+
+  const missingArticle = await req('GET', '/articles/slug/no-such-article');
+  ok(missingArticle.status === 404, 'отсутствующая статья → 404');
+
+  const adminArticlesForbidden = await req('GET', '/articles/admin', { token: model });
+  ok(adminArticlesForbidden.status === 403, 'модель не видит staff-список статей (403)');
+
+  const adminArticles = await req('GET', '/articles/admin', { token: admin });
+  ok(adminArticles.status === 200 && adminArticles.data?.some((a) => a.slug === 'podgotovka-k-seansu'),
+    'admin видит все статьи через /articles/admin');
+
+  const articleSlug = `e2e-statya-${ts}`;
+  const createForbidden = await req('POST', '/articles', {
+    token: model, body: { slug: articleSlug, title: 'E2E статья', content: 'Текст тестовой статьи достаточной длины.' },
+  });
+  ok(createForbidden.status === 403, 'модель не может создать статью (403)');
+
+  const draft = await req('POST', '/articles', {
+    token: admin, body: { slug: articleSlug, title: 'E2E статья', content: 'Текст тестовой статьи достаточной длины.', isPublished: false },
+  });
+  ok(draft.status === 201 && draft.data?.isPublished === false, 'admin создаёт черновик статьи');
+
+  const draftPublic = await req('GET', `/articles/slug/${articleSlug}`);
+  ok(draftPublic.status === 404, 'черновик статьи не виден публично');
+
+  const publishArticle = await req('PATCH', `/articles/${draft.data?.id}`, {
+    token: admin, body: { slug: articleSlug, title: 'E2E статья (опубликована)', content: 'Текст тестовой статьи достаточной длины.', isPublished: true },
+  });
+  ok(publishArticle.status === 200 && publishArticle.data?.isPublished === true && !!publishArticle.data?.publishedAt,
+    'публикация черновика фиксирует дату');
+
+  const pubAfter = await req('GET', `/articles/slug/${articleSlug}`);
+  ok(pubAfter.status === 200 && pubAfter.data?.title?.includes('опубликована'), 'опубликованная статья доступна публично');
+
+  const dupSlug = await req('POST', '/articles', {
+    token: admin, body: { slug: articleSlug, title: 'Дубль slug', content: 'Текст тестовой статьи достаточной длины.' },
+  });
+  ok(dupSlug.status === 409, 'дублирующий slug → 409');
+
+  const delArticleForbidden = await req('DELETE', `/articles/${draft.data?.id}`, { token: model });
+  ok(delArticleForbidden.status === 403, 'модель не может удалить статью (403)');
+
+  const delArticle = await req('DELETE', `/articles/${draft.data?.id}`, { token: admin });
+  const delArticleCheck = await req('GET', `/articles/slug/${articleSlug}`);
+  ok(delArticle.status === 200 && delArticleCheck.status === 404, 'удаление статьи убирает её из публичного раздела');
+
   console.log(`\nИтог: ${passed} passed, ${failed} failed`);
   if (failed > 0) process.exit(1);
 }

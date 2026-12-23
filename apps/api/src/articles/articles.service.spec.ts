@@ -1,0 +1,116 @@
+import { ConflictException, NotFoundException } from '@nestjs/common';
+import { ArticlesService } from './articles.service';
+
+function makeDb(options: {
+  rows?: unknown[];
+  bySlug?: unknown[] | ((slug: string) => unknown[]);
+  byId?: Record<string, unknown> | null;
+  onInsert?: (values: Record<string, unknown>) => void;
+  onUpdate?: (patch: Record<string, unknown>) => void;
+  onDelete?: () => void;
+}) {
+  // Из условия drizzle (eq) достаём имя колонки и значение параметра: queryChunks = [Column, ' = ', Param].
+  const extract = (cond: unknown): { name?: string; value?: unknown } => {
+    const chunks = (cond as { queryChunks?: unknown[] })?.queryChunks ?? [];
+    let name: string | undefined;
+    for (const chunk of chunks) {
+      const colName = (chunk as { name?: string })?.name;
+      if (typeof colName === 'string') name = colName;
+      const value = (chunk as { value?: unknown })?.value;
+      if (name && value !== undefined) return { name, value };
+    }
+    return {};
+  };
+  const select = jest.fn(() => {
+    const chain: any = {
+      from: (table: any) => {
+        const tableName = table?.[Symbol.for('drizzle:Name')] ?? '';
+        chain.where = (...args: unknown[]) => {
+          if (tableName === 'articles') {
+            const { name, value } = extract(args[0]);
+            if (name === 'slug') {
+              chain._rows = typeof options.bySlug === 'function' ? options.bySlug(value as string) : (options.bySlug ?? []);
+            }
+            if (name === 'id') {
+              chain._rows = options.byId ? [options.byId] : [];
+            }
+          }
+          return chain;
+        };
+        chain.orderBy = () => chain;
+        chain.limit = () => chain;
+        chain.then = (resolve: (rows: unknown[]) => unknown) => Promise.resolve(chain._rows ?? options.rows ?? []).then(resolve);
+        return chain;
+      },
+    };
+    return chain;
+  });
+  const insert = jest.fn(() => ({
+    values: (values: Record<string, unknown>) => {
+      options.onInsert?.(values);
+      return { returning: async () => [{ id: 'a1', ...values }] };
+    },
+  }));
+  const update = jest.fn(() => ({
+    set: (patch: Record<string, unknown>) => {
+      options.onUpdate?.(patch);
+      return { where: () => ({ returning: async () => [{ id: 'a1', ...patch }] }) };
+    },
+  }));
+  const del = jest.fn(() => ({ where: async () => { options.onDelete?.(); } }));
+  return { select, insert, update, delete: del };
+}
+
+describe('ArticlesService', () => {
+  it('listPublished отдаёт карточки без полного текста', async () => {
+    const rows = [{ id: 'a1', slug: 's1', title: 'Тест', subtitle: null, imageUrl: null, publishedAt: new Date() }];
+    const service = new ArticlesService(makeDb({ rows }) as any);
+    await expect(service.listPublished()).resolves.toEqual(rows);
+  });
+
+  it('findPublishedBySlug скрывает черновики и отдаёт null для отсутствующих', async () => {
+    const service = new ArticlesService(makeDb({ bySlug: [{ slug: 's1', isPublished: false }] }) as any);
+    await expect(service.findPublishedBySlug('s1')).resolves.toBeNull();
+
+    const pub = new ArticlesService(makeDb({ bySlug: [{ slug: 's2', isPublished: true, content: 'x' }] }) as any);
+    await expect(pub.findPublishedBySlug('s2')).resolves.toMatchObject({ slug: 's2' });
+  });
+
+  it('create публикует с датой и отклоняет дублирующий slug (409)', async () => {
+    const holder: { values?: Record<string, unknown> } = {};
+    const service = new ArticlesService(
+      makeDb({ bySlug: [], onInsert: (v) => { holder.values = v; } }) as any,
+    );
+    const row = await service.create(
+      { slug: 'novaya', title: 'Новая', content: 'Текст статьи достаточной длины', isPublished: true },
+      'adm-1',
+    );
+    expect(holder.values).toMatchObject({ slug: 'novaya', isPublished: true, authorId: 'adm-1' });
+    expect(holder.values?.publishedAt).toBeInstanceOf(Date);
+    expect(row.slug).toBe('novaya');
+
+    const dup = new ArticlesService(makeDb({ bySlug: [{ id: 'other' }] }) as any);
+    await expect(
+      dup.create({ slug: 'novaya', title: 'Дубль', content: 'Текст статьи достаточной длины' }, 'adm-1'),
+    ).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('update сохраняет дату первой публикации и удаление отдаёт 404 для отсутствующей', async () => {
+    const holder: { values?: Record<string, unknown> } = {};
+    const db = makeDb({
+      bySlug: [],
+      byId: { id: 'a1', slug: 'old', isPublished: true, publishedAt: new Date('2026-12-01T00:00:00Z') },
+      onUpdate: (p) => { holder.values = p; },
+    });
+    const service = new ArticlesService(db as any);
+    await service.update('a1', { slug: 'old', title: 'Новый заголовок', content: 'Текст статьи достаточной длины', isPublished: true });
+    expect(holder.values).toMatchObject({ title: 'Новый заголовок', isPublished: true });
+    expect(holder.values?.publishedAt).toEqual(new Date('2026-12-01T00:00:00Z'));
+
+    const missing = new ArticlesService(makeDb({ byId: null }) as any);
+    await expect(
+      missing.update('missing', { slug: 'x', title: 'Y', content: 'Текст статьи достаточной длины' }),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    await expect(missing.remove('missing')).rejects.toBeInstanceOf(NotFoundException);
+  });
+});

@@ -30,5 +30,6 @@ export * from './schema/wallet';
 export * from './schema/placement';
 export * from './schema/boosts';
 export * from './schema/model-reviews';
+export * from './schema/articles';
 export * from './schema/relations';
 export * as schema from './schema';

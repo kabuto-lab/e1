@@ -46,6 +46,34 @@ export interface ModerationReviewItem {
   modelSlug: string | null;
 }
 
+export interface ArticleCard {
+  id: string;
+  slug: string;
+  title: string;
+  subtitle: string | null;
+  imageUrl: string | null;
+  publishedAt: string | null;
+}
+
+export interface ArticleDetail extends ArticleCard {
+  content: string;
+}
+
+export interface AdminArticle extends ArticleDetail {
+  isPublished: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SaveArticlePayload {
+  slug: string;
+  title: string;
+  subtitle?: string;
+  content: string;
+  imageUrl?: string;
+  isPublished?: boolean;
+}
+
 export interface SyncModelProgramsInput {
   selectedIds?: string[];
   upserts?: Array<{
@@ -989,6 +1017,51 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ channel }),
     }).catch(() => { });
+  },
+
+  // ============================================
+  // ARTICLES — раздел «Статьи» (публично + admin)
+  // ============================================
+
+  /** Опубликованные статьи (карточки) — публично. */
+  async getArticles(): Promise<ArticleCard[]> {
+    const r = await fetch(apiUrl('/articles'));
+    return handleResponse(r);
+  },
+
+  /** Опубликованная статья по slug — публично. */
+  async getArticleBySlug(slug: string): Promise<ArticleDetail> {
+    const r = await fetch(apiUrl(`/articles/slug/${encodeURIComponent(slug)}`));
+    return handleResponse(r);
+  },
+
+  /** Все статьи, включая черновики (admin/moderator). */
+  async getAdminArticles(): Promise<AdminArticle[]> {
+    const response = await authFetch(apiUrl('/articles/admin'));
+    return handleResponse(response);
+  },
+
+  async createArticle(payload: SaveArticlePayload): Promise<AdminArticle> {
+    const response = await authFetch(apiUrl('/articles'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    return handleResponse(response);
+  },
+
+  async updateArticle(id: string, payload: SaveArticlePayload): Promise<AdminArticle> {
+    const response = await authFetch(apiUrl(`/articles/${id}`), {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    return handleResponse(response);
+  },
+
+  async deleteArticle(id: string): Promise<{ ok: boolean }> {
+    const response = await authFetch(apiUrl(`/articles/${id}`), { method: 'DELETE' });
+    return handleResponse(response);
   },
 
   async getServerFavorites(): Promise<{ id: string; modelId: string; slug: string; displayName: string; mainPhotoUrl: string | null; createdAt: string }[]> {

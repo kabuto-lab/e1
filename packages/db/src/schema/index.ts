@@ -31,6 +31,7 @@ export * from './wallet';
 export * from './placement';
 export * from './boosts';
 export * from './model-reviews';
+export * from './articles';
 
 // Export relations
 export * from './relations';

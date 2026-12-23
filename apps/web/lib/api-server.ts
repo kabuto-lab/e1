@@ -61,6 +61,15 @@ export async function serverFetchModelMedia(modelId: string) {
   return (await serverGet<unknown[]>(`/media/model/${modelId}`)) ?? [];
 }
 
+export async function serverFetchArticles() {
+  // Раздел небольшой — свежая публикация из админки должна появляться на сайте почти сразу.
+  return (await serverGet<unknown[]>('/articles', 5)) ?? [];
+}
+
+export async function serverFetchArticleBySlug(slug: string) {
+  return serverGet<unknown>(`/articles/slug/${encodeURIComponent(slug)}`);
+}
+
 export interface ServerMassageMode {
   enabled: boolean;
   catalogMode: 'open' | 'closed';
