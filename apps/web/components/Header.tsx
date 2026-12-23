@@ -272,7 +272,7 @@ export function Header({
             scrolled ? 'shadow-[0_10px_30px_-18px_rgba(0,0,0,0.45)]' : ''
           }`}
         >
-          <div className="relative mx-auto flex h-[var(--site-header-inner)] max-w-[1280px] items-center justify-between gap-3 px-4 md:grid md:grid-cols-[1fr_auto_1fr] md:px-8">
+          <div className="relative mx-auto flex h-[var(--site-header-inner)] max-w-[1080px] items-center justify-between gap-3 px-4 md:grid md:grid-cols-[1fr_auto_1fr] md:px-8">
             {/* Слева: бургер + логотип + выбор города (на десктопе — компактные кнопки городов) */}
             <div className="flex min-w-0 flex-1 items-center gap-2 md:flex-none md:justify-start md:gap-3">
               <MobileMenuTrigger open={menuOpen} onClick={() => setMenuOpen((o) => !o)} className="md:hidden" />

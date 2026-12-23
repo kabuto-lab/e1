@@ -259,11 +259,7 @@ export function ModelProfilePageClient({
       }
 
       try {
-        if (data.isPlacementActive === false) {
-          setProfile(data);
-          setLoading(false);
-          return;
-        }
+        // Фото и видео показываем независимо от оплаченного показа — скрыты только контакты.
         const mediaRes = await fetch(apiUrl(`/media/model/${data.id}`));
         if (mediaRes.ok) {
           const mediaFiles = await mediaRes.json();
@@ -297,6 +293,33 @@ export function ModelProfilePageClient({
     if (massage.enabled || initialProfile) return;
     loadProfile();
   }, [massage.enabled, initialProfile, loadProfile]);
+
+  // Если SSR отдал анкету, но медиа прийти не смогли (сбой server-side fetch на проде),
+  // догружаем фото на клиенте — иначе анкета остаётся с плейсхолдером.
+  useEffect(() => {
+    if (massage.enabled || !initialProfile?.id || !initialMedia || initialMedia.length > 0) return;
+    let cancelled = false;
+    fetch(apiUrl(`/media/model/${initialProfile.id}`))
+      .then((res) => (res.ok ? res.json() : []))
+      .then((mediaFiles) => {
+        if (cancelled || !Array.isArray(mediaFiles)) return;
+        const visiblePhotos = mediaFiles
+          .filter((m: any) => m.cdnUrl)
+          .map((m: any) => ({
+            id: m.id,
+            url: publicMediaUrl(m.cdnUrl),
+            isVisible: m.isPublicVisible,
+            albumCategory: m.albumCategory,
+            sortOrder: m.sortOrder,
+            fileType: m.fileType,
+          }));
+        if (visiblePhotos.length > 0) {
+          setProfile((prev) => (prev ? { ...prev, photos: visiblePhotos } : prev));
+        }
+      })
+      .catch(() => { /* остаёмся на плейсхолдере */ });
+    return () => { cancelled = true; };
+  }, [massage.enabled, initialProfile, initialMedia]);
 
   // Esc закрывает анкету и возвращает в каталог — но только если не открыт лайтбокс
   // фото или одна из модалок поверх анкеты (сначала Esc должен закрыть именно их).

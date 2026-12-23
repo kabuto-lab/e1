@@ -5,7 +5,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { Inject } from '@nestjs/common';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
-import { mediaFiles, modelPlacementSlots, modelProfiles, type MediaFile, type NewMediaFile } from '@escort/db';
+import { mediaFiles, modelProfiles, type MediaFile, type NewMediaFile } from '@escort/db';
 
 @Injectable()
 export class MediaService {
@@ -62,7 +62,8 @@ export class MediaService {
    * Получить публичные фото и видео модели (одобренные и видимые)
    */
   async getModelPhotos(modelId: string): Promise<MediaFile[]> {
-    // Не раскрываем медиа черновиков, неверифицированных и неоплаченных анкет.
+    // Не раскрываем медиа черновиков и неверифицированных анкет. Оплаченный показ
+    // влияет только на контакты — фото и видео публичной анкеты видны всегда.
     const [visible] = await this.db
       .select({ id: modelProfiles.id })
       .from(modelProfiles)
@@ -70,7 +71,6 @@ export class MediaService {
         eq(modelProfiles.id, modelId),
         eq(modelProfiles.isPublished, true),
         eq(modelProfiles.verificationStatus, 'verified'),
-        sql`EXISTS (SELECT 1 FROM ${modelPlacementSlots} WHERE ${modelPlacementSlots.modelProfileId} = ${modelProfiles.id} AND ${modelPlacementSlots.startsAt} <= now() AND ${modelPlacementSlots.endsAt} > now())`,
       ))
       .limit(1);
     if (!visible) return [];
