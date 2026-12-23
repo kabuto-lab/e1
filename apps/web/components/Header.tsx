@@ -189,6 +189,16 @@ export function Header({
     return () => window.removeEventListener('scroll', fn);
   }, []);
 
+  // На страницах с сабхедером разделов (CatalogSectionsBar) шапка НЕ фиксирована:
+  // она уездает со скроллом вверх естественно, а sticky-бар прилипает к верху.
+  const [sectionsBar, setSectionsBar] = useState(false);
+  useEffect(() => {
+    const sync = () => setSectionsBar(document.documentElement.dataset.sectionsBar === '1');
+    sync();
+    window.addEventListener('sections-bar-present', sync);
+    return () => window.removeEventListener('sections-bar-present', sync);
+  }, []);
+
   // Мобильная шапка: скрывается при скролле вниз (с небольшой задержкой), появляется при скролле вверх.
   useEffect(() => {
     lastScrollY.current = window.scrollY;
@@ -201,9 +211,10 @@ export function Header({
     const onScroll = () => {
       const y = window.scrollY;
       const delta = y - lastScrollY.current;
-      // Десктоп прячем только когда на странице есть сабхедер разделов — тогда при скролле
-      // прилипает он, а не вся шапка (см. CatalogSectionsBar, dataset.sectionsBar).
-      const canHide = window.innerWidth < 768 || document.documentElement.dataset.sectionsBar === '1';
+      // Со страницами, где есть сабхедер, шапка уезжает сама (absolute) — прятать не надо.
+      // Иначе прячем только на мобильных.
+      const barPresent = document.documentElement.dataset.sectionsBar === '1';
+      const canHide = !barPresent && window.innerWidth < 768;
       if (!canHide || y < 72) {
         clearHideTimer();
         setScrollHidden(false);
@@ -249,9 +260,9 @@ export function Header({
   return (
     <div className="site-header-slot">
       <header
-        className={`pointer-events-none fixed inset-x-0 top-0 z-[100] w-full transition-transform duration-300 ease-out ${
-          scrollHidden && !menuOpen ? '-translate-y-full' : 'translate-y-0'
-        }`}
+        className={`pointer-events-none inset-x-0 top-0 z-[100] w-full transition-transform duration-300 ease-out ${
+          sectionsBar ? 'absolute' : 'fixed'
+        } ${scrollHidden && !menuOpen ? '-translate-y-full' : 'translate-y-0'}`}
         data-site-header={variant}
       >
         <HeaderWarningStrip />

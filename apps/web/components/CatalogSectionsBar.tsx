@@ -30,12 +30,14 @@ export function CatalogSectionsBar({
   const [fetchedTotal, setFetchedTotal] = useState<number | null>(null);
   const pathname = usePathname();
 
-  // Пока бар на странице, шапка прячется при скролле вниз (на всех ширинах) —
-  // прилипает только сабхедер. Флаг на <html>, читает Header.
+  // Пока бар на странице, шапка не зафиксирована — она уезжает вместе со скроллом,
+  // прилипает только сабхедер. Флаг на <html> + событие, читает Header.
   useEffect(() => {
     document.documentElement.dataset.sectionsBar = '1';
+    window.dispatchEvent(new Event('sections-bar-present'));
     return () => {
       delete document.documentElement.dataset.sectionsBar;
+      window.dispatchEvent(new Event('sections-bar-present'));
     };
   }, []);
   // Активный раздел определяется роутом: главная (/) — ничего не подсвечено
