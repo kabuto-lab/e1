@@ -2,12 +2,13 @@
 
 /**
  * Липкая панель разделов под шапкой (в стиле референса): Главная / Все+N / Свежачок / Журнал / Фильтры.
- * Используется на главной (каталог) и в разделе «Журнал» (/articles). На главной «Свежачок» —
- * клиентский вид каталога (?fresh=1#catalog), кнопка «Фильтры» открывает дравер через onOpenFilters;
- * на остальных страницах «Фильтры» ведёт на /?filters=1#catalog, где дравер открывается сам.
+ * «Все» ведёт на отдельную страницу каталога /catalog, «Свежачок» — на /catalog?fresh=1
+ * (месячный вид по дням), «Журнал» — на /articles. На страницах каталога (главная и /catalog)
+ * «Фильтры» открывает дравер сразу (onOpenFilters), на остальных — ведёт на /catalog?filters=1.
  */
 
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Home, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import { apiUrl } from '@/lib/api-url';
@@ -21,6 +22,7 @@ export function CatalogSectionsBar({
   onOpenFilters,
   onResetFilters,
   onSelectAll,
+  onSelectFresh,
 }: {
   active: CatalogSectionKey;
   /** Счётчик «Все»; если не передан (страницы журнала), подгружается один раз с API. */
@@ -28,10 +30,14 @@ export function CatalogSectionsBar({
   activeFilterCount?: number;
   onOpenFilters?: () => void;
   onResetFilters?: () => void;
-  /** На главной сбрасывает вид «Свежачок» обратно на общий список. */
+  /** На страницах каталога сбрасывает вид «Свежачок» обратно на общий список. */
   onSelectAll?: () => void;
+  /** На страницах каталога переключает на месячный вид без полной перезагрузки. */
+  onSelectFresh?: () => void;
 }) {
   const [fetchedTotal, setFetchedTotal] = useState<number | null>(null);
+  const pathname = usePathname();
+  const onCatalogPage = pathname === '/' || pathname === '/catalog';
 
   useEffect(() => {
     if (totalCount !== undefined) return;
@@ -87,7 +93,7 @@ export function CatalogSectionsBar({
           <Home className="h-4 w-4" strokeWidth={2} aria-hidden />
         </Link>
         <Link
-          href="/#catalog"
+          href="/catalog"
           aria-current={active === 'all' ? 'page' : undefined}
           onClick={onSelectAll}
           className={itemCls(active === 'all')}
@@ -99,8 +105,9 @@ export function CatalogSectionsBar({
           ) : null}
         </Link>
         <Link
-          href="/?fresh=1#catalog"
+          href="/catalog?fresh=1"
           aria-current={active === 'fresh' ? 'page' : undefined}
+          onClick={onSelectFresh}
           className={itemCls(active === 'fresh')}
           data-qa="section-fresh"
         >
@@ -126,7 +133,7 @@ export function CatalogSectionsBar({
           </button>
         ) : null}
 
-        {onOpenFilters ? (
+        {onCatalogPage && onOpenFilters ? (
           <button
             type="button"
             data-qa-open-filters
@@ -138,7 +145,7 @@ export function CatalogSectionsBar({
           </button>
         ) : (
           <Link
-            href="/?filters=1#catalog"
+            href="/catalog?filters=1"
             data-qa-open-filters
             className={filtersCls}
             aria-label="Все фильтры"

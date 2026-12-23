@@ -54,38 +54,47 @@ test('successful SSR keeps the API pagination total', async () => {
   assert.equal(result.items.length, 1);
 });
 
-test('SSR failure passes no initialModels so the existing mount effect fetches automatically', async () => {
+test('home page renders catalog route view with the requested city', async () => {
   const { default: page } = load('app/page.tsx', {
     '@/page/Home': { Home: () => null },
+    '@/page/Home/CatalogRouteView': { CatalogRouteView: () => null },
     '@/lib/api-server': {
       serverFetchModelsWithTotal: async () => null,
-      serverFetchModels: async () => [],
-      serverFetchPromotedModels: async () => [],
       serverFetchPreviewModels: async () => [],
-      serverFetchArticles: async () => [],
-      serverFetchMassageMode: async () => ({ enabled: false, catalogMode: 'open', siteName: 'My Muse', landingMode: 'main' }),
-    },
-  });
-  const element = await page({ searchParams: Promise.resolve({}) });
-  assert.equal(element.props.initialModels, undefined);
-  assert.equal(element.props.initialTotal, 0);
-});
-
-test('successful empty SSR is not converted into an unavailable request', async () => {
-  const { default: page } = load('app/page.tsx', {
-    '@/page/Home': { Home: () => null },
-    '@/lib/api-server': {
-      serverFetchModelsWithTotal: async () => ({ items: [], total: 0 }),
-      serverFetchModels: async () => [],
-      serverFetchPromotedModels: async () => [],
-      serverFetchPreviewModels: async () => [],
-      serverFetchArticles: async () => [],
       serverFetchMassageMode: async () => ({ enabled: false, catalogMode: 'open', siteName: 'My Muse', landingMode: 'main' }),
     },
   });
   const element = await page({ searchParams: Promise.resolve({ city: 'Сочи' }) });
-  assert.equal(element.props.initialModels.length, 0);
-  assert.equal(element.props.initialTotal, 0);
+  assert.equal(element.props.city, 'Сочи');
+});
+
+test('catalog route data keeps SSR failure as undefined initialModels so the mount effect fetches', async () => {
+  const { fetchCatalogRouteData } = load('page/Home/catalogRouteData.ts', {
+    '@/lib/api-server': {
+      serverFetchModelsWithTotal: async () => null,
+      serverFetchModels: async () => [],
+      serverFetchPromotedModels: async () => [],
+      serverFetchArticles: async () => [],
+    },
+  });
+  const data = await fetchCatalogRouteData('Москва');
+  assert.equal(data.initialModels, undefined);
+  assert.equal(data.initialTotal, 0);
+  assert.equal(data.initialJournal.length, 0);
+});
+
+test('successful empty SSR is not converted into an unavailable request', async () => {
+  const { fetchCatalogRouteData } = load('page/Home/catalogRouteData.ts', {
+    '@/lib/api-server': {
+      serverFetchModelsWithTotal: async () => ({ items: [], total: 0 }),
+      serverFetchModels: async () => [],
+      serverFetchPromotedModels: async () => [],
+      serverFetchArticles: async () => [],
+    },
+  });
+  const data = await fetchCatalogRouteData('Сочи');
+  assert.equal(data.initialModels.length, 0);
+  assert.equal(data.initialTotal, 0);
 });
 
 test('server-provided profiles and pagination render on the home page in the first HTML pass', () => {

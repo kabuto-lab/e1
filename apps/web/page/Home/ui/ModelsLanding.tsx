@@ -295,6 +295,7 @@ export function ModelsLanding({
           onOpenFilters={() => setFiltersOpen(true)}
           onResetFilters={() => setFilters(DEFAULT_CATALOG_FILTERS)}
           onSelectAll={() => setSection('all')}
+          onSelectFresh={() => setSection('fresh')}
         />
 
         {/* Мобильный сброс фильтров (как было) */}
