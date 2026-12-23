@@ -8,8 +8,8 @@ export const metadata: Metadata = {
   description: 'Каталог проверенных анкет моделей: фильтры по городу, параметрам, цене и программам.',
 };
 
-/** «Все анкеты» (/catalog) — отдельная страница полного каталога с фильтрами. */
-export async function CatalogRouteView({ city }: { city: CatalogCity }) {
+/** «Все анкеты» (/catalog) — отдельная страница полного каталога с фильтрами (bare, без полос витрины). */
+export async function CatalogRouteView({ city, bare = false }: { city: CatalogCity; bare?: boolean }) {
   const data = await fetchCatalogRouteData(city);
-  return <ModelsCatalogView {...data} />;
+  return <ModelsCatalogView {...data} bare={bare} />;
 }

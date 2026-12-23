@@ -19,6 +19,7 @@ export function ModelsCatalogView({
   initialPromoted,
   initialFresh,
   initialJournal,
+  bare = false,
 }: {
   initialModels?: CatalogCardModel[];
   initialTotal: number;
@@ -26,6 +27,8 @@ export function ModelsCatalogView({
   initialPromoted?: CatalogCardModel[];
   initialFresh?: CatalogCardModel[];
   initialJournal?: ArticleCard[];
+  /** /catalog: только заголовок, фильтры и сетка — без панели разделов и полос. */
+  bare?: boolean;
 }) {
   return (
     <div className="pub-page">
@@ -37,6 +40,7 @@ export function ModelsCatalogView({
         initialPromoted={initialPromoted}
         initialFresh={initialFresh}
         initialJournal={initialJournal}
+        bare={bare}
       />
       <TrustStrip />
       <HomeFAQ />

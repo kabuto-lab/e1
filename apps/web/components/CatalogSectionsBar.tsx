@@ -37,7 +37,8 @@ export function CatalogSectionsBar({
 }) {
   const [fetchedTotal, setFetchedTotal] = useState<number | null>(null);
   const pathname = usePathname();
-  const onCatalogPage = pathname === '/' || pathname === '/catalog';
+  // Панель разделов живёт на главной-витрине; /catalog — «чистый» список без панели.
+  const onCatalogPage = pathname === '/';
 
   useEffect(() => {
     if (totalCount !== undefined) return;
@@ -105,7 +106,7 @@ export function CatalogSectionsBar({
           ) : null}
         </Link>
         <Link
-          href="/catalog?fresh=1"
+          href="/?fresh=1"
           aria-current={active === 'fresh' ? 'page' : undefined}
           onClick={onSelectFresh}
           className={itemCls(active === 'fresh')}

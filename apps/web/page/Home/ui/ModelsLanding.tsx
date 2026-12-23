@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react';
+import { ChevronLeft, ChevronRight, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import { CatalogModelCard, type CatalogCardModel } from '@/components/CatalogModelCard';
 import { ArticleCover } from '@/components/ArticleCover';
 import { CatalogSectionsBar } from '@/components/CatalogSectionsBar';
@@ -39,6 +39,11 @@ interface ModelsLandingProps {
   initialPromoted?: CatalogCardModel[];
   initialFresh?: CatalogCardModel[];
   initialJournal?: ArticleCard[];
+  /**
+   * Режим «чистого» каталога (/catalog): без панели разделов и редакционных полос
+   * («Свежачок», «Журнал») — только заголовок, фильтры и полная сетка анкет.
+   */
+  bare?: boolean;
 }
 
 /**
@@ -54,6 +59,7 @@ export function ModelsLanding({
   initialCity,
   initialFresh,
   initialJournal,
+  bare = false,
 }: ModelsLandingProps) {
   const { user } = useAuth();
   const [section, setSection] = useState<CatalogSection>('all');
@@ -221,7 +227,7 @@ export function ModelsLanding({
     const params = new URLSearchParams(window.location.search);
     let dirty = false;
     // «Свежачок» со страниц журнала: /?fresh=1#catalog сразу открывает месячный вид.
-    if (params.get('fresh') === '1') {
+    if (!bare && params.get('fresh') === '1') {
       setSection('fresh');
       params.delete('fresh');
       dirty = true;
@@ -237,7 +243,7 @@ export function ModelsLanding({
       window.history.replaceState(window.history.state, '', url);
     }
     return () => window.removeEventListener(OPEN_CATALOG_FILTERS_EVENT, open);
-  }, []);
+  }, [bare]);
 
   useEffect(() => {
     let cancelled = false;
@@ -288,15 +294,41 @@ export function ModelsLanding({
       <h1 className="sr-only">Модели{city ? ` — ${city}` : ''}</h1>
 
       <section ref={gridRef} id="catalog" className="mx-auto max-w-[1080px] scroll-mt-28 px-4 pb-6 pt-[calc(var(--site-header-height)+20px)] md:px-8 md:pb-8 md:pt-[calc(var(--site-header-height)+24px)]" aria-label="Анкеты моделей">
-        <CatalogSectionsBar
-          active={section}
-          totalCount={total}
-          activeFilterCount={activeFilterCount}
-          onOpenFilters={() => setFiltersOpen(true)}
-          onResetFilters={() => setFilters(DEFAULT_CATALOG_FILTERS)}
-          onSelectAll={() => setSection('all')}
-          onSelectFresh={() => setSection('fresh')}
-        />
+        {bare ? (
+          <div className="mb-5 flex items-center justify-between gap-3" data-qa="catalog-bare-header">
+            <div className="flex items-baseline gap-2.5">
+              <h1 className="pub-text font-display text-xl font-semibold md:text-2xl">Все анкеты</h1>
+              <span className="pub-text-muted font-body text-xs tabular-nums md:text-sm">
+                {total} {pluralAnkety(total)}
+              </span>
+            </div>
+            <button
+              type="button"
+              data-qa-open-filters
+              onClick={() => setFiltersOpen(true)}
+              className="pub-border pub-card pub-text hover:border-[#d4af37]/50 inline-flex shrink-0 items-center gap-2 rounded-full border px-4 py-2 font-body text-sm font-medium transition-colors"
+              aria-label={activeFilterCount > 0 ? `Все фильтры (активно: ${activeFilterCount})` : 'Все фильтры'}
+            >
+              <SlidersHorizontal className="pub-gold h-4 w-4" strokeWidth={2} aria-hidden />
+              Фильтры
+              {activeFilterCount > 0 ? (
+                <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-[#d4af37] px-1.5 text-[11px] font-bold text-black">
+                  {activeFilterCount}
+                </span>
+              ) : null}
+            </button>
+          </div>
+        ) : (
+          <CatalogSectionsBar
+            active={section}
+            totalCount={total}
+            activeFilterCount={activeFilterCount}
+            onOpenFilters={() => setFiltersOpen(true)}
+            onResetFilters={() => setFilters(DEFAULT_CATALOG_FILTERS)}
+            onSelectAll={() => setSection('all')}
+            onSelectFresh={() => setSection('fresh')}
+          />
+        )}
 
         {/* Мобильный сброс фильтров (как было) */}
         {activeFilterCount > 0 ? (
@@ -348,7 +380,7 @@ export function ModelsLanding({
           ) : (
           <>
           {/* 1. Свежачок: новые анкеты за 7 дней — отдельная редакционная полоса во всю ширину */}
-          {isCleanCatalog && fresh.length > 0 ? (
+          {!bare && isCleanCatalog && fresh.length > 0 ? (
             <section
               className="relative left-1/2 mb-6 w-screen -translate-x-1/2 border-y border-[#d4af37]/15 bg-[#f3ede3] py-5 md:py-6 dark:bg-[#151310]"
               aria-label="Свежачок"
@@ -393,7 +425,7 @@ export function ModelsLanding({
           ) : null}
 
           {/* 2. Журнал MyMuse: статьи лентой с горизонтальной прокруткой (ниже карточек «Свежачка») */}
-          {isCleanCatalog && journal.length > 0 ? (
+          {!bare && isCleanCatalog && journal.length > 0 ? (
             <section className="mb-6" aria-label="Журнал MyMuse" data-qa="journal-strip">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-baseline gap-2.5">
@@ -460,13 +492,16 @@ export function ModelsLanding({
             </section>
           ) : null}
 
-          {/* Все анкеты: модели «В смене» идут первыми */}
-          <div className="mb-4 flex items-baseline justify-between gap-3">
-            <h2 className="pub-text font-display text-lg font-semibold md:text-xl">
-              {activeFilterCount > 0 ? 'Результаты поиска' : 'Все анкеты'}
-            </h2>
-            <span className="pub-text-muted font-body text-xs tabular-nums md:text-sm">{total} анкет</span>
-          </div>
+          {/* Все анкеты: модели «В смене» идут первыми. В bare-режиме (/catalog) заголовок уже в шапке страницы —
+              здесь показываем только «Результаты поиска» при активных фильтрах. */}
+          {bare && activeFilterCount === 0 ? null : (
+            <div className="mb-4 flex items-baseline justify-between gap-3">
+              <h2 className="pub-text font-display text-lg font-semibold md:text-xl">
+                {activeFilterCount > 0 ? 'Результаты поиска' : 'Все анкеты'}
+              </h2>
+              <span className="pub-text-muted font-body text-xs tabular-nums md:text-sm">{total} анкет</span>
+            </div>
+          )}
 
           {loading && models.length === 0 ? (
             <div className="grid grid-cols-2 gap-3 min-[560px]:grid-cols-3 md:gap-4 lg:grid-cols-4">
