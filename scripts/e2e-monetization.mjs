@@ -523,17 +523,17 @@ async function main() {
   ok(emptyReviews.status === 200 && Array.isArray(emptyReviews.data) && emptyReviews.data.length === 0,
     'GET /reviews/model/:id изначально отдаёт пустой список', `got ${emptyReviews.status}`);
 
-  const shortReview = await req('POST', '/reviews', { body: { modelId: bProfileId, text: 'коротко' } });
+  const shortReview = await req('POST', '/reviews', { body: { modelId: bProfileId, text: 'коротко', rating: 5 } });
   ok(shortReview.status === 400, 'отзыв короче 10 символов → 400', `got ${shortReview.status}`);
 
   const guestReview = await req('POST', '/reviews', {
-    body: { modelId: bProfileId, authorName: 'Свят', text: 'Девушка реальная, похожа на фото. Массаж добросовестный.' },
+    body: { modelId: bProfileId, authorName: 'Свят', rating: 5, text: 'Девушка реальная, похожа на фото. Массаж добросовестный.' },
   });
   ok((guestReview.status === 200 || guestReview.status === 201) && guestReview.data?.ok === true && guestReview.data?.status === 'pending',
     'гость отправляет отзыв без авторизации → pending', `got ${guestReview.status}`);
 
   const spamReview = await req('POST', '/reviews', {
-    body: { modelId: bProfileId, text: 'Рекламный комментарий, который модератор отклонит.' },
+    body: { modelId: bProfileId, rating: 2, text: 'Рекламный комментарий, который модератор отклонит.' },
   });
   ok(spamReview.status === 200 || spamReview.status === 201, 'второй отзыв (без имени → Аноним) принят', `got ${spamReview.status}`);
 
@@ -567,18 +567,18 @@ async function main() {
     'публично виден только одобренный отзыв', JSON.stringify(afterModeration.data));
 
   const staffCreate = await req('POST', '/models/moderation/reviews', {
-    token: modelB, body: { modelId: bProfileId, authorName: 'Гость', text: 'Стройная, но руки сильные. Массаж обалденный.', publish: true },
+    token: modelB, body: { modelId: bProfileId, authorName: 'Гость', rating: 4, text: 'Стройная, но руки сильные. Массаж обалденный.', publish: true },
   });
   ok(staffCreate.status === 403, 'модель не может создать отзыв через staff-ручку (403)', `got ${staffCreate.status}`);
 
   const staffPub = await req('POST', '/models/moderation/reviews', {
-    token: admin, body: { modelId: bProfileId, authorName: 'Гость', text: 'Стройная, но руки сильные. Массаж обалденный.', publish: true },
+    token: admin, body: { modelId: bProfileId, authorName: 'Гость', rating: 4, text: 'Стройная, но руки сильные. Массаж обалденный.', publish: true },
   });
   ok((staffPub.status === 200 || staffPub.status === 201) && staffPub.data?.status === 'approved',
     'админ создаёт отзыв сразу опубликованным', `got ${staffPub.status}`);
 
   const staffDraft = await req('POST', '/models/moderation/reviews', {
-    token: admin, body: { modelId: bProfileId, text: 'Черновик отзыва, отправленный на модерацию.', publish: false },
+    token: admin, body: { modelId: bProfileId, rating: 3, text: 'Черновик отзыва, отправленный на модерацию.', publish: false },
   });
   ok((staffDraft.status === 200 || staffDraft.status === 201) && staffDraft.data?.status === 'pending',
     'админ может отправить созданный отзыв на модерацию (publish=false)', `got ${staffDraft.status}`);
