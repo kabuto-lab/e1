@@ -363,6 +363,16 @@ export class ModelsController {
         const extra = enrichment.get(profile.id);
         if (extra) Object.assign(profile, extra);
       }
+      // Флаги витрины выпадают из строгого публичного сериализатора (toPublicModelProfile) —
+      // возвращаем их для staff-списка, иначе тумблеры «Топ/Новая/Бессрочно» сбрасываются.
+      const showcaseById = new Map(rawProfiles.map((p) => [p.id, p]));
+      for (const profile of profiles as any[]) {
+        const raw = showcaseById.get(profile.id);
+        if (!raw) continue;
+        profile.permanentPlacement = Boolean(raw.permanentPlacement);
+        profile.isFeaturedTop = Boolean(raw.isFeaturedTop);
+        profile.isFeaturedNew = Boolean(raw.isFeaturedNew);
+      }
     }
     return profiles as unknown as ModelProfile[];
   }
