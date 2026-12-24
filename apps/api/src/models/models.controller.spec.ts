@@ -198,3 +198,48 @@ describe('ModelsController public list contact policy', () => {
     }
   });
 });
+
+describe('ModelsController.getMy — staff-список сохраняет флаги витрины', () => {
+  const rows = () => [{
+    id: MODEL_PROFILE_ID,
+    userId: MODEL_USER_ID,
+    isPlacementActive: true,
+    permanentPlacement: true,
+    isFeaturedTop: true,
+    isFeaturedNew: false,
+  }];
+
+  function makeController() {
+    const models = {
+      getCatalog: jest.fn().mockImplementation(() => Promise.resolve(rows())),
+      countCatalog: jest.fn().mockResolvedValue(1),
+      getAdminListEnrichment: jest.fn().mockResolvedValue(new Map([[MODEL_PROFILE_ID, { userLogin: 'anna' }]])),
+    };
+    const media = { getPublicMediaForModels: jest.fn().mockResolvedValue({}) };
+    const boosts = { getActiveTiers: jest.fn().mockResolvedValue({}) };
+    const controller = new ModelsController(models as any, media as any, {} as any, {} as any, boosts as any,
+      { get: () => 'test-only-showcase-secret' } as any);
+    return { controller, models };
+  }
+
+  it('admin-список отдаёт permanentPlacement/isFeaturedTop/isFeaturedNew поверх публичного сериализатора', async () => {
+    const { controller } = makeController();
+    const res = { setHeader: jest.fn() } as any;
+    const result = await controller.getMyModels(makeReq(OTHER_USER_ID, 'admin'), {}, res);
+    expect(result[0]).toMatchObject({
+      permanentPlacement: true,
+      isFeaturedTop: true,
+      isFeaturedNew: false,
+      userLogin: 'anna',
+    });
+  });
+
+  it('список менеджера флаги витрины не получает', async () => {
+    const { controller, models } = makeController();
+    const res = { setHeader: jest.fn() } as any;
+    const result = await controller.getMyModels(makeReq(MANAGER_ID, 'manager'), {}, res);
+    expect(models.getAdminListEnrichment).not.toHaveBeenCalled();
+    expect((result[0] as any).permanentPlacement).toBeUndefined();
+    expect((result[0] as any).isFeaturedTop).toBeUndefined();
+  });
+});

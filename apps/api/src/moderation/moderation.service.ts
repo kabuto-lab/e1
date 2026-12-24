@@ -4,7 +4,7 @@
 
 import { Injectable, ForbiddenException, NotFoundException, BadRequestException, Optional } from '@nestjs/common';
 import { Inject } from '@nestjs/common';
-import { eq, and, desc, inArray } from 'drizzle-orm';
+import { eq, and, desc, inArray, sql } from 'drizzle-orm';
 import { modelProfiles, mediaFiles, modelReviews, users, type ModelReviewStatus } from '@escort/db';
 import { ModelsService } from '../models/models.service';
 import { SettingsService } from '../settings/settings.service';
@@ -45,11 +45,23 @@ export class ModerationService {
     const statusList = [...PROFILE_VERIFICATION_QUEUE];
     const scope = await this.resolveModerationScope(role, userId);
 
+    // В очередь попадают анкеты менеджера сразу; самостоятельные регистрации — только
+    // с загруженными И фото, И видео верификации. Условие в SQL, чтобы limit применялся
+    // после него: иначе лимит съедали пустые анкеты и в очередь проходили единицы.
+    const hasVerificationSet = sql`(
+      ${modelProfiles.managerId} IS NOT NULL
+      OR (
+        EXISTS (SELECT 1 FROM ${mediaFiles} WHERE ${mediaFiles.modelId} = ${modelProfiles.id} AND ${mediaFiles.albumCategory} = 'verified')
+        AND EXISTS (SELECT 1 FROM ${mediaFiles} WHERE ${mediaFiles.modelId} = ${modelProfiles.id} AND ${mediaFiles.albumCategory} = 'verification_video')
+      )
+    )`;
+
     const profileWhere = scope.scopeAll
-      ? inArray(modelProfiles.verificationStatus, statusList)
+      ? and(inArray(modelProfiles.verificationStatus, statusList), hasVerificationSet)
       : and(
           inArray(modelProfiles.verificationStatus, statusList),
           eq(modelProfiles.managerId, scope.managerId as string),
+          hasVerificationSet,
         );
 
     const candidateRows = await this.db
@@ -62,43 +74,10 @@ export class ModerationService {
       .where(profileWhere)
       .orderBy(desc(modelProfiles.createdAt))
       .limit(100);
-    const candidateProfiles = candidateRows.map((r: { profile: Record<string, unknown>; userLogin: string | null }) => ({
+    const profiles = candidateRows.map((r: { profile: Record<string, unknown>; userLogin: string | null }) => ({
       ...r.profile,
       userLogin: r.userLogin,
     }));
-
-    // Самостоятельно зарегистрировавшаяся модель (без менеджера) не должна попадать
-    // модератору без загруженных верификационного фото (albumCategory='verified') и
-    // видео (albumCategory='verification_video') — иначе на проверку уходят пустые
-    // профили сразу после регистрации. Анкеты, заведённые менеджером (managerId есть),
-    // этому требованию не подчиняются — менеджер уже подтверждает анкету своим действием,
-    // попадают в очередь как раньше.
-    const unmanagedCandidateIds = candidateProfiles
-      .filter((p: { managerId: string | null }) => !p.managerId)
-      .map((p: { id: string }) => p.id);
-    const verificationMedia = unmanagedCandidateIds.length > 0
-      ? await this.db
-          .select({ modelId: mediaFiles.modelId, albumCategory: mediaFiles.albumCategory })
-          .from(mediaFiles)
-          .where(
-            and(
-              inArray(mediaFiles.modelId, unmanagedCandidateIds),
-              inArray(mediaFiles.albumCategory, ['verified', 'verification_video']),
-            ),
-          )
-      : [];
-    const modelsWithPhoto = new Set(
-      verificationMedia.filter((m: { albumCategory: string | null }) => m.albumCategory === 'verified').map((m: { modelId: string | null }) => m.modelId),
-    );
-    const modelsWithVideo = new Set(
-      verificationMedia
-        .filter((m: { albumCategory: string | null }) => m.albumCategory === 'verification_video')
-        .map((m: { modelId: string | null }) => m.modelId),
-    );
-    const profiles = candidateProfiles.filter(
-      (p: { id: string; managerId: string | null }) =>
-        !!p.managerId || (modelsWithPhoto.has(p.id) && modelsWithVideo.has(p.id)),
-    );
 
     const mediaRows = await this.db
       .select({

@@ -23,7 +23,17 @@ function makeDb(options: {
         chain.innerJoin = () => chain;
         let reviewManager: string | undefined;
         let rowLimit: number | undefined;
+        let profileManager: string | undefined;
+        let requireVerificationSet = false;
         chain.where = (condition: any) => {
+          if (tableName === 'model_profiles' && projection?.profile && condition) {
+            // Фильтр очереди живёт в SQL (EXISTS по комплекту верификации) — мок
+            // воспроизводит его по распарсенному условию.
+            const query = new PgDialect().sqlToQuery(condition);
+            if (query.sql.includes('album_category')) requireVerificationSet = true;
+            const mgr = /"model_profiles"\."manager_id" = \$(\d+)/.exec(query.sql);
+            if (mgr) profileManager = query.params[Number(mgr[1]) - 1] as string;
+          }
           if (tableName === 'model_reviews' && projection?.modelDisplayName && condition) {
             const query = new PgDialect().sqlToQuery(condition);
             const parameter = /"model_profiles"\."manager_id" = \$(\d+)/.exec(query.sql);
@@ -36,7 +46,14 @@ function makeDb(options: {
         chain.then = (resolve: (rows: unknown[]) => unknown) => {
           if (tableName === 'model_profiles') {
             if (projection?.profile) {
-              return Promise.resolve((options.candidates ?? []).map((p) => ({ profile: p, userLogin: 'testmodel' }))).then(resolve);
+              let rows = (options.candidates ?? []) as Array<{ id: string; managerId: string | null }>;
+              if (profileManager) rows = rows.filter((p) => p.managerId === profileManager);
+              if (requireVerificationSet) {
+                const has = (id: string, category: string) =>
+                  (options.media ?? []).some((m: any) => m.modelId === id && m.albumCategory === category);
+                rows = rows.filter((p) => Boolean(p.managerId) || (has(p.id, 'verified') && has(p.id, 'verification_video')));
+              }
+              return Promise.resolve(rows.map((p) => ({ profile: p, userLogin: 'testmodel' }))).then(resolve);
             }
             return Promise.resolve(options.candidates ?? []).then(resolve);
           }
