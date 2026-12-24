@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import type { ModelProgram } from '@/types/model';
 import { formatMoneyRu } from '@/lib/format-date';
+import { findVisitAddons } from '@/components/model/ModelVisitOptions';
 
 export const MODEL_PROGRAM_CATEGORY_LABEL: Record<ModelProgram['category'], string> = {
   hourly: '1 час',
@@ -186,7 +187,11 @@ export function ModelProgramsList({
   const compact = variant === 'sidebar';
   const numbered = variant === 'reference';
   const selectedPrograms = programs.filter((program) => program.kind === 'program');
-  const addons = programs.filter((program) => program.kind === 'addon');
+  // «Принимаю у себя» и «Выезжаю к вам» показываются блоком ModelVisitOptions
+  // над списком — в перечне допуслуг дублировать их не нужно.
+  const { incall, travel } = findVisitAddons(programs);
+  const visitIds = new Set([incall?.id, travel?.id].filter(Boolean));
+  const addons = programs.filter((program) => program.kind === 'addon' && !visitIds.has(program.id));
   const categories = [...new Set(selectedPrograms.map((program) => program.category))];
   let counter = 0;
 
