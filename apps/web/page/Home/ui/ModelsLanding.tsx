@@ -292,7 +292,7 @@ export function ModelsLanding({
 
       <section ref={gridRef} id="catalog" className="mx-auto max-w-[1080px] scroll-mt-28 px-4 pb-6 pt-[var(--site-header-height)] md:px-8 md:pb-8" aria-label="Анкеты моделей">
         <CatalogSectionsBar
-          totalCount={total}
+          city={city}
           activeFilterCount={activeFilterCount}
           onOpenFilters={() => setFiltersOpen(true)}
           onResetFilters={() => setFilters(DEFAULT_CATALOG_FILTERS)}

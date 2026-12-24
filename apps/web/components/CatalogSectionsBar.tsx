@@ -18,12 +18,15 @@ export type CatalogSectionKey = 'all' | 'shift' | 'fresh' | 'journal';
 
 export function CatalogSectionsBar({
   totalCount,
+  city,
   activeFilterCount = 0,
   onOpenFilters,
   onResetFilters,
 }: {
   /** Счётчик «Все»; если не передан (страницы журнала), подгружается один раз с API. */
   totalCount?: number;
+  /** Город каталога: счётчик «Все» считается по городу, но без прочих фильтров. */
+  city?: string;
   activeFilterCount?: number;
   onOpenFilters?: () => void;
   onResetFilters?: () => void;
@@ -45,14 +48,15 @@ export function CatalogSectionsBar({
   useEffect(() => {
     if (totalCount !== undefined) return;
     let cancelled = false;
-    fetch(apiUrl('/models?limit=1'))
+    const qs = city?.trim() ? `?limit=1&city=${encodeURIComponent(city.trim())}` : '?limit=1';
+    fetch(apiUrl(`/models${qs}`))
       .then((res) => {
         const header = res.headers.get('X-Total-Count');
         if (!cancelled && header) setFetchedTotal(parseInt(header, 10));
       })
       .catch(() => { /* счётчик не критичен */ });
     return () => { cancelled = true; };
-  }, [totalCount]);
+  }, [totalCount, city]);
 
   const total = totalCount ?? fetchedTotal;
 
