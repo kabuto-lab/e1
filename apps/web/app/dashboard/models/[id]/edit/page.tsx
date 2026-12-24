@@ -1158,13 +1158,20 @@ export default function EditModelPage() {
                       )}
                     </div>
                   </div>
-                </SortableContext>
-              </DndContext>
-            </div>
+              </SortableContext>
+            </DndContext>
           </div>
         </div>
 
-        <div className="order-2 min-h-0 min-w-0 overflow-y-auto xl:order-2 xl:col-span-2 xl:min-h-0">
+        <AdminModelReviewsSection
+          modelId={modelId}
+          isPublished={model.isPublished}
+          light={L}
+          className={t.formSection}
+        />
+      </div>
+
+      <div className="order-2 min-h-0 min-w-0 overflow-y-auto xl:order-2 xl:col-span-2 xl:min-h-0">
           <form id="edit-model-form" onSubmit={handleSubmit((d) => saveModel(d))} className="space-y-4 pb-6">
             <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
               <div className="min-w-0 space-y-4">
@@ -1283,6 +1290,9 @@ export default function EditModelPage() {
                   </div>
                 </section>
 
+              </div>
+
+              <div className="min-w-0 space-y-4">
                 <section className={t.formSection}>
                   <div className="mb-4 flex items-center justify-between">
                     <h2
@@ -1336,13 +1346,6 @@ export default function EditModelPage() {
 
             </div>
           </form>
-
-          <AdminModelReviewsSection
-            modelId={modelId}
-            isPublished={model.isPublished}
-            light={L}
-            className={t.formSection}
-          />
 
           <AdminModelProgramsSection
             catalog={programCatalog}
