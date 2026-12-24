@@ -351,7 +351,7 @@ export default function AdminModelViewPage() {
               <div>
                 <div className={`text-[11px] ${t.muted}`}>Грудь</div>
                 <div className={`mt-0.5 text-sm font-medium ${L ? 'text-[#1b1712]' : 'text-white'}`}>
-                  {physical.bustSize ? `${physical.bustSize} (${physical.bustType === 'silicone' ? 'сил.' : 'нат.'})` : '—'}
+                  {physical.bustSize ? `${physical.bustSize}` : '—'}
                 </div>
               </div>
               <div>

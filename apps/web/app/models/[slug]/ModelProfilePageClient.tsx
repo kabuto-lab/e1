@@ -24,6 +24,7 @@ import { formatDateRu, formatMoneyRu, formatTimeRu, mskDateInputValue } from '@/
 import { AVAILABILITY_CLIENT_LABEL, AVAILABILITY_DOT_COLOR } from '@/lib/availability';
 import { ModelProgramsList } from '@/components/ModelProgramsList';
 import { ModelVisitOptions } from '@/components/model/ModelVisitOptions';
+import { BodyTypeIcon } from '@/components/BodyTypeIcon';
 import { CatalogSectionsBar } from '@/components/CatalogSectionsBar';
 import { ModelReviewsSection } from '@/components/ModelReviewsSection';
 import type { ModelProgram } from '@/types/model';
@@ -603,15 +604,15 @@ export function ModelProfilePageClient({
     bbw: 'Аппетитная',
     pear: 'Аппетитная',
   };
-  const primaryAttrs = [
+  const primaryAttrs: { label: string; value: string; icon?: string }[] = [
     pa?.age ? { label: 'Возраст', value: `${pa.age}` } : null,
     pa?.height ? { label: 'Рост, см', value: `${pa.height}` } : null,
     pa?.weight ? { label: 'Вес, кг', value: `${pa.weight}` } : null,
     pa?.bustSize ? { label: 'Грудь', value: `${pa.bustSize}` } : null,
     pa?.bodyType && BODY_TYPE_LABEL[pa.bodyType]
-      ? { label: 'Телосложение', value: BODY_TYPE_LABEL[pa.bodyType] }
+      ? { label: BODY_TYPE_LABEL[pa.bodyType], value: BODY_TYPE_LABEL[pa.bodyType], icon: pa.bodyType }
       : null,
-  ].filter((x): x is { label: string; value: string } => x !== null);
+  ].filter((x): x is { label: string; value: string; icon?: string } => x !== null);
 
   const handleRevealPhone = async () => {
     if (phoneLoading) return;
@@ -767,11 +768,15 @@ export function ModelProfilePageClient({
     if (!primaryAttrs.length) return null;
     return (
       <div className={`grid gap-2 ${primaryAttrs.length >= 5 ? 'grid-cols-3 sm:grid-cols-5' : primaryAttrs.length === 3 ? 'grid-cols-3' : primaryAttrs.length <= 2 ? 'grid-cols-2' : 'grid-cols-4'}`}>
-        {primaryAttrs.map(({ label, value }) => (
+        {primaryAttrs.map(({ label, value, icon }) => (
           <div key={label} className="flex min-w-0 flex-col items-center px-1 text-center">
-            <span className={`font-display font-semibold leading-none pub-text ${label === 'Телосложение' ? (large ? 'text-[16px] md:text-[18px]' : 'text-[16px]') : `tabular-nums ${large ? 'text-[24px] md:text-[26px]' : 'text-[22px]'}`}`}>
-              {value}
-            </span>
+            {icon ? (
+              <BodyTypeIcon bodyType={icon} className={large ? 'h-9 w-6' : 'h-8 w-5'} />
+            ) : (
+              <span className={`font-display font-semibold leading-none tabular-nums pub-text ${large ? 'text-[24px] md:text-[26px]' : 'text-[22px]'}`}>
+                {value}
+              </span>
+            )}
             <span className="pub-text-muted mt-1.5 font-body text-[11px] leading-tight">{label}</span>
           </div>
         ))}

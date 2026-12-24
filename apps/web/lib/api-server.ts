@@ -54,11 +54,13 @@ export async function serverFetchPreviewModels() {
 }
 
 export async function serverFetchModelBySlug(slug: string) {
-  return serverGet<unknown>(`/models/${encodeURIComponent(slug)}`);
+  // Анкета правится из админки часто и мелкими полями (параметры, цены, программы) —
+  // держим кэш коротким, чтобы изменения были видны почти сразу после сохранения.
+  return serverGet<unknown>(`/models/${encodeURIComponent(slug)}`, 5);
 }
 
 export async function serverFetchModelMedia(modelId: string) {
-  return (await serverGet<unknown[]>(`/media/model/${modelId}`)) ?? [];
+  return (await serverGet<unknown[]>(`/media/model/${modelId}`, 5)) ?? [];
 }
 
 export async function serverFetchArticles() {

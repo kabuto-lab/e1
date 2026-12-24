@@ -159,7 +159,6 @@ export default function EditModelPage() {
     shouldUnregister: false,
   });
 
-  const [cardEdit, setCardEdit] = useState<null | 'name' | 'age' | 'height' | 'weight'>(null);
   const [slugEditing, setSlugEditing] = useState(false);
   const slugInputRef = useRef<HTMLInputElement | null>(null);
   const { isWpAdmin: L } = useDashboardTheme();
@@ -229,14 +228,8 @@ export default function EditModelPage() {
       if (a.height) setValue('physicalAttributes.height', a.height);
       if (a.weight) setValue('physicalAttributes.weight', a.weight);
       if (a.bustSize) setValue('physicalAttributes.bustSize', a.bustSize);
-      if (a.bustType) setValue('physicalAttributes.bustType', a.bustType);
       if (a.bodyType) setValue('physicalAttributes.bodyType', a.bodyType);
-      if (a.temperament) setValue('physicalAttributes.temperament', a.temperament);
-      if (a.sexuality) setValue('physicalAttributes.sexuality', a.sexuality);
-      if (a.hairColor) setValue('physicalAttributes.hairColor', a.hairColor);
-      if (a.eyeColor) setValue('physicalAttributes.eyeColor', a.eyeColor);
       if (a.city) setValue('physicalAttributes.city', a.city);
-      if (a.country) setValue('physicalAttributes.country', a.country);
       if (a.district) setValue('physicalAttributes.district', a.district);
       if (a.metro) setValue('physicalAttributes.metro', a.metro);
       if (data.rateHourly) setValue('rateHourly', data.rateHourly);
@@ -526,14 +519,8 @@ export default function EditModelPage() {
         if (p.height && p.height > 0) attrs.height = p.height;
         if (p.weight && p.weight > 0) attrs.weight = p.weight;
         if (p.bustSize && p.bustSize > 0) attrs.bustSize = p.bustSize;
-        if (p.bustType) attrs.bustType = p.bustType;
         if (p.bodyType) attrs.bodyType = p.bodyType;
-        if (p.temperament) attrs.temperament = p.temperament;
-        if (p.sexuality) attrs.sexuality = p.sexuality;
-        if (p.hairColor?.trim()) attrs.hairColor = p.hairColor.trim();
-        if (p.eyeColor?.trim()) attrs.eyeColor = p.eyeColor.trim();
         if (p.city?.trim()) attrs.city = p.city.trim();
-        if (p.country?.trim()) attrs.country = p.country.trim();
         if (p.district?.trim()) attrs.district = p.district.trim();
         if (p.metro?.trim()) attrs.metro = p.metro.trim();
       }
@@ -985,101 +972,29 @@ export default function EditModelPage() {
                     style={{ fontFamily: heroTy.fontFamily }}
                   >
                     <div className="pointer-events-auto">
-                    {cardEdit === 'name' ? (
-                      <input
-                        autoFocus
-                        form="edit-model-form"
-                        {...register('displayName')}
-                        onBlur={() => setCardEdit(null)}
-                        className="mb-1 w-full rounded border border-white/25 bg-black/60 px-2 py-1.5 text-xl font-bold outline-none focus:border-[#d4af37]"
-                        style={{ color: heroTy.textColor }}
-                        placeholder="Имя"
-                      />
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => setCardEdit('name')}
-                        className="block max-w-full truncate text-left text-xl font-bold drop-shadow-md hover:opacity-90"
-                        style={{ color: heroTy.textColor }}
-                      >
-                        {formData.displayName?.trim() || 'Имя — нажмите'}
-                      </button>
-                    )}
+                    <div className="block max-w-full truncate text-left text-xl font-bold drop-shadow-md" style={{ color: heroTy.textColor }}>
+                      {formData.displayName?.trim() || 'Имя'}
+                    </div>
                     <div
                       className="mt-1 flex flex-wrap gap-x-3 gap-y-1 font-body text-xs"
                       style={{ color: heroTy.metaColor }}
                     >
-                      {cardEdit === 'age' ? (
-                        <input
-                          autoFocus
-                          form="edit-model-form"
-                          type="number"
-                          min={18}
-                          max={99}
-                          {...register('physicalAttributes.age', { valueAsNumber: true })}
-                          onBlur={() => setCardEdit(null)}
-                          className="w-16 rounded border border-white/25 bg-black/50 px-1.5 py-0.5 text-[11px] outline-none focus:border-[#d4af37]"
-                          style={{ color: heroTy.metaColor }}
-                        />
-                      ) : (
-                        <button type="button" onClick={() => setCardEdit('age')} className="text-left hover:opacity-90">
-                          Возраст:{' '}
-                          <span className="opacity-90">
-                            {formData.physicalAttributes?.age != null &&
-                            Number(formData.physicalAttributes.age) > 0
-                              ? formData.physicalAttributes.age
-                              : '—'}
-                          </span>
-                        </button>
-                      )}
-                      {cardEdit === 'height' ? (
-                        <input
-                          autoFocus
-                          form="edit-model-form"
-                          type="number"
-                          min={140}
-                          max={220}
-                          {...register('physicalAttributes.height', { valueAsNumber: true })}
-                          onBlur={() => setCardEdit(null)}
-                          className="w-16 rounded border border-white/25 bg-black/50 px-1.5 py-0.5 text-[11px] outline-none focus:border-[#d4af37]"
-                          style={{ color: heroTy.metaColor }}
-                        />
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => setCardEdit('height')}
-                          className="inline-flex items-center gap-1 text-left hover:opacity-90"
-                        >
-                          <Ruler className="h-3 w-3 shrink-0 opacity-45" aria-hidden />
-                          <span className="opacity-90">
-                            {formData.physicalAttributes?.height || '—'} см
-                          </span>
-                        </button>
-                      )}
-                      {cardEdit === 'weight' ? (
-                        <input
-                          autoFocus
-                          form="edit-model-form"
-                          type="number"
-                          min={35}
-                          max={150}
-                          {...register('physicalAttributes.weight', { valueAsNumber: true })}
-                          onBlur={() => setCardEdit(null)}
-                          className="w-16 rounded border border-white/25 bg-black/50 px-1.5 py-0.5 text-[11px] outline-none focus:border-[#d4af37]"
-                          style={{ color: heroTy.metaColor }}
-                        />
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => setCardEdit('weight')}
-                          className="inline-flex items-center gap-1 text-left hover:opacity-90"
-                        >
-                          <Weight className="h-3 w-3 shrink-0 opacity-45" aria-hidden />
-                          <span className="opacity-90">
-                            {formData.physicalAttributes?.weight || '—'} кг
-                          </span>
-                        </button>
-                      )}
+                      <span>
+                        Возраст:{' '}
+                        <span className="opacity-90">
+                          {formData.physicalAttributes?.age != null && Number(formData.physicalAttributes.age) > 0
+                            ? formData.physicalAttributes.age
+                            : '—'}
+                        </span>
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <Ruler className="h-3 w-3 shrink-0 opacity-45" aria-hidden />
+                        <span className="opacity-90">{formData.physicalAttributes?.height || '—'} см</span>
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <Weight className="h-3 w-3 shrink-0 opacity-45" aria-hidden />
+                        <span className="opacity-90">{formData.physicalAttributes?.weight || '—'} кг</span>
+                      </span>
                     </div>
                     </div>
                   </div>
@@ -1193,10 +1108,27 @@ export default function EditModelPage() {
                     Информация
                   </h2>
                   <p className={`mb-3 text-[10px] leading-relaxed ${L ? 'text-[#57534e]' : 'text-gray-600'}`}>
-                    Имя, возраст, рост и вес — в мокапе телефона выше (на широком экране — слева).
+                    Район и метро — для фильтров каталога. Параметры, выводимые на анкете: возраст, рост, вес, грудь и телосложение.
                   </p>
                   <div className="space-y-2.5">
                     <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#44403c]' : 'text-gray-400'}`}>Имя</label>
+                        <input {...register('displayName')} className={t.inputXs} placeholder="Имя" maxLength={80} />
+                      </div>
+                      <div>
+                        <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#44403c]' : 'text-gray-400'}`}>Возраст</label>
+                        <NumberStepperInput
+                          value={formData.physicalAttributes?.age}
+                          onChange={(v) => setValue('physicalAttributes.age', v, { shouldDirty: true })}
+                          light={L}
+                          min={18}
+                          max={99}
+                          placeholder="—"
+                        />
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-3 gap-2">
                       <div>
                         <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#44403c]' : 'text-gray-400'}`}>Грудь</label>
                         <NumberStepperInput
@@ -1205,26 +1137,37 @@ export default function EditModelPage() {
                           light={L}
                           min={0}
                           max={9}
-                          placeholder="2"
+                          placeholder="—"
                         />
                       </div>
                       <div>
-                        <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#44403c]' : 'text-gray-400'}`}>Тип</label>
-                        <SelectDropdown
-                          value={formData.physicalAttributes?.bustType ?? ''}
-                          onChange={(v) => setValue('physicalAttributes.bustType', v as any, { shouldDirty: true })}
+                        <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#44403c]' : 'text-gray-400'}`}>Рост</label>
+                        <NumberStepperInput
+                          value={formData.physicalAttributes?.height}
+                          onChange={(v) => setValue('physicalAttributes.height', v, { shouldDirty: true })}
                           light={L}
-                          options={[
-                            { value: '', label: '-' },
-                            { value: 'natural', label: 'Нат' },
-                            { value: 'silicone', label: 'Сил' },
-                          ]}
+                          min={140}
+                          max={210}
+                          step={1}
+                          placeholder="—"
+                        />
+                      </div>
+                      <div>
+                        <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#44403c]' : 'text-gray-400'}`}>Вес</label>
+                        <NumberStepperInput
+                          value={formData.physicalAttributes?.weight}
+                          onChange={(v) => setValue('physicalAttributes.weight', v, { shouldDirty: true })}
+                          light={L}
+                          min={35}
+                          max={150}
+                          step={1}
+                          placeholder="—"
                         />
                       </div>
                     </div>
                     <div className="grid grid-cols-2 gap-2">
                       <div>
-                        <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#44403c]' : 'text-gray-400'}`}>Фигура</label>
+                        <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#44403c]' : 'text-gray-400'}`}>Телосложение</label>
                         <SelectDropdown
                           value={formData.physicalAttributes?.bodyType ?? ''}
                           onChange={(v) => setValue('physicalAttributes.bodyType', v as any, { shouldDirty: true })}
@@ -1237,35 +1180,8 @@ export default function EditModelPage() {
                           ]}
                         />
                       </div>
-                      <div>
-                        <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#44403c]' : 'text-gray-400'}`}>Темперамент</label>
-                        <SelectDropdown
-                          value={formData.physicalAttributes?.temperament ?? ''}
-                          onChange={(v) => setValue('physicalAttributes.temperament', v as any, { shouldDirty: true })}
-                          light={L}
-                          options={[
-                            { value: '', label: '-' },
-                            { value: 'gentle', label: 'Нежный' },
-                            { value: 'active', label: 'Активный' },
-                          ]}
-                        />
-                      </div>
                     </div>
                     <div className="grid grid-cols-2 gap-2">
-                      <div>
-                        <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#44403c]' : 'text-gray-400'}`}>Волосы</label>
-                        <input {...register('physicalAttributes.hairColor')} className={t.inputXs} placeholder="Брюнет" />
-                      </div>
-                      <div>
-                        <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#44403c]' : 'text-gray-400'}`}>Глаза</label>
-                        <input {...register('physicalAttributes.eyeColor')} className={t.inputXs} placeholder="Карие" />
-                      </div>
-                    </div>
-                    <div className="grid grid-cols-2 gap-2">
-                      <div>
-                        <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#44403c]' : 'text-gray-400'}`}>Страна</label>
-                        <input {...register('physicalAttributes.country')} className={t.inputXs} placeholder="Россия" />
-                      </div>
                       <div>
                         <label className={`mb-1.5 block text-[9px] font-medium uppercase ${L ? 'text-[#44403c]' : 'text-gray-400'}`}>Город</label>
                         {/* Город — селект из lib/cities.ts (2026-11-24); свободный ввод только в TG-боте

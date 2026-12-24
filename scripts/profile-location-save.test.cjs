@@ -154,8 +154,9 @@ for (const screen of ['create', 'edit', 'self']) {
     const initial = { id: 'local-model-id', physicalAttributes: { city: 'Казань', age: 25, country: 'Россия' } };
     const page = screen === 'create' ? createScreen(initial) : updateScreen(screen, initial);
     await page.submit(baseForm({ physicalAttributes: { city: '', age: 25, country: 'Россия' } }));
-    // В мастере кабинета модели поле «Страна» убрано, в админском create/edit — остаётся.
-    const expected = screen === 'self' ? { age: 25 } : { age: 25, country: 'Россия' };
+    // «Страна» — legacy-параметр: из кабинета модели убран ранее, из админского edit — вместе
+    // с остальными неиспользуемыми полями; остаётся только в мастере создания (create).
+    const expected = screen === 'create' ? { age: 25, country: 'Россия' } : { age: 25 };
     assert.deepEqual(page.stored().physicalAttributes, expected);
     assert.deepEqual(page.errors, []);
   });
