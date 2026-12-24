@@ -53,6 +53,8 @@ export default function DashboardPage() {
   useEffect(() => {
     if (user?.role === 'manager') router.replace('/dashboard/overview');
     if (user?.role === 'employee') router.replace('/dashboard/employee-home');
+    // Модератор статей живёт только в разделе статей.
+    if (user?.role === 'articles_moderator') router.replace('/dashboard/articles');
   }, [user, router]);
 
   const load = useCallback(async (silent = false) => {
@@ -82,7 +84,7 @@ export default function DashboardPage() {
     `inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition-colors ${primary ? t.btnPrimary : t.btnSecondary}`;
 
   return (
-    <ProtectedRoute requiredRoles={['admin', 'manager', 'moderator', 'employee']}>
+    <ProtectedRoute requiredRoles={['admin', 'manager', 'moderator', 'articles_moderator', 'employee']}>
       <div className={`flex min-h-0 flex-1 flex-col gap-5 pb-6 ${t.page}`} data-qa-admin-home>
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div>

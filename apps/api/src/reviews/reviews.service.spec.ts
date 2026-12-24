@@ -46,12 +46,13 @@ describe('ReviewsService', () => {
     const service = new ReviewsService(
       makeDb({ model: { id: 'm1' }, onInsert: (v) => { inserted = v; } }) as any,
     );
-    const result = await service.createReview({ modelId: 'm1', authorName: '   ', text: '  Хороший отзыв про массаж  ' });
+    const result = await service.createReview({ modelId: 'm1', authorName: '   ', rating: 5, text: '  Хороший отзыв про массаж  ' });
     expect(result).toEqual({ id: 'rev-1', status: 'pending' });
     expect(inserted).toEqual({
       modelId: 'm1',
       authorName: 'Аноним',
       text: 'Хороший отзыв про массаж',
+      rating: 5,
       status: 'pending',
     });
   });
@@ -59,10 +60,18 @@ describe('ReviewsService', () => {
   it('createReview сохраняет имя автора и отклоняет несуществующую анкету (404)', async () => {
     let inserted: Record<string, unknown> | null = null;
     const ok = new ReviewsService(makeDb({ model: { id: 'm1' }, onInsert: (v) => { inserted = v; } }) as any);
-    await ok.createReview({ modelId: 'm1', authorName: ' Гость ', text: 'Девушка соответствует фото' });
+    await ok.createReview({ modelId: 'm1', authorName: ' Гость ', rating: 4, text: 'Девушка соответствует фото' });
     expect(inserted).toMatchObject({ authorName: 'Гость', status: 'pending' });
 
     const missing = new ReviewsService(makeDb({ model: null }) as any);
-    await expect(missing.createReview({ modelId: 'missing', text: 'Девушка соответствует фото' })).rejects.toBeInstanceOf(NotFoundException);
+    await expect(missing.createReview({ modelId: 'missing', rating: 3, text: 'Девушка соответствует фото' })).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('createReview отклоняет рейтинг вне диапазона 1–5 (400)', async () => {
+    const service = new ReviewsService(makeDb({ model: { id: 'm1' } }) as any);
+    const { BadRequestException } = await import('@nestjs/common');
+    await expect(service.createReview({ modelId: 'm1', rating: 0, text: 'Достаточно длинный текст отзыва' })).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.createReview({ modelId: 'm1', rating: 6, text: 'Достаточно длинный текст отзыва' })).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.createReview({ modelId: 'm1', rating: 4.5, text: 'Достаточно длинный текст отзыва' })).rejects.toBeInstanceOf(BadRequestException);
   });
 });

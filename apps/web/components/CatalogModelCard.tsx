@@ -4,7 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { Crown, Image as ImageIcon, Pencil, Play } from 'lucide-react';
+import { Crown, Image as ImageIcon, Pencil, Play, Star } from 'lucide-react';
 import { ModelFavoriteButton } from '@/components/ModelFavoriteButton';
 import { formatPrice } from '@/lib/format-price';
 import { formatDateRu, formatTimeRu, mskDateInputValue } from '@/lib/format-date';
@@ -46,6 +46,10 @@ export interface CatalogCardModel {
   activeBoostTier?: 'catalog' | 'home' | null;
   /** Подписанный токен просмотра (TTL 1 час), выдаётся для активных анкет каталога. */
   viewToken?: string;
+  /** Средний рейтинг одобренных отзывов (публичные выдачи каталога). */
+  ratingAvg?: number | null;
+  /** Число одобренных отзывов. */
+  ratingCount?: number | null;
 }
 
 function isProxyUrl(url?: string): boolean {
@@ -113,6 +117,13 @@ export function CatalogModelCard({
   const pa = model.physicalAttributes;
   const photoTotal = Math.max(photos.length, model.photoCount ?? 0);
   const isPremium = Boolean(model.eliteStatus) || Number(model.rateHourly ?? 0) >= 15000;
+  const ratingBadge =
+    model.ratingAvg && Number(model.ratingAvg) > 0 ? (
+      <span className="ml-auto inline-flex shrink-0 items-center gap-1" title={`Рейтинг ${model.ratingAvg} из 5`}>
+        <Star className="h-3 w-3 fill-[#d4af37] text-[#d4af37]" strokeWidth={0} aria-hidden />
+        <span className="font-body text-[11px] font-semibold tabular-nums text-white/85">{Number(model.ratingAvg).toFixed(1)}</span>
+      </span>
+    ) : null;
   const locationLine = pa?.city || '';
   const paramsLine1 = [
     pa?.age ? `${pa.age} ${pluralRu(pa.age, ['год', 'года', 'лет'])}` : null,
@@ -219,6 +230,7 @@ export function CatalogModelCard({
           ) : (
             <span className="pub-text-muted font-body text-xs">Цена по запросу</span>
           )}
+          {ratingBadge}
         </div>
 
         <div className="pub-divider my-1.5 h-px w-full" />
@@ -286,6 +298,13 @@ export function TopModelCard({ model }: { model: CatalogCardModel }) {
   const pa = model.physicalAttributes;
   const photoTotal = Math.max(photos.length, model.photoCount ?? 0);
   const isPremium = Boolean(model.eliteStatus) || Number(model.rateHourly ?? 0) >= 15000;
+  const ratingBadge =
+    model.ratingAvg && Number(model.ratingAvg) > 0 ? (
+      <span className="ml-auto inline-flex shrink-0 items-center gap-1" title={`Рейтинг ${model.ratingAvg} из 5`}>
+        <Star className="h-3 w-3 fill-[#d4af37] text-[#d4af37]" strokeWidth={0} aria-hidden />
+        <span className="font-body text-[11px] font-semibold tabular-nums text-white/85">{Number(model.ratingAvg).toFixed(1)}</span>
+      </span>
+    ) : null;
   const locationLine = [pa?.city, pa?.district || (pa?.metro ? `м. ${pa.metro}` : null)].filter(Boolean).join(' · ');
   const ageWord = pa?.age ? pluralRu(pa.age, ['год', 'года', 'лет']) : '';
   const paramsLine1 = [
@@ -367,6 +386,7 @@ export function TopModelCard({ model }: { model: CatalogCardModel }) {
           ) : (
             <span className="font-body text-xs text-white/70">Цена по запросу</span>
           )}
+          {ratingBadge}
         </div>
 
         <div className="my-2 h-px w-full bg-white/10 sm:my-2.5 lg:my-2" />

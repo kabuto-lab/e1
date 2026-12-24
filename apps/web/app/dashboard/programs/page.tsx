@@ -358,7 +358,7 @@ export default function DashboardProgramsPage() {
                         className={`rounded-xl border p-3 ${L ? 'border-[#d6d3d1] bg-white' : 'border-white/[0.08] bg-[#141414]'}`}
                       >
                         {/* Превью ровно в том виде, как карточка показывается на сайте */}
-                        <ModelProgramCard program={p} compact />
+                        <ModelProgramCard program={p} compact light={L} />
 
                         <div
                           className={`mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 border-t pt-3 ${
@@ -623,7 +623,7 @@ export default function DashboardProgramsPage() {
                   <aside>
                     <p className={`mb-1 text-xs font-medium ${t.label}`}>Предпросмотр</p>
                     <p className={`mb-2 text-xs leading-relaxed ${t.muted}`}>Так позиция выглядит в карточке модели</p>
-                    <ModelProgramCard program={previewProgram} compact />
+                    <ModelProgramCard program={previewProgram} compact light={L} />
                   </aside>
                 </div>
 

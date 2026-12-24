@@ -19,6 +19,7 @@ import { EmployeesService } from '../employees/employees.service';
 import { BoostsService } from '../boosts/boosts.service';
 import { toPublicMediaFile, toPublicModelProfile, type PublicModelProfile } from './public-model.serializer';
 import { signViewToken, verifyViewToken } from './view-token';
+import { ReviewsService } from '../reviews/reviews.service';
 import type { BoostTier, ModelProfile, ModelProgram } from '@escort/db';
 import type { ModelProgramEditorState } from './models.service';
 
@@ -108,6 +109,8 @@ class UpdateModelProfileDto {
   @IsOptional() @IsArray() languages?: string[];
   /** Полная замена выбранных позиций общего справочника; пустой массив снимает выбор. */
   @IsOptional() @IsArray() @ArrayMaxSize(50) @IsUUID(undefined, { each: true }) programIds?: string[];
+  /** Собственные позиции модели вне справочника (sourceProgramId IS NULL) — удалить вместе с анкетой. */
+  @IsOptional() @IsArray() @ArrayMaxSize(50) @IsUUID(undefined, { each: true }) detachProgramIds?: string[];
   @IsOptional() @ValidateNested() @Type(() => PhysicalAttributesDto) physicalAttributes?: any;
   @IsOptional() @IsString() videoWalkthroughUrl?: string;
   @IsOptional() @IsString() biography?: string;
@@ -163,7 +166,21 @@ export class ModelsController {
     private readonly employeesService: EmployeesService,
     private readonly boostsService: BoostsService,
     @Optional() private readonly configService?: ConfigService,
+    /** Опционально: средний рейтинг отзывов на карточках каталога. */
+    @Optional() private readonly reviewsService?: ReviewsService,
   ) {}
+
+  /** Подклеивает ratingAvg/ratingCount одобренных отзывов (для карточек каталога). */
+  private async withRatingStats<T extends { id?: string }>(profiles: T[]): Promise<T[]> {
+    if (!this.reviewsService) return profiles;
+    const ids = profiles.map((p) => p.id).filter((id): id is string => typeof id === 'string');
+    if (ids.length === 0) return profiles;
+    const stats = await this.reviewsService.getRatingAveragesForModels(ids);
+    return profiles.map((p) => {
+      const s = p.id ? stats.get(p.id) : undefined;
+      return s ? { ...p, ratingAvg: s.avg, ratingCount: s.count } : p;
+    });
+  }
 
   /** Батч-приложение публичных фото/видео и активных бустов к списку профилей (для каталога). */
   private async withMedia(profiles: ModelProfile[], withBoosts = false): Promise<CatalogModelProfile[]> {
@@ -205,7 +222,7 @@ export class ModelsController {
       city?.trim() || undefined,
       Math.min(24, Math.max(1, parseInt(limit ?? '', 10) || 24)),
     );
-    return this.withMedia(profiles, true);
+    return this.withRatingStats(await this.withMedia(profiles, true));
   }
 
   @Get('public/batch')
@@ -217,7 +234,7 @@ export class ModelsController {
     )).slice(0, 50);
     if (slugs.length === 0) return [];
     const profiles = await this.modelsService.findBySlugsPublic(slugs);
-    return this.withMedia(profiles);
+    return this.withRatingStats(await this.withMedia(profiles));
   }
 
   @Get()
@@ -310,7 +327,7 @@ export class ModelsController {
       this.modelsService.countCatalog(filters),
     ]);
     res.setHeader('X-Total-Count', String(total));
-    return this.withMedia(profiles, true);
+    return this.withRatingStats(await this.withMedia(profiles, true));
   }
 
   @Get('my')
@@ -623,8 +640,8 @@ export class ModelsController {
       delete patch.contactsHidden;
     }
     if (patch.programIds !== undefined) {
-      const { programIds, ...updates } = patch;
-      return this.modelsService.updateProfileWithPrograms(id, updates, programIds);
+      const { programIds, detachProgramIds, ...updates } = patch;
+      return this.modelsService.updateProfileWithPrograms(id, updates, programIds, detachProgramIds);
     }
     return this.modelsService.updateProfile(id, patch);
   }

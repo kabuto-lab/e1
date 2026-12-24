@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Post } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
-import { IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
+import { IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength } from 'class-validator';
 import { ReviewsService } from './reviews.service';
 
 export class CreateReviewDto {
@@ -13,6 +13,11 @@ export class CreateReviewDto {
   @MinLength(1)
   @MaxLength(60)
   authorName?: string;
+
+  @IsInt()
+  @Min(1)
+  @Max(5)
+  rating!: number;
 
   @IsString()
   @MinLength(10)
@@ -29,6 +34,12 @@ export class ReviewsController {
   @ApiOperation({ summary: 'Одобренные отзывы на анкету (публично)' })
   async listForModel(@Param('modelId', new ParseUUIDPipe({ version: '4' })) modelId: string) {
     return this.reviewsService.listApprovedForModel(modelId);
+  }
+
+  @Get('model/:modelId/stats')
+  @ApiOperation({ summary: 'Средняя оценка и число одобренных отзывов (публично)' })
+  async statsForModel(@Param('modelId', new ParseUUIDPipe({ version: '4' })) modelId: string) {
+    return this.reviewsService.getRatingStats(modelId);
   }
 
   @Post()

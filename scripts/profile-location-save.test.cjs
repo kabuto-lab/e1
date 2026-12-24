@@ -91,10 +91,12 @@ function updateScreen(screen, initial = {}) {
       contactMax: stored.contactMax ?? '',
     },
     selectedProgramIds: [], programCatalog: [],
+    ownPrograms: [], detachedOwnIds: [],
     programsDirty: false, programsController: { buildPayload() { return {}; } }, resetProgramsFromState() {},
     setSaving() {}, setIsSaving() {}, setError(value) { if (value) errors.push(value); }, setSuccess() {},
     setProfile(value) { scope.profile = value; }, setModel() {}, setGallery() {}, setTagsDirty() {}, setProgramsDirty() {},
     setLanguagesDirty() {}, setContacts() {}, setContactsDirty() {},
+    setOwnPrograms() {}, setDetachedOwnIds() {},
     reset() {}, setTimeout() {}, localStorage: { getItem() { return 'local-fixture-token'; } },
     apiUrl(value) { return value; },
     api: { async updateMyModelProfile(id, body) {

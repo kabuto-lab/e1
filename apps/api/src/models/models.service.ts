@@ -892,12 +892,13 @@ export class ModelsService {
         .where(and(isNull(modelPrograms.ownerModelId), eq(modelPrograms.isActive, true)));
       const templateById = new Map(templates.map((t) => [t.id, t]));
 
-      // 1. Удаление личных программ (кроме well-known «Выезд»)
+      // 1. Удаление личных программ (кроме well-known «Выезд» с живым шаблоном —
+      //    осиротевшие копии, чей шаблон уже удалён из справочника, удалять можно)
       const deleteIds = [...new Set(input.deleteIds ?? [])];
       for (const deleteId of deleteIds) {
         const row = ownRows.find((r) => r.id === deleteId);
         if (!row) throw new BadRequestException('Можно удалить только собственную программу или допуслугу');
-        if (row.category === 'travel') {
+        if (row.category === 'travel' && row.sourceProgramId) {
           throw new BadRequestException('Услугу «Выезд» можно только включить или выключить, но не удалить');
         }
         await tx.delete(modelPrograms).where(and(eq(modelPrograms.id, deleteId), eq(modelPrograms.ownerModelId, modelId)));
@@ -1140,9 +1141,25 @@ export class ModelsService {
     return updated[0];
   }
 
+  /**
+   * Удаление позиции справочника: вместе с ней убираем личные копии-переопределения
+   * моделей (sourceProgramId = шаблон) — иначе удалённая программа «остаётся» у анкет
+   * и её невозможно снять ни из админки, ни из редактора модели.
+   */
   async deleteProgram(id: string): Promise<void> {
-    const deleted = await this.db.delete(modelPrograms).where(eq(modelPrograms.id, id)).returning();
-    if (!deleted[0]) throw new NotFoundException('Программа не найдена');
+    await this.db.transaction(async (tx: any) => {
+      const overrides = await tx
+        .select({ id: modelPrograms.id })
+        .from(modelPrograms)
+        .where(eq(modelPrograms.sourceProgramId, id));
+      const overrideIds = overrides.map((o: { id: string }) => o.id);
+      if (overrideIds.length > 0) {
+        await tx.delete(modelProfilePrograms).where(inArray(modelProfilePrograms.programId, overrideIds));
+        await tx.delete(modelPrograms).where(inArray(modelPrograms.id, overrideIds));
+      }
+      const deleted = await tx.delete(modelPrograms).where(eq(modelPrograms.id, id)).returning();
+      if (!deleted[0]) throw new NotFoundException('Программа не найдена');
+    });
   }
 
   /**
@@ -1180,14 +1197,18 @@ export class ModelsService {
    * Атомарно обновить поля анкеты и скопировать выбранные админом шаблоны справочника
    * в собственные программы модели (ownerModelId = id, sourceProgramId = templateId).
    * Если копия шаблона уже есть (модель настроила её под себя) — она сохраняется без перезаписи.
-   * Полностью собственные программы модели (sourceProgramId IS NULL) при правке админом не отвязываются.
+   * Полностью собственные программы модели (sourceProgramId IS NULL) при правке админом
+   * не отвязываются — кроме явно переданных в detachProgramIds, которые удаляются вместе с анкетой
+   * (осиротевшие копии удалённых из справочника шаблонов и позиции, которые модель больше не ведёт).
    */
   async updateProfileWithPrograms(
     id: string,
     updates: Partial<NewModelProfile>,
     programIds: string[],
+    detachProgramIds: string[] = [],
   ): Promise<ModelProfile> {
     const uniqueProgramIds = [...new Set(programIds)];
+    const detachSet = new Set(detachProgramIds ?? []);
 
     return this.db.transaction(async (tx: any) => {
       const templates: ModelProgram[] = uniqueProgramIds.length > 0
@@ -1246,7 +1267,13 @@ export class ModelsService {
         }
       }
       for (const row of ownRows) {
-        if (!row.sourceProgramId) finalProgramIds.push(row.id);
+        if (!row.sourceProgramId) {
+          if (detachSet.has(row.id)) {
+            await tx.delete(modelPrograms).where(eq(modelPrograms.id, row.id));
+            continue;
+          }
+          finalProgramIds.push(row.id);
+        }
       }
 
       await tx.delete(modelProfilePrograms).where(eq(modelProfilePrograms.modelId, id));

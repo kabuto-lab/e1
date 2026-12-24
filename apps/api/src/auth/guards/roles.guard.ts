@@ -40,6 +40,8 @@ export enum Role {
   MANAGER = 'manager',
   ADMIN = 'admin',
   MODERATOR = 'moderator',
+  /** Модератор с доступом только к публикации статей. */
+  ARTICLES_MODERATOR = 'articles_moderator',
   EMPLOYEE = 'employee',
 }
 
@@ -52,6 +54,7 @@ export enum Role {
  */
 export const ROLE_HIERARCHY: Record<Role, number> = {
   [Role.MODERATOR]: 0,
+  [Role.ARTICLES_MODERATOR]: 0,
   [Role.EMPLOYEE]: 0,
   [Role.CLIENT]: 1,
   [Role.MODEL]: 2,

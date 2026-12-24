@@ -11,7 +11,7 @@ import api, { type AdminArticle } from '@/lib/api-client';
 
 export default function ArticlesAdminPage() {
   return (
-    <ProtectedRoute requiredRoles={['admin', 'moderator']}>
+    <ProtectedRoute requiredRoles={['admin', 'moderator', 'articles_moderator']}>
       <ArticlesAdminPageInner />
     </ProtectedRoute>
   );

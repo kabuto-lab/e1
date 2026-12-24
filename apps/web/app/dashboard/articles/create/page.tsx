@@ -9,7 +9,7 @@ import { ArticleEditorForm } from '@/components/dashboard/ArticleEditorForm';
 
 export default function CreateArticlePage() {
   return (
-    <ProtectedRoute requiredRoles={['admin', 'moderator']}>
+    <ProtectedRoute requiredRoles={['admin', 'moderator', 'articles_moderator']}>
       <CreateArticlePageInner />
     </ProtectedRoute>
   );

@@ -22,17 +22,22 @@ export async function fetchCatalogRouteData(city: CatalogCity): Promise<CatalogR
 
   const promoted = await serverFetchPromotedModels(`${cityQuery}&limit=24`);
   const excludeIds = promoted.map((p) => p.id).filter(Boolean);
-  const [catalog, fresh, journal] = await Promise.all([
+  const [catalog, totalOnly, fresh, journal] = await Promise.all([
+    // Первая страница без продвигаемых (они уже в полосе «Топ анкеты»)…
     serverFetchModelsWithTotal(
       `orderBy=rating&order=desc&limit=20&${cityQuery}${excludeIds.length > 0 ? `&excludeIds=${encodeURIComponent(excludeIds.join(','))}` : ''}`,
     ),
+    // …но общий счётчик — без исключений: клиентская пагинация не передаёт excludeIds,
+    // и X-Total-Count обязан совпадать с выдачей, иначе «после последней страницы
+    // появлялась ещё одна».
+    serverFetchModelsWithTotal(`limit=1&${cityQuery}`),
     serverFetchModels(`${cityQuery}&createdAfter=${encodeURIComponent(freshAfter)}&orderBy=createdAt&order=desc&limit=12`),
     serverFetchArticles(),
   ]);
 
   return {
     initialModels: catalog?.items as CatalogCardModel[] | undefined,
-    initialTotal: catalog?.total ?? 0,
+    initialTotal: totalOnly?.total ?? catalog?.total ?? 0,
     initialCity: city,
     initialPromoted: promoted as unknown as CatalogCardModel[],
     initialFresh: fresh as unknown as CatalogCardModel[],

@@ -26,7 +26,7 @@ export class UsersService {
   async createUser(params: {
     login: string;
     password: string;
-    role?: 'client' | 'model' | 'admin' | 'manager' | 'moderator' | 'employee';
+    role?: 'client' | 'model' | 'admin' | 'manager' | 'moderator' | 'articles_moderator' | 'employee';
     fullName?: string;
     phone?: string;
     email?: string;
@@ -457,8 +457,8 @@ export class UsersService {
    * привязанный профиль (model_profiles/manager_profiles: контакты, верификация, одобрение),
    * простая смена role оставила бы его в противоречивом состоянии.
    */
-  async updateRole(id: string, role: 'client' | 'moderator' | 'admin'): Promise<User> {
-    const SAFE_ROLES = ['client', 'moderator', 'admin'];
+  async updateRole(id: string, role: 'client' | 'moderator' | 'articles_moderator' | 'admin'): Promise<User> {
+    const SAFE_ROLES = ['client', 'moderator', 'articles_moderator', 'admin'];
     if (!SAFE_ROLES.includes(role)) {
       throw new BadRequestException('Недопустимая роль');
     }
@@ -469,7 +469,7 @@ export class UsersService {
     }
     // staff (moderator/admin) обязаны иметь пароль (CHECK users_staff_credentials_check) —
     // TG-only клиент (без password_hash) не может стать staff без предварительной установки пароля.
-    if ((role === 'moderator' || role === 'admin') && !user.passwordHash) {
+    if ((role === 'moderator' || role === 'articles_moderator' || role === 'admin') && !user.passwordHash) {
       throw new BadRequestException('У пользователя нет пароля для входа (TG-only аккаунт) — сначала нужен логин/пароль');
     }
 

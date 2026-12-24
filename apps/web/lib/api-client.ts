@@ -32,6 +32,8 @@ export interface PublicModelReview {
   id: string;
   authorName: string;
   text: string;
+  /** 1–5; null у отзывов, оставленных до введения рейтинга. */
+  rating: number | null;
   createdAt: string;
 }
 
@@ -40,6 +42,7 @@ export interface ModerationReviewItem {
   modelId: string;
   authorName: string;
   text: string;
+  rating?: number | null;
   status?: 'pending' | 'approved' | 'rejected';
   createdAt: string;
   modelDisplayName: string | null;
@@ -999,10 +1002,17 @@ export const api = {
     return handleResponse(r);
   },
 
+  /** Средняя оценка и число одобренных отзывов (публично). */
+  async getModelReviewStats(modelId: string): Promise<{ avg: number; count: number }> {
+    const r = await fetch(apiUrl(`/reviews/model/${encodeURIComponent(modelId)}/stats`));
+    return handleResponse(r);
+  },
+
   /** Отправить отзыв на модерацию (публично, без авторизации). */
   async submitModelReview(data: {
     modelId: string;
     authorName?: string;
+    rating: number;
     text: string;
   }): Promise<{ ok: boolean; id: string; status: 'pending' }> {
     const r = await fetch(apiUrl('/reviews'), {
@@ -1238,7 +1248,7 @@ export const api = {
   },
 
   /** Создать пользователя напрямую (Admin only) — используется для роли moderator. */
-  async createUser(data: { login: string; password: string; role?: 'client' | 'model' | 'moderator' }): Promise<{ id: string; login: string | null; role: string; status: string }> {
+  async createUser(data: { login: string; password: string; role?: 'client' | 'model' | 'moderator' | 'articles_moderator' }): Promise<{ id: string; login: string | null; role: string; status: string }> {
     const response = await authFetch(apiUrl('/users'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -1258,7 +1268,7 @@ export const api = {
   },
 
   /** Сменить роль (Admin only). Только между client/moderator/admin. */
-  async updateUserRole(id: string, role: 'client' | 'moderator' | 'admin'): Promise<unknown> {
+  async updateUserRole(id: string, role: 'client' | 'moderator' | 'articles_moderator' | 'admin'): Promise<unknown> {
     const response = await authFetch(apiUrl(`/users/${id}/role`), {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },

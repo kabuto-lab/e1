@@ -26,8 +26,8 @@ class CreateUserDto {
   password: string;
 
   @IsOptional()
-  @IsIn(['client', 'model', 'moderator'])
-  role?: 'client' | 'model' | 'moderator';
+  @IsIn(['client', 'model', 'moderator', 'articles_moderator'])
+  role?: 'client' | 'model' | 'moderator' | 'articles_moderator';
 }
 
 class UserResponseDto {
@@ -263,7 +263,7 @@ export class UsersController {
         throw new ForbiddenException('Moderator не может менять роль у admin-аккаунта');
       }
     }
-    const user = await this.usersService.updateRole(id, role as 'client' | 'moderator' | 'admin');
+    const user = await this.usersService.updateRole(id, role as 'client' | 'moderator' | 'articles_moderator' | 'admin');
     return this.toResponse(user, '');
   }
 
