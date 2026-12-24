@@ -60,6 +60,10 @@ interface Profile {
   featuredNewAt?: string | null;
   permanentPlacement?: boolean;
   activeBoostEndsAt?: string | null;
+  /** Средний рейтинг одобренных отзывов (публичные выдачи каталога). */
+  ratingAvg?: number | null;
+  /** Число одобренных отзывов. */
+  ratingCount?: number | null;
   createdAt: string;
   updatedAt: string;
 }

@@ -14,10 +14,11 @@ import { ModerationController } from '../moderation/moderation.controller';
 import { TelegramRelayModule } from '../telegram-relay/telegram-relay.module';
 import { EmployeesModule } from '../employees/employees.module';
 import { BoostsModule } from '../boosts/boosts.module';
+import { ReviewsModule } from '../reviews/reviews.module';
 import { SettingsService } from '../settings/settings.service';
 
 @Module({
-  imports: [AuthGuardsModule, MediaModule, UsersModule, TelegramRelayModule, EmployeesModule, BoostsModule],
+  imports: [AuthGuardsModule, MediaModule, UsersModule, TelegramRelayModule, EmployeesModule, BoostsModule, ReviewsModule],
   providers: [ModelsService, ModerationService, SettingsService],
   controllers: [ModelsController, AdminModelProgramsController, ModerationController],
   exports: [ModelsService],

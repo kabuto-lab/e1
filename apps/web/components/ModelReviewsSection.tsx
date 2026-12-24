@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react';
 import { Check, Loader2, X } from 'lucide-react';
 import api, { type PublicModelReview } from '@/lib/api-client';
+import { formatDateRu } from '@/lib/format-date';
+import { StarsDisplay, StarsInput } from '@/components/StarRating';
 
 export function ModelReviewsSection({
   modelId,
@@ -14,6 +16,7 @@ export function ModelReviewsSection({
   className?: string;
 }) {
   const [approved, setApproved] = useState<PublicModelReview[]>([]);
+  const [stats, setStats] = useState<{ avg: number; count: number } | null>(null);
   const [formOpen, setFormOpen] = useState(false);
 
   useEffect(() => {
@@ -26,6 +29,12 @@ export function ModelReviewsSection({
       .catch(() => {
         // Сбой загрузки отзывов не должен ломать страницу анкеты.
       });
+    api
+      .getModelReviewStats(modelId)
+      .then((s) => {
+        if (!cancelled) setStats(s);
+      })
+      .catch(() => {});
     return () => {
       cancelled = true;
     };
@@ -33,17 +42,28 @@ export function ModelReviewsSection({
 
   return (
     <section aria-label="Отзывы" className={className} data-qa="model-reviews">
-      <h2 className="pub-text font-body text-[21px] font-medium md:text-[24px]">Отзывы</h2>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <h2 className="pub-text font-body text-[21px] font-medium md:text-[24px]">Отзывы</h2>
+        {stats && stats.count > 0 ? (
+          <span className="inline-flex items-center gap-1.5">
+            <StarsDisplay value={stats.avg} size={15} />
+            <span className="pub-text font-body text-[14px] font-semibold tabular-nums">{stats.avg.toFixed(1)}</span>
+            <span className="pub-text-faint font-body text-[12px]">· {stats.count}</span>
+          </span>
+        ) : null}
+      </div>
 
       {approved.length > 0 ? (
-        <div className="mt-5 grid grid-cols-1 gap-5 md:mt-6 md:grid-cols-3 md:gap-10">
+        <div className="mt-5 space-y-6">
           {approved.map((review) => (
-            <article
-              key={review.id}
-              className="pub-border border-t pt-4 first:border-t-0 first:pt-0 md:border-t-0 md:pt-0"
-              data-qa="model-review-item"
-            >
-              <p className="pub-text font-body text-[15px] font-semibold">{review.authorName}</p>
+            <article key={review.id} data-qa="model-review-item">
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                <p className="pub-text font-body text-[15px] font-semibold">{review.authorName}</p>
+                {review.rating ? <StarsDisplay value={review.rating} size={13} /> : null}
+                <span className="pub-text-faint font-body text-[12px]">
+                  {formatDateRu(review.createdAt, { day: 'numeric', month: 'long' })}
+                </span>
+              </div>
               <p className="pub-text-2 mt-2 whitespace-pre-line font-body text-[14px] leading-relaxed">{review.text}</p>
             </article>
           ))}
@@ -81,6 +101,7 @@ function ReviewFormModal({
   onClose: () => void;
 }) {
   const [authorName, setAuthorName] = useState('');
+  const [rating, setRating] = useState(0);
   const [text, setText] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState(false);
@@ -103,6 +124,10 @@ function ReviewFormModal({
     e.preventDefault();
     const trimmedName = authorName.trim();
     const trimmedText = text.trim();
+    if (rating < 1 || rating > 5) {
+      setError('Поставьте оценку от 1 до 5 звёзд');
+      return;
+    }
     if (trimmedName.length > 60) {
       setError('Имя должно быть не длиннее 60 символов');
       return;
@@ -121,6 +146,7 @@ function ReviewFormModal({
     try {
       await api.submitModelReview({
         modelId,
+        rating,
         ...(trimmedName ? { authorName: trimmedName } : {}),
         text: trimmedText,
       });
@@ -132,7 +158,7 @@ function ReviewFormModal({
       } else if (/-> 404\b/.test(raw)) {
         setError('Анкета сейчас недоступна для отзывов.');
       } else if (/-> 400\b/.test(raw)) {
-        setError('Проверьте имя (до 60 символов) и текст отзыва (от 10 до 2000 символов).');
+        setError('Проверьте оценку, имя (до 60 символов) и текст отзыва (от 10 до 2000 символов).');
       } else {
         setError('Не удалось отправить отзыв. Проверьте соединение и попробуйте ещё раз.');
       }
@@ -175,6 +201,11 @@ function ReviewFormModal({
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="flex flex-col gap-4 px-5 py-5">
+            <div className="flex flex-col gap-1.5">
+              <span className="pub-text-muted font-body text-xs">Ваша оценка *</span>
+              <StarsInput value={rating} onChange={setRating} disabled={submitting} />
+            </div>
+
             <label className="flex flex-col gap-1.5">
               <span className="pub-text-muted font-body text-xs">Ваше имя (необязательно)</span>
               <input
