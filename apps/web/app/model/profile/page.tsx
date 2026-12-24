@@ -23,7 +23,7 @@ const INPUT = 'mc-input w-full rounded-lg px-3 py-2.5 font-body text-sm transiti
 
 const BODY_TYPES = [
   { value: 'slim', label: 'Стройная' },
-  { value: 'normal', label: 'Нормальная' },
+  { value: 'fit', label: 'Спортивная' },
   { value: 'curvy', label: 'Аппетитная' },
 ];
 const COMMON_LANGUAGES = ['Русский', 'English', 'Deutsch', 'Français', 'Español', 'Italiano', '中文', 'العربية'];
