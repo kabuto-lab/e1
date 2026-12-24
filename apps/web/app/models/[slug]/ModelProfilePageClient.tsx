@@ -23,6 +23,7 @@ import { formatPrice } from '@/lib/format-price';
 import { formatDateRu, formatMoneyRu, formatTimeRu, mskDateInputValue } from '@/lib/format-date';
 import { AVAILABILITY_CLIENT_LABEL, AVAILABILITY_DOT_COLOR } from '@/lib/availability';
 import { ModelProgramsList } from '@/components/ModelProgramsList';
+import { ModelVisitOptions } from '@/components/model/ModelVisitOptions';
 import { CatalogSectionsBar } from '@/components/CatalogSectionsBar';
 import { ModelReviewsSection } from '@/components/ModelReviewsSection';
 import type { ModelProgram } from '@/types/model';
@@ -866,7 +867,7 @@ export function ModelProfilePageClient({
       {/* ================= DESKTOP: галерея слева + шапка/контент справа ================= */}
       <div className="hidden lg:block">
         <div className="mx-auto w-full max-w-[1140px] px-6 pt-[var(--site-header-height)]">
-          <CatalogSectionsBar />
+          <CatalogSectionsBar city={city} />
           <nav className="pub-text-faint mb-5 flex items-center gap-2 font-body text-xs" aria-label="Хлебные крошки">
             <Link href="/" className="transition-opacity hover:opacity-100">Главная</Link>
             <span>/</span>
@@ -973,6 +974,10 @@ export function ModelProfilePageClient({
               <div className="pub-divider my-7 h-px" />
               {renderLocationAndPrice()}
 
+              <div className="mt-7">
+                <ModelVisitOptions programs={modelPrograms} />
+              </div>
+
               {profile.biography ? (
                 <section className="mt-7">
                   <h2 className="pub-text mb-3 font-body text-[21px] font-medium">О себе</h2>
@@ -981,14 +986,15 @@ export function ModelProfilePageClient({
               ) : null}
 
               {showProgramsUi ? <div className="mt-8">{renderPrograms()}</div> : null}
+
+              <ModelReviewsSection
+                modelId={profile.id}
+                modelName={profile.displayName}
+                className="mt-10"
+              />
             </div>
           </div>
 
-          <ModelReviewsSection
-            modelId={profile.id}
-            modelName={profile.displayName}
-            className="pub-border mb-20 border-t pt-10"
-          />
         </div>
         <Footer />
       </div>
@@ -996,7 +1002,7 @@ export function ModelProfilePageClient({
       {/* ================= MOBILE: как мобильная версия референса ================= */}
       <div className="lg:hidden">
         <div className="pt-[var(--site-header-height)]">
-          <CatalogSectionsBar />
+          <CatalogSectionsBar city={city} />
           {/* Строка заголовка: назад + имя + статус + избранное */}
           <div className="flex items-center justify-between gap-3 px-4 py-3.5">
             <div className="flex min-w-0 items-center gap-2.5">
@@ -1157,6 +1163,8 @@ export function ModelProfilePageClient({
             ) : null}
 
             {renderLocationAndPrice()}
+
+            <ModelVisitOptions programs={modelPrograms} />
 
             {profile.biography ? (
               <section className="pub-border border-t pt-5">
