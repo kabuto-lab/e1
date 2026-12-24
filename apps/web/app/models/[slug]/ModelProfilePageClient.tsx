@@ -599,7 +599,7 @@ export function ModelProfilePageClient({
   const BODY_TYPE_LABEL: Record<string, string> = {
     slim: 'Стройная',
     normal: 'Нормальная',
-    fit: 'Нормальная',
+    fit: 'Спортивная',
     curvy: 'Аппетитная',
     bbw: 'Аппетитная',
     pear: 'Аппетитная',
