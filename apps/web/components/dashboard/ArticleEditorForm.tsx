@@ -19,13 +19,25 @@ import { ArticleBody } from '@/components/ArticleBody';
 import { ImageCropDialog } from '@/components/ImageCropDialog';
 import api, { resolveUploadMimeType, type AdminArticle, type SaveArticlePayload } from '@/lib/api-client';
 
-/** Slug из заголовка: строчные буквы, пробелы → дефис, без спецсимволов (кириллица допустима). */
+/** Транслитерация кириллицы в латиницу для slug'ов. */
+const CYRILLIC_TO_LATIN: Record<string, string> = {
+  а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'e', ж: 'zh', з: 'z', и: 'i',
+  й: 'y', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't',
+  у: 'u', ф: 'f', х: 'h', ц: 'c', ч: 'ch', ш: 'sh', щ: 'sch', ъ: '', ы: 'y',
+  ь: '', э: 'e', ю: 'yu', я: 'ya',
+};
+
+export function transliterateCyrillic(text: string): string {
+  return text.replace(/[а-яё]/gi, (ch) => CYRILLIC_TO_LATIN[ch.toLowerCase()] ?? '');
+}
+
+/** Slug из заголовка: транслит с кириллицы, строчные буквы, пробелы → дефис, без спецсимволов. */
 export function slugFromTitle(title: string): string {
-  return title
+  return transliterateCyrillic(title)
     .toLowerCase()
     .trim()
     .replace(/[\s_]+/g, '-')
-    .replace(/[^a-zа-яё0-9-]+/gi, '')
+    .replace(/[^a-z0-9-]+/g, '')
     .replace(/-{2,}/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 255);

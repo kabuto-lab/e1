@@ -12,7 +12,7 @@ import { useParams } from 'next/navigation';
 
 export default function EditArticlePage() {
   return (
-    <ProtectedRoute requiredRoles={['admin', 'moderator']}>
+    <ProtectedRoute requiredRoles={['admin', 'moderator', 'articles_moderator']}>
       <EditArticlePageInner />
     </ProtectedRoute>
   );

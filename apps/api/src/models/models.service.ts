@@ -892,12 +892,13 @@ export class ModelsService {
         .where(and(isNull(modelPrograms.ownerModelId), eq(modelPrograms.isActive, true)));
       const templateById = new Map(templates.map((t) => [t.id, t]));
 
-      // 1. Удаление личных программ (кроме well-known «Выезд»)
+      // 1. Удаление личных программ (кроме well-known «Выезд» с живым шаблоном —
+      //    осиротевшие копии, чей шаблон уже удалён из справочника, удалять можно)
       const deleteIds = [...new Set(input.deleteIds ?? [])];
       for (const deleteId of deleteIds) {
         const row = ownRows.find((r) => r.id === deleteId);
         if (!row) throw new BadRequestException('Можно удалить только собственную программу или допуслугу');
-        if (row.category === 'travel') {
+        if (row.category === 'travel' && row.sourceProgramId) {
           throw new BadRequestException('Услугу «Выезд» можно только включить или выключить, но не удалить');
         }
         await tx.delete(modelPrograms).where(and(eq(modelPrograms.id, deleteId), eq(modelPrograms.ownerModelId, modelId)));
@@ -1140,9 +1141,25 @@ export class ModelsService {
     return updated[0];
   }
 
+  /**
+   * Удаление позиции справочника: вместе с ней убираем личные копии-переопределения
+   * моделей (sourceProgramId = шаблон) — иначе удалённая программа «остаётся» у анкет
+   * и её невозможно снять ни из админки, ни из редактора модели.
+   */
   async deleteProgram(id: string): Promise<void> {
-    const deleted = await this.db.delete(modelPrograms).where(eq(modelPrograms.id, id)).returning();
-    if (!deleted[0]) throw new NotFoundException('Программа не найдена');
+    await this.db.transaction(async (tx: any) => {
+      const overrides = await tx
+        .select({ id: modelPrograms.id })
+        .from(modelPrograms)
+        .where(eq(modelPrograms.sourceProgramId, id));
+      const overrideIds = overrides.map((o: { id: string }) => o.id);
+      if (overrideIds.length > 0) {
+        await tx.delete(modelProfilePrograms).where(inArray(modelProfilePrograms.programId, overrideIds));
+        await tx.delete(modelPrograms).where(inArray(modelPrograms.id, overrideIds));
+      }
+      const deleted = await tx.delete(modelPrograms).where(eq(modelPrograms.id, id)).returning();
+      if (!deleted[0]) throw new NotFoundException('Программа не найдена');
+    });
   }
 
   /**

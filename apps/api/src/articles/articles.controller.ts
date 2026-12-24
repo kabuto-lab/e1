@@ -56,7 +56,7 @@ export class ArticlesController {
 
   @Post('image-presign')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(Role.ADMIN, Role.MODERATOR)
+  @Roles(Role.ADMIN, Role.MODERATOR, Role.ARTICLES_MODERATOR)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Presigned PUT для загрузки обложки статьи в хранилище (staff)' })
   async presignCover(@Body() body: { fileName?: string; mimeType?: string; fileSize?: number }) {
@@ -89,7 +89,7 @@ export class ArticlesController {
 
   @Get('admin')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(Role.ADMIN, Role.MODERATOR)
+  @Roles(Role.ADMIN, Role.MODERATOR, Role.ARTICLES_MODERATOR)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Все статьи, включая черновики (admin/moderator)' })
   async listAll() {
@@ -107,7 +107,7 @@ export class ArticlesController {
 
   @Post()
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(Role.ADMIN, Role.MODERATOR)
+  @Roles(Role.ADMIN, Role.MODERATOR, Role.ARTICLES_MODERATOR)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Создать статью (admin/moderator)' })
   async create(@Body() body: SaveArticleDto, @Request() req: { user: { userId: string } }) {
@@ -116,7 +116,7 @@ export class ArticlesController {
 
   @Patch(':id')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(Role.ADMIN, Role.MODERATOR)
+  @Roles(Role.ADMIN, Role.MODERATOR, Role.ARTICLES_MODERATOR)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Обновить статью (admin/moderator)' })
   async update(@Param('id', new ParseUUIDPipe({ version: '4' })) id: string, @Body() body: SaveArticleDto) {
@@ -125,7 +125,7 @@ export class ArticlesController {
 
   @Delete(':id')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(Role.ADMIN, Role.MODERATOR)
+  @Roles(Role.ADMIN, Role.MODERATOR, Role.ARTICLES_MODERATOR)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Удалить статью (admin/moderator)' })
   async remove(@Param('id', new ParseUUIDPipe({ version: '4' })) id: string) {

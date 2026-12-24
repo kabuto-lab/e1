@@ -18,6 +18,7 @@ const ROLE_LABELS: Record<string, string> = {
   admin: 'Админ',
   manager: 'Менеджер',
   moderator: 'Модератор',
+  articles_moderator: 'Модератор статей',
   model: 'Модель',
   client: 'Клиент',
 };
@@ -64,10 +65,11 @@ const DELETE_ROLE_LABEL: Record<string, string> = {
   model: 'модель',
   client: 'клиента',
 };
-const ROLE_EDITABLE_ROLES = new Set(['client', 'moderator', 'admin']);
-const ROLE_OPTIONS: { value: 'client' | 'moderator' | 'admin'; label: string }[] = [
+const ROLE_EDITABLE_ROLES = new Set(['client', 'moderator', 'articles_moderator', 'admin']);
+const ROLE_OPTIONS: { value: 'client' | 'moderator' | 'articles_moderator' | 'admin'; label: string }[] = [
   { value: 'client', label: 'client' },
   { value: 'moderator', label: 'moderator' },
+  { value: 'articles_moderator', label: 'articles_moderator' },
   { value: 'admin', label: 'admin' },
 ];
 
@@ -268,7 +270,7 @@ export default function DashboardUsersPage() {
     }
   };
 
-  const handleRoleChange = async (u: UserRow, newRole: 'client' | 'moderator' | 'admin') => {
+  const handleRoleChange = async (u: UserRow, newRole: 'client' | 'moderator' | 'articles_moderator' | 'admin') => {
     if (newRole === u.role) return;
     const confirmed = window.confirm(
       `Сменить роль «${u.login ?? u.email}» с ${u.role} на ${newRole}?`,
@@ -348,7 +350,7 @@ export default function DashboardUsersPage() {
                           <div className={`w-32 ${updatingRoleId === u.id ? 'pointer-events-none opacity-50' : ''}`}>
                             <SelectDropdown
                               value={u.role}
-                              onChange={(v) => handleRoleChange(u, v as 'client' | 'moderator' | 'admin')}
+                              onChange={(v) => handleRoleChange(u, v as 'client' | 'moderator' | 'articles_moderator' | 'admin')}
                               light={L}
                               options={isModerator ? ROLE_OPTIONS.filter((o) => o.value !== 'admin') : ROLE_OPTIONS}
                             />

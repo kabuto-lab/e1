@@ -73,24 +73,25 @@ function DashboardShell({ children }: { children: ReactNode }) {
 
   const isManager = user?.role === 'manager';
   const isModerator = user?.role === 'moderator';
+  const isArticlesModerator = user?.role === 'articles_moderator';
   const isEmployee = user?.role === 'employee';
   const navigation = [
     { name: 'Дэшборд',      href: '/dashboard',           icon: LayoutDashboard, section: 'Обзор', adminOnly: true    },
     { name: 'Главная',      href: '/dashboard/overview',  icon: Home,            section: 'Обзор', managerOnly: true  },
     { name: 'Главная',      href: '/dashboard/employee-home', icon: Home,        section: 'Обзор', employeeVisible: true },
-    { name: 'Модели',       href: '/dashboard/models',     icon: Users,          section: 'Анкеты', shared: true,      employeeVisible: true },
+    { name: 'Модели',       href: '/dashboard/models',     icon: Users,          section: 'Анкеты', shared: true,      employeeVisible: true, moderatorVisible: true },
     { name: 'Мастера',      href: '/dashboard/masters',    icon: Sparkles,       section: 'Анкеты', adminOnly: true    },
     { name: 'Программы',    href: '/dashboard/programs',   icon: ListChecks,     section: 'Анкеты', adminOnly: true    },
-    { name: 'Медиатека',    href: '/dashboard/media',      icon: ImageIcon,      section: 'Анкеты', shared: true       },
-    { name: 'Диалоги',      href: '/dashboard/dialogs',    icon: MessageSquare,  section: 'Коммуникации', shared: true, employeeVisible: true },
+    { name: 'Медиатека',    href: '/dashboard/media',      icon: ImageIcon,      section: 'Анкеты', shared: true,      moderatorVisible: true },
+    { name: 'Диалоги',      href: '/dashboard/dialogs',    icon: MessageSquare,  section: 'Коммуникации', shared: true, employeeVisible: true, moderatorVisible: true },
     { name: 'Модерация',    href: '/dashboard/team-inbox', icon: Shield,         section: 'Коммуникации', managerOnly: true, employeeVisible: true },
-    { name: 'Модерация',    href: '/dashboard/moderation', icon: Shield,         section: 'Коммуникации', adminOnly: true    },
+    { name: 'Модерация',    href: '/dashboard/moderation', icon: Shield,         section: 'Коммуникации', adminOnly: true, moderatorVisible: true },
     { name: 'Пользователи', href: '/dashboard/users',      icon: UserCheck,      section: 'Люди', adminOnly: true    },
     { name: 'Чёрный список', href: '/dashboard/blacklist', icon: Ban,            section: 'Люди', adminOnly: true    },
     { name: 'Сотрудники',   href: '/dashboard/employees',  icon: UserCheck,      section: 'Люди', managerOnly: true  },
     { name: 'Telegram-аккаунты', href: '/dashboard/telegram-accounts', icon: Send, section: 'Люди', managerOnly: true, employeeVisible: true },
     { name: 'Статистика',   href: '/dashboard/statistics', icon: BarChart3,      section: 'Люди', managerOnly: true  },
-    { name: 'Статьи',       href: '/dashboard/articles',   icon: FileText,       section: 'Система', adminOnly: true },
+    { name: 'Статьи',       href: '/dashboard/articles',   icon: FileText,       section: 'Система', adminOnly: true, moderatorVisible: true },
     { name: 'Настройки',    href: '/dashboard/settings',   icon: Settings,       section: 'Система', adminOnly: true    },
   ].filter(item => {
     if (isEmployee) {
@@ -99,8 +100,11 @@ function DashboardShell({ children }: { children: ReactNode }) {
       if (flag) return !!user?.employeeAccess?.[flag];
       return true;
     }
+    // Модератор статей — только публикация статей.
+    if (isArticlesModerator) return item.href === '/dashboard/articles';
+    // Обычный модератор — верификация, медиа, отзывы, статьи; без «старых» админских разделов.
+    if (isModerator) return (item as any).moderatorVisible === true;
     if (isManager) return (item as any).managerOnly || (item as any).shared;
-    if (isModerator && (item as any).hideForModerator) return false;
     // employeeVisible без shared/adminOnly значит «только для сотрудника» (например,
     // employee-home) — иначе такой пункт просачивался бы и в меню admin/moderator,
     // хотя целевая страница всё равно отбивает их обратно на /dashboard (см. baг:
@@ -324,6 +328,7 @@ function DashboardShell({ children }: { children: ReactNode }) {
   const ROLE_LABELS: Record<string, string> = {
     admin: 'Администратор',
     moderator: 'Модератор',
+    articles_moderator: 'Модератор статей',
     manager: 'Менеджер',
     employee: 'Сотрудник',
   };

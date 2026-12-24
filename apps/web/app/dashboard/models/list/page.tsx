@@ -17,7 +17,7 @@ import { Search, Plus, User, Edit, ExternalLink, Trash2, Loader2, Eye, EyeOff, C
 import { ShowcaseToggles, type ShowcaseFlag } from '@/components/dashboard/ShowcaseToggles';
 import { api, type EmployeeRow, type ExtraTelegramAccount } from '@/lib/api-client';
 import { Profile } from '@/types/model';
-import { AVAILABILITY_LABEL, type AvailabilityStatus } from '@/lib/availability';
+import { type AvailabilityStatus } from '@/lib/availability';
 import { SelectDropdown } from '@/components/SelectDropdown';
 import { formatDateTimeRu, formatMoneyRu } from '@/lib/format-date';
 
@@ -312,7 +312,8 @@ function ModelsListInner() {
                 light={L}
                 options={[
                   { value: 'all', label: 'Все статусы' },
-                  ...(Object.keys(AVAILABILITY_LABEL) as AvailabilityStatus[]).map((key) => ({ value: key, label: AVAILABILITY_LABEL[key] })),
+                  { value: 'in_shift', label: 'В смене' },
+                  { value: 'offline', label: 'Не в смене' },
                 ]}
               />
             </div>

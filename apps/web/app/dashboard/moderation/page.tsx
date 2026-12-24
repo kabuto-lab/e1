@@ -209,6 +209,7 @@ function ManagerApplicationsSection({ L, t }: { L: boolean; t: ReturnType<typeof
 interface ModeratorUser {
   id: string;
   login: string | null;
+  role: string;
   status: string;
   createdAt: string;
 }
@@ -219,6 +220,7 @@ function ModeratorsSection({ L, t }: { L: boolean; t: ReturnType<typeof dashboar
   const [loadingList, setLoadingList] = useState(true);
   const [login, setLogin] = useState('');
   const [password, setPassword] = useState('');
+  const [role, setRole] = useState<'moderator' | 'articles_moderator'>('moderator');
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -226,8 +228,12 @@ function ModeratorsSection({ L, t }: { L: boolean; t: ReturnType<typeof dashboar
   const load = useCallback(async () => {
     setLoadingList(true);
     try {
-      const data = await api.listUsers('moderator');
-      setModerators(Array.isArray(data) ? (data as unknown as ModeratorUser[]) : []);
+      const [mods, articleMods] = await Promise.all([
+        api.listUsers('moderator'),
+        api.listUsers('articles_moderator'),
+      ]);
+      const rows = [...(Array.isArray(mods) ? mods : []), ...(Array.isArray(articleMods) ? articleMods : [])];
+      setModerators(rows as unknown as ModeratorUser[]);
     } catch {
       setModerators([]);
     } finally {
@@ -242,7 +248,7 @@ function ModeratorsSection({ L, t }: { L: boolean; t: ReturnType<typeof dashboar
     setError(null);
     setSaving(true);
     try {
-      await api.createUser({ login: login.trim(), password, role: 'moderator' });
+      await api.createUser({ login: login.trim(), password, role });
       setLogin('');
       setPassword('');
       await load();
@@ -308,7 +314,7 @@ function ModeratorsSection({ L, t }: { L: boolean; t: ReturnType<typeof dashboar
 
       {!collapsed && (
         <div className={`border-t px-5 py-4 ${L ? 'border-[#e7e5e4]' : 'border-white/[0.06]'}`}>
-          <form onSubmit={submit} className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+          <form onSubmit={submit} className="grid gap-3 sm:grid-cols-[1fr_1fr_180px_auto] sm:items-end">
             <div>
               <label className={`mb-1 block text-xs font-medium ${t.muted}`}>Логин</label>
               <input
@@ -331,6 +337,17 @@ function ModeratorsSection({ L, t }: { L: boolean; t: ReturnType<typeof dashboar
                 placeholder="••••••••"
                 className={inputClass}
               />
+            </div>
+            <div>
+              <label className={`mb-1 block text-xs font-medium ${t.muted}`}>Тип</label>
+              <select
+                value={role}
+                onChange={(e) => setRole(e.target.value as 'moderator' | 'articles_moderator')}
+                className={inputClass}
+              >
+                <option value="moderator">Модератор (полный)</option>
+                <option value="articles_moderator">Модератор статей (только статьи)</option>
+              </select>
             </div>
             <button
               type="submit"
@@ -366,7 +383,14 @@ function ModeratorsSection({ L, t }: { L: boolean; t: ReturnType<typeof dashboar
                   <tbody>
                     {moderators.map((m) => (
                       <tr key={m.id} className={`border-b last:border-0 ${L ? 'border-[#e7e5e4]' : 'border-white/[0.06]'}`}>
-                        <td className={`py-2.5 pr-4 font-medium ${L ? 'text-[#1b1712]' : 'text-white'}`}>{m.login ?? '—'}</td>
+                        <td className={`py-2.5 pr-4 font-medium ${L ? 'text-[#1b1712]' : 'text-white'}`}>
+                          {m.login ?? '—'}
+                          {m.role === 'articles_moderator' ? (
+                            <span className={`ml-2 rounded-full border px-2 py-0.5 text-[10px] font-medium ${L ? 'border-[#e7e5e4] bg-[#faf8f4] text-[#78716c]' : 'border-white/[0.08] bg-white/[0.04] text-gray-400'}`}>
+                              статьи
+                            </span>
+                          ) : null}
+                        </td>
                         <td className={`py-2.5 pr-4 ${t.muted}`}>{m.status}</td>
                         <td className={`py-2.5 pr-4 ${t.muted}`}>
                           {formatDateRu(m.createdAt, { day: '2-digit', month: '2-digit', year: '2-digit' })}
