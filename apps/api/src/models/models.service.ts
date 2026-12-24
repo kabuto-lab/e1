@@ -1197,14 +1197,18 @@ export class ModelsService {
    * Атомарно обновить поля анкеты и скопировать выбранные админом шаблоны справочника
    * в собственные программы модели (ownerModelId = id, sourceProgramId = templateId).
    * Если копия шаблона уже есть (модель настроила её под себя) — она сохраняется без перезаписи.
-   * Полностью собственные программы модели (sourceProgramId IS NULL) при правке админом не отвязываются.
+   * Полностью собственные программы модели (sourceProgramId IS NULL) при правке админом
+   * не отвязываются — кроме явно переданных в detachProgramIds, которые удаляются вместе с анкетой
+   * (осиротевшие копии удалённых из справочника шаблонов и позиции, которые модель больше не ведёт).
    */
   async updateProfileWithPrograms(
     id: string,
     updates: Partial<NewModelProfile>,
     programIds: string[],
+    detachProgramIds: string[] = [],
   ): Promise<ModelProfile> {
     const uniqueProgramIds = [...new Set(programIds)];
+    const detachSet = new Set(detachProgramIds ?? []);
 
     return this.db.transaction(async (tx: any) => {
       const templates: ModelProgram[] = uniqueProgramIds.length > 0
@@ -1263,7 +1267,13 @@ export class ModelsService {
         }
       }
       for (const row of ownRows) {
-        if (!row.sourceProgramId) finalProgramIds.push(row.id);
+        if (!row.sourceProgramId) {
+          if (detachSet.has(row.id)) {
+            await tx.delete(modelPrograms).where(eq(modelPrograms.id, row.id));
+            continue;
+          }
+          finalProgramIds.push(row.id);
+        }
       }
 
       await tx.delete(modelProfilePrograms).where(eq(modelProfilePrograms.modelId, id));

@@ -49,11 +49,13 @@ describe('ModelsController.update — ownership check', () => {
     await controller.update(makeReq(MODEL_USER_ID, 'model'), MODEL_PROFILE_ID, {
       displayName: 'New name',
       programIds: [PROGRAM_ID],
+      detachProgramIds: ['77777777-7777-4777-8777-777777777777'],
     });
     expect(modelsService.updateProfileWithPrograms).toHaveBeenCalledWith(
       MODEL_PROFILE_ID,
       expect.objectContaining({ displayName: 'New name' }),
       [PROGRAM_ID],
+      ['77777777-7777-4777-8777-777777777777'],
     );
     expect(modelsService.updateProfile).not.toHaveBeenCalled();
   });

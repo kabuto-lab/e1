@@ -46,7 +46,7 @@ import { NumberStepperInput } from '@/components/NumberStepperInput';
 import { AdminModelProgramsSection } from '@/components/dashboard/AdminModelProgramsSection';
 import { AdminModelReviewsSection } from '@/components/dashboard/AdminModelReviewsSection';
 import { resolveHeroSliderTypography, type HeroSliderTypography } from '@/lib/hero-slider-typography';
-import { AVAILABILITY_LABEL, AVAILABILITY_DOT_COLOR, type AvailabilityStatus } from '@/lib/availability';
+import { AVAILABILITY_LABEL, AVAILABILITY_CLIENT_LABEL, AVAILABILITY_DOT_COLOR, type AvailabilityStatus } from '@/lib/availability';
 import {
   DndContext,
   closestCenter,
@@ -139,6 +139,10 @@ export default function EditModelPage() {
   /** Общий справочник программ и выбранные позиции анкеты. */
   const [programCatalog, setProgramCatalog] = useState<ModelProgram[]>([]);
   const [selectedProgramIds, setSelectedProgramIds] = useState<string[]>([]);
+  /** Собственные позиции модели вне справочника (sourceProgramId IS NULL): осиротевшие копии и её авторские программы. */
+  const [ownPrograms, setOwnPrograms] = useState<ModelProgram[]>([]);
+  /** Id собственных позиций, снятых галочкой — удаляются с анкеты при сохранении. */
+  const [detachedOwnIds, setDetachedOwnIds] = useState<string[]>([]);
   /** Выбор программ вне react-hook-form — отдельный флаг «грязности» для кнопки «Сохранить». */
   const [programsDirty, setProgramsDirty] = useState(false);
 
@@ -244,8 +248,12 @@ export default function EditModelPage() {
       setValue('contactsHidden', Boolean(data.contactsHidden));
 
       setMainPhoto(data.mainPhotoUrl || '');
-      // У модели шаблоны хранятся как копии (sourceProgramId = id шаблона) — отмечаем соответствующие шаблоны в справочнике
-      setSelectedProgramIds((data.programs ?? []).map((program: ModelProgram) => program.sourceProgramId ?? program.id));
+      // У модели шаблоны хранятся как копии (sourceProgramId = id шаблона) — отмечаем соответствующие шаблоны в справочнике.
+      // Собственные позиции (sourceProgramId IS NULL) в список шаблонов не подмешиваем — иначе сохранение падает с 400.
+      const allPrograms = (data.programs ?? []) as ModelProgram[];
+      setSelectedProgramIds(allPrograms.map((program) => program.sourceProgramId).filter((v): v is string => Boolean(v)));
+      setOwnPrograms(allPrograms.filter((program) => !program.sourceProgramId));
+      setDetachedOwnIds([]);
       await loadMedia(data.mainPhotoUrl != null ? data.mainPhotoUrl : null);
     } catch (err: any) {
       setError(err.message || 'Не удалось загрузить модель');
@@ -538,6 +546,7 @@ export default function EditModelPage() {
       cleanedData.contactMax = data.contactMax?.trim() || null;
       cleanedData.contactsHidden = Boolean(data.contactsHidden);
       cleanedData.programIds = selectedProgramIds;
+      if (detachedOwnIds.length > 0) cleanedData.detachProgramIds = detachedOwnIds;
 
       const token = localStorage.getItem('accessToken');
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
@@ -555,6 +564,10 @@ export default function EditModelPage() {
       );
       setTimeout(() => setSuccess(null), 3000);
       setProgramsDirty(false);
+      if (detachedOwnIds.length > 0) {
+        setOwnPrograms((prev) => prev.filter((p) => !detachedOwnIds.includes(p.id)));
+        setDetachedOwnIds([]);
+      }
       reset(data);
       // visible photos bubble to front
       setGallery((prev) => {
@@ -690,7 +703,7 @@ export default function EditModelPage() {
         <section className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-5">
           <h2 className="mb-4 text-xs font-bold uppercase tracking-wide text-gray-400">Статус доступности</h2>
           <div className="grid grid-cols-2 gap-1.5">
-            {(Object.keys(AVAILABILITY_LABEL) as AvailabilityStatus[]).map((status) => {
+            {(['in_shift', 'offline'] as AvailabilityStatus[]).map((status) => {
               const isActive = model.availabilityStatus === status;
               const isLoadingStatus = updatingAvailability === status;
               return (
@@ -1324,6 +1337,13 @@ export default function EditModelPage() {
             </div>
           </form>
 
+          <AdminModelReviewsSection
+            modelId={modelId}
+            isPublished={model.isPublished}
+            light={L}
+            className={t.formSection}
+          />
+
           <AdminModelProgramsSection
             catalog={programCatalog}
             selectedIds={selectedProgramIds}
@@ -1331,13 +1351,12 @@ export default function EditModelPage() {
               setSelectedProgramIds(next);
               setProgramsDirty(true);
             }}
-            light={L}
-            className={t.formSection}
-          />
-
-          <AdminModelReviewsSection
-            modelId={modelId}
-            isPublished={model.isPublished}
+            ownPrograms={ownPrograms}
+            detachedOwnIds={detachedOwnIds}
+            onOwnToggle={(programId, attached) => {
+              setDetachedOwnIds((prev) => (attached ? prev.filter((id) => id !== programId) : [...prev, programId]));
+              setProgramsDirty(true);
+            }}
             light={L}
             className={`${t.formSection} mt-4`}
           />
@@ -1404,7 +1423,7 @@ export default function EditModelPage() {
           <section className={t.formSection}>
             <h2 className={`mb-4 text-xs font-bold uppercase tracking-wide ${L ? 'text-[#1b1712]' : 'text-gray-400'}`} style={L ? undefined : { fontFamily: 'Unbounded, sans-serif' }}>Статус доступности</h2>
             <div className="grid grid-cols-2 gap-1.5">
-              {(Object.keys(AVAILABILITY_LABEL) as AvailabilityStatus[]).map((status) => {
+              {(['in_shift', 'offline'] as AvailabilityStatus[]).map((status) => {
                 const isActive = model.availabilityStatus === status;
                 const isLoading = updatingAvailability === status;
                 return (
@@ -1434,6 +1453,11 @@ export default function EditModelPage() {
                 );
               })}
             </div>
+            {model.availabilityStatus === 'online' || model.availabilityStatus === 'busy' ? (
+              <p className={`mt-2 text-[10px] ${L ? 'text-[#a8a29e]' : 'text-gray-500'}`}>
+                Сейчас: {AVAILABILITY_CLIENT_LABEL[model.availabilityStatus]}
+              </p>
+            ) : null}
           </section>
 
           <section className={t.formSection}>

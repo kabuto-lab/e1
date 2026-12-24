@@ -109,6 +109,8 @@ class UpdateModelProfileDto {
   @IsOptional() @IsArray() languages?: string[];
   /** Полная замена выбранных позиций общего справочника; пустой массив снимает выбор. */
   @IsOptional() @IsArray() @ArrayMaxSize(50) @IsUUID(undefined, { each: true }) programIds?: string[];
+  /** Собственные позиции модели вне справочника (sourceProgramId IS NULL) — удалить вместе с анкетой. */
+  @IsOptional() @IsArray() @ArrayMaxSize(50) @IsUUID(undefined, { each: true }) detachProgramIds?: string[];
   @IsOptional() @ValidateNested() @Type(() => PhysicalAttributesDto) physicalAttributes?: any;
   @IsOptional() @IsString() videoWalkthroughUrl?: string;
   @IsOptional() @IsString() biography?: string;
@@ -638,8 +640,8 @@ export class ModelsController {
       delete patch.contactsHidden;
     }
     if (patch.programIds !== undefined) {
-      const { programIds, ...updates } = patch;
-      return this.modelsService.updateProfileWithPrograms(id, updates, programIds);
+      const { programIds, detachProgramIds, ...updates } = patch;
+      return this.modelsService.updateProfileWithPrograms(id, updates, programIds, detachProgramIds);
     }
     return this.modelsService.updateProfile(id, patch);
   }
