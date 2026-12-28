@@ -1,4 +1,4 @@
-import { Injectable, Inject, NotFoundException, ConflictException } from '@nestjs/common';
+import { Injectable, Inject, NotFoundException, ConflictException, BadRequestException } from '@nestjs/common';
 import { desc, eq } from 'drizzle-orm';
 import { articles, type Article, type ArticleBlock } from '@escort/db';
 
@@ -46,6 +46,21 @@ export interface SaveArticleInput {
   blocks?: unknown;
   imageUrl?: string | null;
   isPublished?: boolean;
+  /** Дата, под которой статья показывается на сайте (ISO или YYYY-MM-DD). Пусто — авто при публикации. */
+  publishedAt?: string | null;
+}
+
+/** Парсит дату из DTO: YYYY-MM-DD трактуем как полдень по Москве, чтобы дата не «прыгала» из-за TZ. */
+export function parseArticlePublishedAt(raw: string | null | undefined): Date | null {
+  if (!raw || !raw.trim()) return null;
+  const trimmed = raw.trim();
+  const normalized = /^\d{4}-\d{2}-\d{2}$/.test(trimmed) ? `${trimmed}T12:00:00+03:00` : trimmed;
+  const date = new Date(normalized);
+  if (Number.isNaN(date.getTime())) throw new BadRequestException('Некорректная дата публикации');
+  if (date.getUTCFullYear() < 2000 || date.getUTCFullYear() > 2100) {
+    throw new BadRequestException('Дата публикации вне допустимого диапазона (2000–2100)');
+  }
+  return date;
 }
 
 const CARD_PROJECTION = {
@@ -92,6 +107,7 @@ export class ArticlesService {
     const slug = data.slug.trim();
     await this.assertSlugFree(slug);
     const isPublished = data.isPublished === true;
+    const customDate = parseArticlePublishedAt(data.publishedAt);
     const [row] = await this.db
       .insert(articles)
       .values({
@@ -102,7 +118,7 @@ export class ArticlesService {
         blocks: normalizeArticleBlocks(data.blocks),
         imageUrl: data.imageUrl?.trim() || null,
         isPublished,
-        publishedAt: isPublished ? new Date() : null,
+        publishedAt: isPublished ? (customDate ?? new Date()) : null,
         authorId,
       })
       .returning();
@@ -116,6 +132,7 @@ export class ArticlesService {
     if (slug !== existing.slug) await this.assertSlugFree(slug);
 
     const isPublished = data.isPublished === true;
+    const customDate = parseArticlePublishedAt(data.publishedAt);
     const [row] = await this.db
       .update(articles)
       .set({
@@ -127,7 +144,8 @@ export class ArticlesService {
         imageUrl: data.imageUrl?.trim() || null,
         isPublished,
         // Публикацию фиксируем по первому выходу; повторные правки дату не сбрасывают.
-        publishedAt: isPublished ? (existing.publishedAt ?? new Date()) : null,
+        // Явно переданная publishedAt (дата, под которой статья показывается) — перезаписывает.
+        publishedAt: isPublished ? (customDate ?? existing.publishedAt ?? new Date()) : null,
         updatedAt: new Date(),
       })
       .where(eq(articles.id, id))

@@ -41,6 +41,12 @@ export class SaveArticleDto {
   @MaxLength(1000)
   imageUrl?: string;
 
+  /** Дата, под которой статья показывается на сайте (ISO или YYYY-MM-DD). Пусто — авто при публикации. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  publishedAt?: string;
+
   @IsOptional()
   @IsBoolean()
   isPublished?: boolean;

@@ -77,6 +77,8 @@ export interface SaveArticlePayload {
   content: string;
   blocks?: unknown[];
   imageUrl?: string;
+  /** Дата, под которой статья показывается на сайте (YYYY-MM-DD или ISO). Пусто — авто при публикации. */
+  publishedAt?: string;
   isPublished?: boolean;
 }
 

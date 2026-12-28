@@ -58,6 +58,14 @@ const BLOCK_ADDERS: Array<{ type: ArticleBlock['type']; label: string }> = [
 ];
 
 /** Старую статью (content без blocks) открываем в блочном редакторе с распарсенным текстом. */
+/** ISO-дата статьи → YYYY-MM-DD для input[type=date] (по московской дате, чтобы не «прыгала» из-за TZ). */
+function toDateInputValue(iso: string | null | undefined): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Moscow', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+}
+
 function initialBlocks(article?: AdminArticle): ArticleBlock[] {
   const fromApi = normalizeArticleBlocks(article?.blocks);
   if (fromApi) return fromApi;
@@ -89,6 +97,7 @@ export function ArticleEditorForm({ article }: { article?: AdminArticle }) {
   const [blockUploading, setBlockUploading] = useState<number | null>(null);
   const coverPreviewUrl = publicMediaUrl(imageUrl);
   const [isPublished, setIsPublished] = useState(article?.isPublished ?? false);
+  const [publishedAtDate, setPublishedAtDate] = useState(() => toDateInputValue(article?.publishedAt));
   const [preview, setPreview] = useState(false);
   const [crop, setCrop] = useState<CropTarget>(null);
   const [saving, setSaving] = useState(false);
@@ -157,6 +166,8 @@ export function ArticleEditorForm({ article }: { article?: AdminArticle }) {
           : { type: b.type, text: b.text },
       ),
       ...(imageUrl.trim() ? { imageUrl: imageUrl.trim() } : {}),
+      // Дата, под которой статья показывается на сайте. Пусто — сервер проставит автоматически при публикации.
+      ...(publishedAtDate ? { publishedAt: publishedAtDate } : {}),
       isPublished,
     };
   };
@@ -309,6 +320,22 @@ export function ArticleEditorForm({ article }: { article?: AdminArticle }) {
               data-qa="article-slug-input"
             />
             <p className={`mt-1 text-[11px] ${t.muted}`}>Публичный адрес: /articles/{slug.trim() || '…'}</p>
+          </div>
+
+          <div>
+            <label className={t.label}>Дата на сайте</label>
+            <input
+              type="date"
+              value={publishedAtDate}
+              onChange={(e) => setPublishedAtDate(e.target.value)}
+              min="2000-01-01"
+              max="2100-12-31"
+              className={`${t.input} w-auto [color-scheme:dark]`}
+              data-qa="article-date-input"
+            />
+            <p className={`mt-1 text-[11px] ${t.muted}`}>
+              Под этой датой статья показывается в Журнале и на странице статьи. Пусто — проставится автоматически при публикации.
+            </p>
           </div>
 
           <div>

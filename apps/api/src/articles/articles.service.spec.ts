@@ -1,5 +1,5 @@
-import { ConflictException, NotFoundException } from '@nestjs/common';
-import { ArticlesService, normalizeArticleBlocks } from './articles.service';
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import { ArticlesService, normalizeArticleBlocks, parseArticlePublishedAt } from './articles.service';
 
 function makeDb(options: {
   rows?: unknown[];
@@ -112,6 +112,45 @@ describe('ArticlesService', () => {
       missing.update('missing', { slug: 'x', title: 'Y', content: 'Текст статьи достаточной длины' }),
     ).rejects.toBeInstanceOf(NotFoundException);
     await expect(missing.remove('missing')).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('create/update принимают явную дату показа статьи (YYYY-MM-DD = полдень по Москве)', async () => {
+    const holder: { values?: Record<string, unknown> } = {};
+    const created = new ArticlesService(
+      makeDb({ bySlug: [], onInsert: (v) => { holder.values = v; } }) as any,
+    );
+    await created.create(
+      { slug: 'd', title: 'Дата', content: 'Текст статьи достаточной длины', isPublished: true, publishedAt: '2026-11-07' },
+      'adm-1',
+    );
+    expect(holder.values?.publishedAt).toEqual(new Date('2026-11-07T12:00:00+03:00'));
+
+    const updated = new ArticlesService(
+      makeDb({
+        bySlug: [],
+        byId: { id: 'a1', slug: 'd', isPublished: true, publishedAt: new Date('2026-11-07T09:00:00.000Z') },
+        onUpdate: (p) => { holder.values = p; },
+      }) as any,
+    );
+    await updated.update('a1', {
+      slug: 'd', title: 'Дата', content: 'Текст статьи достаточной длины', isPublished: true, publishedAt: '2026-12-24T00:00:00Z',
+    });
+    expect(holder.values?.publishedAt).toEqual(new Date('2026-12-24T00:00:00Z'));
+    // Без явной даты — существующая сохраняется
+    await updated.update('a1', { slug: 'd', title: 'Дата', content: 'Текст статьи достаточной длины', isPublished: true });
+    expect(holder.values?.publishedAt).toEqual(new Date('2026-11-07T09:00:00.000Z'));
+    // Снятие публикации очищает дату
+    await updated.update('a1', { slug: 'd', title: 'Дата', content: 'Текст статьи достаточной длины', isPublished: false });
+    expect(holder.values?.publishedAt).toBeNull();
+  });
+
+  it('parseArticlePublishedAt отбрасывает мусор и валидирует диапазон', () => {
+    expect(parseArticlePublishedAt(undefined)).toBeNull();
+    expect(parseArticlePublishedAt('')).toBeNull();
+    expect(parseArticlePublishedAt('2026-01-02')).toEqual(new Date('2026-01-02T12:00:00+03:00'));
+    expect(parseArticlePublishedAt('2026-01-02T10:30:00Z')).toEqual(new Date('2026-01-02T10:30:00Z'));
+    expect(() => parseArticlePublishedAt('не-дата')).toThrow(BadRequestException);
+    expect(() => parseArticlePublishedAt('1850-01-01')).toThrow(BadRequestException);
   });
 
   it('create/update сохраняют нормализованные blocks', async () => {
